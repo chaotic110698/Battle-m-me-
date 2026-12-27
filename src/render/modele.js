@@ -26,7 +26,7 @@ export const modelePret = (id) => prets.get(id);
 // L'attribut `_peau` vaut 1 sur la peau, −1 sur ce qui s'illumine avec l'énergie (gants, pointe de la lame),
 // −2 sur ce qui brille toujours (yeux du casque).
 // `flash` souligne les contours du corps : le visage et la tenue restent lisibles.
-function preparerMatiere(materiau, uniforms) {
+export function preparerMatiere(materiau, uniforms) {
   materiau.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -75,10 +75,15 @@ export class Modele {
       this.mailles.push(o);
     });
     this.os = os;
+    this.places = new Map(Object.values(os).map((o) => [o, o.position.clone()])); // articulations au repos
     this.posture = new Posture(os, charge.glb.scene.getObjectByName('bassin').userData);
     this.fantomes = Array.from({ length: 3 }, () => new Fantome(this.mailles));
     this.expression = { cligne: 0, effort: 0, douleur: 0 };
     this.etat = { souffle: 0, boule: 0, course: 0, auSol: true, membre: null, frappe: 0 };
+  }
+
+  repos(os) {
+    return this.places.get(os);
   }
 
   // Suit la pose du squelette simple. `voulu` : valeurs visées, lissées ici pour les nuances d'attitude.

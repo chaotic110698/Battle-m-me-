@@ -14,6 +14,7 @@ const DELAI_REPETITION = 380;
 const RYTHME_REPETITION = 130;
 const VITESSE_MAIN = 0.8; // largeurs d'écran par seconde, stick à fond
 const REPOS_STICK = 0.18;
+const HAUTEUR_PENCHEE = 130; // px : au-delà, le cadre du curseur reste droit
 
 // Indice du rectangle le plus proche dans la direction voulue ; boucle au bout.
 export function voisin(rects, depart, direction) {
@@ -39,9 +40,10 @@ export function voisin(rects, depart, direction) {
 }
 
 export class Navigation {
-  constructor({ surRetour, surPause }) {
+  constructor({ surRetour, surPause, son = () => {} }) {
     this.surRetour = surRetour;
     this.surPause = surPause;
+    this.son = son;
     this.racine = null; // écran affiché ; null pendant un combat
     this.element = null;
     this.capture = null; // attribution d'une touche ou d'un bouton en cours
@@ -61,9 +63,14 @@ export class Navigation {
       this.mode(this.doigt ? 'tactile' : 'souris');
       this.position = { x: e.clientX, y: e.clientY };
       const cible = e.target.closest?.('.nav');
-      if (cible && this.racine?.contains(cible)) this.choisir(cible);
+      if (cible && this.racine?.contains(cible)) this.designer(cible);
       else if (this.libre) this.choisir(null);
     });
+    // Souris, clavier et manette passent tous par un clic. `data-muet` : l'écran joue son propre son.
+    window.addEventListener('click', (e) => {
+      const cible = e.target.closest?.('.nav:not([data-muet])');
+      if (cible && this.racine?.contains(cible)) this.son(cible.changer ? 'curseur' : 'valide');
+    }, true);
     window.addEventListener('mousedown', () => this.mode(this.doigt ? 'tactile' : 'souris'));
     window.addEventListener('gamepadconnected', () => this.mode('manette'));
   }
@@ -106,13 +113,22 @@ export class Navigation {
     this.element?.classList.add('choisi');
   }
 
+  // Comme `choisir`, avec un petit son quand la sélection change.
+  designer(element) {
+    if (element && element !== this.element) this.son('curseur');
+    this.choisir(element);
+  }
+
   agir(commande) {
     if (commande === 'pause') {
       const depart = this.racine?.querySelector('[data-depart]:not([hidden])');
       return depart ? depart.click() : this.surPause();
     }
     if (!this.racine) return;
-    if (commande === 'retour') return this.surRetour();
+    if (commande === 'retour') {
+      this.son('retour');
+      return this.surRetour();
+    }
     const liste = this.elements();
     if (!liste.includes(this.element)) {
       if (this.libre && commande === 'valider') return;
@@ -122,10 +138,11 @@ export class Navigation {
     }
     if (commande === 'valider') return this.element.click();
     if (this.element.changer && (commande === 'gauche' || commande === 'droite')) {
+      this.son('curseur');
       return this.element.changer(commande === 'droite' ? 1 : -1);
     }
     const rects = liste.map((e) => e.getBoundingClientRect());
-    this.choisir(liste[voisin(rects, liste.indexOf(this.element), commande)]);
+    this.designer(liste[voisin(rects, liste.indexOf(this.element), commande)]);
     this.element.scrollIntoView({ block: 'nearest' });
     if (this.libre) this.viser(this.element);
   }
@@ -212,7 +229,7 @@ export class Navigation {
     this.position.x = Math.min(Math.max(this.position.x + dx * vitesse, 4), window.innerWidth - 4);
     this.position.y = Math.min(Math.max(this.position.y + dy * vitesse, 4), window.innerHeight - 4);
     const cible = document.elementFromPoint(this.position.x, this.position.y)?.closest('.nav');
-    this.choisir(cible && this.racine.contains(cible) ? cible : null);
+    this.designer(cible && this.racine.contains(cible) ? cible : null);
   }
 
   lireManettes(pads, maintenant) {
@@ -250,6 +267,7 @@ export class Navigation {
     this.curseur.hidden = !visible;
     if (!visible) return;
     const r = this.element.getBoundingClientRect();
+    this.curseur.classList.toggle('droit', r.height > HAUTEUR_PENCHEE || this.element.matches('[data-droit]'));
     Object.assign(this.curseur.style, {
       transform: `translate(${r.left - 7}px, ${r.top - 7}px)`,
       width: `${r.width + 14}px`,

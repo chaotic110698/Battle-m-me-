@@ -20,6 +20,22 @@ export class CameraJeu {
     this.camera.updateProjectionMatrix();
   }
 
+  // Plan de victoire : la caméra tourne lentement autour du gagnant, décalé à gauche pour laisser
+  // la place aux résultats. `temps` : secondes depuis le début du plan.
+  celebrer({ x, y }, temps) {
+    const { camera } = this;
+    const avance = 1 - Math.exp(-temps * 1.3);
+    const angle = 0.24 - 0.3 * avance + 0.05 * Math.sin(temps * 0.35);
+    const recul = 7.4 - 2.6 * avance;
+    const cote = camera.aspect > 1.2 ? 0.27 : 0;
+    camera.position.set(x + Math.sin(angle) * recul, y + 1.0 + 0.5 * avance, Math.cos(angle) * recul);
+    camera.lookAt(x, y + 1.12, 0);
+    // Décale le cadre plutôt que la visée : la perspective du gagnant reste belle.
+    const large = 1000 * camera.aspect;
+    camera.setViewOffset(large, 1000, large * cote * 0.5, 0, large, 1000);
+    this.distance = recul;
+  }
+
   // `gros` : combattants à filmer de près, pendant une attaque ultime par exemple.
   maj(combattants, limites, dt, gros = null) {
     const visibles = combattants.filter((c) => !c.estKO);

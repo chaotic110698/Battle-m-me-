@@ -7,8 +7,11 @@
 // membre : extrémité qui laisse une traînée (gantG, gantD, botteG, botteD)
 // avance : bassin porté vers l'avant (m)         bascule : tout le corps penche (salto)
 // Une animation d'attaque peut aussi faire `tour` (toupie) ou `salto` degrés en frappant.
+// `victoire` : suite de poses datées, [image, pose], jouée par le gagnant à la fin du combat.
 //
 // G = côté éloigné de la caméra quand le combattant regarde à droite, D = côté proche.
+
+import { ancrer } from './squelette.js';
 
 export const ANIMATIONS = {
   repos: {
@@ -125,6 +128,18 @@ export const ANIMATIONS = {
   chuteLibre: {
     type: 'pose',
     pose: { buste: -8, tete: 16, epauleG: 130, coudeG: 24, epauleD: -120, coudeD: 24, hancheG: 24, genouG: 40, hancheD: 2, genouD: 52 },
+  },
+
+  // Deux directs dans le vide, puis le poing vers le ciel, l'autre sur la hanche.
+  victoire: {
+    type: 'suite',
+    poses: [
+      [0, ancrer({ buste: 10, epauleG: 40, coudeG: 96, epauleD: 14, coudeD: 108, hancheG: 24, genouG: 34, hancheD: -18, genouD: 22 })],
+      [10, ancrer({ torsion: -30, buste: 16, avance: 0.1, epauleG: 92, coudeG: 0, epauleD: 10, coudeD: 118, hancheG: 34, genouG: 38, hancheD: -24, genouD: 14 })],
+      [22, ancrer({ torsion: 32, buste: 18, avance: 0.12, epauleG: 24, coudeG: 116, epauleD: 92, coudeD: 0, hancheG: 34, genouG: 38, hancheD: -24, genouD: 14 })],
+      [38, ancrer({ torsion: -16, buste: 34, tete: 12, descente: 0.2, epauleG: 20, coudeG: 90, epauleD: -34, coudeD: 92, hancheG: 34, genouG: 40, hancheD: -22, genouD: 40 })],
+      [52, ancrer({ torsion: 20, buste: -9, tete: -12, epauleG: -34, coudeG: 84, epauleD: 174, coudeD: 6, hancheG: 13, genouG: 4, hancheD: -13, genouD: 5 })],
+    ],
   },
 
   // Animations d'attaque : une pose par phase.

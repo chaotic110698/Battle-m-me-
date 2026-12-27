@@ -33,6 +33,14 @@ export function poseCycle(animation, image) {
   return pose;
 }
 
+// Suite de poses datées, [image, pose] ; la dernière est gardée.
+export function poseSuite({ poses }, image) {
+  const i = poses.findLastIndex(([debut]) => debut <= image);
+  const [debut, de] = poses[Math.max(i, 0)];
+  const [fin, vers] = poses[i + 1] ?? [Infinity, de];
+  return interpoler(de, vers, fin === Infinity ? 0 : adoucir((image - debut) / (fin - debut)));
+}
+
 // Avancement (0 à 1) d'une portion de la roulade, adouci.
 export function portion(image, debut, fin) {
   return adoucir(borner((image - debut) / (fin - debut)));

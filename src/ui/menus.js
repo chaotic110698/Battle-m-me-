@@ -5,12 +5,15 @@ import { OPTIONS_REGLES, OPTIONS_SPECIALES, REGLES_ENTRAINEMENT } from '../data/
 import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribuer, reglagesParDefaut, sauverReglages } from '../reglages.js';
 import { PERSONNAGES, personnage } from '../data/personnages.js';
 import { portrait } from '../render/portraits.js';
+import { adresse } from '../render/ressources.js';
 import { listeDesCoups } from './coups.js';
 import { QUALITES } from '../render/rendu.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
 
 const CAMPS = { joueur: { nom: 'Joueur 1', jeton: 'J1' }, adversaire: { nom: 'Mannequin', jeton: 'M' } };
 const DELAI_DEPART = 350; // ms : un double-clic sur un personnage ne lance pas le combat
+const DELAI_RESULTATS = 700; // ms : un coup donné trop tard ne relance pas le combat
+const TEXTE = '\uFE0E'; // force le dessin en texte d'un symbole, au lieu d'un émoji
 
 export class Menus {
   constructor({ racine, navigation, reglages, jeu }) {
@@ -22,8 +25,12 @@ export class Menus {
   }
 
   afficher(classe, html, retour, prefere) {
-    this.racine.className = classe;
+    // Rouvrir le même écran (une valeur vient de changer) ne rejoue pas son entrée.
+    const meme = !this.racine.hidden && this.racine.dataset.ecran === classe;
+    this.racine.dataset.ecran = classe;
+    this.racine.className = `${classe}${meme ? '' : ' entre'}`;
     this.racine.innerHTML = html;
+    this.jeu.cadrer?.(classe.includes('accueil') ? 'accueil' : /menu|regles/.test(classe) ? 'menu' : 'fond');
     this.racine.hidden = false;
     this.retour = retour ?? (() => {});
     const bouton = this.racine.querySelector('[data-retour]');
@@ -52,8 +59,8 @@ export class Menus {
 
   accueil() {
     this.afficher('ecran accueil', `
-      <h1><span>Battle</span><span>Même</span></h1>
-      <button class="nav gros" type="button">▶ Commencer</button>
+      <h1><span>Battle</span> <span>Même</span></h1>
+      <button class="nav gros" type="button">Commencer</button>
       <p class="clignote">Appuyez sur ✕, Entrée ou cliquez</p>`);
     this.clic('.gros', () => this.menu('principal'));
   }
@@ -62,8 +69,8 @@ export class Menus {
     const menu = MENUS[id];
     const cartes = menu.elements.map((e, i) => {
       const actif = e.menu || e.action || e.ecran;
-      return `<button class="nav carte-menu${actif ? '' : ' bientot'}" type="button" data-i="${i}" style="--teinte:${(i * 57 + 185) % 360}">
-        <i>${e.icone}</i><strong>${e.nom}</strong><small>${e.desc}</small>${actif ? '' : '<em>Bientôt</em>'}</button>`;
+      return `<button class="nav carte-menu${actif ? '' : ' bientot'}" type="button" data-i="${i}" style="--i:${i}">
+        <i>${e.icone}${TEXTE}</i><strong>${e.nom}</strong><small>${e.desc}</small>${actif ? '' : '<em>Bientôt</em>'}</button>`;
     }).join('');
     const parent = id === 'principal' ? () => this.accueil() : () => this.menu('principal', `[data-i="${id === 'combat' ? 0 : 1}"]`);
     this.afficher(`ecran menu menu-${id}`, `${this.entete(menu.titre)}<div class="grille">${cartes}</div>${this.pied()}`, parent, prefere ?? '.carte-menu');
@@ -81,10 +88,10 @@ export class Menus {
   regles(speciale, retour, prefere) {
     const regles = this.reglages.regles;
     const options = [...OPTIONS_REGLES, ...(speciale ? OPTIONS_SPECIALES : [])].filter((o) => !o.si || o.si(regles));
-    this.afficher('ecran reglage', `${this.entete(speciale ? 'Règles spéciales' : 'Règles du combat')}
+    this.afficher('ecran reglage regles', `${this.entete(speciale ? 'Règles spéciales' : 'Règles du combat')}
       <div class="liste">${options.map((o) => this.ligneChoix(o.cle, o.nom, (o.texte ?? String)(regles[o.cle]))).join('')}</div>
       <p class="info">Adversaire : <b>Mannequin</b> (2e joueur et ordinateur bientôt)</p>
-      <button class="nav gros suite" type="button">Choisir l’arène ▶</button>${this.pied()}`, retour, prefere ?? '.suite');
+      <button class="nav gros suite" type="button">Choisir l’arène</button>${this.pied()}`, retour, prefere ?? '.suite');
     for (const o of options) {
       this.choix(o.cle, (sens) => {
         const n = o.valeurs.length;
@@ -113,12 +120,15 @@ export class Menus {
   }
 
   arenes(regles, retour) {
-    const vignette = (a) => a.plateformes.map((p) => `<rect x="${p.x - p.largeur / 2}" y="${-p.y}" width="${p.largeur}"
-      height="${p.type === 'solide' ? p.epaisseur : 0.35}" fill="#${a.sol.toString(16).padStart(6, '0')}"/>`).join('');
+    const plan = (a) => a.plateformes.map((p) => `<rect x="${p.x - p.largeur / 2}" y="${-p.y}" width="${p.largeur}" height="${p.type === 'solide' ? p.epaisseur : 0.5}"/>`).join('');
+    // Chaque carte porte aussi son image en grand, montrée derrière l'écran quand elle est choisie.
     this.afficher('ecran arenes', `${this.entete('Choix de l’arène')}
-      <div class="grille">${ARENES.map((a) => `<button class="nav carte-arene" type="button" data-id="${a.id}">
-        <svg viewBox="-10 -6 20 8" style="background:#${a.ciel.toString(16).padStart(6, '0')}">${vignette(a)}</svg>
-        <strong>${a.nom}</strong></button>`).join('')}</div>${this.pied()}`,
+      <div class="grille">${ARENES.map((a, i) => {
+        const vue = adresse(`arenes/${a.id}-vignette.webp`);
+        return `<button class="nav carte-arene" type="button" data-id="${a.id}" data-droit style="--i:${i}">
+          <img class="fond" src="${vue}" alt=""><span class="cadre"><img src="${vue}" alt="" draggable="false"></span>
+          <svg viewBox="-9 -5 18 6.600">${plan(a)}</svg><strong>${a.nom}</strong></button>`;
+      }).join('')}</div>${this.pied()}`,
     retour, `[data-id="${this.reglages.arene}"]`);
     this.clic('.carte-arene', (bouton) => {
       this.reglages.arene = bouton.dataset.id;
@@ -135,11 +145,11 @@ export class Menus {
     let poseA = 0;
 
     this.afficher('ecran personnages libre', `${this.entete('Choix du combattant')}
-      <div class="roster">${PERSONNAGES.map((p) => `<button class="nav case" type="button" data-id="${p.id}" style="--teinte:${p.teinte}">
-        <img src="${portrait(p.id).tete}" alt="" draggable="false"><strong>${echapper(p.nom)}</strong><span class="jetons"></span></button>`).join('')}</div>
-      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre !</span><small>Options, ou choisissez ce bandeau</small></button></div>
-      <div class="camps">${Object.entries(CAMPS).map(([camp, { nom, jeton }]) => `<button class="nav camp camp-${camp}" type="button" data-camp="${camp}">
-        <img alt="" draggable="false"><span><em class="jeton jeton-${camp}">${jeton}</em> ${nom}</span><strong></strong><small></small></button>`).join('')}</div>
+      <div class="camps">${Object.entries(CAMPS).map(([camp, { nom, jeton }]) => `<button class="nav camp camp-${camp}" type="button" data-camp="${camp}" data-muet>
+        <img alt="" draggable="false"><span class="fiche"><span><em class="jeton jeton-${camp}">${jeton}</em> ${nom}</span><strong></strong><small></small></span></button>`).join('')}</div>
+      <div class="roster">${PERSONNAGES.map((p) => `<button class="nav case" type="button" data-id="${p.id}" style="--teinte:${p.teinte}" data-muet>
+        <span class="cadre"><img src="${portrait(p.id).tete}" alt="" draggable="false"></span><strong>${echapper(p.nom)}</strong><span class="jetons"></span></button>`).join('')}</div>
+      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre</span><small>Options, ou choisissez ce bandeau</small></button></div>
       <footer><span><kbd>✕</kbd> poser le jeton</span><span><kbd>○</kbd> le reprendre</span><span>Pour changer l’adversaire, choisissez son cadre</span></footer>`,
     () => {
       // ○ reprend d'abord le jeton, puis quitte l'écran.
@@ -163,7 +173,7 @@ export class Menus {
         cadre.classList.toggle('vide', !pose);
         cadre.style.setProperty('--teinte', pose ? fiche.teinte : '#5a5190');
         cadre.querySelector('img').src = portrait(fiche.id, camp === 'adversaire').corps;
-        cadre.querySelector('strong').textContent = pose ? fiche.nom : 'À vous de choisir';
+        cadre.querySelector('strong').textContent = pose ? fiche.nom : 'À choisir';
         cadre.querySelector('small').textContent = pose ? fiche.devise : '';
         for (const c of this.racine.querySelectorAll('.case')) {
           c.querySelector(`.jeton-${camp}`)?.remove();
@@ -287,7 +297,7 @@ export class Menus {
     const { jauge, commandes } = fiche.moveset;
     const bouton = (action, texte, classe = '') => `<button class="nav${classe}" type="button" data-a="${action}">${texte}</button>`;
     this.afficher('ecran voile', `<div class="panneau"><h2>Pause</h2>
-      ${bouton('reprendre', '▶ Reprendre', ' gros')}
+      ${bouton('reprendre', 'Reprendre', ' gros')}
       ${entrainement ? `${bouton('replacer', 'Replacer le mannequin')}
         ${this.ligneChoix('comportement', 'Mannequin', this.jeu.comportement())}` : ''}
       ${entrainement && jauge ? bouton('jaugeKO', 'Remplir la jauge KO') : ''}
@@ -312,19 +322,33 @@ export class Menus {
     });
   }
 
-  resultats(monde) {
-    const { gagnant, classement } = monde.resultat;
-    const lignes = classement.map((id, rang) => {
-      const c = monde.combattants[id];
-      return `<tr><td>${gagnant === null ? '=' : rang + 1}</td><td>${echapper(c.nom)}</td><td>${c.kos}</td><td>${c.chutes}</td></tr>`;
+  // Le gagnant pose dans l'arène (voir Partie.sacrer) : le bilan se range à côté de lui.
+  resultats({ monde, fiches, bilan }) {
+    const { gagnant } = monde.resultat;
+    const unite = monde.regles.mode === 'pv' ? 'PV' : '%';
+    const lignes = [
+      ['Dégâts infligés', bilan.map((b) => Math.round(b.degats)), unite],
+      ['Coup le plus fort', bilan.map((b) => Math.round(b.plusFort)), unite],
+      ['Plus longue série', bilan.map((b) => b.meilleureSerie), 'coups'],
+      ['K.O.', monde.combattants.map((c) => c.kos), ''],
+      ['Chutes', monde.combattants.map((c) => c.chutes), ''],
+    ].map(([titre, valeurs, suffixe], i) => {
+      const mieux = titre === 'Chutes' ? Math.min(...valeurs) : Math.max(...valeurs);
+      const partage = valeurs.every((v) => v === mieux);
+      return `<tr style="--i:${i}"><th>${titre}</th>${valeurs.map((v) => `<td${v === mieux && !partage ? ' class="mieux"' : ''}>${v}${suffixe && `<small> ${suffixe}</small>`}</td>`).join('')}</tr>`;
     }).join('');
-    this.afficher('ecran voile', `<div class="panneau">
-      <h2>${gagnant === null ? 'Égalité !' : `${echapper(monde.combattants[gagnant].nom)} gagne !`}</h2>
-      <table><tr><th>Rang</th><th>Combattant</th><th>K.O.</th><th>Chutes</th></tr>${lignes}</table>
-      <button class="nav gros" type="button" data-a="rejouer">↻ Revanche</button>
+    const tetes = fiches.map((f, i) => `<td style="--teinte:${f.teinte}"><img src="${portrait(f.id, i > 0).tete}" alt=""><em>${i ? 'M' : 'J1'}</em></td>`).join('');
+    const nul = gagnant === null;
+    this.afficher(`ecran resultats${nul ? ' nul' : ''}`, `<div class="bilan" style="--teinte:${nul ? '#8f94b8' : fiches[gagnant].teinte}">
+      <p class="sacre">${nul ? 'Égalité' : 'Victoire'}</p>
+      ${nul ? '' : `<h2>${echapper(fiches[gagnant].nom)}</h2><p class="de">${echapper(monde.combattants[gagnant].nom)}</p>`}
+      <table><tr><th></th>${tetes}</tr>${lignes}</table>
+      <button class="nav gros" type="button" data-a="rejouer">Revanche</button>
       <button class="nav" type="button" data-a="changer">Changer de combattant</button>
       <button class="nav" type="button" data-a="quitter">Menu principal</button></div>`,
-    () => this.jeu.quitter());
-    this.clic('[data-a]', (b) => this.jeu[b.dataset.a]());
+    () => prudent('quitter'));
+    const ouvert = performance.now();
+    const prudent = (action) => { if (performance.now() - ouvert > DELAI_RESULTATS) this.jeu[action](); };
+    this.clic('[data-a]', (b) => prudent(b.dataset.a));
   }
 }

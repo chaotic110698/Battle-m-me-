@@ -64,6 +64,18 @@ export const ANIMATIONS_BOXEUR = {
   chute: { type: 'pose', pose: pose({ buste: 14, tete: 10, epauleG: 78, coudeG: 90, epauleD: 30, coudeD: 100, hancheG: 34, genouG: 46, hancheD: -14, genouD: 34, bassin: 0 }) },
   chuteRapide: { type: 'pose', pose: pose({ buste: 32, tete: 16, epauleG: 88, coudeG: 118, epauleD: 66, coudeD: 126, hancheG: 24, genouG: 64, hancheD: -20, genouD: 72, bassin: 0 }) },
   garde: { type: 'pose', pose: pose({ descente: 0.13, buste: 20, tete: 16, epauleG: 82, coudeG: 128, epauleD: 74, coudeD: 132, genouG: 54, genouD: 46 }) },
+  // Trois directs éclair, puis les deux gants levés.
+  victoire: {
+    type: 'suite',
+    poses: [
+      [0, pose()],
+      [7, pose({ torsion: -30, buste: 20, avance: 0.14, epauleG: 110, coudeG: 0, epauleD: 40, coudeD: 130 })],
+      [14, pose({ torsion: 32, buste: 22, avance: 0.16, epauleG: 40, coudeG: 130, epauleD: 112, coudeD: 0 })],
+      [21, pose({ torsion: -30, buste: 20, avance: 0.14, epauleG: 110, coudeG: 0, epauleD: 40, coudeD: 130 })],
+      [38, pose({ torsion: 0, buste: 24, tete: 14, descente: 0.16, epauleG: 40, coudeG: 128, epauleD: 34, coudeD: 128 })],
+      [52, pose({ torsion: 6, buste: -10, tete: -10, descente: 0, epauleG: 150, coudeG: 46, epauleD: 146, coudeD: 52, hancheG: 13, genouG: 6, hancheD: -13, genouD: 6 })],
+    ],
+  },
   accroupi: { type: 'pose', pose: pose({ ...accroupi, buste: 24, tete: -6, epauleG: 78, coudeG: 122, epauleD: 62, coudeD: 128 }) },
   esquive: { type: 'pose', pose: pose({ buste: -34, tete: 18, torsion: -30, avance: -0.22, genouG: 58, genouD: 60 }) },
   esquiveAir: { type: 'pose', pose: pose({ buste: 30, tete: 22, epauleG: 86, coudeG: 134, epauleD: 78, coudeD: 136, hancheG: 88, genouG: 124, hancheD: 62, genouD: 112, bassin: 0 }) },

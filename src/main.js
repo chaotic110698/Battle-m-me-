@@ -2,6 +2,7 @@
 import '@fontsource/press-start-2p';
 import '@fontsource/chakra-petch/500.css';
 import '@fontsource/chakra-petch/700.css';
+import '@fontsource/chakra-petch/700-italic.css';
 import './style.css';
 import { chargerReglages, sauverReglages } from './reglages.js';
 import { Clavier } from './input/clavier.js';
@@ -11,12 +12,13 @@ import { Navigation } from './ui/navigation.js';
 import { Menus } from './ui/menus.js';
 import { Partie } from './partie.js';
 import { Rendu } from './render/rendu.js';
+import { Vitrine } from './render/vitrine.js';
 import { chargerArene } from './render/arene.js';
 import { chargerModele } from './render/modele.js';
 import { chargerEffets } from './render/nuee.js';
 import { Chargement } from './ui/chargement.js';
 import { ARENES } from './data/arena.js';
-import { personnage } from './data/personnages.js';
+import { PERSONNAGES, personnage } from './data/personnages.js';
 import { Sons } from './son.js';
 import { COMPORTEMENTS } from './sim/mannequin.js';
 
@@ -27,6 +29,7 @@ const manette = new Manette(reglages, 0, virtuelle);
 const sons = new Sons(reglages);
 
 const rendu = new Rendu(document.querySelector('#jeu'), reglages);
+const vitrine = new Vitrine(rendu);
 const chargement = new Chargement(document.querySelector('#chargement'));
 
 const hud = document.querySelector('#hud');
@@ -34,34 +37,51 @@ let partie = null;
 let enPause = false;
 let dernier = null; // { arene, regles, choix } pour « Recommencer »
 
-// Modèles et textures d'un combat ; ce qui est déjà lu ne l'est pas deux fois.
-function charger(arene, choix) {
+// Modèles et textures d'une arène et de combattants ; ce qui est déjà lu ne l'est pas deux fois.
+function charger(arene, ids) {
   const { persos, decors } = rendu.niveau.textures;
   return Promise.allSettled([
     chargerEffets(),
     chargerArene(arene.id, { max: decors }),
-    ...[choix.joueur, choix.adversaire].map((id) => chargerModele(personnage(id).apparence.style, { max: persos })),
+    ...ids.map((id) => chargerModele(personnage(id).apparence.style, { max: persos })),
   ]);
+}
+
+// Tant qu'aucune scène n'est prête, une image fixe reste derrière les menus.
+const montrerScene = (oui) => document.body.classList.toggle('scene', oui);
+
+// Anime le fond des menus ; les fichiers du prochain combat se chargent du même coup.
+async function animerMenus() {
+  if (navigator.connection?.saveData) return;
+  const arene = ARENES.find((a) => a.id === reglages.arene) ?? ARENES[0];
+  const { joueur, adversaire } = reglages.personnages;
+  await charger(arene, [joueur, adversaire]);
+  await charger(arene, PERSONNAGES.map((p) => p.id));
+  if (partie || chargement.actif) return;
+  await vitrine.ouvrir(arene, joueur);
+  if (vitrine.active) montrerScene(true);
 }
 
 const jeu = {
   async lancer(arene, regles, choix) {
     if (chargement.actif) return;
     const revanche = Boolean(partie);
-    if (partie) fermerPartie();
+    vitrine.fermer();
     dernier = { arene, regles, choix };
-    enPause = false;
+    if (revanche) await chargement.voiler();
+    else chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)]);
+    if (partie) fermerPartie();
     menus.fermer();
-    if (!revanche) chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)]);
-    await charger(arene, choix);
+    await charger(arene, [choix.joueur, choix.adversaire]);
     const nouvelle = new Partie({
       arene, regles, choix, reglages, clavier, manette, hud, sons, rendu,
       surPause: mettreEnPause,
-      surFin: () => menus.resultats(partie.monde),
+      surFin: () => menus.resultats(partie),
     });
     await rendu.preparer(nouvelle.scene, nouvelle.camera.camera);
-    if (!revanche) await chargement.fermer();
+    await chargement.fermer();
     partie = nouvelle;
+    montrerScene(true);
   },
   reprendre() {
     enPause = false;
@@ -94,16 +114,22 @@ const jeu = {
   changer() {
     fermerPartie();
     menus.personnages(dernier.arene, dernier.regles, () => menus.menu('principal'));
+    animerMenus();
   },
   quitter() {
     fermerPartie();
     menus.menu('principal');
+    animerMenus();
   },
   son(nom) {
     sons.jouer(nom);
   },
   qualite() {
     rendu.changerQualite();
+  },
+  // Les écrans simples montrent les combattants à droite ; les plus chargés, un plan large.
+  cadrer(cadre) {
+    vitrine.cadre = cadre;
   },
 };
 
@@ -113,6 +139,7 @@ function fermerPartie() {
   enPause = false;
   hud.innerHTML = '';
   rendu.effacer();
+  montrerScene(false);
 }
 
 function mettreEnPause() {
@@ -128,6 +155,7 @@ const navigation = new Navigation({
     if (enPause) jeu.reprendre();
     else mettreEnPause();
   },
+  son: jeu.son,
 });
 const menus = new Menus({ racine: document.querySelector('#menus'), navigation, reglages, jeu });
 document.addEventListener('visibilitychange', () => {
@@ -140,10 +168,7 @@ window.addEventListener('keydown', (e) => {
   sauverReglages(reglages);
 });
 menus.accueil();
-// Pendant que l'on parcourt les menus, le dernier combat choisi se charge déjà.
-if (!navigator.connection?.saveData) {
-  setTimeout(() => charger(ARENES.find((a) => a.id === reglages.arene) ?? ARENES[0], reglages.personnages), 600);
-}
+setTimeout(animerMenus, 300);
 
 let precedent = performance.now();
 rendu.setAnimationLoop((maintenant) => {
@@ -154,6 +179,7 @@ rendu.setAnimationLoop((maintenant) => {
   navigation.maj(maintenant);
   chargement.maj();
   if (partie) partie.maj(enPause ? 0 : dt, rendu);
+  else if (vitrine.active) vitrine.maj(dt);
   if (!partie || enPause) {
     clavier.vider();
     manette.vider();
@@ -161,4 +187,4 @@ rendu.setAnimationLoop((maintenant) => {
 });
 
 // Accès pour le débogage en développement.
-if (import.meta.env.DEV) window.__jeu = { get partie() { return partie; }, get monde() { return partie?.monde; } };
+if (import.meta.env.DEV) window.__jeu = { get partie() { return partie; }, get monde() { return partie?.monde; }, vitrine, rendu, sons };

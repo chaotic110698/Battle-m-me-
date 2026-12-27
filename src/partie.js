@@ -10,6 +10,7 @@ import { creerDecor } from './render/arene.js';
 import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
 import { CombattantVue } from './render/combattant.js';
+import { liberer } from './render/rendu.js';
 import { Hud } from './ui/hud.js';
 import { PanneauDebug } from './ui/debug.js';
 import { SystemeCommandes } from './commandes/systeme.js';
@@ -21,6 +22,10 @@ const PAS = 1 / IMAGES_PAR_SECONDE;
 const DUREE_DECOMPTE = 150; // images avant « C'est parti ! »
 const DUREE_FIN = 90; // images entre le dernier coup et l'écran des résultats
 const RALENTI = 0.28; // vitesse du jeu pendant un ralenti
+const FACE_CAMERA = -1.12; // le gagnant se montre presque de face
+
+// Ce que montrer d'un combattant sans toucher à la simulation : une copie aux valeurs remplacées.
+const doublure = (c, valeurs) => Object.create(c, Object.fromEntries(Object.entries(valeurs).map(([cle, value]) => [cle, { value, writable: true }])));
 
 export class Partie {
   // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js.
@@ -64,6 +69,8 @@ export class Partie {
     this.gros = false; // plan rapproché pendant ce ralenti
     this.decompte = this.entrainement ? 0 : DUREE_DECOMPTE;
     this.apresFin = 0;
+    this.scenario = null; // plan de victoire : { acteurs, temps }
+    this.bilan = this.monde.combattants.map(() => ({ degats: 0, plusFort: 0, serie: 0, degatsSerie: 0, meilleureSerie: 0 }));
     this.vider();
   }
 
@@ -92,7 +99,11 @@ export class Partie {
     const { monde, clavier, manette } = this;
     if (monde.resultat) {
       this.apresFin += 1;
-      if (this.apresFin === DUREE_FIN) this.surFin();
+      if (this.apresFin === DUREE_FIN) {
+        this.sacrer();
+        this.surFin();
+      }
+      for (const acteur of this.scenario?.acteurs ?? []) acteur.imageEtat += 1;
       return;
     }
     if (clavier.appuyee(this.reglages.clavier.reinitialiser) || manette.appuis.has('reinitialiser')) {
@@ -113,9 +124,34 @@ export class Partie {
     const reconnues = this.systeme.analyser(this.commandes[0].brut(), joueur, this.arene, [mannequin]);
     this.systeme.appliquer(reconnues, intentions[0]);
     if (this.entrainement) intentions[1] = intentionsMannequin(this.comportement, mannequin, joueur, this.image);
+    const avant = monde.combattants.map((c) => [c.pourcentage, c.pvRestants]);
     const evenements = monde.avancer(intentions);
+    monde.combattants.forEach((c, i) => this.compter(c, avant[i]));
     this.vider();
     for (const evenement of evenements) this.reagir(evenement);
+  }
+
+  // Dégâts et enchaînements de chacun, pour l'écran des résultats.
+  compter(victime, [pourcentage, pv]) {
+    const recu = Math.max(victime.pourcentage - pourcentage, pv - victime.pvRestants, 0);
+    const auteur = this.bilan[victime.dernierAttaquant];
+    for (const b of this.bilan) if (b !== this.bilan[victime.id] && !['touche', 'tenu', 'culbute'].includes(victime.etat)) b.serie = 0;
+    if (!recu || !auteur || auteur === this.bilan[victime.id]) return;
+    auteur.degats += recu;
+    auteur.plusFort = Math.max(auteur.plusFort, recu);
+    auteur.degatsSerie = recu + (auteur.serie ? auteur.degatsSerie : 0);
+    auteur.serie += 1;
+    auteur.meilleureSerie = Math.max(auteur.meilleureSerie, auteur.serie);
+  }
+
+  // Combat terminé : le gagnant prend la pose au centre de l'arène, filmé de près.
+  sacrer() {
+    const { gagnant } = this.monde.resultat;
+    if (gagnant === null) return;
+    const [sol] = this.arene.plateformes;
+    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, roulade: null, estKO: false, celebre: true, regard: FACE_CAMERA };
+    this.scenario = { temps: 0, acteurs: this.monde.combattants.map((c) => doublure(c, c.id === gagnant ? place : { estKO: true, imageEtat: 0 })) };
+    this.hud.sacrer();
   }
 
   reagir(evenement) {
@@ -131,7 +167,7 @@ export class Partie {
     }
     if (type === 'coup' && niveau === 'ko') this.hud.eclair('or');
     if (type === 'contre') this.hud.eclair('bleu');
-    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom);
+    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom, this.fiches[id].teinte);
   }
 
   // Vitesse du jeu à cet instant : ralentie après un coup décisif, puis retour en douceur.
@@ -144,7 +180,7 @@ export class Partie {
 
   // `dt` en secondes réelles ; 0 quand le jeu est en pause.
   maj(dt, rendu) {
-    const { combattants, regles } = this.monde;
+    const { regles } = this.monde;
     const tempo = dt > 0 ? this.tempo(dt) : 1;
     this.camera.redimensionner(window.innerWidth, window.innerHeight);
     this.accumulateur += dt * regles.vitesse * tempo;
@@ -153,17 +189,21 @@ export class Partie {
       this.accumulateur -= PAS;
     }
     const alpha = this.accumulateur / PAS;
+    const combattants = this.scenario?.acteurs ?? this.monde.combattants;
     const cinema = combattants.some((c) => c.action?.coup.cinema);
     if (dt > 0) {
       combattants.forEach((c, i) => this.vues[i].maj(c, alpha, dt * regles.vitesse * tempo));
       this.effets.maj(dt * tempo, combattants, this.vues);
       this.decor.maj(dt * tempo, combattants);
       const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
-      this.camera.maj(combattants, this.arene.limites, dt, gros?.length ? gros : null);
+      if (this.scenario) {
+        this.scenario.temps += dt;
+        this.camera.celebrer(this.arene.plateformes[0], this.scenario.temps);
+      } else this.camera.maj(combattants, this.arene.limites, dt, gros?.length ? gros : null);
       this.decor.flou(THREE.MathUtils.clamp((17 - this.camera.distance) / 3, 0, 3));
     }
     this.hud.cinema(cinema);
-    this.hud.maj(this.monde, this.annonce);
+    this.hud.maj(this.monde, this.annonce, this.bilan);
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
     rendu.render(this.scene, this.camera.camera, dt);
   }
@@ -172,12 +212,6 @@ export class Partie {
     for (const vue of this.vues) vue.detruire();
     this.effets.detruire();
     this.decor.detruire();
-    this.scene.traverse((o) => {
-      if (!o.userData.partage && !o.isSkinnedMesh) {
-        o.geometry?.dispose();
-        o.material?.dispose();
-      }
-      o.shadow?.dispose();
-    });
+    liberer(this.scene);
   }
 }

@@ -44,6 +44,7 @@ const SONS = {
   ultime: ({ t, b }) => { t({ type: 'sawtooth', de: 90, a: 1100, duree: 0.45, gain: 0.3 }); b({ filtre: 'bandpass', q: 0.8, de: 300, a: 5000, duree: 0.45, gain: 0.6 }); },
   ejection: ({ t, b }) => { b({ de: 5000, a: 100, duree: 0.9, gain: 0.8 }); t({ type: 'sawtooth', de: 620, a: 50, duree: 0.7, gain: 0.25 }); },
   curseur: ({ t }) => t({ type: 'square', de: 880, a: 880, duree: 0.03, gain: 0.07 }),
+  retour: ({ t }) => { t({ type: 'square', de: 523, a: 523, duree: 0.05, gain: 0.1 }); t({ type: 'square', de: 349, a: 349, duree: 0.1, gain: 0.1, retard: 0.05 }); },
   valide: ({ t }) => { t({ type: 'square', de: 523, a: 523, duree: 0.07, gain: 0.14 }); t({ type: 'square', de: 1047, a: 1047, duree: 0.14, gain: 0.14, retard: 0.07 }); },
   pret: ({ t }) => [392, 523, 659, 784].forEach((f, i) => t({ type: 'square', de: f, a: f, duree: 0.16, gain: 0.13, retard: i * 0.06 })),
 };

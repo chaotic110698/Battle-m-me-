@@ -7,11 +7,12 @@ import { CHARGE, ROULADE } from '../data/config.js';
 import { OS, ancrer } from '../data/squelette.js';
 import { EPEE } from '../sim/lame.js';
 import { dosTourne } from '../sim/moveset.js';
-import { ARTICULATIONS, Ressort, groupement, poseDe, portion } from './mouvement.js';
+import { ARTICULATIONS, Ressort, groupement, poseDe, poseSuite, portion } from './mouvement.js';
 import { construireCorps, construireSquelette } from './costumes.js';
 import { creerBulle, creerLueur, creerTrainee } from './lueurs.js';
 import { Modele, modelePret } from './modele.js';
 import { Sillage } from './sillage.js';
+import { Etoffes } from './tissu.js';
 
 const DEG = Math.PI / 180;
 const BIAIS = 0.35; // de trois quarts, légèrement tourné vers la caméra
@@ -53,8 +54,9 @@ export class CombattantVue {
     if (charge) {
       this.modele = new Modele(charge, apparence);
       this.rotation.add(this.modele.objet);
+      this.tissus = new Etoffes(this.modele, apparence);
     }
-    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet)];
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...(this.tissus?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
     this.trainee = creerTrainee(12);
@@ -113,12 +115,14 @@ export class CombattantVue {
     if (this.tremblement === 0.1) this.etirement.vitesse -= 6;
   }
 
+  // Pour une mise en scène hors combat, `c` peut aussi porter `profondeur` (m vers la caméra), `regard`
+  // (orientation imposée, en radians) et `celebre` (joue sa pose de victoire).
   maj(c, alpha, dt = 1 / 60) {
     this.objet.visible = !c.estKO && !(c.invincibilite > 0 && Math.floor(c.invincibilite / 5) % 2 === 1);
     this.objet.position.set(
       c.xPrecedent + (c.x - c.xPrecedent) * alpha,
       c.yPrecedent + (c.y - c.yPrecedent) * alpha,
-      0,
+      c.profondeur ?? 0,
     );
     const attaque = c.etat === 'attaque' ? c.attaqueEnCours : null;
     const image = attaque && c.action.image;
@@ -137,6 +141,7 @@ export class CombattantVue {
     this.majEnergie(c, attaque);
     this.objet.updateMatrixWorld(true);
     for (const etoffe of this.etoffes) etoffe.maj(h, c.sens, this.temps, this.objet.position);
+    this.tissus?.maj(h, { sens: c.sens, temps: this.temps, echelle: this.taille.valeur }, this.objet.visible);
     this.majTrainee(c, attaque, h);
     this.sillage?.maj(c, attaque, h, this.objet.position);
     for (const fantome of this.modele?.fantomes ?? []) fantome.maj(dt);
@@ -164,7 +169,7 @@ export class CombattantVue {
 
   majPose(c, attaque, h, nette) {
     const animations = c.moveset.animations ?? ANIMATIONS;
-    const voulue = poseDe(c);
+    const voulue = c.celebre ? poseSuite(animations.victoire, c.imageEtat) : poseDe(c);
     const image = c.action?.image ?? 0;
     const frappe = attaque && image >= attaque.duree.preparation && image < attaque.duree.preparation + attaque.duree.active;
     const raideur = attaque || c.etat === 'roulade' ? 45 : c.etat === 'touche' ? 38 : c.etat === 'course' || c.etat === 'sprint' ? 34 : 22;
@@ -222,6 +227,8 @@ export class CombattantVue {
       const tourne = portion(n, fin - 6, fin + 2);
       face = this.orientation.fixer(faceDe(sensDepart) + (faceDe(-direction) - faceDe(sensDepart)) * tourne, h);
       this.orientation.vitesse = 0;
+    } else if (c.regard !== undefined) {
+      face = this.orientation.suivre(c.regard, 9, h, 1);
     } else {
       const sens = attaque && dosTourne(attaque, image) ? -c.sens : c.sens;
       face = this.orientation.suivre(faceDe(sens), attaque ? 45 : 26, h, 0.9);
@@ -343,6 +350,7 @@ export class CombattantVue {
   }
 
   detruire() {
+    this.tissus?.detruire();
     this.modele?.detruire();
   }
 }

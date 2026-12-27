@@ -1,40 +1,57 @@
-// Informations en combat : santé, vies, jauges, chrono, aide des commandes.
+// Informations en combat : santé, vies, jauges, enchaînements, chrono, aide des commandes.
 import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
+
+const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
+const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
+
+// Du blanc au rouge sombre, `t` de 0 à 1.
+const chaleur = (t) => `hsl(${Math.round(52 - 52 * t)} 100% ${Math.round(t < 0.75 ? 96 - 52 * t : 57 - 60 * (t - 0.75))}%)`;
 
 export class Hud {
   // `fiches` : les personnages, dans l'ordre des combattants.
   constructor(racine, monde, fiches, reglages, surPause) {
     this.racine = racine;
+    racine.classList.remove('termine');
     this.reglages = reglages;
     this.fiches = fiches;
-    const entrainement = monde.regles.mode === 'entrainement';
+    this.entrainement = monde.regles.mode === 'entrainement';
+    const jauge = (genre, titre, texte) => `<span class="jauge jauge-${genre}" title="${titre}"><i></i><b>${texte}</b></span>`;
     racine.innerHTML = `
       <div class="ecran-cinema"></div>
       <div class="eclair"></div>
       <p class="titre-coup"></p>
       <section class="aide"></section>
-      <button class="bouton-pause" type="button">❚❚ Pause <small>Échap / Options</small></button>
-      <p class="chrono"></p>
+      <button class="bouton-pause" type="button">❚❚ <span>Pause</span> <small>Échap / Options</small></button>
+      <p class="chrono" hidden></p>
       <p class="annonce"></p>
       <section class="scores">${monde.combattants.map((c, i) => `
-        <div class="carte carte-${c.id}" style="--teinte:${fiches[i].teinte}">
+        <div class="carte carte-${c.id}${i % 2 ? ' carte-droite' : ''}" style="--teinte:${fiches[i].teinte}">
+          <p class="serie"><b></b><small></small></p>
           <img src="${portrait(fiches[i].id, i > 0).tete}" alt="" draggable="false">
-          <span class="nom">${echapper(c.nom)} · ${echapper(fiches[i].nom)}</span><strong></strong><span class="detail"></span>
-          <span class="garde" title="Bouclier"></span>
-          ${fiches[i].moveset.jauge ? '<span class="jauge jauge-ko" title="Jauge KO"><i></i><b>KO</b></span>' : ''}
-          ${fiches[i].moveset.commandes.speciale?.final ? '<span class="jauge jauge-finale" title="Smash Final"><i></i><b>SMASH FINAL</b></span>' : ''}
+          <strong></strong>
+          <div class="colonne">
+            <span class="nom"><em>${i ? 'M' : 'J1'}</em> ${echapper(fiches[i].nom)}</span>
+            <span class="detail"></span>
+            <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
+            <span class="jauges">
+              ${fiches[i].moveset.jauge ? jauge('ko', 'Jauge KO', 'K.O.') : ''}
+              ${fiches[i].moveset.commandes.speciale?.final ? jauge('finale', 'Smash Final', 'Smash Final') : ''}
+            </span>
+          </div>
         </div>`).join('')}</section>`;
     const pause = racine.querySelector('.bouton-pause');
     // Ne pas lui donner le focus : Espace (saut) l'activerait ensuite.
     pause.addEventListener('mousedown', (e) => e.preventDefault());
     pause.addEventListener('click', surPause);
-    this.cartes = [...racine.querySelectorAll('.carte')];
+    this.cartes = [...racine.querySelectorAll('.carte')].map((carte) => ({
+      carte, vu: {}, sante: null, fort: carte.querySelector('strong'), detail: carte.querySelector('.detail'), garde: carte.querySelector('.garde'),
+      serie: carte.querySelector('.serie'), ko: carte.querySelector('.jauge-ko'), finale: carte.querySelector('.jauge-finale'),
+    }));
     this.chrono = racine.querySelector('.chrono');
     this.annonce = racine.querySelector('.annonce');
     this.voileCinema = racine.querySelector('.ecran-cinema');
-    this.entrainement = entrainement;
     this.afficherAide();
   }
 
@@ -57,28 +74,70 @@ export class Hud {
     aide.innerHTML = `<table><tr><th></th><th>Clavier</th><th>Manette</th></tr>${lignes.join('')}</table>`;
   }
 
-  maj(monde, annonce) {
-    const { mode } = monde.regles;
+  // Appelée à chaque image : la page n'est touchée que là où une valeur a changé.
+  maj(monde, annonce, bilan) {
+    const { mode, pv } = monde.regles;
     monde.combattants.forEach((c, i) => {
-      const carte = this.cartes[i];
-      const principal = mode === 'pv' ? `${Math.ceil(c.pvRestants)} PV` : `${Math.round(c.pourcentage)} %`;
-      let detail = '';
-      if (mode === 'vies') detail = c.vies > 6 ? `♥ × ${c.vies}` : '♥'.repeat(Math.max(c.vies, 0)) || 'K.O.';
-      if (mode === 'temps') detail = `Score ${c.kos - c.chutes}`;
-      const fort = carte.querySelector('strong');
-      if (fort.textContent !== principal) {
-        fort.textContent = principal;
-        const chaleur = mode === 'pv' ? 1 - c.pvRestants / monde.regles.pv : Math.min(c.pourcentage / 150, 1);
-        fort.style.color = `hsl(${50 - 50 * chaleur} 100% ${92 - 30 * chaleur}%)`;
+      const e = this.cartes[i];
+      const change = (cle, valeur) => e.vu[cle] !== valeur && ((e.vu[cle] = valeur), true);
+      const sante = mode === 'pv' ? Math.ceil(c.pvRestants) : Math.round(c.pourcentage);
+      if (change('sante', sante)) {
+        const part = mode === 'pv' ? 1 - sante / pv : Math.min(sante / 150, 1);
+        e.fort.innerHTML = `${sante}<small>${mode === 'pv' ? 'PV' : '%'}</small>`;
+        e.carte.style.setProperty('--chaleur', chaleur(part));
+        const recu = e.sante === null ? 0 : (sante - e.sante) * (mode === 'pv' ? -1 : 1);
+        if (recu > 0) this.accuser(e, recu);
+        e.sante = sante;
       }
-      carte.querySelector('.detail').textContent = detail;
-      carte.querySelector('.garde').textContent = c.bouclier > 0 ? '⬢'.repeat(c.bouclier) : 'Bouclier brisé';
-      this.majJauge(carte.querySelector('.jauge-ko'), c.jauge);
-      this.majJauge(carte.querySelector('.jauge-finale'), c.smashFinal ? 100 : c.jaugeFinale);
+      if (mode === 'vies' && change('vies', c.vies)) {
+        e.detail.innerHTML = c.vies > VIES_MAX ? `<b>× ${c.vies}</b>` : c.vies > 0 ? '<i></i>'.repeat(c.vies) : '<b>K.O.</b>';
+      }
+      if (mode === 'temps' && change('score', c.kos - c.chutes)) e.detail.innerHTML = `<b>Score ${c.kos - c.chutes}</b>`;
+      if (change('garde', c.bouclier)) {
+        e.garde.dataset.reste = c.bouclier;
+        [...e.garde.children].forEach((pan, k) => pan.classList.toggle('perdu', k >= c.bouclier));
+      }
+      this.majJauge(e.ko, c.jauge);
+      this.majJauge(e.finale, c.smashFinal ? 100 : c.jaugeFinale);
+      this.majSerie(e, bilan?.[i]);
     });
     const s = monde.imagesRestantes === null ? null : Math.max(0, Math.ceil(monde.imagesRestantes / 60));
-    this.chrono.textContent = s === null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-    if (this.annonce.textContent !== annonce) this.annonce.textContent = annonce;
+    if (this.secondes !== s) {
+      this.secondes = s;
+      this.chrono.hidden = s === null;
+      this.chrono.classList.toggle('presse', s !== null && s <= 10);
+      if (s !== null) this.chrono.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+    if (this.annonce.textContent !== annonce) {
+      this.annonce.textContent = annonce;
+      if (annonce) this.annonce.animate([{ transform: 'scale(2.6) skewX(-12deg)', opacity: 0, filter: 'blur(10px)' }, { transform: 'scale(0.94)', opacity: 1, filter: 'none', offset: 0.7 }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+    }
+  }
+
+  // Le pourcentage encaisse aussi : il saute d'autant plus que le coup était fort.
+  accuser({ fort, carte }, recu) {
+    const f = Math.min(1, 0.25 + recu / 22);
+    const saut = (x, y, taille) => ({ transform: `translate(${x * f}px, ${y * f}px) scale(${1 + taille * f})` });
+    fort.animate([{ ...saut(-9, 3, 0.55), filter: 'brightness(3)' }, saut(10, -5, 0.4), saut(-7, 2, 0.24), saut(4, -1, 0.1), { transform: 'none', filter: 'none' }], { duration: 170 + 230 * f, easing: 'ease-out' });
+    if (recu >= 12) carte.animate([saut(-5, 4, 0), saut(5, -3, 0), saut(-2, 1, 0), { transform: 'none' }], { duration: 240 });
+  }
+
+  // Enchaînement en cours, affiché au-dessus de celui qui frappe.
+  majSerie({ serie, vu }, compte) {
+    const nombre = compte?.serie ?? 0;
+    if (vu.serie === nombre) return;
+    const monte = nombre > (vu.serie ?? 0);
+    vu.serie = nombre;
+    if (nombre < 2) {
+      serie.style.transitionDelay = `${SOUFFLE}ms`;
+      serie.classList.remove('visible');
+      return;
+    }
+    serie.style.transitionDelay = '0ms';
+    serie.classList.add('visible');
+    serie.querySelector('b').textContent = `${nombre} coups`;
+    serie.querySelector('small').textContent = `${Math.round(compte.degatsSerie)} de dégâts`;
+    if (monte) serie.querySelector('b').animate([{ transform: 'scale(1.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' });
   }
 
   // Sombre au départ, elle se remplit, bat quand elle est presque pleine, puis devient dorée.
@@ -100,12 +159,19 @@ export class Hud {
     element.classList.add(genre);
   }
 
-  titre(texte) {
+  titre(texte, teinte) {
     const element = this.racine.querySelector('.titre-coup');
-    element.textContent = `${texte} !`;
+    element.textContent = texte;
+    element.style.setProperty('--teinte', teinte);
     element.classList.remove('visible');
     void element.offsetWidth;
     element.classList.add('visible');
+  }
+
+  // Fin du combat : un éclair, puis la place est laissée au gagnant et aux résultats.
+  sacrer() {
+    this.racine.classList.add('termine');
+    this.eclair('blanc');
   }
 
   cinema(actif) {

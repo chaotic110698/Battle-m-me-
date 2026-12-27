@@ -234,7 +234,7 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
       const large = 1.5 + Math.min(hauteur, 4) * 0.22;
       // La tache ne dépasse pas le bord de la plateforme.
       const reste = Math.min(large, 2 * (sous.largeur / 2 - Math.abs(c.x - sous.x)) + 0.5);
-      tache.position.set(c.x, sous.y + 0.02, 0);
+      tache.position.set(c.x, sous.y + 0.02, c.profondeur ?? 0);
       tache.scale.set(reste, 1, 0.95 + Math.min(hauteur, 4) * 0.1);
       tache.material.opacity = 0.78 * Math.exp(-hauteur * 0.38);
     });

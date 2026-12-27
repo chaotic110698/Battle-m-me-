@@ -86,6 +86,17 @@ void main() {
 
 const NEUTRE = { exposition: 1, saturation: 1, contraste: 0.2, vignette: 0.3, halo: 0.5, ombres: [1, 1, 1], clartes: [1, 1, 1] };
 
+// Libère ce qu'une scène a créé pour elle seule ; modèles et textures partagés restent en mémoire.
+export function liberer(scene) {
+  scene.traverse((o) => {
+    if (!o.userData.partage && !o.isSkinnedMesh) {
+      o.geometry?.dispose();
+      o.material?.dispose();
+    }
+    o.shadow?.dispose();
+  });
+}
+
 // Premier choix avant toute mesure : d'après la puce graphique et l'écran.
 function deviner(gl) {
   const infos = gl.getExtension('WEBGL_debug_renderer_info');

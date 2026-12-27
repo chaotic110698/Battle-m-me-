@@ -71,6 +71,17 @@ export const ANIMATIONS_EPEISTE = {
   chuteLibre: { type: 'pose', pose: pose({ buste: -6, tete: 14, epauleD: 120, coudeD: 20, poignet: 10, epauleG: -110, coudeG: 16, hancheD: 20, genouD: 40, hancheG: 4, genouG: 52, bassin: 0 }) },
   touche: { type: 'pose', pose: { ...ANIMATIONS.touche.pose, epauleD: 90, coudeD: 40, poignet: 30 } },
   garde: { type: 'pose', pose: pose({ descente: 0.1, buste: 10, tete: 10, epauleD: 52, coudeD: 74, poignet: 52, epauleG: 58, coudeG: 104, genouD: 48, genouG: 34 }) },
+  // Un moulinet, une taille dans le vide, puis le salut : la lame droite devant le visage.
+  victoire: {
+    type: 'suite',
+    poses: [
+      [0, pose({ epauleD: 52, coudeD: 40, poignet: 24 })],
+      [30, pose({ epauleD: 74, coudeD: 34, poignet: 384, torsion: 4, epauleG: -60 })],
+      [36, pose({ epauleD: 74, coudeD: 34, poignet: 384, torsion: 4, epauleG: -60 })],
+      [46, pose({ buste: 12, torsion: 26, avance: 0.1, epauleD: 38, coudeD: 6, poignet: 350, epauleG: -84, coudeG: 24 })],
+      [76, pose({ buste: -4, torsion: 14, tete: -4, descente: 0, epauleD: 26, coudeD: 128, poignet: 386, epauleG: -26, coudeG: 24, hancheD: 11, genouD: 5, hancheG: -11, genouG: 5 })],
+    ],
+  },
   accroupi: { type: 'pose', pose: pose(basse, { buste: 20, tete: -8, epauleD: 48, coudeD: 60, poignet: 10 }) },
   esquive: { type: 'pose', pose: pose({ buste: -26, tete: 16, torsion: -44, avance: -0.2, genouD: 50, genouG: 44, epauleD: -10, coudeD: 70, poignet: 40 }) },
   esquiveAir: { type: 'pose', pose: pose(enLAir, { buste: 26, tete: 20, epauleD: 40, coudeD: 110, poignet: 60, epauleG: 70, coudeG: 110, hancheD: 78, genouD: 118, hancheG: 50, genouG: 110 }) },
