@@ -10,8 +10,12 @@ export const PHYSIQUE = {
   delaiDoubleImpulsion: 15, // images maximum entre les deux impulsions du sprint
   accelerationSol: 110,
   frictionSol: 80,
-  accelerationAir: 35,
-  frictionAir: 8,
+  // En l'air on se dirige presque comme au sol : freiner, repartir dans l'autre sens, viser une plateforme.
+  accelerationAir: 105,
+  frictionAir: 42,
+  // Projeté par un coup, on lutte contre l'élan sans pouvoir l'annuler d'un geste.
+  accelerationProjete: 35,
+  frictionProjete: 8,
   vitesseSaut: 12.5,
   vitesseDoubleSaut: 11.5,
   nombreSauts: 2, // saut + double saut

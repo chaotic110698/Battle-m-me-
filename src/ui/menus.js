@@ -9,6 +9,9 @@ import { adresse } from '../render/ressources.js';
 import { listeDesCoups } from './coups.js';
 import { QUALITES } from '../render/rendu.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
+import { DessinManette } from './dessin-manette.js';
+import { manettes } from '../input/manettes.js';
+import { Assistant, ETAPES } from '../input/assistant.js';
 
 const CAMPS = { joueur: { nom: 'Joueur 1', jeton: 'J1' }, adversaire: { nom: 'Mannequin', jeton: 'M' } };
 const DELAI_DEPART = 350; // ms : un double-clic sur un personnage ne lance pas le combat
@@ -21,12 +24,14 @@ export class Menus {
     this.navigation = navigation;
     this.reglages = reglages;
     this.jeu = jeu; // voir src/main.js
+    this.vivant = null; // ce que l'écran affiché rafraîchit à chaque image
     this.retour = () => {};
   }
 
   afficher(classe, html, retour, prefere) {
     // Rouvrir le même écran (une valeur vient de changer) ne rejoue pas son entrée.
     const meme = !this.racine.hidden && this.racine.dataset.ecran === classe;
+    this.vivant = null;
     this.racine.dataset.ecran = classe;
     this.racine.className = `${classe}${meme ? '' : ' entre'}`;
     this.racine.innerHTML = html;
@@ -40,6 +45,7 @@ export class Menus {
 
   fermer() {
     this.retour = () => {};
+    this.vivant = null;
     this.racine.hidden = true;
     this.racine.innerHTML = '';
     this.navigation.ouvrir(null);
@@ -235,7 +241,10 @@ export class Menus {
       </div>`;
     } else {
       const nom = onglet === 'clavier' ? nomTouche : nomBouton;
-      contenu = `${onglet === 'manette' ? `<div class="liste">${this.ligneChoix('manetteVirtuelle', 'Manette virtuelle (tactile)', r.manetteVirtuelle ? 'Activée' : 'Désactivée')}</div>` : ''}<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
+      contenu = `${onglet === 'manette' ? `<section class="ma-manette"><div class="etat"><strong></strong><small></small>
+          <button class="nav" type="button" data-a="configurer">Configurer ma manette</button>
+          <button class="nav" type="button" data-a="oublier">Oublier cette configuration</button></div></section>
+        <div class="liste">${this.ligneChoix('manetteVirtuelle', 'Manette virtuelle (tactile)', r.manetteVirtuelle ? 'Activée' : 'Désactivée')}</div>` : ''}<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
         <div class="liste">${(onglet === 'clavier' ? ACTIONS : ACTIONS_MANETTE).map((a) => `<button class="nav ligne attribution" type="button" data-action="${a.id}">
           <span>${a.nom}</span><span>${r[onglet][a.id].map((v) => `<kbd>${echapper(nom(v))}</kbd>`).join(' ')}</span></button>`).join('')}
         ${onglet === 'manette' ? `
@@ -250,6 +259,7 @@ export class Menus {
       <button class="nav defaut" type="button">↺ Valeurs par défaut</button>${this.pied()}`,
     retour, prefere ?? `[data-onglet="${onglet}"]`);
 
+    if (onglet === 'manette') this.maManette(rouvrir);
     this.clic('.onglet', (b) => rouvrir(undefined, b.dataset.onglet));
     this.clic('.defaut', () => {
       const d = reglagesParDefaut();
@@ -289,6 +299,70 @@ export class Menus {
         rouvrir(`[data-action="${action}"]`);
       });
     });
+  }
+
+  // La manette détectée, dessinée en direct : on voit tout de suite si un bouton est mal compris.
+  maManette(rouvrir) {
+    const cadre = this.racine.querySelector('.ma-manette');
+    const dessin = new DessinManette(cadre);
+    const [nom, etat] = cadre.querySelectorAll('strong, small');
+    const [configurer, oublier] = cadre.querySelectorAll('button');
+    this.vivant = () => {
+      const m = manettes.active;
+      dessin.maj(m);
+      const textes = m
+        ? [m.id.replace(/\s*\((?:standard gamepad\s*)?vendor:.*$/i, '').replace(/^[0-9a-f]{2,4}-[0-9a-f]{2,4}-/i, ''),
+          m.suivi.configuree ? 'Configurée par vous' : m.suivi.brute.mapping === 'standard' ? 'Reconnue' : 'Traduite par le jeu : vérifiez que chaque bouton allume le bon']
+        : ['Aucune manette', 'Branchez-la, puis appuyez sur un de ses boutons'];
+      if (nom.textContent !== textes[0]) nom.textContent = textes[0];
+      if (etat.textContent !== textes[1]) etat.textContent = textes[1];
+      configurer.hidden = !m;
+      oublier.hidden = !m?.suivi.configuree;
+    };
+    this.vivant();
+    configurer.addEventListener('click', () => this.assistant(() => rouvrir('[data-a="configurer"]')));
+    oublier.addEventListener('click', () => {
+      manettes.configurer(manettes.active.id, null);
+      rouvrir('[data-a="configurer"]');
+    });
+  }
+
+  // Demande chaque bouton l'un après l'autre. La manette ne commande plus les menus pendant ce temps.
+  assistant(retour) {
+    const { suivi, id } = manettes.active;
+    const fin = () => {
+      this.navigation.ecouter(true);
+      retour();
+    };
+    this.afficher('ecran reglage assistant', `${this.entete('Ma manette')}
+      <p class="demande"></p><section class="ma-manette"></section><p class="info"></p>
+      <button class="nav" type="button" data-a="passer">Ma manette n’a pas ce bouton</button>`, fin, '[data-a="passer"]');
+    this.navigation.ecouter(false);
+    const dessin = new DessinManette(this.racine.querySelector('.ma-manette'));
+    const demande = this.racine.querySelector('.demande');
+    const info = this.racine.querySelector('.info');
+    const assistant = new Assistant(suivi, performance.now());
+    let numero = -1;
+    const suivre = (maintenant) => {
+      if (!manettes.liste.some((m) => m.suivi === suivi)) return fin(); // débranchée
+      if (!assistant.etape) {
+        manettes.configurer(id, assistant.plan);
+        this.jeu.son('pret');
+        return fin();
+      }
+      if (numero !== assistant.numero) {
+        if (numero >= 0) this.jeu.son('curseur');
+        ({ numero } = assistant);
+        demande.textContent = assistant.etape.texte;
+        dessin.demander(assistant.etape);
+      }
+      const texte = assistant.dejaVu ? 'Ce bouton a déjà été donné : essayez-en un autre.' : `${numero + 1} sur ${ETAPES.length}`;
+      if (info.textContent !== texte) info.textContent = texte;
+      assistant.maj(maintenant);
+    };
+    this.vivant = suivre;
+    this.clic('[data-a="passer"]', () => assistant.etape && assistant.suivante(null, performance.now()));
+    suivre(performance.now());
   }
 
   // `partie` : { entrainement, fiches }.

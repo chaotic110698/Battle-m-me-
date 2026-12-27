@@ -82,6 +82,10 @@ Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navi
 
 Tout se change dans **Réglages** (le stick droit et la pause sont fixes). La manette n'est détectée qu'après un premier appui sur un bouton.
 
+### Ma manette ne répond pas bien ?
+
+Les navigateurs ne rangent pas tous les boutons dans le même ordre : le jeu traduit les ordres connus, et suit toujours la dernière manette touchée. **Réglages → Manette** la dessine en direct : chaque bouton pressé doit allumer le même à l'écran. Sinon, **Configurer ma manette** demande chaque bouton l'un après l'autre et retient la réponse. Si la manette est débranchée en plein combat, le jeu se met en pause.
+
 ### Manette virtuelle (téléphone, tablette)
 
 **Réglages → Manette → Manette virtuelle** : deux sticks (déplacement, smash) et les boutons PS5 s'affichent pendant le combat. Elle se comporte comme une vraie manette et peut s'utiliser en même temps. Le bouton ↺ replace le mannequin ; la pause est le bouton en haut à droite.

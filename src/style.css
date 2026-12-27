@@ -93,6 +93,26 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .defaut { padding: 9px 26px; }
 .attente { color: var(--jaune); font-style: normal; font-weight: 700; animation: clignote 0.7s steps(2) infinite; }
 
+/* La manette branchée, dessinée en direct. */
+.ma-manette { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 3vw, 40px); width: min(740px, 100%); }
+.dessin-manette { flex: none; width: clamp(150px, 34vh, 300px); overflow: visible; }
+.dessin-manette :is(circle, rect) { fill: rgb(20 20 40 / 0.95); stroke: rgb(255 255 255 / 0.5); stroke-width: 1.6; }
+.dessin-manette .coque { fill: rgb(214 220 245 / 0.16); stroke: rgb(255 255 255 / 0.34); stroke-width: 2; }
+.dessin-manette text { fill: #fff; font: 700 14px var(--police); text-anchor: middle; }
+.dessin-manette .actif > :is(circle, rect) { fill: var(--jaune); stroke: #fff; }
+.dessin-manette .actif > text { fill: var(--nuit); }
+.dessin-manette .demande > :is(circle, rect) { stroke: var(--cyan); stroke-width: 4; animation: clignote 0.8s steps(2) infinite; }
+.dessin-manette.absente { opacity: 0.4; }
+.etat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
+.etat strong { font-size: clamp(14px, 2.3vh, 20px); }
+.etat small { color: var(--doux); font-size: clamp(11px, 1.7vh, 14px); }
+.etat .nav { margin: 4px 10px 0; padding: 8px 22px; font-weight: 700; font-size: clamp(12px, 1.9vh, 16px); }
+.assistant { align-items: center; }
+.assistant header { align-self: flex-start; }
+.assistant .dessin-manette { width: clamp(200px, 52vh, 480px); }
+.assistant .demande { font: italic 700 clamp(20px, 4.4vh, 44px) / 1.1 var(--police); text-align: center; }
+.assistant > .nav { padding: 9px 26px; font-weight: 700; }
+
 /* Choix de l'arène : l'image de la carte choisie remplit aussi le fond. */
 .arenes::before { background: var(--fond); }
 .arenes .grille { width: 100%; margin: auto 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(12px, 2.2vw, 44px); }

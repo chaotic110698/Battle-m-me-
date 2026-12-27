@@ -91,6 +91,7 @@ export class Combattant {
     this.accroupi = false;
     this.chuteRapide = false;
     this.culbute = false; // projeté violemment, pas encore repris
+    this.projete = false; // emporté par un coup, plus vite que sa propre course
     this.basAvant = false;
     this.freine = false;
     this.bouclierAvant = false;
@@ -704,15 +705,19 @@ export class Combattant {
     if (this.nouvelleImpulsion) this.culbute = false; // un coup de stick suffit à se reprendre
 
     const axe = intentions.axeX;
+    if (this.projete && (this.sol || Math.abs(this.vx) <= physique.vitesseCourse)) this.projete = false;
+    const enLAir = this.projete
+      ? { acceleration: physique.accelerationProjete, friction: physique.frictionProjete }
+      : { acceleration: physique.accelerationAir, friction: physique.frictionAir };
     if (this.action) {
       // Pendant une attaque : on freine au sol, on garde un peu de contrôle en l'air.
       if (this.suivreTrajet()) return;
       if (this.sol) this.vx = rapprocher(this.vx, 0, physique.frictionSol * DT);
-      else if (axe) this.vx = rapprocher(this.vx, axe * physique.vitesseCourse, physique.accelerationAir * DT);
+      else if (axe) this.vx = rapprocher(this.vx, axe * physique.vitesseCourse, enLAir.acceleration * DT);
       return;
     }
     if (this.libre) {
-      if (axe) this.vx = rapprocher(this.vx, axe * physique.vitesseCourse * 0.6, physique.accelerationAir * DT);
+      if (axe) this.vx = rapprocher(this.vx, axe * physique.vitesseCourse * 0.6, enLAir.acceleration * DT);
       return;
     }
 
@@ -752,7 +757,7 @@ export class Combattant {
       }
       const acceleration = this.sol
         ? (axe ? physique.accelerationSol : physique.frictionSol)
-        : (axe ? physique.accelerationAir : physique.frictionAir);
+        : (axe ? enLAir.acceleration : enLAir.friction);
       this.vx = rapprocher(this.vx, axe * vitesse, acceleration * DT);
     }
 
@@ -851,6 +856,7 @@ export class Combattant {
     const cumul = this.regles.mode === 'pv' ? 0 : this.pourcentage;
     const force = (base + croissance * cumul) * puissance * this.regles.ratio;
     this.culbute = Boolean(this.mecaniques.miseAuSol && force >= CULBUTE);
+    this.projete = true;
     const radians = (angle * Math.PI) / 180;
     this.vx = Math.cos(radians) * force * sensAttaquant;
     this.vy = Math.sin(radians) * force;

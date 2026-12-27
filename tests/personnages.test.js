@@ -10,6 +10,7 @@ import { verifierMoveset, dureeTotale } from '../src/sim/moveset.js';
 import { zonesActives } from '../src/sim/combat.js';
 import { listeDesCoups } from '../src/ui/coups.js';
 import { sonDe } from '../src/son.js';
+import { PHYSIQUE } from '../src/data/config.js';
 import { banc } from './banc.js';
 
 const NOUVEAUX = ['boxeur', 'epeiste'];
@@ -325,6 +326,23 @@ test('Stick Man garde ses règles d’origine : aucune mécanique ni effet ajout
   b.enLAir();
   b.appuyer('r2');
   assert.equal(b.j.esquive, null);
+});
+
+test('contrôle en l’air : demi-tour, arrêt et relance rapides, mais un coup emporte toujours', () => {
+  for (const { id, nom, moveset } of PERSONNAGES) {
+    const { vitesseCourse } = { ...PHYSIQUE, ...moveset.physique };
+    const images = (vx, stick, fini, avant = () => {}) => {
+      const b = banc(id).enLAir({ y: 8 });
+      b.j.vx = vx;
+      avant(b.j);
+      return b.jusqua(() => fini(b.j), 60, { g: [stick, 0] });
+    };
+    assert.ok(images(vitesseCourse, -1, (j) => j.vx < -vitesseCourse * 0.9) <= 17, `${nom} : demi-tour`);
+    assert.ok(images(vitesseCourse, 0, (j) => Math.abs(j.vx) < 0.1) <= 24, `${nom} : arrêt`);
+    assert.ok(images(0, 1, (j) => j.vx > vitesseCourse * 0.9) <= 9, `${nom} : relance`);
+    // Éjecté à 24 m/s, il faut lutter longtemps avant de reprendre le contrôle.
+    assert.ok(images(24, -1, (j) => j.vx < vitesseCourse, (j) => { j.projete = true; }) >= 20, `${nom} : éjection`);
+  }
 });
 
 test('le choix des personnages est mémorisé, une valeur inconnue ne bloque rien', () => {

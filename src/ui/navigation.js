@@ -2,7 +2,7 @@
 // Les éléments atteignables ont la classe `nav`. Ceux qui ont une valeur à faire défiler
 // reçoivent `element.changer(±1)`.
 // Un écran de classe `libre` remplace le cadre par une main que l'on promène partout.
-import { manettes } from '../input/manette.js';
+import { manettes } from '../input/manettes.js';
 
 const DIRECTIONS = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] };
 const TOUCHES = {
@@ -54,6 +54,7 @@ export class Navigation {
     this.position = { x: 0, y: 0 }; // bout du doigt de la main
     this.precedent = 0;
     this.doigt = false;
+    this.sourde = false; // la manette ne commande plus les menus : elle est en cours de configuration
 
     window.addEventListener('keydown', (e) => this.touche(e), true);
     // Un doigt déclenche aussi des évènements de souris : on retient ce qui a vraiment touché l'écran.
@@ -182,6 +183,16 @@ export class Navigation {
     fin(valeur);
   }
 
+  // Rend la main à la manette : un bouton encore enfoncé ne compte pas.
+  ecouter(oui) {
+    this.sourde = !oui;
+    if (oui) this.oublierAppuis();
+  }
+
+  oublierAppuis() {
+    for (const commande of ['valider', 'retour', 'pause']) this.maintenu.set(commande, Infinity);
+  }
+
   lireCapture(pads, maintenant) {
     if (maintenant > this.capture.limite) return this.terminerCapture(null);
     if (this.capture.type !== 'manette') return;
@@ -189,19 +200,18 @@ export class Navigation {
     // On attend d'abord que le bouton qui a ouvert la saisie soit relâché.
     if (bouton === undefined) this.capture.relache = true;
     else if (this.capture.relache) {
-      this.maintenu.set('valider', Infinity);
-      this.maintenu.set('retour', Infinity);
-      this.maintenu.set('pause', Infinity);
+      this.oublierAppuis();
       this.terminerCapture(bouton);
     }
   }
 
   // À appeler à chaque image affichée.
   maj(maintenant) {
-    const pads = manettes();
+    // La même manette que le combat : la dernière utilisée.
+    const pads = manettes.active ? [manettes.active] : [];
     if (this.capture) {
       this.lireCapture(pads, maintenant);
-    } else {
+    } else if (!this.sourde) {
       this.lireManettes(pads, maintenant);
     }
     if (this.libre) this.promener(pads, Math.min((maintenant - this.precedent) / 1000, 0.05));
@@ -234,6 +244,7 @@ export class Navigation {
 
   lireManettes(pads, maintenant) {
     const actives = new Set();
+    const accueil = this.racine?.matches('.accueil');
     for (const p of pads) {
       const b = (i) => p.buttons[i]?.pressed;
       const [x = 0, y = 0] = this.libre ? [] : p.axes;
@@ -242,6 +253,9 @@ export class Navigation {
       if (croix(13) || y > 0.55) actives.add('bas');
       if (croix(14) || x < -0.55) actives.add('gauche');
       if (croix(15) || x > 0.55) actives.add('droite');
+      // À l'accueil, n'importe quel bouton démarre.
+      if (accueil && p.buttons.some((_, i) => b(i))) actives.add('valider');
+      if (accueil) continue;
       if (b(0)) actives.add('valider');
       if (b(1)) actives.add('retour');
       if (b(9)) actives.add('pause');
@@ -257,6 +271,8 @@ export class Navigation {
       if (this.racine || commande === 'pause') {
         this.mode('manette');
         this.agir(commande);
+        // Encore enfoncé, ce bouton ne doit pas agir aussi sur l'écran suivant.
+        if (!(commande in DIRECTIONS)) this.oublierAppuis();
       }
     }
   }

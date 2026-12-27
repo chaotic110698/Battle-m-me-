@@ -7,6 +7,7 @@ import './style.css';
 import { chargerReglages, sauverReglages } from './reglages.js';
 import { Clavier } from './input/clavier.js';
 import { Manette } from './input/manette.js';
+import { manettes } from './input/manettes.js';
 import { ManetteVirtuelle } from './input/virtuelle.js';
 import { Navigation } from './ui/navigation.js';
 import { Menus } from './ui/menus.js';
@@ -163,6 +164,10 @@ const menus = new Menus({ racine: document.querySelector('#menus'), navigation, 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !enPause) mettreEnPause();
 });
+// Manette débranchée ou déchargée en plein combat : on ne laisse pas le joueur sans défense.
+window.addEventListener('gamepaddisconnected', (e) => {
+  if (!enPause && e.gamepad.index === manettes.active?.index) mettreEnPause();
+});
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'F2' || e.repeat) return;
   e.preventDefault();
@@ -179,6 +184,7 @@ rendu.setAnimationLoop((maintenant) => {
   virtuelle.montrer(Boolean(reglages.manetteVirtuelle && partie && !enPause && !partie.monde.resultat));
   manette.lire();
   navigation.maj(maintenant);
+  menus.vivant?.(maintenant);
   chargement.maj();
   sons.maj();
   if (partie) partie.maj(enPause ? 0 : dt, rendu);

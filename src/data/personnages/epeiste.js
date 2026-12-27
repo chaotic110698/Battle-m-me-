@@ -254,7 +254,7 @@ export const MOVESET_EPEISTE = {
   animations: ANIMATIONS_EPEISTE,
   arme: 'epee',
   effets: true,
-  physique: { vitesseCourse: 9.6, vitesseSprint: 14, accelerationSol: 140, vitesseSaut: 12.6, vitesseDoubleSaut: 11.8, accelerationAir: 40 },
+  physique: { vitesseCourse: 9.6, vitesseSprint: 14, accelerationSol: 140, vitesseSaut: 12.6, vitesseDoubleSaut: 11.8, accelerationAir: 115, frictionAir: 46, accelerationProjete: 40 },
   mecaniques: { marche: true, accroupi: true, esquives: true, rebord: true, miseAuSol: true, chuteRapide: true, petitSaut: true, regardAerien: true },
   coups: COUPS,
   commandes: {
