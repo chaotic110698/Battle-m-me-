@@ -8,6 +8,7 @@ export class Effets {
     this.scene = scene;
     this.elements = []; // { maille, vie, duree, vx, vy, grossit }
     this.cube = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    this.nuage = new THREE.IcosahedronGeometry(1, 1);
     this.anneau = new THREE.RingGeometry(0.7, 1, 32);
     this.disque = new THREE.CircleGeometry(1, 8);
     this.zonesVisibles = false;
@@ -36,6 +37,23 @@ export class Effets {
     }
   }
 
+  // Bouffées de poussière soulevées derrière le coureur.
+  poussiere(x, y, sens) {
+    for (let i = 0; i < 14; i += 1) {
+      const t = i / 14;
+      this.ajouter(this.nuage, i % 3 ? 0xe8d8b8 : 0xbfa985, x - sens * (0.1 + t * 0.9), y + 0.1 + Math.random() * 0.25,
+        (Math.random() - 0.5) * 1.2, {
+          duree: 0.35 + Math.random() * 0.35,
+          taille: 0.2 + Math.random() * 0.28,
+          grossit: 0.6,
+          opacite: 0.85,
+          vx: -sens * (1 + Math.random() * 3.5),
+          vy: 0.4 + Math.random() * 1.8,
+          gravite: 2,
+        });
+    }
+  }
+
   reagir(evenement) {
     const { type, x, y } = evenement;
     if (type === 'coup') {
@@ -44,6 +62,8 @@ export class Effets {
       this.ajouter(this.anneau, 0xffd34d, x, y, 0.75, { duree: 0.25, taille: taille * 0.8, grossit: 8 });
       this.gerbe(x, y, 8 + Math.round(evenement.force), 0xffb13b, 5 + evenement.force * 0.4,
         evenement.sens > 0 ? 0.6 : Math.PI - 0.6, 2);
+    } else if (type === 'sprint') {
+      this.poussiere(x, y, evenement.sens);
     } else if (type === 'bouclier') {
       this.ajouter(this.anneau, 0x3cc8ff, x, y, 0.9, { duree: 0.25, taille: 0.4, grossit: 5 });
       this.gerbe(x, y, 6, 0x8ff0ff, 6);
@@ -78,7 +98,7 @@ export class Effets {
       e.maille.position.x += e.vx * dt;
       e.maille.position.y += e.vy * dt;
       if (e.grossit) e.maille.scale.addScalar(e.grossit * dt);
-      e.maille.material.opacity = 1 - e.vie / e.duree;
+      e.maille.material.opacity = (e.opacite ?? 1) * (1 - e.vie / e.duree);
       return true;
     });
     this.majZones(combattants);

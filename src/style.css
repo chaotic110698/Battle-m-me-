@@ -84,7 +84,7 @@ h1 span + span { color: var(--cyan); }
 .carte-arene svg { width: 100%; border-radius: 4px; }
 .carte-arene strong { font: 400 11px/1.6 var(--pixel); }
 
-.voile { justify-content: center; background: rgba(8, 6, 24, 0.75); }
+.voile { justify-content: safe center; background: rgba(8, 6, 24, 0.75); }
 .voile.commandes { justify-content: flex-start; }
 .panneau {
   display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: min(440px, 100%);
@@ -138,11 +138,45 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .chrono { position: absolute; top: 14px; left: 0; right: 0; text-align: center; font: 400 24px var(--pixel); text-shadow: 3px 3px 0 #000; }
 .annonce { position: absolute; top: 32%; left: 0; right: 0; text-align: center; font: 400 clamp(40px, 9vw, 90px) var(--pixel); color: var(--jaune); text-shadow: 6px 6px 0 var(--rose); }
 .scores { position: absolute; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 24px; }
-.scores .carte { min-width: 180px; padding: 8px 18px; text-align: center; background: rgba(12, 10, 34, 0.8); border-radius: 12px; border-bottom: 4px solid #ff8a3d; }
+.scores .carte { min-width: 160px; padding: 4px 14px; text-align: center; background: rgba(12, 10, 34, 0.8); border-radius: 12px; border-bottom: 4px solid #ff8a3d; }
 .scores .carte-1 { border-bottom-color: #c9b89a; }
 .carte .nom { display: block; font-size: 13px; color: var(--doux); }
 .carte strong { display: block; font: 400 26px/1.6 var(--pixel); }
 .carte .garde { display: block; min-height: 20px; color: var(--cyan); font-size: 14px; }
-.carte .detail { display: block; min-height: 20px; color: var(--rose); font-weight: 700; }
+.carte .detail { display: block; color: var(--rose); font-weight: 700; }
+.carte .detail:empty { display: none; }
 
 @media (max-width: 760px) { .grille { grid-template-columns: repeat(2, 1fr); } .aide { font-size: 10px; } }
+
+/* ---------- téléphone en paysage : écran peu haut ---------- */
+@media (max-height: 520px) {
+  .aide { display: none; }
+  .bouton-pause { top: max(6px, env(safe-area-inset-top)); right: max(6px, env(safe-area-inset-right)); padding: 5px 10px; font-size: 13px; }
+  .bouton-pause small { display: none; }
+  .chrono { top: 8px; font-size: 16px; }
+  .annonce { font-size: 44px; }
+  /* Compteurs sur une seule ligne, collés au bord bas. */
+  .scores { bottom: max(4px, env(safe-area-inset-bottom)); gap: 10px; }
+  .scores .carte { min-width: 0; display: flex; align-items: center; gap: 8px; padding: 2px 10px; border-radius: 8px; border-bottom-width: 3px; }
+  .carte .nom { font-size: 11px; }
+  .carte strong { font-size: 14px; }
+  .carte .garde, .carte .detail { min-height: 0; font-size: 11px; }
+  .carte .detail:empty { display: none; }
+
+  .ecran { gap: 8px; padding: 8px 12px 40px; }
+  .ecran h2 { font-size: 15px; }
+  .ecran footer { padding: 4px; gap: 14px; font-size: 11px; }
+  .accueil { gap: 18px; }
+  h1 { font-size: 38px; }
+  .retour { padding: 4px 12px; }
+  .gros { padding: 10px 22px; font-size: 12px; }
+  .grille { grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 2px; }
+  .carte-menu { min-height: 100px; padding: 10px; gap: 3px; }
+  .carte-menu i { font-size: 30px; }
+  .carte-menu strong { font-size: 10px; }
+  .carte-menu small { font-size: 11px; }
+  .carte-menu em { top: 6px; left: 6px; font-size: 7px; }
+  .ligne { padding: 5px 12px; }
+  .panneau { gap: 6px; padding: 12px 20px; }
+  .panneau .nav, .panneau .ligne { padding: 6px; }
+}

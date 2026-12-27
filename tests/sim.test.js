@@ -215,3 +215,30 @@ test('après une éjection le pourcentage repart de zéro, et on peut replacer l
   m.reinitialiser();
   assert.deepEqual([m.pourcentage, m.x, m.y, m.vx], [0, ARENE.emplacements[1].depart.x, 0, 0]);
 });
+
+test('double impulsion puis maintien : sprint jusqu’au relâchement, avec sa poussière', () => {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  j.placer({ x: -7, y: 0, sens: 1 });
+  attendre(monde, 2);
+  const droite = appui({ axeX: 1 });
+  attendre(monde, 4, droite);
+  attendre(monde, 4);
+  const evenements = attendre(monde, 20, droite);
+  assert.equal(evenements.filter((e) => e.type === 'sprint').length, 1);
+  assert.equal(j.etat, 'sprint');
+  assert.ok(Math.abs(j.vx - PHYSIQUE.vitesseSprint) < 1e-9);
+  attendre(monde, 30);
+  attendre(monde, 8, droite);
+  assert.ok(j.vx <= PHYSIQUE.vitesseCourse, 'une seule impulsion ne relance pas le sprint');
+});
+
+test('deux impulsions trop espacées ne font pas sprinter', () => {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  j.placer({ x: -7, y: 0, sens: 1 });
+  attendre(monde, 4, appui({ axeX: 1 }));
+  attendre(monde, 30);
+  attendre(monde, 20, appui({ axeX: 1 }));
+  assert.equal(j.etat, 'course');
+});

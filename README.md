@@ -50,6 +50,7 @@ Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 | Action | Clavier (AZERTY) | Manette PS5 |
 |---|---|---|
 | Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix |
+| Sprint | deux appuis sur Q ou D, en maintenant le second | deux impulsions du stick, en maintenant la seconde |
 | Saut, double saut | Espace | ✕ |
 | Descendre d'une plateforme | S | Bas |
 | Coup rapide (poings) | J | □ |
@@ -60,6 +61,8 @@ Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 | Replacer le mannequin | R | Create |
 | Zones de frappe (entraînement) | H | — |
 | Pause | Échap | Options |
+
+Sur téléphone en paysage, l'affichage est compact, mais il n'y a pas encore de boutons tactiles pour combattre : il faut une manette.
 
 Tout se change dans **Réglages** (le stick droit et la pause sont fixes). Les touches sont repérées par leur position (`event.code`).
 La manette n'est détectée par le navigateur qu'après un premier appui sur un bouton.
@@ -119,7 +122,7 @@ src/
 ### Remplacer les stickmen par des modèles 3D
 
 La simulation ignore l'apparence. Écrivez une classe avec la même interface que `StickmanVue`
-(`src/render/stickman.js`) : `objet` (un `Object3D`), `maj(combattant, alpha)` et `flash()`,
+(`src/render/stickman.js`) : `objet` (un `Object3D`), `maj(combattant, alpha, dt)` et `flash()`,
 puis utilisez-la dans `main.js`. Le combattant fournit notamment `x`, `y`, `sens`, `etat`,
 `imageEtat` et `action`.
 

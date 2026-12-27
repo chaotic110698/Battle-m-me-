@@ -60,6 +60,10 @@ export class Combattant {
     this.imagesSaisie = 0;
     this.projection = null; // direction demandée pendant une saisie
     this.descenteEnAttente = 0;
+    this.sprint = 0; // -1 ou 1 pendant un sprint
+    this.sprintLance = false; // pour ne soulever la poussière qu'une fois
+    this.stickIncline = 0;
+    this.impulsion = { sens: 0, delai: 0 };
     this.etourdissement = 0;
     this.arretImpact = 0;
     this.memoire = { saut: 0, rapide: 0, puissante: 0, saisie: 0, smash: 0 };
@@ -74,6 +78,22 @@ export class Combattant {
 
   get attaqueEnCours() {
     return this.action?.coup ?? null;
+  }
+
+  // Deux impulsions rapides dans la même direction, la seconde maintenue : sprint.
+  detecterSprint({ axeX }) {
+    const { impulsion } = this;
+    if (impulsion.delai > 0) impulsion.delai -= 1;
+    const incline = Math.abs(axeX) > 0.7 ? Math.sign(axeX) : Math.abs(axeX) < 0.35 ? 0 : this.stickIncline;
+    if (incline && incline !== this.stickIncline) {
+      if (impulsion.sens === incline && impulsion.delai > 0) this.sprint = incline;
+      impulsion.sens = incline;
+      impulsion.delai = PHYSIQUE.delaiDoubleImpulsion;
+    }
+    this.stickIncline = incline;
+    // Le sprint dure jusqu'au relâchement.
+    if (this.sprint && incline !== this.sprint) this.sprint = 0;
+    if (!this.sprint) this.sprintLance = false;
   }
 
   memoriser(intentions) {
@@ -107,6 +127,7 @@ export class Combattant {
     }
 
     this.memoriser(intentions);
+    this.detecterSprint(intentions);
     if (this.arretImpact > 0) {
       this.arretImpact -= 1;
       return;
@@ -234,10 +255,15 @@ export class Combattant {
       this.vx = rapprocher(this.vx, 0, PHYSIQUE.frictionSol * DT);
     } else {
       if (axe) this.sens = Math.sign(axe);
+      const vitesse = this.sprint ? PHYSIQUE.vitesseSprint : PHYSIQUE.vitesseCourse;
+      if (this.sprint && this.sol && !this.sprintLance) {
+        this.sprintLance = true;
+        evenements.push({ type: 'sprint', x: this.x, y: this.y, sens: this.sprint });
+      }
       const acceleration = this.sol
         ? (axe ? PHYSIQUE.accelerationSol : PHYSIQUE.frictionSol)
         : (axe ? PHYSIQUE.accelerationAir : PHYSIQUE.frictionAir);
-      this.vx = rapprocher(this.vx, axe * PHYSIQUE.vitesseCourse, acceleration * DT);
+      this.vx = rapprocher(this.vx, axe * vitesse, acceleration * DT);
     }
 
     // La descente attend quelques images : « bas + attaque » ne doit pas faire tomber.
@@ -354,6 +380,7 @@ export class Combattant {
     else if (this.enGarde) etat = 'garde';
     else if (this.action) etat = 'attaque';
     else if (!this.sol) etat = this.vy > 0 ? 'saut' : 'chute';
+    else if (this.sprint && Math.abs(this.vx) > PHYSIQUE.vitesseCourse) etat = 'sprint';
     else etat = Math.abs(this.vx) > 0.5 ? 'course' : 'repos';
     this.imageEtat = etat === this.etat ? this.imageEtat + 1 : 0;
     this.etat = etat;

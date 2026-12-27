@@ -36,7 +36,7 @@ export class Partie {
     this.entrainement = this.monde.regles.mode === 'entrainement';
 
     this.scene = new THREE.Scene();
-    creerDecor(this.scene, arene);
+    this.decor = creerDecor(this.scene, arene);
     this.camera = new CameraJeu();
     this.effets = new Effets(this.scene);
     this.vues = APPARENCES.map((a) => new StickmanVue(a));
@@ -113,8 +113,9 @@ export class Partie {
     }
     const alpha = this.accumulateur / PAS;
     if (dt > 0) {
-      this.monde.combattants.forEach((c, i) => this.vues[i].maj(c, alpha));
+      this.monde.combattants.forEach((c, i) => this.vues[i].maj(c, alpha, dt * this.monde.regles.vitesse));
       this.effets.maj(dt, this.monde.combattants);
+      this.decor.maj(dt);
       this.camera.maj(this.monde.combattants, this.arene.limites, dt);
     }
     this.hud.maj(this.monde, this.annonce);
@@ -122,6 +123,7 @@ export class Partie {
   }
 
   detruire() {
+    this.scene.background?.dispose();
     this.scene.traverse((o) => {
       o.geometry?.dispose();
       o.material?.dispose();

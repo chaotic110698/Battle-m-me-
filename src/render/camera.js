@@ -5,7 +5,7 @@ export class CameraJeu {
   constructor() {
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
     this.centre = new THREE.Vector2(0, 2);
-    this.distance = 26;
+    this.distance = 30;
     this.amplitude = 0;
   }
 
@@ -22,11 +22,11 @@ export class CameraJeu {
     const visibles = combattants.filter((c) => !c.estKO);
     const xs = visibles.map((c) => THREE.MathUtils.clamp(c.x, limites.gauche, limites.droite));
     const ys = visibles.map((c) => THREE.MathUtils.clamp(c.y, limites.bas, limites.haut));
-    // La plateforme reste toujours dans le champ.
-    const minX = Math.min(-5, ...xs.map((x) => x - 3));
-    const maxX = Math.max(5, ...xs.map((x) => x + 3));
-    const minY = Math.min(-1.5, ...ys.map((y) => y - 2));
-    const maxY = Math.max(6, ...ys.map((y) => y + 3));
+    // Plan large : toute la plateforme principale reste dans le champ.
+    const minX = Math.min(-9, ...xs.map((x) => x - 4.5));
+    const maxX = Math.max(9, ...xs.map((x) => x + 4.5));
+    const minY = Math.min(-3, ...ys.map((y) => y - 3));
+    const maxY = Math.max(8, ...ys.map((y) => y + 4));
 
     const tangente = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const voulue = Math.max((maxY - minY) / 2 / tangente, (maxX - minX) / 2 / (tangente * this.camera.aspect));

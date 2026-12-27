@@ -5,9 +5,11 @@ export const IMAGES_PAR_SECONDE = 60;
 export const PHYSIQUE = {
   gravite: 32,
   chuteMax: 18,
-  vitesseCourse: 7.5,
-  accelerationSol: 70,
-  frictionSol: 60,
+  vitesseCourse: 9,
+  vitesseSprint: 14,
+  delaiDoubleImpulsion: 15, // images maximum entre les deux impulsions du sprint
+  accelerationSol: 110,
+  frictionSol: 80,
   accelerationAir: 35,
   frictionAir: 8,
   vitesseSaut: 12.5,

@@ -2,6 +2,8 @@
 // buste    : positif = penché en avant          tete   : positif = menton baissé
 // epauleG/D, hancheG/D : positif = vers l'avant
 // coudeG/D, genouG/D   : positif = plié          bassin : décalage vertical en mètres
+// torsion : épaules tournées (positif = côté D en avant)
+// membre : extrémité qui laisse une traînée (gantG, gantD, botteG, botteD)
 // avance : bassin porté vers l'avant (m)         bascule : tout le corps penche (salto)
 // Une animation d'attaque peut aussi faire `tour` (toupie) ou `salto` degrés en frappant.
 //
@@ -10,18 +12,30 @@
 export const ANIMATIONS = {
   repos: {
     type: 'cycle',
-    periode: 90, // images
+    periode: 72, // images
     poses: [
-      { buste: 4, epauleG: 15, coudeG: 35, epauleD: -10, coudeD: 30, hancheG: 8, genouG: 8, hancheD: -8, genouD: 6 },
-      { buste: 6, epauleG: 18, coudeG: 42, epauleD: -13, coudeD: 36, hancheG: 10, genouG: 14, hancheD: -10, genouD: 12, bassin: -0.03 },
+      { buste: 8, epauleG: 35, coudeG: 85, epauleD: 15, coudeD: 100, hancheG: 22, genouG: 30, hancheD: -16, genouD: 18, bassin: -0.04 },
+      { buste: 11, tete: -3, torsion: 4, epauleG: 38, coudeG: 94, epauleD: 12, coudeD: 110, hancheG: 27, genouG: 42, hancheD: -19, genouD: 30, bassin: -0.09 },
     ],
   },
   course: {
     type: 'cycle',
-    periode: 30,
+    periode: 32,
     poses: [
-      { buste: 16, epauleG: 55, coudeG: 80, epauleD: -50, coudeD: 70, hancheG: -35, genouG: 70, hancheD: 45, genouD: 25, bassin: 0.02 },
-      { buste: 16, epauleG: -50, coudeG: 70, epauleD: 55, coudeD: 80, hancheG: 45, genouG: 25, hancheD: -35, genouD: 70, bassin: 0.02 },
+      { buste: 16, tete: -8, torsion: -14, epauleG: 60, coudeG: 85, epauleD: -60, coudeD: 60, hancheG: -40, genouG: 45, hancheD: 50, genouD: 20, bassin: -0.05 },
+      { buste: 16, tete: -8, torsion: 0, epauleG: 10, coudeG: 80, epauleD: -5, coudeD: 80, hancheG: 30, genouG: 120, hancheD: -5, genouD: 15, bassin: 0.07 },
+      { buste: 16, tete: -8, torsion: 14, epauleG: -60, coudeG: 60, epauleD: 60, coudeD: 85, hancheG: 50, genouG: 20, hancheD: -40, genouD: 45, bassin: -0.05 },
+      { buste: 16, tete: -8, torsion: 0, epauleG: -5, coudeG: 80, epauleD: 10, coudeD: 80, hancheG: -5, genouG: 15, hancheD: 30, genouD: 120, bassin: 0.07 },
+    ],
+  },
+  sprint: {
+    type: 'cycle',
+    periode: 24,
+    poses: [
+      { buste: 36, tete: -18, torsion: -14, epauleG: 95, coudeG: 85, epauleD: -95, coudeD: 60, hancheG: -62, genouG: 45, hancheD: 72, genouD: 20, bassin: -0.05 },
+      { buste: 36, tete: -18, torsion: 0, epauleG: 10, coudeG: 80, epauleD: -5, coudeD: 80, hancheG: 30, genouG: 120, hancheD: -5, genouD: 15, bassin: 0.07 },
+      { buste: 36, tete: -18, torsion: 14, epauleG: -95, coudeG: 60, epauleD: 95, coudeD: 85, hancheG: 72, genouG: 20, hancheD: -62, genouD: 45, bassin: -0.05 },
+      { buste: 36, tete: -18, torsion: 0, epauleG: -5, coudeG: 80, epauleD: 10, coudeD: 80, hancheG: -5, genouG: 15, hancheD: 30, genouD: 120, bassin: 0.07 },
     ],
   },
   saut: {
@@ -61,85 +75,99 @@ export const ANIMATIONS = {
   // Animations d'attaque : une pose par phase.
   directDroit: {
     type: 'attaque',
-    preparation: { buste: -4, epauleD: -45, coudeD: 115, epauleG: 45, coudeG: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
-    active: { buste: 22, avance: 0.3, epauleD: 90, coudeD: 0, epauleG: 20, coudeG: 120, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
-    recuperation: { buste: 10, avance: 0.1, epauleD: 55, coudeD: 70, epauleG: 30, coudeG: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    membre: 'gantD',
+    preparation: { torsion: -28, buste: -4, epauleD: -45, coudeD: 115, epauleG: 45, coudeG: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    active: { torsion: 34, buste: 22, avance: 0.3, epauleD: 90, coudeD: 0, epauleG: 20, coudeG: 120, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    recuperation: { torsion: 15, buste: 10, avance: 0.1, epauleD: 55, coudeD: 70, epauleG: 30, coudeG: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
   },
   directGauche: {
     type: 'attaque',
-    preparation: { buste: 8, epauleG: -45, coudeG: 115, epauleD: 45, coudeD: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
-    active: { buste: 24, avance: 0.32, epauleG: 90, coudeG: 0, epauleD: 15, coudeD: 120, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
-    recuperation: { buste: 10, avance: 0.1, epauleG: 55, coudeG: 70, epauleD: 30, coudeD: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    membre: 'gantG',
+    preparation: { torsion: 28, buste: 8, epauleG: -45, coudeG: 115, epauleD: 45, coudeD: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    active: { torsion: -34, buste: 24, avance: 0.32, epauleG: 90, coudeG: 0, epauleD: 15, coudeD: 120, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    recuperation: { torsion: -15, buste: 10, avance: 0.1, epauleG: 55, coudeG: 70, epauleD: 30, coudeD: 100, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
   },
   uppercut: {
     type: 'attaque',
-    preparation: { buste: 30, bassin: -0.28, epauleD: -30, coudeD: 70, epauleG: 40, coudeG: 100, hancheG: 55, genouG: 80, hancheD: -20, genouD: 70 },
-    active: { buste: -14, tete: -15, avance: 0.25, bassin: 0.18, epauleD: 160, coudeD: 25, epauleG: -30, coudeG: 90, hancheG: 20, genouG: 10, hancheD: -20, genouD: 20 },
-    recuperation: { buste: -4, epauleD: 120, coudeD: 60, epauleG: 10, coudeG: 80, hancheG: 25, genouG: 30, hancheD: -10, genouD: 20 },
+    membre: 'gantD',
+    preparation: { torsion: -30, buste: 30, bassin: -0.28, epauleD: -30, coudeD: 70, epauleG: 40, coudeG: 100, hancheG: 55, genouG: 80, hancheD: -20, genouD: 70 },
+    active: { torsion: 32, buste: -14, tete: -15, avance: 0.25, bassin: 0.18, epauleD: 160, coudeD: 25, epauleG: -30, coudeG: 90, hancheG: 20, genouG: 10, hancheD: -20, genouD: 20 },
+    recuperation: { torsion: 12, buste: -4, epauleD: 120, coudeD: 60, epauleG: 10, coudeG: 80, hancheG: 25, genouG: 30, hancheD: -10, genouD: 20 },
   },
   piedDroit: {
     type: 'attaque',
-    preparation: { buste: 5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 45, genouD: 110, genouG: 15, bassin: -0.04 },
-    active: { buste: -22, avance: 0.18, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 90, genouD: 0, hancheG: -12, genouG: 8 },
+    membre: 'botteD',
+    preparation: { torsion: -20, buste: 5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 45, genouD: 110, genouG: 15, bassin: -0.04 },
+    active: { torsion: 26, buste: -22, avance: 0.18, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 90, genouD: 0, hancheG: -12, genouG: 8 },
     recuperation: { buste: -8, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 45, genouD: 60 },
   },
   piedGauche: {
     type: 'attaque',
-    preparation: { buste: 5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 45, genouG: 110, genouD: 15, bassin: -0.04 },
-    active: { buste: -28, avance: 0.18, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 102, genouG: 0, hancheD: -12, genouD: 8 },
+    membre: 'botteG',
+    preparation: { torsion: 20, buste: 5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 45, genouG: 110, genouD: 15, bassin: -0.04 },
+    active: { torsion: -26, buste: -28, avance: 0.18, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 102, genouG: 0, hancheD: -12, genouD: 8 },
     recuperation: { buste: -8, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 45, genouG: 60 },
   },
   piedRetourne: {
     type: 'attaque',
+    membre: 'botteD',
     tour: 360,
-    preparation: { buste: 12, epauleG: 80, coudeG: 60, epauleD: 40, coudeD: 80, hancheD: 20, genouD: 90, genouG: 30, bassin: -0.1 },
-    active: { buste: -40, avance: 0.15, bassin: 0.12, epauleG: 90, coudeG: 30, epauleD: -90, coudeD: 20, hancheD: 110, genouD: 0, hancheG: -10, genouG: 10 },
+    preparation: { torsion: -25, buste: 12, epauleG: 80, coudeG: 60, epauleD: 40, coudeD: 80, hancheD: 20, genouD: 90, genouG: 30, bassin: -0.1 },
+    active: { torsion: 20, buste: -40, avance: 0.15, bassin: 0.12, epauleG: 90, coudeG: 30, epauleD: -90, coudeD: 20, hancheD: 110, genouD: 0, hancheG: -10, genouG: 10 },
     recuperation: { buste: -10, epauleG: 40, coudeG: 50, epauleD: -40, coudeD: 40, hancheD: 40, genouD: 40, genouG: 15 },
   },
   poingHaut: {
     type: 'attaque',
-    preparation: { buste: 10, bassin: -0.12, epauleD: 30, coudeD: 130, epauleG: 30, coudeG: 90, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
-    active: { buste: -8, tete: -20, epauleD: 178, coudeD: 0, epauleG: -20, coudeG: 80, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    membre: 'gantD',
+    preparation: { torsion: -15, buste: 10, bassin: -0.12, epauleD: 30, coudeD: 130, epauleG: 30, coudeG: 90, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
+    active: { torsion: 18, buste: -8, tete: -20, epauleD: 178, coudeD: 0, epauleG: -20, coudeG: 80, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
     recuperation: { epauleD: 120, coudeD: 60, epauleG: 20, coudeG: 80, hancheG: 25, genouG: 25, hancheD: -22, genouD: 12 },
   },
   poingBas: {
     type: 'attaque',
-    preparation: { buste: 30, epauleD: -30, coudeD: 110, epauleG: 40, coudeG: 90, hancheG: 80, genouG: 130, hancheD: -10, genouD: 120, bassin: -0.45 },
-    active: { buste: 45, avance: 0.3, epauleD: 70, coudeD: 0, epauleG: -20, coudeG: 90, hancheG: 80, genouG: 130, hancheD: -10, genouD: 120, bassin: -0.45 },
+    membre: 'gantD',
+    preparation: { torsion: -22, buste: 30, epauleD: -30, coudeD: 110, epauleG: 40, coudeG: 90, hancheG: 80, genouG: 130, hancheD: -10, genouD: 120, bassin: -0.45 },
+    active: { torsion: 28, buste: 45, avance: 0.3, epauleD: 70, coudeD: 0, epauleG: -20, coudeG: 90, hancheG: 80, genouG: 130, hancheD: -10, genouD: 120, bassin: -0.45 },
     recuperation: { buste: 30, epauleD: 40, coudeD: 60, epauleG: 20, coudeG: 80, hancheG: 80, genouG: 130, hancheD: -10, genouD: 120, bassin: -0.45 },
   },
   piedHaut: {
     type: 'attaque',
-    preparation: { buste: 15, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 30, genouD: 100, genouG: 30, bassin: -0.1 },
-    active: { buste: -50, tete: 20, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 165, genouD: 0, hancheG: -5, genouG: 5 },
+    membre: 'botteD',
+    preparation: { torsion: -15, buste: 15, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 30, genouD: 100, genouG: 30, bassin: -0.1 },
+    active: { torsion: 18, buste: -50, tete: 20, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 165, genouD: 0, hancheG: -5, genouG: 5 },
     recuperation: { buste: -20, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 80, genouD: 40 },
   },
   balayage: {
     type: 'attaque',
-    preparation: { buste: 25, epauleG: 40, coudeG: 40, epauleD: -40, coudeD: 40, hancheG: 90, genouG: 140, hancheD: -20, genouD: 110, bassin: -0.4 },
-    active: { buste: -10, epauleG: -50, coudeG: 20, epauleD: -60, coudeD: 20, hancheG: 100, genouG: 140, hancheD: 80, genouD: 0, bassin: -0.55 },
+    membre: 'botteD',
+    preparation: { torsion: -25, buste: 25, epauleG: 40, coudeG: 40, epauleD: -40, coudeD: 40, hancheG: 90, genouG: 140, hancheD: -20, genouD: 110, bassin: -0.4 },
+    active: { torsion: 30, buste: -10, epauleG: -50, coudeG: 20, epauleD: -60, coudeD: 20, hancheG: 100, genouG: 140, hancheD: 80, genouD: 0, bassin: -0.55 },
     recuperation: { buste: 15, epauleG: 20, coudeG: 40, epauleD: -30, coudeD: 40, hancheG: 80, genouG: 130, hancheD: 30, genouD: 60, bassin: -0.4 },
   },
   marteau: {
     type: 'attaque',
+    membre: 'gantD',
     preparation: { buste: -20, tete: -10, epauleG: 165, coudeG: 30, epauleD: 170, coudeD: 30, hancheG: 30, genouG: 60, hancheD: -10, genouD: 50 },
     active: { buste: 40, epauleG: 25, coudeG: 5, epauleD: 30, coudeD: 0, hancheG: 50, genouG: 70, hancheD: 10, genouD: 60 },
     recuperation: { buste: 20, epauleG: 30, coudeG: 40, epauleD: 35, coudeD: 40, hancheG: 30, genouG: 40, genouD: 40 },
   },
   piedSaute: {
     type: 'attaque',
-    preparation: { buste: 10, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 50, genouD: 120, hancheG: 20, genouG: 90 },
-    active: { buste: -28, avance: 0.15, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 88, genouD: 0, hancheG: 30, genouG: 110 },
+    membre: 'botteD',
+    preparation: { torsion: -12, buste: 10, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 50, genouD: 120, hancheG: 20, genouG: 90 },
+    active: { torsion: 20, buste: -28, avance: 0.15, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 88, genouD: 0, hancheG: 30, genouG: 110 },
     recuperation: { buste: -8, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 40, genouD: 50, hancheG: 20, genouG: 60 },
   },
   piedArriere: {
     type: 'attaque',
-    preparation: { buste: -5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 30, genouG: 90, hancheD: 30, genouD: 120 },
-    active: { buste: 50, tete: -30, epauleG: 90, coudeG: 40, epauleD: 70, coudeD: 40, hancheD: -95, genouD: 0, hancheG: 40, genouG: 100 },
+    membre: 'botteD',
+    preparation: { torsion: 20, buste: -5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 30, genouG: 90, hancheD: 30, genouD: 120 },
+    active: { torsion: -30, buste: 50, tete: -30, epauleG: 90, coudeG: 40, epauleD: 70, coudeD: 40, hancheD: -95, genouD: 0, hancheG: 40, genouG: 100 },
     recuperation: { buste: 20, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: -40, genouD: 50, hancheG: 25, genouG: 60 },
   },
   salto: {
     type: 'attaque',
+    membre: 'botteD',
     salto: 360,
     preparation: { buste: 30, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 80, genouG: 110, hancheD: 80, genouD: 110 },
     active: { buste: -20, epauleG: -30, epauleD: -40, hancheD: 120, genouD: 0, hancheG: 40, genouG: 90 },
@@ -147,21 +175,24 @@ export const ANIMATIONS = {
   },
   piedPlongeant: {
     type: 'attaque',
+    membre: 'botteD',
     preparation: { buste: 20, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheG: 90, genouG: 130, hancheD: 90, genouD: 130, bassin: 0.1 },
     active: { buste: -15, tete: 20, epauleG: 150, coudeG: 20, epauleD: 140, coudeD: 20, hancheD: 20, genouD: 0, hancheG: 70, genouG: 130 },
     recuperation: { buste: 5, epauleG: 50, coudeG: 60, epauleD: -55, coudeD: 40, hancheD: 20, genouD: 30, hancheG: 30, genouG: 50 },
   },
   smashPied: {
     type: 'attaque',
-    preparation: { buste: 22, epauleG: 80, coudeG: 60, epauleD: -75, coudeD: 60, hancheG: 10, genouG: 40, hancheD: -55, genouD: 125, bassin: -0.14 },
-    active: { buste: -34, avance: 0.3, epauleG: 45, coudeG: 30, epauleD: -90, coudeD: 25, hancheG: -16, genouG: 8, hancheD: 96, genouD: 0 },
-    recuperation: { buste: -8, avance: 0.1, epauleG: 25, coudeG: 45, epauleD: -30, coudeD: 40, hancheD: 40, genouD: 50, genouG: 15 },
+    membre: 'botteD',
+    preparation: { torsion: -35, buste: 22, epauleG: 80, coudeG: 60, epauleD: -75, coudeD: 60, hancheG: 10, genouG: 40, hancheD: -55, genouD: 125, bassin: -0.14 },
+    active: { torsion: 30, buste: -34, avance: 0.3, epauleG: 45, coudeG: 30, epauleD: -90, coudeD: 25, hancheG: -16, genouG: 8, hancheD: 96, genouD: 0 },
+    recuperation: { torsion: 12, buste: -8, avance: 0.1, epauleG: 25, coudeG: 45, epauleD: -30, coudeD: 40, hancheD: 40, genouD: 50, genouG: 15 },
   },
   smashUppercut: {
     type: 'attaque',
-    preparation: { buste: 42, tete: -20, bassin: -0.4, epauleD: -50, coudeD: 60, epauleG: 50, coudeG: 100, hancheG: 75, genouG: 110, hancheD: -15, genouD: 100 },
-    active: { buste: -18, tete: -25, avance: 0.2, bassin: 0.4, epauleD: 172, coudeD: 8, epauleG: -45, coudeG: 80, hancheG: 45, genouG: 80, hancheD: -20, genouD: 15 },
-    recuperation: { buste: -4, epauleD: 130, coudeD: 40, epauleG: 0, coudeG: 80, hancheG: 25, genouG: 30, hancheD: -10, genouD: 20 },
+    membre: 'gantD',
+    preparation: { torsion: -40, buste: 42, tete: -20, bassin: -0.4, epauleD: -50, coudeD: 60, epauleG: 50, coudeG: 100, hancheG: 75, genouG: 110, hancheD: -15, genouD: 100 },
+    active: { torsion: 38, buste: -18, tete: -25, avance: 0.2, bassin: 0.4, epauleD: 172, coudeD: 8, epauleG: -45, coudeG: 80, hancheG: 45, genouG: 80, hancheD: -20, genouD: 15 },
+    recuperation: { torsion: 15, buste: -4, epauleD: 130, coudeD: 40, epauleG: 0, coudeG: 80, hancheG: 25, genouG: 30, hancheD: -10, genouD: 20 },
   },
   saisie: {
     type: 'attaque',
