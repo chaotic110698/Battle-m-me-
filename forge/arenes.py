@@ -798,10 +798,10 @@ def ile_trois(fin):
 
 
 def table_trois(nom, large, fin, graine):
-    """Dalle flottante : une table taillée sur un éclat de roche."""
+    """Dalle flottante : une table taillée sur un éclat de roche, en retrait pour ne jamais cacher un combattant."""
     alea = np.random.default_rng(graine)
     d = large / 2
-    cadre = (-d - 0.2, -1.15, -1.5), (d + 0.2, 1.15, 0.12), 0.026 if APERCU or not fin else 0.0145
+    cadre = (-d - 0.2, -1.15, -1.5), (d + 0.2, 1.45, 0.12), 0.026 if APERCU or not fin else 0.0145
     v = Volume(*cadre)
     if fin:
         dallage(v, alea, -d, d, [-0.92, -0.06, 0.92], 0.05, 0.018, (0.7, 1.25), 0.003)
@@ -813,11 +813,11 @@ def table_trois(nom, large, fin, graine):
         v.poser(*bloc((sens * (d - 0.05), 0, -0.13), (0.075, 0.96, 0.105), 0.02))
     def dessous(p):
         t = np.clip((-0.2 - p[:, 2]) / 0.95, 0, 1)
-        rx, ry = (d - 0.22) * (1 - t) ** 0.8 + 0.02, 0.62 * (1 - 0.75 * t)
-        r = np.sqrt((p[:, 0] / rx) ** 2 + ((p[:, 1] - 0.18) / ry) ** 2)
+        rx, ry = (d - 0.22) * (1 - t) ** 0.8 + 0.02, 0.31 * (1 - 0.75 * t)
+        r = np.sqrt((p[:, 0] / rx) ** 2 + ((p[:, 1] - 0.80) / ry) ** 2)
         return np.maximum((r - 1) * np.minimum(rx, ry), np.maximum(p[:, 2] + 0.19, -1.15 - p[:, 2]))
     v2 = Volume(*cadre)
-    v2.poser(dessous, (-d, -0.9, -1.4), (d, 1.0, -0.12))
+    v2.poser(dessous, (-d, 0.2, -1.4), (d, 1.4, -0.12))
     relief = lambda p: -(fbm3(p + 0.1 * fbm3(p, 2, 2)[:, None], 2.1, 4, graine=81, crete=True) - 0.1) * 0.20
     v2.rider((lambda p: relief(p) + fbm3(p, 11, 2) * 0.012) if fin else relief, 0.3)
     v.rider(usure(0.62, 5) if fin else (lambda p: np.clip(fbm3(p, 3.4, 2, graine=5) - 0.24, 0, 1) * 0.03), 0.07)
@@ -839,7 +839,7 @@ def socle_trois():
     for nom, large, graine in (('dalleB', 3.4, 3), ('dalleH', 3.0, 4)):
         d = large / 2
         tables.append((table_trois(nom, large, True, graine), table_trois(nom, large, False, graine)))
-        lueurs.append(joindre([runes(nom + '-lueur', alea, -d + 0.20, d - 0.20, -0.923, -0.135, 0.036), objet_lozenge(nom + '-cristal', (0, -0.18, -1.22), 0.085, 0.085, 2.1)], 'lueur' + nom[-1]))
+        lueurs.append(joindre([runes(nom + '-lueur', alea, -d + 0.20, d - 0.20, -0.923, -0.135, 0.036), objet_lozenge(nom + '-cristal', (0, 0.62, -1.22), 0.085, 0.045, 2.1)], 'lueur' + nom[-1]))
     dit('dalles', [len(t.data.polygons) for t, _ in tables])
     legers = [alleger(ile_trois(False)[0], 5200, 'ile-l'), alleger(roc_simple, 6800, 'roc-l'), alleger(tables[0][1], 1500, 'dalleB-l'), alleger(tables[1][1], 1400, 'dalleH-l')]
     for o in list(bpy.data.objects):

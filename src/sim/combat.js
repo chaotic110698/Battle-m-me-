@@ -1,6 +1,6 @@
 // Détection et résolution des coups, saisies et projections.
 import { CORPS, CHARGE, SAISIE } from '../data/config.js';
-import { frappeEnCours } from './moveset.js';
+import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 
 // Zones qui frappent à cette image : des cercles, ou des segments (x, y) → (x2, y2) pour une lame.
@@ -24,12 +24,9 @@ export function zonesActives(combattant) {
     const appoint = (detail.corps ?? []).map((zone) => cercle(zone, { ...detail, degats: detail.degats * (zone.facteur ?? 0.7) }));
     return [...zonesLame(combattant, frappe), ...appoint];
   }
-  let { zone } = detail;
-  if (detail.zoneFin) {
-    // La zone suit le poing pendant le geste.
-    const t = detail.duree.active > 1 ? (combattant.action.image - detail.duree.preparation) / (detail.duree.active - 1) : 1;
-    zone = Object.fromEntries(['x', 'y', 'rayon'].map((k) => [k, zone[k] + (detail.zoneFin[k] - zone[k]) * t]));
-  }
+  const zone = zoneDe(detail, combattant.action);
+  // Bras tendu vers une direction choisie : la cible part de ce côté-là.
+  if (detail.vise) return [cercle({ ...zone, x: Math.max(zone.x, 0) }, { ...detail, ejection: { ...detail.ejection, angle: combattant.action.angle } })];
   return detail.miroir ? [cercle(zone, detail), cercle(zone, detail, -1)] : [cercle(zone, detail)];
 }
 
@@ -160,8 +157,8 @@ function frapper(contact, combattants, evenements) {
     type: 'coup', ...position, force, niveau, partie: attaque.partie, couleur: attaque.couleur ?? attaque.lame?.couleur, critique: attaque.critique,
     angle: Math.atan2(cible.vy, cible.vx), // direction de l'éjection
     echelle: 1 + (0.45 * action.charge) / CHARGE.max, // un coup chargé éclate plus fort
-    // Les personnages sans effets propres gardent l'impact d'origine.
-    simple: !attaquant.moveset.effets,
+    // Les coups sans effets propres gardent l'impact d'origine.
+    simple: !aEffets({ moveset: attaquant.moveset, action }),
     secousse: attaque.secousse * puissance,
     ralenti: attaque.ralenti ?? 0,
   });

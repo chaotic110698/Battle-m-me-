@@ -30,8 +30,8 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 
 | Quoi | Commandes |
 |---|---|
-| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`) |
-| Les plaies de Stick Man ou les déchirures de l'Épéiste, sans refaire leurs textures | `python stickman.py export` (ou `epeiste.py export`), puis `node jeu/emballer.mjs stickman degats` (ou `epeiste degats`) |
+| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`) |
+| Les plaies, déchirures ou éraflures d'un personnage, sans refaire ses textures | `python stickman.py export` (ou `epeiste.py`, `gigachad.py`), puis `node jeu/emballer.mjs stickman degats` |
 | Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
@@ -48,8 +48,8 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Fichier | Rôle |
 |---|---|
 | `visages.py` | morphologie, traits, peau et yeux de chaque personnage |
-| `boxeur.py`, `epeiste.py`, `stickman.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
-| `tenues.py`, `poils.py`, `muscles.py` | patrons de vêtements, cheveux, relief des muscles |
+| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
+| `tenues.py`, `poils.py`, `muscles.py` | patrons de vêtements, cheveux et barbe, relief des muscles |
 | `blessures.py` | où et dans quel ordre chaque corps s'abîme |
 | `robot.py` | châssis, crâne et yeux du Boxeur, visibles sous sa peau déchirée |
 | `arenes.py` | relief, matières et lumière des trois arènes |

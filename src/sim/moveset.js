@@ -1,4 +1,9 @@
 // Lecture et vérification des movesets : une donnée oubliée ou mal écrite est signalée au démarrage.
+import { CHARGE } from '../data/config.js';
+import { OS } from '../data/squelette.js';
+
+const EPAULE = OS.bassin + OS.dos + OS.epaule;
+const RAD = Math.PI / 180;
 const CHAMPS_DUREE = ['duree.preparation', 'duree.active', 'duree.recuperation'];
 const CHAMPS_ZONE = ['zone.x', 'zone.y', 'zone.rayon'];
 const CHAMPS_COUP = ['degats', 'ejection.angle', 'ejection.base', 'ejection.croissance', 'arretImpact', 'secousse'];
@@ -43,6 +48,9 @@ export function verifierMoveset(moveset, animations) {
   return moveset;
 }
 
+// Impacts et élans détaillés : pour tout un moveset, ou seulement pour les coups qui le demandent.
+export const aEffets = ({ moveset, action }) => Boolean(moveset.effets || action?.coup.effets);
+
 export function dureeTotale(attaque) {
   const { preparation, active, recuperation } = attaque.duree;
   return preparation + active + recuperation;
@@ -80,6 +88,18 @@ export function frappeEnCours({ coup: attaque, image, tour = 0 }) {
     if (attaque.dernier && i === Math.ceil(active / attaque.rehit) - 1) detail = { ...attaque, aspire: null, ...attaque.dernier };
   }
   return { detail, numero, de: t / active, a: (t + 1) / active };
+}
+
+// Où frappe un cercle à cette image : { x, y, rayon } depuis les pieds, x vers l'avant.
+// Sert aux coups comme au rendu de l'aura, qui se tient exactement là.
+export function zoneDe(detail, { image, charge = 0, angle = 0 }) {
+  const { zone, zoneFin, zoneCharge, vise, duree } = detail;
+  if (vise) return { x: Math.cos(angle * RAD) * vise.portee, y: EPAULE + Math.sin(angle * RAD) * vise.portee, rayon: zone.rayon };
+  if (!zoneFin) return zone;
+  // La zone suit le poing pendant le geste ; une charge peut l'envoyer plus loin.
+  const t = duree.active > 1 ? Math.min(1, Math.max(0, (image - duree.preparation) / (duree.active - 1))) : 1;
+  const plus = (cle) => ((zoneCharge?.[cle] ?? 0) * charge) / CHARGE.max;
+  return Object.fromEntries(['x', 'y', 'rayon'].map((cle) => [cle, zone[cle] + (zoneFin[cle] + plus(cle) - zone[cle]) * t]));
 }
 
 // La frappe se donne-t-elle en se retournant ? Le corps pivote un peu avant.

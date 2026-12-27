@@ -17,6 +17,7 @@ export const ACTIONS = [
   { id: 'puissante', nom: 'Pieds ou coup appuyé' },
   { id: 'bouclier', nom: 'Bouclier' },
   { id: 'saisie', nom: 'Saisir' },
+  { id: 'sprint', nom: 'Sprinter' },
   { id: 'marcher', nom: 'Marcher, incliner à peine', clavierSeul: true },
   { id: 'smashGauche', nom: 'Smash à gauche', clavierSeul: true },
   { id: 'smashDroite', nom: 'Smash à droite', clavierSeul: true },
@@ -72,11 +73,13 @@ export function chargerReglages(stockage = globalThis.localStorage) {
     // Nouvelle disposition PS5 : les boutons d'une ancienne version entreraient en conflit.
     if (lu?.manette && !lu.manette.speciale) delete lu.manette;
     const reglages = fusionner(reglagesParDefaut(), lu);
-    // Une nouvelle touche par défaut ne doit pas voler une touche déjà choisie.
-    for (const action of ['speciale', 'saut2', 'marcher']) {
-      if (!lu?.clavier || lu.clavier[action]) continue;
-      const prises = Object.values(lu.clavier).flat();
-      reglages.clavier[action] = reglages.clavier[action].filter((c) => !prises.includes(c));
+    // Une nouvelle commande par défaut ne doit pas voler une touche ou un bouton déjà choisi.
+    for (const appareil of ['clavier', 'manette']) {
+      for (const action of ['speciale', 'saut2', 'marcher', 'sprint']) {
+        if (!lu?.[appareil] || lu[appareil][action] || !reglages[appareil][action]) continue;
+        const prises = Object.values(lu[appareil]).flat();
+        reglages[appareil][action] = reglages[appareil][action].filter((c) => !prises.includes(c));
+      }
     }
     // Réglages d'avant « viser en haut » : Z servait à sauter, il faut le libérer.
     if (lu?.clavier && !lu.clavier.haut) {

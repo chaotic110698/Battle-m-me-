@@ -1,6 +1,6 @@
 // Calcul des poses et lissage. Purement visuel : la physique n'en dépend pas.
 import { ANIMATIONS } from '../data/animations.js';
-import { frappesDe, phaseAttaque } from '../sim/moveset.js';
+import { aEffets, frappesDe, phaseAttaque } from '../sim/moveset.js';
 import { angleLame } from '../sim/lame.js';
 import { CHARGE, ROULADE } from '../data/config.js';
 
@@ -114,7 +114,7 @@ export function poseDe(combattant) {
       case 'preparation': {
         const p = interpoler(neutre, animation.preparation, vif(Math.min(1, (image + 1) / (preparation * 0.75))));
         // En charge, le haut du corps se tend de plus en plus.
-        const tension = combattant.moveset.effets ? (0.16 * combattant.action.charge) / CHARGE.max : 0;
+        const tension = aEffets(combattant) ? (0.16 * combattant.action.charge) / CHARGE.max : 0;
         if (tension) for (const cle of HAUT_DU_CORPS) p[cle] += ((animation.preparation[cle] ?? 0) - (neutre[cle] ?? 0)) * tension;
         return p;
       }
@@ -125,7 +125,7 @@ export function poseDe(combattant) {
         if (animation.progressif) return interpoler(animation.preparation, cible, DEBUT_PROGRESSIF + (1 - DEBUT_PROGRESSIF) * (active > 1 ? t / (active - 1) : 1));
         if (animation.actives && t > 0) return cible;
         // Un coup qui touche tout de suite reste figé bras tendu.
-        const touche = combattant.moveset.effets && combattant.arretImpact > 0;
+        const touche = aEffets(combattant) && combattant.arretImpact > 0;
         return interpoler(animation.preparation, cible, touche ? 1 : image === preparation ? 0.85 : 1.06);
       }
       default: {

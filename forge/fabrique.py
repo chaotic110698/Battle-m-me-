@@ -8,9 +8,10 @@ import tenues
 
 
 class Piece:
-    def __init__(self, nom, detail, leger, poids, densite=1.0, peau=0, uv_source=False, source=None, saillie=0.012):
+    def __init__(self, nom, detail, leger, poids, densite=1.0, peau=0, uv_source=False, source=None, saillie=0.012, ombre=1.0):
         self.nom, self.detail, self.leger, self.poids = nom, detail if isinstance(detail, list) else [detail], leger, poids
         self.densite, self.peau, self.uv_source, self.source, self.saillie = densite, peau, uv_source, source, saillie
+        self.ombre = ombre  # part gardée des ombres de contact : les dents, cuites bouche fermée, seraient noires
 
 
 def densite_peau(p, j):
@@ -163,19 +164,81 @@ def echelle_ilots(ob, uv, densite):
     return sortie
 
 
+def pixels(im):
+    a = np.empty(len(im.pixels), np.float32)
+    im.pixels.foreach_get(a)
+    return a.reshape(-1, 4)
+
+
+def aplanir(chemin, tailles=3):
+    """Remet à plat les normales impossibles d'une texture cuite : le rayon y a touché une autre partie du corps
+    (doigts repliés contre la paume, dents), et le relief y est à l'envers."""
+    im = Image.open(chemin).convert('RGB')
+    a = np.array(im)
+    faux = a[..., 2] < 172
+    for _ in range(tailles):  # avec leur contour, déjà faussé
+        large = faux.copy()
+        for axe, pas in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            large |= np.roll(faux, pas, axe)
+        faux = large
+    a[faux] = (128, 128, 255)
+    Image.fromarray(a).save(chemin)
+    return faux.sum()
+
+
+def couverture(pieces, taille):
+    """Texels dont le centre tombe sur une pièce, dans le sens de l'image enregistrée."""
+    plein = np.zeros((taille, taille), bool)
+    for p in pieces:
+        me = p.leger.data
+        me.calc_loop_triangles()
+        uv = np.empty(len(me.loops) * 2, np.float32)
+        me.uv_layers['atlas'].data.foreach_get('uv', uv)
+        uv = uv.reshape(-1, 2) * taille * [1, -1] + [-0.5, taille - 0.5]
+        coins = np.empty(len(me.loop_triangles) * 3, np.int32)
+        me.loop_triangles.foreach_get('loops', coins)
+        for A, B, C_ in uv[coins.reshape(-1, 3)]:
+            det = (B[0] - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (B[1] - A[1])
+            if abs(det) < 1e-9:
+                continue
+            x0, y0 = np.maximum(np.floor(np.minimum(np.minimum(A, B), C_)).astype(int), 0)
+            x1, y1 = np.minimum(np.ceil(np.maximum(np.maximum(A, B), C_)).astype(int) + 1, taille)
+            x, y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+            v = ((x - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (y - A[1])) / det
+            w = ((B[0] - A[0]) * (y - A[1]) - (x - A[0]) * (B[1] - A[1])) / det
+            m = (v >= 0) & (w >= 0) & (v + w <= 1)
+            plein[y[m], x[m]] = True
+    return plein
+
+
+def prolonger(im, plein, marge):
+    """Étend chaque pièce autour d'elle, sans recouvrir sa voisine : la texture est lue un peu au-delà des bords."""
+    im, plein = im.copy(), plein.copy()
+    for _ in range(marge):
+        somme, compte = np.zeros_like(im), np.zeros(plein.shape)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            v = np.roll(plein, (dy, dx), (0, 1))
+            somme += np.roll(im, (dy, dx), (0, 1)) * v[..., None]
+            compte += v
+        neuf = ~plein & (compte > 0)
+        im[neuf] = somme[neuf] / compte[neuf][:, None]
+        plein |= neuf
+    return im, plein
+
+
 def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'), echantillons=6, base='couleur'):
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
     s.cycles.device = 'CPU'
     s.cycles.use_denoising = False
     s.render.bake.use_selected_to_active = True
-    s.render.bake.margin = 10
-    s.render.bake.margin_type = 'EXTEND'
+    s.render.bake.margin = 0  # Blender étendrait chaque pièce par-dessus sa voisine : `prolonger` s'en charge ensuite
     s.render.bake.use_clear = False
     if bpy.context.scene.world is None:
         bpy.context.scene.world = bpy.data.worlds.new('monde')
     s.world.light_settings.distance = 0.35
     fichiers = {}
+    plein = couverture(pieces, taille)
     for p in pieces:
         for d in p.detail:
             d.hide_render = False
@@ -201,7 +264,13 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
             p.leger.select_set(True)
             bpy.context.view_layer.objects.active = p.leger
             genre = {'couleur': 'EMIT', 'orm': 'EMIT', 'normal': 'NORMAL', 'ao': 'AO'}[nom]
-            bpy.ops.object.bake(type=genre, use_selected_to_active=True, cage_extrusion=p.saillie, max_ray_distance=p.saillie * 2.5, margin=10, use_clear=False)
+            avant = pixels(im) if nom == 'ao' and p.ombre < 1 else None
+            bpy.ops.object.bake(type=genre, use_selected_to_active=True, cage_extrusion=p.saillie, max_ray_distance=p.saillie * 2.5, margin=0, use_clear=False)
+            if avant is not None:
+                apres = pixels(im)
+                ici = (apres != avant).any(1)
+                apres[ici] = 1 - p.ombre * (1 - apres[ici])
+                im.pixels.foreach_set(apres.ravel())
             p.leger.hide_render = True
         chemin = SORTIE + f'{prefixe}-{base if nom == "couleur" else nom}.png'
         im.filepath_raw = chemin
@@ -209,6 +278,10 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
         im.save()
         fichiers[nom] = chemin
         bpy.data.images.remove(im)
+        if nom == 'normal':
+            aplanir(chemin)
+        a = prolonger(np.array(Image.open(chemin).convert('RGB')).astype(float), plein, 10)[0]
+        Image.fromarray(np.round(a).astype(np.uint8)).save(chemin)
     canal('rendu')
     return fichiers
 
@@ -245,15 +318,7 @@ def carte(lots, taille, peindre, fichier, marge=14):
                 im = np.zeros((taille, taille, 1 if val.ndim == 1 else val.shape[1]))
             im[m] = val.reshape(m.sum(), -1)
     plein = qui >= 0
-    for _ in range(marge):  # prolonge les bords : la texture est lue un peu au-delà
-        somme, compte = np.zeros_like(im), np.zeros(plein.shape)
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
-            v = np.roll(plein, (dy, dx), (0, 1))
-            somme += np.roll(im, (dy, dx), (0, 1)) * v[..., None]
-            compte += v
-        neuf = ~plein & (compte > 0)
-        im[neuf] = somme[neuf] / compte[neuf][:, None]
-        plein |= neuf
+    im, plein = prolonger(im, plein, marge)
     im[~plein] = 1
     a = np.round(np.clip(im, 0, 1) * 255).astype(np.uint8)
     Image.fromarray(a[..., 0] if a.shape[2] == 1 else a).save(fichier)
@@ -287,6 +352,13 @@ def donnees(piece):
     ids = sommet[premier]
     return dict(p=v[ids], n=n[premier], t=np.concatenate([tm, s[premier][:, None]], 1), uv=uv[premier], w=piece.poids[ids], ids=ids,
                 i=inverse[tri].reshape(-1, 3), peau=np.broadcast_to(np.asarray(piece.peau, np.float32), (len(v),))[ids])
+
+
+def sans(d, cache):
+    """Les mêmes données sans les triangles dont les trois points sont cachés sous un vêtement : ils ne le traverseront pas."""
+    tri = d['i'][~cache[d['i']].all(1)]
+    garde, rang = np.unique(tri, return_inverse=True)
+    return {**{k: d[k][garde] for k in ('p', 'n', 't', 'uv', 'w', 'ids', 'peau')}, 'i': rang.reshape(-1, 3)}
 
 
 def jeu(v):
@@ -337,6 +409,20 @@ class Glb:
             f.write(struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(t) + 8 + len(b)) + struct.pack('<II', len(t), 0x4E4F534A) + t + struct.pack('<II', len(b), 0x004E4942) + b)
 
 
+def tourner_normales(d, decalages):
+    """De combien tourne la normale de chaque point quand la forme se déplace : un doigt déplié ne s'éclaire plus comme un doigt plié."""
+    def lisses(p):
+        a, b, c = (p[d['i'][:, k]] for k in range(3))
+        faces = np.cross(b - a, c - a)  # pondérées par la surface
+        somme = np.zeros((d['ids'].max() + 1, 3))
+        for k in range(3):
+            np.add.at(somme, d['ids'][d['i'][:, k]], faces)
+        return somme[d['ids']] / np.linalg.norm(somme[d['ids']], axis=1, keepdims=True).clip(1e-12)
+    ecart = lisses(d['p'] + decalages) - lisses(d['p'])
+    # Des zéros exacts loin de la forme, des valeurs rondes ailleurs : le fichier se compresse bien mieux.
+    return np.where(np.abs(ecart).max(1, keepdims=True) > 0.03, np.round(ecart * 128) / 128, 0)
+
+
 def exporter(chemin, j, groupes, infos, morphes=None):
     """groupes : [(nom de matière, [données de pièces])] ; morphes : {nom: fonction(données) -> décalages}."""
     g = Glb()
@@ -376,7 +462,9 @@ def exporter(chemin, j, groupes, infos, morphes=None):
         idx = np.concatenate([d['i'] + b for d, b in zip(lots, base)])
         prim = dict(attributes=attributs, indices=g.acces(idx.ravel()[:, None], 'SCALAR', 5123 if base[-1] < 65536 else 5125, cible=34963), material=len(g.j['materials']))
         if morphes:
-            prim['targets'] = [dict(POSITION=g.acces(jeu(np.concatenate([f(d) for d in lots])), 'VEC3', 5126, bornes=True)) for f in morphes.values()]
+            formes = [[f(d) for d in lots] for f in morphes.values()]
+            prim['targets'] = [dict(POSITION=g.acces(jeu(np.concatenate(f)), 'VEC3', 5126, bornes=True),
+                                    NORMAL=g.acces(jeu(np.concatenate([tourner_normales(d, x) for d, x in zip(lots, f)])), 'VEC3', 5126)) for f in formes]
         g.j['materials'].append(dict(name=nom))
         g.j['meshes'].append(dict(name=nom, primitives=[prim], **(dict(weights=[0] * len(morphes), extras=dict(targetNames=list(morphes))) if morphes else {})))
         g.j['nodes'].append(dict(name=nom, mesh=len(g.j['meshes']) - 1, skin=0))

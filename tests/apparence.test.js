@@ -6,6 +6,7 @@ import { PERSONNAGES } from '../src/data/personnages.js';
 import { ARENES } from '../src/data/arena.js';
 import { AMBIANCES } from '../src/data/ambiances.js';
 import { ETOFFES } from '../src/data/etoffes.js';
+import { DOIGTS } from '../src/data/figures.js';
 
 const chemin = (nom) => new URL(`../src/assets/${nom}`, import.meta.url);
 const present = (nom) => assert.ok(existsSync(chemin(nom)), `${nom} manque`);
@@ -32,9 +33,9 @@ test('chaque personnage a sa façon de s\'abîmer, dans ses deux tenues', () => 
   for (const { apparence, apparenceCible } of PERSONNAGES) {
     present(`modeles/${apparence.style}-degats.webp`);
     assert.equal(apparenceCible.matiere, apparence.matiere);
-    assert.ok(['metal', 'sang', 'tissu'].includes(apparence.matiere), apparence.style);
+    assert.ok(['metal', 'sang', 'tissu', 'huile'].includes(apparence.matiere), apparence.style);
     // Ce qui s'arrache a la couleur de la tenue portée.
-    if (apparence.matiere !== 'sang') for (const { lambeaux } of [apparence, apparenceCible]) assert.ok(lambeaux.length >= 2, apparence.style);
+    if (['metal', 'tissu'].includes(apparence.matiere)) for (const { lambeaux } of [apparence, apparenceCible]) assert.ok(lambeaux.length >= 2, apparence.style);
   }
 });
 
@@ -46,7 +47,10 @@ test('chaque modèle a le squelette commun et les expressions du visage', () => 
     const avecLame = Object.values(moveset.coups).some((c) => c.lame);
     assert.equal(os.has('arme'), avecLame, `${apparence.style} : os de l'arme`);
     const corps = modele.meshes.find((m) => m.name === 'corps');
-    assert.deepEqual(corps.extras.targetNames, ['cligne', 'effort', 'douleur']);
+    // Celui qui prend la pose sourit, bande ses muscles et ouvre les mains.
+    const pose = Object.values(moveset.animations ?? {}).some((a) => a.figure || a.figures);
+    const mains = DOIGTS.flatMap((forme) => ['G', 'D'].map((cote) => forme + cote));
+    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose ? ['sourire', 'contracte', ...mains] : [])].sort(), apparence.style);
     // Chaque étoffe tient à un os qui existe.
     const { nappes = [], bourrelets = [] } = ETOFFES[apparence.style] ?? {};
     for (const e of [...nappes, ...bourrelets]) assert.ok(os.has(e.os), `étoffe sur « ${e.os} »`);

@@ -8,6 +8,9 @@
 // avance : bassin porté vers l'avant (m)         bascule : tout le corps penche (salto)
 // Une animation d'attaque peut aussi faire `tour` (toupie) ou `salto` degrés en frappant.
 // `victoire` : suite de poses datées, [image, pose], jouée par le gagnant à la fin du combat.
+// Toute animation peut montrer une pose en volume (src/data/figures.js) : `figure` la garde du début à la fin,
+// `figures` les date, [[image, nom], …], et recommence au bout de `periodeFigures` images.
+// `actives` : plusieurs poses de frappe, une toutes les `alterne` images.
 //
 // G = côté éloigné de la caméra quand le combattant regarde à droite, D = côté proche.
 

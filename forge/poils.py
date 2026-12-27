@@ -3,9 +3,10 @@ from commun import *
 from PIL import Image, ImageFilter
 
 
-def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2), effile=0.75, ondule=0.06, contraste=0.35, regroupe=0.5, flou=0.0):
+def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2), effile=0.75, ondule=0.06, contraste=0.35, regroupe=0.5, flou=0.0, depart=0.0):
     """Mèche dessinée brin par brin (racine en bas). Renvoie une image RGBA.
-    `flou` : part des brins qui se clairsèment vers les bords, pour qu'on ne voie pas la forme de la carte."""
+    `flou` : part des brins qui se clairsèment vers les bords, pour qu'on ne voie pas la forme de la carte.
+    `depart` : les racines s'échelonnent sur cette part de la longueur, au lieu de former une ligne."""
     alea = np.random.default_rng(graine)
     k = 2
     W, H = largeur * k, hauteur * k
@@ -20,6 +21,8 @@ def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2)
         x = (centre + ondule * alea.uniform(-1, 1) * np.sin(t * alea.uniform(2, 5) + alea.uniform(0, 6)) * t) * W
         fin = alea.uniform(effile, 1.0)
         e = alea.uniform(*epaisseur) * k * np.clip((fin - t) / 0.35, 0, 1) ** 0.6
+        if depart:
+            e = e * marche(0, 0.05, t - alea.uniform(-0.05, depart))
         teinte = alea.uniform(1 - contraste, 1 + contraste * 0.6)
         xs = np.arange(W)[None]
         d = np.abs(xs - x[:, None])

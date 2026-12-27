@@ -20,6 +20,7 @@ export const PHYSIQUE = {
   vitesseSaut: 12.5,
   vitesseDoubleSaut: 11.5,
   nombreSauts: 2, // saut + double saut
+  poids: 1, // plus lourd : les coups reçus envoient d'autant moins loin
   imagesDescente: 18, // temps pendant lequel on ignore la plateforme quittée
   memoireCommande: 6, // un appui un peu trop tôt reste valable ce temps-là
 };
@@ -46,6 +47,8 @@ export const SAISIE = {
   parSecousse: 14, // images gagnées à chaque changement gauche/droite du joystick
 };
 export const CHARGE = { max: 90, bonus: 0.4 }; // charge complète : +40 % de dégâts et de force
+// Spéciale qu'on oriente en gardant △ : degrés par image, et élan ajouté par une charge complète.
+export const VISEE = { rotation: 14, elan: 0.3 };
 
 // Gabarit de la zone vulnérable d'un combattant (une capsule verticale).
 export const CORPS = { hauteur: 1.8, rayon: 0.35 };
@@ -73,6 +76,7 @@ export const TOUCHES = {
     saut2: ['KeyN'],
     marcher: ['ShiftLeft'], // incline le « stick » à moitié
     bouclier: ['KeyL'],
+    sprint: ['KeyE'],
     saisie: ['KeyI'],
     // Les flèches remplacent le joystick droit (smash et projections).
     smashGauche: ['ArrowLeft'],
@@ -97,6 +101,7 @@ export const MANETTE = {
   puissante: [4], // L1 : coups de pied
   saisie: [5], // R1
   bouclier: [6, 7], // L2, R2
+  sprint: [10], // L3 : le stick gauche, enfoncé
   reinitialiser: [8], // Create
   // Menus et pause : boutons fixes, voir src/ui/navigation.js.
   haut: [12],

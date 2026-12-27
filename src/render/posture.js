@@ -1,6 +1,7 @@
 // Pose un vrai squelette (dos souple, clavicules, coudes, chevilles, orteils) sur la pose du jeu.
 // Le jeu décide où sont les poings, les pieds et la lame : ils y restent exactement. Ce fichier ne
 // fait que trouver une attitude humaine qui y mène. Purement visuel.
+// Une pose en volume (figure.js) peut prendre le relais : tronc, bras et jambes rejoignent alors ses repères.
 import * as THREE from 'three';
 import { OS } from '../data/squelette.js';
 
@@ -21,7 +22,13 @@ const matrice = new THREE.Matrix4();
 const [axe1, axe2, axe3, ligne, bout] = [vec(), vec(), vec(), vec(), vec()];
 const [haut, etape, poing, relatif, epaule, epauleJeu, coudeJeu, coude, pli, but, lame, pouce, guide, sens, glisse] = Array.from({ length: 15 }, vec);
 const [hanche, hancheJeu, chevilleJeu, genou, pied, jambe] = Array.from({ length: 6 }, vec);
-const [qTorse, qTete, qBassin, qMel, qTour, qHaut, qBas, qMain, qLibre, qVrille, qSemelle] = Array.from({ length: 11 }, quat);
+const [qTorse, qTete, qBassin, qMel, qTour, qHaut, qBas, qMain, qLibre, qVrille, qSemelle, qPrise] = Array.from({ length: 12 }, quat);
+// Pour les poses en volume. `qImage` : de l'image (x vers la droite, z vers la caméra) au repère du corps.
+const [qImage, qTronc, qFigure] = Array.from({ length: 3 }, quat);
+const place = vec();
+// Longueurs de bras et de jambe pour lesquelles ces poses sont écrites.
+const BRAS_TYPE = 0.64;
+const JAMBE_TYPE = 0.86;
 
 // Orientation dont le premier axe suit `axe` et dont le deuxième penche vers `versLe`.
 function repere(axe, versLe, cible) {
@@ -34,6 +41,9 @@ function repere(axe, versLe, cible) {
 }
 
 const tourner = (axe, angle) => qTour.setFromAxisAngle(axe, angle);
+
+// Tronc, bassin ou tête d'une pose en volume : { x: penché en avant, y: penché de côté, z: tourné }, en degrés.
+const incliner = (base, { x, y, z }, cible) => cible.copy(base).multiply(tourner(Y, z * DEG)).multiply(tourner(X, -y * DEG)).multiply(tourner(Z, -x * DEG));
 
 // Garde la partie de `v` perpendiculaire à `axe` (unitaire).
 const redresser = (v, axe) => v.addScaledVector(axe, -v.dot(axe));
@@ -54,9 +64,12 @@ function plier(depart, cible, l1, l2, cote, coudeOuGenou) {
 }
 
 export class Posture {
-  // `os` : articulations du modèle par nom, au repos sans rotation ; `infos` : mesures jointes au modèle.
-  constructor(os, infos) {
+  // `os` : articulations du modèle par nom, au repos sans rotation ; `infos` : mesures jointes au modèle ;
+  // `fourreau` : où l'épée se range, s'il y en a une (fourreau.js).
+  constructor(os, infos, fourreau = null) {
     this.os = os;
+    this.fourreau = fourreau;
+    this.epee = { place: vec(), sens: quat() }; // la lame suit le premier axe, son dessus le deuxième
     this.repos = Object.fromEntries(Object.entries(os).map(([nom, o]) => [nom, o.position.clone()]));
     this.q = Object.fromEntries(Object.keys(os).map((nom) => [nom, quat()])); // orientation dans le repère du corps
     this.inverse = new THREE.Matrix4();
@@ -89,8 +102,11 @@ export class Posture {
       }];
     }));
     // Les jambes du modèle sont plus longues que celles du jeu ; debout, elles ne sont jamais tout à fait tendues.
-    const { lCuisse, lTibia } = this.membres.D;
+    const { lCuisse, lTibia, lBras, lAvant, lPoing, cheville } = this.membres.D;
     this.echelle = ((lCuisse + lTibia) * 0.988) / (OS.bassin - 0.055);
+    this.debout = cheville + (lCuisse + lTibia) * 0.985; // hauteur du bassin, jambes tendues
+    this.envergure = (lBras + lAvant + lPoing) / BRAS_TYPE;
+    this.enjambee = (lCuisse + lTibia) / JAMBE_TYPE;
   }
 
   // Donne à un os son orientation dans le repère du corps.
@@ -112,8 +128,11 @@ export class Posture {
   }
 
   // `vue` : squelette simple du jeu, déjà posé. `p` : la pose.
-  // `etat` : { souffle, boule, course, auSol, membre, frappe } — ce qui nuance l'attitude.
+  // `etat` : { souffle, boule, course, auSol, sol, membre, frappe, figure } — ce qui nuance l'attitude.
   appliquer(vue, p, etat) {
+    const { figure } = etat;
+    const part = figure?.part ?? 0;
+    if (part) qImage.copy(vue.rotation.quaternion).invert();
     const { os, q, repos } = this;
     vue.rotation.updateMatrixWorld(true);
     this.inverse.copy(vue.rotation.matrixWorld).invert();
@@ -124,11 +143,18 @@ export class Posture {
     this.hauteur = this.membres.D.cheville - OS.bassin + (bassinJeu + OS.bassin - 0.055) * this.echelle;
     os.bassin.position.set(avance, this.hauteur, 0).applyQuaternion(pivot).add(vue.pivot.position);
     qBassin.copy(pivot).multiply(tourner(Y, p.torsion * 0.32 * DEG)).multiply(tourner(Z, -clamp(p.buste, -30, 45) * 0.16 * DEG));
+    if (part) {
+      const { x, y: descente, z } = figure.bassin;
+      place.set(x, 0, z).applyQuaternion(qImage).setY(this.debout - descente * this.enjambee);
+      os.bassin.position.lerp(place, part);
+      qBassin.slerp(incliner(qFigure.identity(), figure.hanches, qLibre), part);
+    }
     q.bassin.copy(qBassin);
     os.bassin.quaternion.copy(qBassin);
 
     // Le dos se courbe en trois étages.
     qTorse.copy(pivot).multiply(vue.buste.quaternion).multiply(vue.torse.quaternion).multiply(tourner(Z, etat.souffle * 0.022));
+    if (part) qTorse.slerp(incliner(qFigure.identity(), figure.tronc, qTronc), part);
     this.orienter('dos1', 'bassin', qMel.slerpQuaternions(qBassin, qTorse, 0.3));
     this.orienter('dos2', 'dos1', qMel.slerpQuaternions(qBassin, qTorse, 0.64));
     this.orienter('torse', 'dos2', qTorse);
@@ -136,30 +162,54 @@ export class Posture {
     // Le regard reste sur l'adversaire, sauf en roulade où le menton rentre.
     const suit = lerp(0.42, 1, etat.boule);
     qTete.copy(pivot).multiply(tourner(Y, p.torsion * 0.16 * DEG)).multiply(tourner(Z, (-p.buste * suit - p.tete * 0.85 - etat.souffle * 0.5) * DEG));
+    if (part) qTete.slerp(incliner(qTronc, figure.tete, qFigure), part);
     this.orienter('cou', 'torse', qMel.slerpQuaternions(qTorse, qTete, 0.5));
     this.orienter('tete', 'cou', qTete);
 
     haut.copy(repos.torse).applyQuaternion(q.dos2)
       .add(etape.copy(repos.dos2).applyQuaternion(q.dos1))
       .add(etape.copy(repos.dos1).applyQuaternion(q.bassin)).add(os.bassin.position);
+    const armee = os.arme && vue.poignet;
+    if (armee) this.tenirEpee(vue, etat);
     for (const [c] of COTES) {
       this.poserBras(c, vue, etat);
       this.poserJambe(c, vue, etat);
     }
-    // L'arme suit le poignet du jeu, jamais la main : la lame reste exactement sur ses zones de frappe.
-    if (os.arme && vue.poignet) {
-      matrice.extractRotation(vue.poignet.matrixWorld);
-      qMain.setFromRotationMatrix(matrice).premultiply(qMel.setFromRotationMatrix(matrice.extractRotation(this.inverse))).multiply(VERS_LAME);
-      this.orienter('arme', 'bassin', qMain);
-      this.dansLeCorps(vue.poignet, but);
-      os.arme.position.copy(but.sub(os.bassin.position).applyQuaternion(qMel.copy(q.bassin).invert()));
+    if (armee) {
+      this.orienter('arme', 'bassin', this.epee.sens);
+      os.arme.position.copy(this.epee.place).sub(os.bassin.position).applyQuaternion(qMel.copy(q.bassin).invert());
     }
+  }
+
+  // L'arme suit le poignet du jeu, jamais la main : la lame reste exactement sur ses zones de frappe.
+  // Il n'y a que rangée au fourreau qu'elle le quitte.
+  tenirEpee(vue, etat) {
+    const { place, sens: tenue } = this.epee;
+    this.dansLeCorps(vue.poignet, place);
+    tenue.setFromRotationMatrix(matrice.extractRotation(vue.poignet.matrixWorld))
+      .premultiply(qMel.setFromRotationMatrix(matrice.extractRotation(this.inverse))).multiply(VERS_LAME);
+    if (!this.fourreau) return;
+    this.fourreau.loger(this.epee, this.q.bassin, this.os.bassin.position, etat);
+    this.orienter('fourreau', 'bassin', this.fourreau.orientation);
+  }
+
+  // Direction ou position donnée dans le tronc, « dehors » comptant depuis le milieu du corps.
+  dansLeTronc({ x, y, z }, cote, cible) {
+    return cible.set(x, y, z * cote).applyQuaternion(this.q.torse);
   }
 
   poserBras(c, vue, etat) {
     const m = this.membres[c];
+    const figure = etat.figure?.part ? etat.figure[c] : null;
+    const part = figure ? etat.figure.part : 0;
     const { os, q, repos } = this;
     const arme = Boolean(m.rPrise && vue.poignet);
+    // `libre` : la main suit l'avant-bras plutôt que la lame ; `lache` : elle va où le jeu la veut, sans l'épée ;
+    // `tient` : la main gauche est posée sur le fourreau.
+    const { fourreau } = this;
+    const libre = arme ? fourreau?.libre ?? 0 : 1;
+    const lache = arme ? fourreau?.lache ?? 0 : 1;
+    const tient = !arme && fourreau && c === 'G' ? fourreau.tient : 0;
     this.dansLeCorps(vue.extremites[`gant${c}`], poing);
     this.dansLeCorps(vue[`epaule${c}`], epauleJeu);
     this.dansLeCorps(vue[`coude${c}`], coudeJeu);
@@ -169,30 +219,38 @@ export class Posture {
 
     // Écart du poing : au centre quand il frappe ou protège le visage, à l'extérieur le long du corps.
     relatif.subVectors(poing, epauleJeu).applyQuaternion(qMel.copy(q.torse).invert());
-    if (!arme) {
+    if (lache) {
       const garde = smoothstep(relatif.x, 0.02, 0.3);
       const direct = smoothstep(relatif.x, 0.36, 0.58);
       const leve = smoothstep(relatif.y, 0.18, 0.5);
       const ecart = lerp(lerp(lerp(0.3, 0.125, garde), 0.05, direct), 0.17, leve);
       poing.z = m.cote * lerp(ecart, 0.2, etat.boule);
     }
+    if (lache < 1) poing.lerp(this.epee.place, 1 - lache);
+    if (tient) poing.lerp(fourreau.anse, tient);
+    if (libre < 1 || tient) relatif.subVectors(poing, epauleJeu).applyQuaternion(qMel.copy(q.torse).invert());
 
     // La clavicule accompagne : elle avance avec un direct, se lève avec un bras levé.
-    const avance = clamp(relatif.x / PORTEE, -0.5, 1) * 17 * DEG;
-    const monte = (clamp(relatif.y / PORTEE, -0.2, 1) * 22 + etat.souffle * 0.7) * DEG;
+    const avance = lerp(clamp(relatif.x / PORTEE, -0.5, 1) * 17, figure?.avance ?? 0, part) * DEG;
+    const monte = lerp(clamp(relatif.y / PORTEE, -0.2, 1) * 22 + etat.souffle * 0.7, figure?.monte ?? 0, part) * DEG;
     qMel.copy(q.torse).multiply(tourner(Y, m.cote * avance)).multiply(tourner(X, -m.cote * monte));
     this.orienter(`clavicule${c}`, 'torse', qMel);
     epaule.copy(repos[`bras${c}`]).applyQuaternion(qMel).add(etape.copy(repos[`clavicule${c}`]).applyQuaternion(q.torse)).add(haut);
 
     // Où doit aller le poignet. Avec une arme, c'est la lame qui commande l'orientation de la main.
-    let l2 = m.lAvant;
+    const l2 = m.lAvant + m.lPoing * libre;
     but.copy(poing);
-    if (arme) {
-      lame.set(0, -1, 0).transformDirection(vue.poignet.matrixWorld).transformDirection(this.inverse);
-      pouce.set(1, 0, 0).transformDirection(vue.poignet.matrixWorld).transformDirection(this.inverse);
-      repere(lame, pouce, qMain).multiply(m.rPrise);
-      but.sub(etape.copy(m.prise).applyQuaternion(qMain));
-    } else l2 += m.lPoing;
+    if (libre < 1) {
+      lame.copy(X).applyQuaternion(this.epee.sens);
+      pouce.copy(Y).applyQuaternion(this.epee.sens);
+      repere(lame, pouce, qPrise).multiply(m.rPrise);
+      but.addScaledVector(etape.copy(m.prise).applyQuaternion(qPrise), libre - 1);
+    }
+    if (figure) {
+      this.dansLeTronc(figure.poing, m.cote, place).multiplyScalar(this.envergure);
+      if (figure.vise) place.lerp(etape.copy(etat.figure.visee).applyQuaternion(qImage).multiplyScalar((m.lBras + l2) * 0.985), figure.vise);
+      but.lerp(place.add(epaule), part);
+    }
 
     // Un bras un peu court avance l'épaule plutôt que de manquer sa cible.
     const manque = but.distanceTo(epaule) - (m.lBras + l2) * 0.998;
@@ -205,6 +263,7 @@ export class Posture {
     // Coude : du côté du jeu, un peu ouvert et tiré vers le bas.
     guide.copy(coudeJeu).multiplyScalar(1.4);
     guide.add(etape.set(-0.02, -0.05, m.cote * lerp(0.075, 0.03, etat.boule)));
+    if (figure) guide.lerp(this.dansLeTronc(figure.coude, m.cote, place).multiplyScalar(0.3), part);
     plier(epaule, but, m.lBras, l2, guide, coude);
 
     sens.subVectors(coude, epaule);
@@ -215,12 +274,22 @@ export class Posture {
     repere(sens, pli, qBas).multiply(m.rAvant);
     this.orienter(`avant${c}`, `brasV${c}`, qBas);
 
-    if (!arme) {
+    if (libre) {
       // Pouce vers le visage en garde, paume vers le sol quand le poing part.
       const direct = smoothstep(but.distanceTo(epaule) / (m.lBras + l2), 0.72, 0.98) * smoothstep(sens.x, 0.2, 0.7);
       pouce.set(-sens.y * 1.1, lerp(1, 0.25, direct), -m.cote * lerp(0.55, 1.3, direct));
+      // Autour d'un fourreau ou d'une poignée rangée, le pouce est du côté de la garde.
+      const serre = arme ? 1 - lache : tient;
+      if (serre) pouce.lerp(etape.copy(fourreau.axe).negate(), serre);
       repere(sens, pouce, qMain).multiply(m.rMain);
+      if (figure) {
+        // Sans direction donnée, la main prolonge l'avant-bras.
+        const cassure = Math.min(1, figure.main.length());
+        this.dansLeTronc(figure.main, m.cote, place).addScaledVector(sens, 1 - cassure);
+        qMain.slerp(repere(place, this.dansLeTronc(figure.pouce, m.cote, etape), qFigure).multiply(m.rMain), part);
+      }
     }
+    if (libre < 1) qMain.slerp(qPrise, 1 - libre);
     // L'avant-bras se vrille à mi-chemin entre le coude et la main.
     pouce.copy(m.pouce).applyQuaternion(qMain);
     repere(sens, pouce, qVrille).multiply(m.rMain).slerp(qBas, 0.5);
@@ -230,6 +299,8 @@ export class Posture {
 
   poserJambe(c, vue, etat) {
     const m = this.membres[c];
+    const figure = etat.figure?.part ? etat.figure[c] : null;
+    const part = figure ? etat.figure.part : 0;
     const { os, q, repos, echelle } = this;
     const pivot = vue.pivot.quaternion;
     hanche.copy(repos[`cuisse${c}`]).applyQuaternion(q.bassin).add(os.bassin.position);
@@ -248,8 +319,13 @@ export class Posture {
     const altitude = etat.auSol ? Math.max(0, but.y - m.cheville) : 1;
     if (etat.auSol) but.y = m.cheville + altitude;
     this.altitudes[c] = altitude;
+    if (figure) {
+      const { x, y, z } = figure.pied;
+      but.lerp(place.set(x * this.enjambee, 0, z).applyQuaternion(qImage).setY(m.cheville + y), part);
+    }
 
     guide.set(1, 0.12, m.cote * lerp(0.26, 0.1, etat.course)).applyQuaternion(pivot);
+    if (figure) guide.lerp(place.copy(figure.genou).applyQuaternion(qImage), part);
     plier(hanche, but, m.lCuisse, m.lTibia, guide, genou);
     sens.subVectors(genou, hanche);
     repere(sens, pli, qHaut).multiply(m.rCuisse);
@@ -270,6 +346,13 @@ export class Posture {
     // Les orteils restent à plat quand le talon se lève.
     qSemelle.copy(qMain).multiply(tourner(Z, lerp(tangage - 0.1, Math.max(0, tangage), contact))).multiply(tourner(Y, -m.lacet));
     qMain.multiply(tourner(Z, tangage)).multiply(tourner(Y, -m.lacet));
+    if (figure) {
+      const { orteils, pointe } = figure;
+      repere(place.copy(orteils).applyQuaternion(qImage).setY(0), Y, qFigure);
+      const surOrteils = etat.auSol && pointe < 0 && pointe > -70;
+      qSemelle.slerp(qLibre.copy(qFigure).multiply(tourner(Z, surOrteils ? 0 : pointe * DEG)).multiply(tourner(Y, -m.lacet)), part);
+      qMain.slerp(qFigure.multiply(tourner(Z, pointe * DEG)).multiply(tourner(Y, -m.lacet)), part);
+    }
     this.orienter(`pied${c}`, `tibia${c}`, qMain);
     this.orienter(`orteils${c}`, `pied${c}`, qSemelle);
   }

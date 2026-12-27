@@ -62,3 +62,32 @@ STICKMAN = dict(
     yeux='eyes_grey.png',
     sourcils='eyebrows_eyebrow004',
 )
+
+# L'archétype du mème, sans reprendre le visage de son modèle : mâchoire carrée, menton fendu, pommettes hautes, joues
+# creuses, regard plissé, sourire en coin. Le corps est celui d'un culturiste en compétition.
+GIGACHAD = dict(
+    macro=dict(muscle=1.0, poids=0.60, taille=0.62, proportions=1.0, caucasian=0.9, asian=0.05, african=0.05, age=0.52),
+    details={
+        **deux('armslegs', ('upperarm-shoulder-muscle-incr', 0.95), ('upperarm-muscle-incr', 0.95), ('lowerarm-muscle-incr', 0.95), ('upperleg-muscle-incr', 0.85), ('lowerleg-muscle-incr', 0.95),
+               ('upperarm-scale-vert-incr', 0.3), ('lowerarm-scale-vert-incr', 0.25), ('hand-scale-incr', 0.40), ('hand-fingers-diameter-incr', 0.5),
+               *((f'{membre}-scale-{sens}-incr', v) for membre, v in (('upperarm', 0.55), ('lowerarm', 0.45), ('upperleg', 0.45), ('lowerleg', 0.35)) for sens in ('horiz', 'depth'))),
+        'torso/torso-vshape-incr': 0.85, 'torso/torso-muscle-dorsi-incr': 1.0, 'torso/torso-muscle-pectoral-incr': 1.0, 'stomach/stomach-tone-incr': 1.0,
+        'torso/torso-scale-horiz-incr': 0.35, 'torso/torso-scale-depth-incr': 0.30,
+        'neck/neck-scale-horiz-incr': 1.0, 'neck/neck-scale-depth-incr': 0.5, 'neck/neck-back-scale-depth-incr': 0.8,
+        'head/head-square': 0.3, 'head/head-rectangular': 0.25, 'head/head-fat-decr': 0.6, 'head/head-angle-out': 0.1,
+        'chin/chin-width-incr': 0.6, 'chin/chin-prominent-incr': 0.55, 'chin/chin-bones-incr': 0.95, 'chin/chin-cleft-incr': 0.7, 'chin/chin-height-incr': 0.32,
+        'forehead/forehead-scale-vert-decr': 0.05, 'forehead/forehead-temple-decr': 0.2,
+        'eyebrows/eyebrows-trans-forward': 0.6, 'eyebrows/eyebrows-trans-down': 0.45, 'eyebrows/eyebrows-angle-up': 0.1,
+        **deux('eyes', ('eye-height2-decr', 0.10), ('eye-push1-in', 0.20), ('eye-corner2-up', 0.40), ('eye-corner1-down', 0.15)),
+        **deux('cheek', ('cheek-bones-incr', 0.95), ('cheek-volume-decr', 0.85), ('cheek-inner-decr', 0.5)),
+        'nose/nose-hump-decr': 0.10, 'nose/nose-width2-decr': 0.15, 'nose/nose-scale-depth-incr': 0.10, 'nose/nose-point-width-decr': 0.2, 'nose/nose-base-up': 0.1,
+        'mouth/mouth-cupidsbow-incr': 0.2, 'mouth/mouth-lowerlip-volume-incr': 0.4, 'mouth/mouth-upperlip-volume-incr': 0.25,
+        **deux('ears', ('ear-wing-decr', 0.5), ('ear-scale-decr', 0.2)),
+        'expression/units/caucasian/eyebrows-left-down': 0.15, 'expression/units/caucasian/eyebrows-right-down': 0.25,
+        'expression/units/caucasian/eye-left-slit': 0.15, 'expression/units/caucasian/eye-right-slit': 0.15,
+        'expression/units/caucasian/mouth-corner-puller': 0.32,
+    },
+    peau=('skin_young_caucasian_male_bare.jpg', 'skin_middleage_caucasian_male_bare.jpg', 0.35),
+    yeux='eyes_brownlight.png',
+    sourcils='eyebrows_eyebrow009',
+)

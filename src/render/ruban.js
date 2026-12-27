@@ -20,6 +20,7 @@ export class Ruban {
 
   // `points` : du début à la fin, dans le repère du parent ; `origine` est retranchée.
   // `largeur` : nombre (la bande s'affine jusqu'au bout) ou fonction de l'avancement, de 0 à 1.
+  // Renvoie la longueur du tracé.
   dessiner(points, largeur, origine = { x: 0, y: 0, z: 0 }) {
     const { position: positions, uv } = this.maille.geometry.attributes;
     // L'avancement suit la longueur parcourue : un geste en deux images finit quand même en pointe.
@@ -44,6 +45,7 @@ export class Ruban {
     }
     positions.needsUpdate = true;
     uv.needsUpdate = true;
+    return total;
   }
 }
 

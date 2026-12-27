@@ -10,13 +10,15 @@ QUI, CADRE = sys.argv[1], sys.argv[2]
 APERCU = 'apercu' in sys.argv
 PERSO, CIBLE = QUI.replace('-cible', ''), QUI.endswith('-cible')
 # Couleur des contre-jours : à gauche et à droite de l'image.
-TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22))}
+TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22)),
+           'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36))}
 DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b)}
 # Centre visé (x, hauteur) et hauteur cadrée, en mètres ; taille de l'image.
 CADRES = {
     'epeiste': {'corps': (0.08, 1.27, 1.75, 1200, 1200, 0), 'tete': (0.05, 1.63, 0.62, 512, 512, 8), 'zoom': (0.12, 0.75, 0.5, 1400, 1400, 0)},
     'boxeur': {'corps': (0.08, 1.2, 1.75, 1200, 1200, 0), 'tete': (0.06, 1.5, 0.54, 512, 512, 8), 'zoom': (0.1, 0.72, 0.5, 1400, 1400, 0)},
     'stickman': {'corps': (0.08, 1.2, 1.75, 1200, 1200, 0), 'tete': (0.06, 1.54, 0.56, 512, 512, 8), 'zoom': (0.12, 0.72, 0.5, 1400, 1400, 0)},
+    'gigachad': {'corps': (0.02, 1.18, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.64, 0.56, 512, 512, 8), 'zoom': (0.03, 1.45, 0.8, 1400, 1400, 0)},
 }[PERSO]
 
 

@@ -9,6 +9,7 @@ const BOUTONS = [
   { i: 6, texte: 'L2', classe: 'l2' },
   { i: 5, texte: 'R1', classe: 'r1' },
   { i: 7, texte: 'R2', classe: 'r2' },
+  { i: 10, texte: 'L3', classe: 'l3' },
   { i: 8, texte: '↺', classe: 'create' },
 ];
 const COURSE_STICK = 44; // pixels entre le centre et l'inclinaison maximale

@@ -2,7 +2,8 @@
 // soumise au poids, au vent et aux mouvements du corps, puis lissée pour l'affichage. Purement visuel.
 import * as THREE from 'three';
 import { ETOFFES, VOLUMES } from '../data/etoffes.js';
-import { preparerMatiere } from './modele.js';
+import { Fourreau } from './fourreau.js';
+import { preparerMatiere } from './matiere.js';
 
 const PESANTEUR = 9.8;
 const CADENCE = 75; // pas de calcul par seconde, au moins
@@ -522,7 +523,7 @@ export class Etoffes {
     const couleurs = (c) => (typeof c === 'string' ? apparence[c] : c);
     this.usure = { value: new THREE.Vector2() };
     const uniforms = { energie: { value: new THREE.Color(0) }, flash: modele.flash, usure: this.usure };
-    this.volumes = new Volumes(modele, VOLUMES[fiche.corps]);
+    this.volumes = new Volumes(modele, [...VOLUMES[fiche.corps], ...(modele.fourreau ? [Fourreau.volume] : [])]);
     for (const r of fiche.nappes ?? []) this.pieces.push(new Nappe(modele, r, couleurs, uniforms));
     for (const r of fiche.bourrelets ?? []) this.fixes.push(bourrelet(modele, r, couleurs, uniforms));
     for (const { maille } of [...this.pieces, ...this.fixes]) {
@@ -540,6 +541,7 @@ export class Etoffes {
     if (!this.pieces.length) return;
     if (buste) this.usure.value.set(buste.niveau, buste.suite);
     this.volumes.maj();
+    for (const { maille } of this.fixes) maille.visible = visible;
     for (const piece of this.pieces) {
       piece.maille.visible = visible;
       if (visible) piece.maj(h, this.volumes, contexte);

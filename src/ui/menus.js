@@ -392,7 +392,7 @@ export class Menus {
       ${entrainement ? `${bouton('replacer', 'Replacer l’adversaire')}
         ${this.ligneChoix('comportement', 'Adversaire', this.jeu.comportement().nom)}` : ''}
       ${avecBot ? this.ligneChoix('bot', 'Niveau du bot', this.jeu.niveauBot().nom) : ''}
-      ${entrainement && jauge ? bouton('jaugeKO', 'Remplir la jauge KO') : ''}
+      ${entrainement && jauge ? bouton('remplirJauge', `Remplir la ${jauge.nom[0].toLowerCase()}${jauge.nom.slice(1)}`) : ''}
       ${entrainement && commandes.speciale?.final ? bouton('smashFinal', 'Donner le Smash Final') : ''}
       ${bouton('coups', 'Liste des coups')}
       ${bouton('commandes', 'Commandes et réglages')}

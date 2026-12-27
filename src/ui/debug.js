@@ -1,7 +1,7 @@
 // Panneau « mode debug » : ce que le jeu comprend des commandes, en direct.
 import { echapper } from './libelles.js';
 
-const NOMS = { saut: '✕', saut2: '○', rapide: '□', speciale: '△', puissante: 'L1', saisie: 'R1', bouclier: 'L2/R2', reinitialiser: 'CREATE', marcher: 'MARCHE' };
+const NOMS = { saut: '✕', saut2: '○', rapide: '□', speciale: '△', puissante: 'L1', saisie: 'R1', bouclier: 'L2/R2', sprint: 'L3', reinitialiser: 'CREATE', marcher: 'MARCHE' };
 
 export class PanneauDebug {
   constructor(racine) {

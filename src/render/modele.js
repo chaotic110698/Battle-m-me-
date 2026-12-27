@@ -2,7 +2,10 @@
 // Les textures et la géométrie sont partagées entre combattants ; les matières ne le sont pas (éclats).
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { Blessures, abimer } from './blessures.js';
+import { DOIGTS } from '../data/figures.js';
+import { Blessures } from './blessures.js';
+import { Fourreau } from './fourreau.js';
+import { preparerMatiere } from './matiere.js';
 import { Posture } from './posture.js';
 import { adresse, chargerGlb, chargerTexture } from './ressources.js';
 
@@ -15,6 +18,7 @@ const DEGATS = {
   boxeur: { corps: 'peau', poils: 'poils', dessous: 'robot' },
   stickman: { corps: 'chair' },
   epeiste: { corps: 'etoffe', poils: 'poils' },
+  gigachad: { corps: 'huile' },
 };
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.
@@ -36,40 +40,14 @@ export async function chargerModele(id, { max = 0 } = {}) {
 
 export const modelePret = (id) => prets.get(id);
 
-// Lumière qui traverse un peu la peau : l'ombre commence en douceur, teintée de rouge.
-// L'attribut `_peau` vaut 1 sur la peau, −1 sur ce qui s'illumine avec l'énergie (gants, pointe de la lame),
-// −2 sur ce qui brille toujours (yeux du casque).
-// `flash` souligne les contours du corps : le visage et la tenue restent lisibles.
-// `couche` : la façon dont cette matière s'abîme (blessures.js), si elle s'abîme.
-export function preparerMatiere(materiau, uniforms, couche = null) {
-  materiau.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float _peau;\nvarying float vPeau;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPeau = _peau;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vPeau;\nuniform vec3 energie;\nuniform vec3 flash;')
-      .replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace(
-        'reflectedLight.directDiffuse += irradiance * diffuseBRDF * ( 1.0 - F );',
-        `vec3 doux = mix(irradiance, vec3(pow(dotNL, 0.62), pow(dotNL, 0.88), dotNL) * directLight.color, clamp(vPeau, 0.0, 1.0));
-        reflectedLight.directDiffuse += doux * diffuseBRDF * ( 1.0 - F );`,
-      ))
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        float brille = clamp(-vPeau - 1.0, 0.0, 1.0);
-        totalEmissiveRadiance += energie * clamp(-vPeau, 0.0, 1.0) * (1.0 - brille) + diffuseColor.rgb * brille * 1.4;
-        totalEmissiveRadiance += flash * (0.05 + pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 2.6));`);
-    if (couche) abimer(shader, couche);
-  };
-  materiau.customProgramCacheKey = () => `personnage-${couche}`;
-  return materiau;
-}
-
 export class Modele {
-  constructor(charge, { cible = false, matiere } = {}) {
+  constructor(charge, { cible = false, matiere, crayon } = {}) {
     this.objet = clone(charge.glb.scene);
     this.energie = { value: new THREE.Color(0) };
     this.flash = { value: new THREE.Color(0) };
     const uniforms = { energie: this.energie, flash: this.flash };
+    if (crayon) Object.assign(uniforms, { gomme: { value: 0 }, encre: { value: new THREE.Color(crayon) } }); // peut s'effacer
+    this.gomme = uniforms.gomme;
     const degats = charge.degats && DEGATS[charge.id];
     const plaies = { value: null }; // une valeur par os, partagée par toutes les matières
     if (degats) Object.assign(uniforms, { plaies, carteDegats: { value: charge.degats } });
@@ -102,11 +80,12 @@ export class Modele {
       Object.assign(corps, { side: THREE.DoubleSide, shadowSide: THREE.BackSide });
       this.dessous = this.glisser(glb, preparerMatiere(enveloppe(couleur, normale, orm), uniforms, degats.dessous));
     }
+    if (os.arme) this.fourreau = new Fourreau(os, os.bassin.position, uniforms);
     this.places = new Map(Object.values(os).map((o) => [o, o.position.clone()])); // articulations au repos
-    this.posture = new Posture(os, charge.glb.scene.getObjectByName('bassin').userData);
-    this.fantomes = Array.from({ length: 3 }, () => new Fantome(this.mailles));
-    this.expression = { cligne: 0, effort: 0, douleur: 0 };
-    this.etat = { souffle: 0, boule: 0, course: 0, auSol: true, membre: null, frappe: 0 };
+    this.posture = new Posture(os, charge.glb.scene.getObjectByName('bassin').userData, this.fourreau);
+    this.fantomes = Array.from({ length: crayon ? 5 : 3 }, () => new Fantome(this.mailles, Boolean(crayon)));
+    this.expression = { cligne: 0, effort: 0, douleur: 0, sourire: 0, contracte: 0 };
+    this.etat = { souffle: 0, boule: 0, course: 0, auSol: true, sol: true, membre: null, frappe: 0 };
   }
 
   repos(os) {
@@ -138,27 +117,41 @@ export class Modele {
   // Suit la pose du squelette simple. `voulu` : valeurs visées, lissées ici pour les nuances d'attitude.
   suivre(vue, p, voulu, h) {
     const { etat } = this;
-    Object.assign(etat, { souffle: voulu.souffle, boule: voulu.boule, auSol: voulu.auSol });
+    Object.assign(etat, { souffle: voulu.souffle, boule: voulu.boule, auSol: voulu.auSol, sol: voulu.sol, figure: voulu.figure });
     if (voulu.membre) etat.membre = voulu.membre;
     etat.course = damp(etat.course, voulu.course, 12, h);
     etat.frappe = damp(etat.frappe, voulu.frappe, 30, h);
     this.posture.appliquer(vue, p, etat);
   }
 
-  // Expressions de 0 à 1.
+  // Expressions, muscles bandés (`contracte`) et doigts de la pose en volume, de 0 à 1.
+  // Un modèle qui n'a pas l'une de ces déformations l'ignore.
   grimacer(voulu, h) {
     for (const nom of Object.keys(this.expression)) {
       const vitesse = nom === 'cligne' ? 40 : 18;
       this.expression[nom] = clamp(damp(this.expression[nom], voulu[nom] ?? 0, vitesse, h), 0, 1);
     }
+    const formes = { ...this.expression };
+    const { figure } = this.etat;
+    if (figure) for (const cote of ['G', 'D']) for (const nom of DOIGTS) formes[nom + cote] = figure[cote].doigts[nom] * figure.part;
     for (const { morphTargetDictionary: noms, morphTargetInfluences: parts } of this.mailles) {
-      if (noms) for (const nom of Object.keys(noms)) parts[noms[nom]] = this.expression[nom] ?? 0;
+      if (noms) for (const nom of Object.keys(noms)) parts[noms[nom]] = formes[nom] ?? 0;
     }
   }
 
-  // Laisse une image rémanente dans la pose actuelle ; la plus ancienne est reprise.
-  laisserFantome(couleur) {
-    this.fantomes.reduce((a, b) => (a.vie > b.vie ? a : b)).poser(couleur);
+  // Laisse une image rémanente dans la pose actuelle ; la plus ancienne est reprise. `duree` : en secondes.
+  laisserFantome(couleur, duree = DUREE_FANTOME) {
+    this.fantomes.reduce((a, b) => (a.reste < b.reste ? a : b)).poser(couleur, duree);
+  }
+
+  // Part du corps gommée, de 0 à 1. Effacé, il n'a plus d'ombre.
+  effacer(part) {
+    if (!this.gomme || this.gomme.value === part) return;
+    this.gomme.value = part;
+    for (const maille of this.mailles) {
+      maille.castShadow = part < 0.4;
+      maille.visible = part < 1;
+    }
   }
 
   detruire() {
@@ -166,25 +159,36 @@ export class Modele {
     for (const matiere of this.matieres) matiere.dispose();
     for (const { skeleton } of this.mailles) skeleton.dispose();
     this.dessous?.skeleton.dispose();
+    this.fourreau?.detruire();
   }
 }
 
-// Silhouette figée dans une pose, réduite à son contour lumineux, qui s'efface sur place.
+// Contour lumineux ; ou croquis : un trait qui tremble sur les bords, des hachures dans les ombres.
+const CONTOUR = 'diffuseColor.a *= 0.06 + 0.94 * vBord * vBord;\noutgoingLight *= 2.2;';
+const CROQUIS = `
+  float tremble = sin(vVue.y * 47.0 + vVue.x * 31.0) * 0.5 + sin(vVue.x * 83.0 - vVue.y * 71.0) * 0.5;
+  float trait = smoothstep(0.46, 0.72, vBord + 0.08 * tremble);
+  float hachure = smoothstep(0.24, 0.4, abs(fract((vVue.x - vVue.y) * 15.0) - 0.5)) * smoothstep(0.16, 0.5, vBord) * 0.5;
+  diffuseColor.a *= max(trait, hachure);
+  outgoingLight *= 3.2;`;
+
+// Silhouette figée dans une pose, qui s'efface sur place.
 class Fantome {
-  constructor(mailles) {
+  constructor(mailles, croquis = false) {
     this.objet = new THREE.Group(); // à placer directement dans la scène
     this.objet.visible = false;
-    this.vie = DUREE_FANTOME;
+    this.duree = DUREE_FANTOME;
+    this.reste = 0; // secondes avant de disparaître
     this.materiau = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     this.materiau.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying float vBord;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvBord = 1.0 - abs(normalize(transformedNormal).z);');
+        .replace('#include <common>', '#include <common>\nvarying float vBord;\nvarying vec2 vVue;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvBord = 1.0 - abs(normalize(transformedNormal).z);\nvVue = mvPosition.xy;');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vBord;')
-        .replace('#include <opaque_fragment>', 'diffuseColor.a *= 0.06 + 0.94 * vBord * vBord;\noutgoingLight *= 2.2;\n#include <opaque_fragment>');
+        .replace('#include <common>', '#include <common>\nvarying float vBord;\nvarying vec2 vVue;')
+        .replace('#include <opaque_fragment>', `${croquis ? CROQUIS : CONTOUR}\n#include <opaque_fragment>`);
     };
-    this.materiau.customProgramCacheKey = () => 'fantome';
+    this.materiau.customProgramCacheKey = () => `fantome-${croquis}`;
     this.copies = mailles.map(({ geometry, skeleton }) => {
       const fige = new THREE.Skeleton(skeleton.bones, skeleton.boneInverses);
       fige.computeBoneTexture();
@@ -199,20 +203,20 @@ class Fantome {
     });
   }
 
-  poser(couleur) {
+  poser(couleur, duree) {
     for (const { source, fige } of this.copies) {
       source.update();
       fige.boneMatrices.set(source.boneMatrices);
       fige.boneTexture.needsUpdate = true;
     }
     this.materiau.color.set(couleur);
-    this.vie = 0;
+    this.duree = this.reste = duree;
   }
 
   maj(dt) {
-    this.vie += dt;
-    this.objet.visible = this.vie < DUREE_FANTOME;
-    this.materiau.opacity = 1 - this.vie / DUREE_FANTOME;
+    this.reste = Math.max(0, this.reste - dt);
+    this.objet.visible = this.reste > 0;
+    this.materiau.opacity = this.reste / this.duree;
   }
 
   detruire() {

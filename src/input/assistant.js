@@ -3,7 +3,7 @@
 import { nomBouton } from '../ui/libelles.js';
 
 const bouton = (i) => ({ bouton: i, texte: `Appuyez sur ${nomBouton(i)}` });
-const stick = (axe, texte) => ({ axe, texte });
+const stick = (axe, texte) => ({ axe, texte, genre: 'a' });
 
 export const ETAPES = [
   ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 13, 14, 15].map(bouton),
@@ -11,6 +11,7 @@ export const ETAPES = [
   stick(1, 'Poussez le stick gauche vers le bas'),
   stick(2, 'Poussez le stick droit vers la droite'),
   stick(3, 'Poussez le stick droit vers le bas'),
+  { bouton: 10, texte: 'Enfoncez le stick gauche comme un bouton (L3)', genre: 'b' },
 ];
 const DUREE_ETAPE = 12000; // ms avant de passer un bouton qui n'existe pas
 const POUSSE = 0.65;
@@ -56,8 +57,8 @@ export class Assistant {
     }
     if (maintenant > this.limite) return this.suivante(null, maintenant);
     if (!this.relache || !sources.length) return;
-    const { axe } = this.etape;
-    const possibles = axe === undefined ? sources : sources.filter((s) => s[0] === 'a');
+    const { genre } = this.etape; // un clic de stick l'incline un peu : on n'écoute que ce qu'on attend
+    const possibles = genre ? sources.filter((s) => s[0] === genre) : sources;
     const libre = possibles.find((s) => !this.utilisees.has(s));
     this.dejaVu = !libre && possibles.length > 0;
     if (libre) this.suivante(libre, maintenant);
@@ -81,7 +82,7 @@ export class Assistant {
     this.plan.axes = [0, 1, 2, 3].map((a) => this.plan.axes[a] ?? devine.axes[a]);
     for (const clic of [10, 11, 16]) {
       const s = devine.boutons[clic];
-      if (s && !this.utilisees.has(s)) this.plan.boutons[clic] = s;
+      if (s && !this.plan.boutons[clic] && !this.utilisees.has(s)) this.plan.boutons[clic] = s;
     }
   }
 }

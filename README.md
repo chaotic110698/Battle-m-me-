@@ -1,9 +1,9 @@
 # Battle Même — prototype
 
-![Les trois combattants dans les ruines](src/assets/ecran/accueil.webp)
+![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Trois combattants : Stick Man, le Boxeur et l'Épéiste. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Quatre combattants : Stick Man, le Boxeur, l'Épéiste et le Giga Chad. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
@@ -67,7 +67,7 @@ Combattants en maillage à squelette, avec visage expressif et vêtements animé
 **Les corps ont un poids.** Un coup plie le corps là où il touche. Un combattant projeté culbute, s'affale et se relève ; tombé de haut, il se reçoit un genou et une main au sol. C'est visuel : ni dégâts, ni temps perdu.
 
 **Les dégâts se voient.** La partie touchée s'abîme la première, puis tout le corps à mesure que le pourcentage monte. Une nouvelle vie efface tout.
-La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste, un mousquetaire à la d'Artagnan, voit sa tenue se déchirer : casaque, manches, culotte, plumes et cape.
+La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste, un mousquetaire à la d'Artagnan, voit sa tenue se déchirer : casaque, manches, culotte, plumes et cape. La peau huilée du Giga Chad ternit et s'érafle.
 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
@@ -80,10 +80,10 @@ Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navi
 | Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix |
 | Marcher, incliner à peine | Maj gauche + direction | Stick incliné |
 | Se retourner sur place | bref appui | petit coup de stick |
-| Sprint | deux appuis, en maintenant le second | deux impulsions, en maintenant la seconde |
+| Sprint | E avec une direction, ou deux appuis en maintenant le second | L3 (stick gauche enfoncé), ou deux impulsions en maintenant la seconde |
 | Saut, double saut | Espace (2e bouton : N) | ✕ ou ○ |
 | Attaque normale | J | □ |
-| Attaque spéciale (Boxeur et Épéiste) | U | △ |
+| Attaque spéciale | U | △ |
 | Coup de pied (Stick Man), coup appuyé (les autres) | K | L1 |
 | Bouclier | L | L2 ou R2 |
 | Roulade d'esquive | L + Q ou D | L2 / R2 + stick ← → |
@@ -128,6 +128,14 @@ Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâ
 | Poing en l'air / au ras du sol | haut ou bas + □ |
 | Pied au ciel / balayage | haut ou bas + L1 |
 
+Avec △, il dessine ses attaques :
+
+- △ **trait de génie** : une flèche qui part devant lui. Maintenu, le trait est plus épais, plus fort et plus long.
+- → △ **flip-book** : une ruée en quatre poses, une page par coup.
+- ↑ △ **gribouillis** : une tornade de traits l'emporte vers le haut, avec ceux qu'elle touche.
+- ↓ △ **coup de gomme** : il s'efface, traverse l'adversaire et le frappe dans le dos.
+- Smash Final, **point final** : il rature l'adversaire, puis met un point énorme à la fin.
+
 **Boxeur**, robot à peau humaine, très rapide et puissant au sol, faible en l'air.
 
 - □ maintenu ou martelé : rafale de jabs. Le smash de côté s'incline vers le haut ou le bas.
@@ -141,10 +149,20 @@ Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâ
 - △ perce-bouclier (chargé, il brise un bouclier entier), ↑ △ envolée tranchante, ↓ △ parade et riposte.
 - → △ **danse des lames** : jusqu'à quatre pas en rappuyant sur △, avec ↑ ou ↓ pour varier chaque pas.
 - ↓ □ en l'air, pointe juste sous les pieds : l'adversaire est rabattu vers le bas.
+- En course, il range son épée à la ceinture. Une attaque la dégaine aussitôt, sans perdre une image.
 
-**Smash Final** (Boxeur et Épéiste) : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
+**Giga Chad**, le plus lourd : un peu lent, très difficile à faire sortir. Il frappe en posant, et son aura frappe pour lui.
 
-**Déplacements avancés** (Boxeur et Épéiste) : marche, accroupi, petit saut (appui bref), chute rapide (↓ en retombant), esquive sur place (bouclier + ↓), esquive aérienne, rebord, chute au sol et relevé, réception au bouclier.
+- □ □ □ : trois coups de poing, l'autre main sur la hanche. → □ □ □ : *crab*, *side triceps*, *abdominals & thigh*. Une petite aura prend la même pose et frappe devant lui.
+- ↓ □ grand écart immédiat, qui touche des deux côtés. ↑ □ *front double biceps* : l'aura le soulève et il frappe au-dessus de lui.
+- △ *Arnold* : une parade. Touché, il répond par une vague d'aura.
+- → △ *side chest* : son aura traverse le terrain sur une courte distance, plus claire et plus forte selon la charge.
+- ↑ △ *archer* : gardez △ et orientez le stick, il s'envole dans la direction de son bras tendu.
+- ↓ △ maintenu, les doigts sous le menton : la **jauge d'aura** monte. Pleine, ses trois prochaines spéciales partent à pleine puissance, sans charge.
+
+**Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
+
+**Déplacements avancés** (tous sauf Stick Man) : marche, accroupi, petit saut (appui bref), chute rapide (↓ en retombant), esquive sur place (bouclier + ↓), esquive aérienne, rebord, chute au sol et relevé, réception au bouclier.
 
 ## Règles du combat
 
@@ -179,7 +197,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `commandes` indique quel coup sort pour chaque bouton et direction.
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
-- Les poses sont dans `src/data/animations.js`. En entraînement, H affiche les zones de frappe.
+- Les poses sont dans `src/data/animations.js`, celles du Giga Chad, tournées vers la caméra, dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
 - Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé…) sont décrits en tête du fichier.
   Une donnée oubliée ou incohérente est signalée au lancement du combat.
 
@@ -223,7 +241,7 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Poids du corps : chocs, chutes, réceptions | `render/souplesse.js` |
 | Modèles, étoffes et dégâts visibles | `render/combattant.js`, `render/modele.js`, `render/tissu.js`, `render/blessures.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
-| Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `son.js` |
+| Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
 
 La simulation ignore l'apparence : `render/combattant.js` lit `x`, `y`, `sens`, `etat`, `imageEtat` et `action`, sans jamais les modifier.
 

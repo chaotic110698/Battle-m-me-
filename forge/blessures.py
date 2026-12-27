@@ -390,3 +390,83 @@ def epeiste(C, pieces):
 def plume(bout, longueur, niveau):
     """Niveau où chaque point d'une plume est perdu, la pointe d'abord. `bout` : part du chemin depuis la racine."""
     return np.clip(niveau + (1 - bout) * longueur, 0.05, 1)
+
+
+# ---------- Giga Chad : l'huile s'en va, la peau s'érafle ----------
+# Centre approximatif, direction, demi-longueur, nombre de traits parallèles, niveau où ça s'érafle.
+# Chaque éraflure est faite de fines griffures côte à côte ; la peau se ternit d'abord tout autour.
+ERAFLURES = [
+    # Flancs et côtes : ce qu'on voit le plus en jeu.
+    ((-0.20, -0.06, 1.36), (0.2, -0.75, -0.55), 0.085, 5, 0.10), ((0.20, -0.06, 1.34), (-0.2, -0.75, -0.55), 0.085, 5, 0.13),
+    ((-0.17, -0.04, 1.20), (0.1, -0.7, 0.6), 0.055, 4, 0.34), ((0.17, -0.04, 1.21), (0.1, -0.7, 0.6), 0.055, 4, 0.38),
+    # Poitrine, ventre.
+    ((-0.10, -0.20, 1.47), (0.75, 0, -0.6), 0.075, 5, 0.17), ((0.12, -0.20, 1.43), (0.8, 0, 0.45), 0.060, 4, 0.30),
+    ((0.05, -0.17, 1.28), (0.8, 0, -0.5), 0.055, 4, 0.24), ((-0.06, -0.16, 1.18), (0.7, 0, 0.6), 0.040, 3, 0.45),
+    # Épaules et bras.
+    ((-0.32, -0.02, 1.55), (-0.5, -0.5, -0.6), 0.055, 5, 0.12), ((0.32, -0.02, 1.55), (0.5, -0.5, -0.6), 0.055, 5, 0.16),
+    ((-0.39, -0.08, 1.42), (-0.6, 0.1, -0.7), 0.045, 4, 0.28), ((0.39, -0.08, 1.42), (0.6, 0.1, -0.7), 0.045, 4, 0.24),
+    ((-0.40, 0.05, 1.42), (-0.6, 0.1, -0.7), 0.050, 4, 0.40), ((0.40, 0.05, 1.42), (0.6, 0.1, -0.7), 0.050, 4, 0.36),
+    ((-0.51, -0.12, 1.27), (-0.5, -0.6, -0.4), 0.060, 5, 0.18), ((0.51, -0.12, 1.27), (0.5, -0.6, -0.4), 0.060, 5, 0.21),
+    ((-0.50, -0.06, 1.30), (-0.5, -0.6, -0.4), 0.040, 3, 0.46), ((0.50, -0.06, 1.30), (0.5, -0.6, -0.4), 0.040, 3, 0.50),
+    # Phalanges.
+    ((-0.63, -0.30, 1.13), (0, 0.4, 0.9), 0.020, 3, 0.20), ((0.63, -0.30, 1.13), (0, 0.4, 0.9), 0.020, 3, 0.26),
+    # Dos.
+    ((-0.08, 0.18, 1.45), (0.7, 0, -0.7), 0.080, 5, 0.19), ((0.12, 0.17, 1.36), (0.8, 0, 0.5), 0.070, 5, 0.27), ((-0.10, 0.15, 1.24), (0.7, 0, 0.6), 0.050, 4, 0.42),
+    # Cuisses, genoux, mollets.
+    ((-0.25, -0.02, 0.86), (0.1, -0.7, 0.6), 0.075, 5, 0.14), ((0.25, -0.02, 0.86), (0.1, -0.7, -0.6), 0.075, 5, 0.17),
+    ((-0.17, -0.15, 0.78), (0.75, 0, -0.6), 0.060, 4, 0.32), ((0.17, -0.15, 0.76), (0.75, 0, 0.6), 0.060, 4, 0.29),
+    ((-0.16, -0.12, 0.575), (0.5, 0, 0.8), 0.032, 5, 0.11), ((0.16, -0.12, 0.575), (-0.5, 0, 0.8), 0.032, 5, 0.15),
+    ((-0.24, 0.02, 0.42), (0.1, -0.6, 0.75), 0.055, 4, 0.25), ((0.24, 0.02, 0.42), (0.1, -0.6, -0.75), 0.055, 4, 0.31),
+    ((0.10, -0.03, 0.72), (0, -0.6, 0.7), 0.060, 4, 0.35), ((-0.10, -0.03, 0.72), (0, -0.6, -0.7), 0.060, 4, 0.39),
+    ((0.12, 0.00, 0.40), (0, -0.6, 0.7), 0.045, 3, 0.44), ((-0.12, 0.00, 0.40), (0, -0.6, -0.7), 0.045, 3, 0.48),
+    ((-0.17, 0.13, 0.80), (0.8, 0, 0.5), 0.055, 4, 0.37), ((0.17, 0.13, 0.80), (0.8, 0, -0.5), 0.055, 4, 0.43),
+    # Visage : la pommette, le front, l'arête du nez.
+    ((-0.056, -0.130, 1.783), (0.5, -0.5, -0.55), 0.017, 3, 0.22), ((0.030, -0.150, 1.855), (0.8, 0, -0.5), 0.018, 3, 0.34),
+    ((0.055, -0.130, 1.775), (-0.5, -0.5, -0.5), 0.015, 3, 0.41), ((0.000, -0.180, 1.785), (0.9, 0, -0.35), 0.006, 2, 0.30),
+]
+
+
+def gigachad(C, pieces):
+    """Trois valeurs par point : le niveau où la peau s'érafle, celui où elle perd son huile, et celui où un bleu se marque."""
+    E = Enveloppe(C, pieces[:1])
+    rng = np.random.default_rng(17)
+    griffures, foyers = [], []
+    for centre, sens, demi, nombre, niveau in ERAFLURES:
+        sens = np.asarray(sens, float) / np.linalg.norm(sens)
+        lieu, n, _, _ = E.arbre.find_nearest(Vector(centre))
+        cote = np.cross(np.array(n), sens)
+        cote /= np.linalg.norm(cote)
+        visage = lieu.z > 1.66
+        for k in range(nombre):
+            pas_ = (k - (nombre - 1) / 2) * (0.0035 if visage else 0.0085) + rng.normal(0, 0.0008)
+            debut = np.array(lieu) + cote * pas_ + sens * demi * rng.uniform(-0.45, 0.15)
+            l = demi * rng.uniform(0.6, 1.15)
+            va = sens + cote * rng.normal(0, 0.07)
+            trait = np.concatenate([E.tracer(debut, l, rng, -va, 0.03)[:0:-1], E.tracer(debut, l, rng, va, 0.03)])
+            griffures.append((trait, (0.0013 if visage else 0.0026) * rng.uniform(0.7, 1.25), niveau + 0.10 * abs(k - (nombre - 1) / 2) / nombre + rng.uniform(0, 0.05)))
+        foyers.append((np.array(lieu), demi * 1.5, niveau))
+
+    def peindre(p, nom):
+        n = len(p)
+        if nom != 'peau':
+            return np.ones((n, 3))
+        ouvre = np.full(n, 1.4)
+        flou = np.stack([fbm3(p, 90, 2, 0.5, 5 + k * 7) for k in range(3)], 1)
+        q = p + flou * 0.0012
+        for trait, large, niveau in griffures:
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(q, trait, large * 4)
+            u, w = np.abs(s / l * 2 - 1) ** 1.7, d / large
+            ouvre[i] = np.minimum(ouvre[i], niveau + 0.34 * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+        # L'huile s'efface d'abord là où les coups ont porté, puis partout, par plaques.
+        gros, moyen = fbm3(p, 7, 4, 0.55, 90), fbm3(p, 30, 4, 0.6, 60)
+        terne = 0.40 + gros * 0.55 + moyen * 0.22
+        bleu = np.full(n, 1.4)
+        for k, (centre, rayon, niveau) in enumerate(foyers):
+            d = np.linalg.norm(p + flou * 0.012 + moyen[:, None] * 0.02 - centre, axis=1) / rayon
+            terne = np.minimum(terne, niveau - 0.05 + 0.30 * d ** 1.4)
+            if k % 2 == 0 and rayon > 0.05:
+                bleu = np.minimum(bleu, niveau + 0.16 + 0.42 * d ** 1.6)
+        # Rien ne se voit au départ : la rougeur précède l'éraflure de 0,14.
+        return np.stack([np.clip(ouvre, 0.15, 1), np.clip(terne, 0.02, 0.86), np.clip(bleu, 0.03, 1)], 1)
+    return peindre

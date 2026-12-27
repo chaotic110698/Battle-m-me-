@@ -16,7 +16,7 @@ export class CommandesJoueur {
     const { clavier, manette } = this;
     const touches = this.reglages.clavier;
     const actif = (action) => Boolean(touches[action]) && (clavier.tenue(touches[action]) || clavier.appuyee(touches[action]));
-    const boutons = ['saut', 'saut2', 'rapide', 'speciale', 'puissante', 'saisie', 'bouclier', 'reinitialiser', 'marcher']
+    const boutons = ['saut', 'saut2', 'rapide', 'speciale', 'puissante', 'saisie', 'bouclier', 'sprint', 'reinitialiser', 'marcher']
       .filter((a) => actif(a) || manette.enfoncees.has(a) || manette.appuis.has(a));
     const force = actif('marcher') ? 0.5 : 1;
     const axe = (moins, plus) => (actif(plus) ? 1 : 0) - (actif(moins) ? 1 : 0);
@@ -46,6 +46,9 @@ export class CommandesJoueur {
     const force = clavier.tenue(touches.marcher) ? 0.5 : 1;
     resultat.axeX = axe('gauche', 'droite') * force || manette.axeX;
     resultat.axeY = axe('bas', 'haut') * force || manette.axeY;
+    const { x, y } = manette.stickGauche;
+    const auStick = Math.hypot(x, y) > this.reglages.zoneMorte && !axe('gauche', 'droite') && !axe('bas', 'haut');
+    if (auStick) Object.assign(resultat, { versX: x, versY: y });
     for (const action of ['saut', 'bas', 'rapide', 'puissante', 'saisie']) {
       resultat[action] = clavier.appuyee(touches[action]) || manette.appuis.has(action);
     }
@@ -59,7 +62,8 @@ export class CommandesJoueur {
     resultat.viseeY = visee || manette.stickDroit.y || resultat.axeY;
     // Option « sauter vers le haut » au clavier (la manette la gère elle-même).
     if (this.reglages.sautStick && clavier.appuyee(touches.haut)) resultat.saut = true;
-    resultat.bouclier = clavier.tenue(touches.bouclier) || manette.enfoncees.has('bouclier');
+    resultat.bouclier = tenu('bouclier');
+    resultat.sprint = tenu('sprint') || clavier.appuyee(touches.sprint) || manette.appuis.has('sprint');
     const directions = Object.keys(SMASH);
     resultat.smashAppui = directions.find((d) => clavier.appuyee(touches[SMASH[d]])) ?? manette.smashAppui;
     resultat.smashTenu = directions.find((d) => clavier.tenue(touches[SMASH[d]])) ?? manette.smash;

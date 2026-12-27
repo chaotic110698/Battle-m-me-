@@ -184,6 +184,7 @@ test('configurer sa manette : le plan trouvé est gardé d’une visite à l’a
     assert.deepEqual(m.active.buttons.flatMap((b, i) => (b.pressed ? [i] : [])), [0, 7]);
     assert.equal(m.active.axes[3], 1);
     assert.deepEqual(new Manettes(stockage).plans.Bizarre, assistant.plan);
+    assert.equal(assistant.plan.boutons[10], 'b5', 'L3 est demandé, puisqu’il fait sprinter');
   });
   stock.set('battle-meme-manettes', '{"Bizarre":{"axes":"non"}}');
   assert.deepEqual(new Manettes(stockage).plans, {});

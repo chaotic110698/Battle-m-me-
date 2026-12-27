@@ -286,7 +286,43 @@ function epeiste(s, o, { couleur, accent, cape }) {
   ];
 }
 
-const COSTUMES = { stickman, boxeur, epeiste };
+// ---------- Giga Chad ----------
+function gigachad(s, o, { couleur, accent, slip }) {
+  const { toon, forme, bille, tube } = o;
+  const [peau, etoffe, or, cheveux, blanc, noir] = [couleur, slip, accent, 0x3a2416, 0xffffff, 0x1a1030].map(toon);
+  s.lumineux = [peau, etoffe];
+
+  bille(0.155, etoffe, s.bassin).scale.set(0.95, 0.72, 1.08);
+  tube(0.142, 0.15, 0.03, or, s.bassin, 0, 0.085, 0);
+  tube(0.168, 0.125, 0.27, peau, s.buste, 0, 0.14, 0);
+  for (const y of [0.04, 0.12, 0.2]) for (const z of [-0.045, 0.045]) bille(0.05, peau, s.buste, 0.115, y, z).scale.set(0.5, 0.75, 0.9);
+  forme(tour([[0.001, -0.05], [0.155, -0.02], [0.215, 0.1], [0.265, 0.23], [0.21, 0.33], [0.105, 0.38], [0.001, 0.39]]), peau, s.torse).scale.set(0.8, 1, 1.12);
+  for (const z of [-0.105, 0.105]) bille(0.125, peau, s.torse, 0.125, 0.18, z).scale.set(0.6, 0.72, 0.95);
+  tube(0.095, 0.125, 0.14, peau, s.torse, 0, 0.38, 0);
+
+  // Mâchoire carrée, barbe taillée, cheveux plaqués en arrière.
+  bille(0.24, peau, s.tete, 0, 0.25, 0).scale.set(1, 1.04, 0.94);
+  bille(0.17, cheveux, s.tete, 0.06, 0.09, 0).scale.set(1.02, 0.78, 1.08);
+  bille(0.05, peau, s.tete, 0.235, 0.115, 0).scale.set(0.5, 0.5, 1.1);
+  bille(0.25, cheveux, s.tete, -0.035, 0.32, 0).scale.set(1.04, 0.86, 0.98);
+  regard(s, o, blanc, noir);
+  for (const [cote, z] of COTES) {
+    s[`sourcil${cote}`] = forme(new THREE.BoxGeometry(0.035, 0.036, 0.13), cheveux, s.tete, 0.225, 0.335, z * 0.1, false);
+    const { [`gant${cote}`]: main, [`botte${cote}`]: pied } = s.extremites;
+    habiller(o, s[`epaule${cote}`], s[`coude${cote}`], BRAS, [0.125, 0.088, 0.06], peau);
+    bille(0.108, peau, s[`epaule${cote}`], 0.025, -0.17, 0).scale.set(1, 1.25, 1); // biceps
+    bille(0.088, peau, s[`coude${cote}`], 0.01, -0.1, 0).scale.set(1, 1.3, 1);
+    bille(0.1, peau, main, 0.01, -0.03, 0).scale.set(1.05, 1.1, 0.9);
+    habiller(o, s[`hanche${cote}`], s[`genou${cote}`], JAMBE, [0.14, 0.092, 0.06], peau);
+    bille(0.095, peau, s[`genou${cote}`], -0.03, -0.13, 0).scale.set(1, 1.35, 1); // mollet
+    const plante = forme(new THREE.CapsuleGeometry(0.068, 0.14, 6, 14), peau, pied, 0.065, 0.0, 0);
+    plante.rotation.z = Math.PI / 2;
+    plante.scale.set(0.85, 1, 1.05);
+  }
+  s.etoffes = [];
+}
+
+const COSTUMES = { stickman, boxeur, epeiste, gigachad };
 
 // Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
 export function construireSquelette(racine, { style }) {

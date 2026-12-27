@@ -22,7 +22,7 @@
 // etourdissement : durée minimale, en images, pendant laquelle la cible ne peut pas agir.
 // armure, intangible : [début, fin[ images où l'on n'est pas interrompu, ou pas touché.
 // contre      : { debut, fin, riposte, facteur }.
-// trajet      : { debut, duree, vx, vy, vyFin } déplacement imposé.
+// trajet      : { debut, duree, vx, vy, vxFin, vyFin } déplacement imposé, et vitesse gardée en sortant.
 // boucle      : { max, sortie } recommence tant que □ est tenu ou martelé.
 // maintien, martele : coup lancé si □ reste tenu, ou s'il est appuyé très vite plusieurs fois.
 // suite       : peut dépendre de la direction { neutre, haut, bas } ; fenetreSuite : [début, fin[.
@@ -31,9 +31,17 @@
 // suspend     : vitesse verticale minimale en l'air. persiste : l'atterrissage n'interrompt pas.
 // degatsBouclier, chargeBouclier : points de bouclier retirés. briseGarde : passe à travers.
 // declenche, fige, enchaine, ultime : étapes d'une attaque ultime.
+// zoneCharge  : ce que la charge ajoute à la zone d'arrivée, quand elle est complète.
+// vise        : { max, angle, portee } on garde △ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
+//               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
+// recolte     : jauge gagnée à chaque image où △ reste tenu. aura : part à pleine puissance si la jauge est pleine.
+// effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
+// sons        : [[image, nom], …] sons propres au coup (src/son.js).
+// efface      : [début, fin] images où le corps est gommé (visuel ; `intangible` dit s'il peut être touché).
 // Effets visuels : niveau ('faible', 'moyen', 'fort', 'ko'), couleur, ascendant (particules qui montent),
 //               rasant (poussière au sol), vrille (anneaux autour du corps), concentration (éclat à la
-//               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre).
+//               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre),
+//               stand (double d'aura, avec son `echelle`), onde (vague d'aura), dessin (tracé au crayon, src/render/crayon.js).
 
 export const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
   nom,

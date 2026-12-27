@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { personnage } from '../src/data/personnages.js';
+import * as THREE from 'three';
+import { PERSONNAGES, personnage } from '../src/data/personnages.js';
+import { ecartAuSol } from '../src/data/squelette.js';
+import { Fourreau } from '../src/render/fourreau.js';
 import { zonesActives, touche } from '../src/sim/combat.js';
 import { EPEE } from '../src/sim/lame.js';
 import { dureeTotale } from '../src/sim/moveset.js';
@@ -344,8 +347,8 @@ test('les combattants s’affrontent dans tous les sens, sans erreur ni valeur p
   const boutons = ['carre', 'triangle', 'croix', 'l1', 'r1', 'r2'];
   let graine = 7;
   const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
-  for (const a of ['stickman', 'boxeur', 'epeiste']) {
-    for (const adversaire of ['stickman', 'boxeur', 'epeiste']) {
+  for (const { id: a } of PERSONNAGES) {
+    for (const { id: adversaire } of PERSONNAGES) {
       const b = banc(a, { adversaire, regles: { jaugeFinale: true } });
       for (let i = 0; i < 260; i += 1) {
         // On les remet face à face de temps en temps : le but est qu'ils se touchent.
@@ -359,6 +362,53 @@ test('les combattants s’affrontent dans tous les sens, sans erreur ni valeur p
         for (const c of [b.j, b.m]) for (const v of [c.x, c.y, c.vx, c.vy, c.pourcentage, c.jauge]) assert.ok(Number.isFinite(v), `${a} contre ${adversaire}, étape ${i}`);
       }
       assert.ok(b.compte('coup') > 10, `${a} contre ${adversaire} : ${b.compte('coup')} coups`);
+    }
+  }
+});
+
+test('il court l’épée au fourreau, et l’a en main avant de toucher', () => {
+  const bassin = new THREE.Bone();
+  bassin.position.set(0, 0.965, 0);
+  const suivre = (b, entree, images) => { for (let i = 0; i < images; i += 1) { b.jouer(entree); b.fourreau.maj(b.j, 1 / 60, 0); } };
+  const partir = (entree, images) => {
+    const b = banc('epeiste', {}, { x: -BORD + 2, xm: BORD - 1 });
+    b.fourreau = new Fourreau({ bassin }, bassin.position, {});
+    suivre(b, entree, images);
+    return b;
+  };
+  const COURIR = { g: [1, 0] };
+  assert.equal(partir(COURIR, 6).fourreau.geste, 0, 'deux pas ne suffisent pas à la ranger');
+  assert.equal(partir(COURIR, 50).fourreau.geste, 1);
+  const sprint = partir({ ...COURIR, b: ['l3'] }, 24);
+  assert.equal(sprint.j.etat, 'sprint');
+  assert.equal(sprint.fourreau.geste, 1);
+  suivre(sprint, null, 40);
+  assert.equal(sprint.j.etat, 'repos');
+  assert.equal(sprint.fourreau.geste, 0, 'à l’arrêt, il la dégaine');
+  // Quel que soit le coup lancé en pleine course, la lame est dans la main quand elle frappe.
+  for (const coup of Object.values(coups)) {
+    const b = partir(COURIR, 40);
+    b.j.lancer(coup);
+    let vu = false;
+    for (let i = 0; i < dureeTotale(coup) && b.j.action; i += 1) {
+      suivre(b, null, 1);
+      if (!b.j.action || b.j.action.image < coup.duree.preparation) continue;
+      assert.equal(b.fourreau.geste, 0, coup.nom);
+      vu = true;
+      break;
+    }
+    assert.ok(vu, coup.nom);
+  }
+});
+
+test('en courant, un pied touche le sol à chaque appui et aucun ne passe dessous', () => {
+  for (const nomAnimation of ['course', 'sprint']) {
+    const { poses } = moveset.animations[nomAnimation];
+    assert.equal(poses.length, 8);
+    for (const [i, pose] of poses.entries()) {
+      const ecart = -ecartAuSol(pose);
+      assert.ok(ecart > -1e-6, `${nomAnimation} ${i} : ${ecart}`);
+      if (i % 4 < 2) assert.ok(ecart < 1e-6, `${nomAnimation} ${i} : appui à ${ecart}`);
     }
   }
 });

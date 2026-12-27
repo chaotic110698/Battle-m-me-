@@ -3,7 +3,11 @@ import { nomBouton } from './libelles.js';
 
 const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
+// Ce que fait la touche si on la garde.
+const tenir = (coup) => (coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)' : '');
+
 function degatsDe(coup) {
+  if (coup.recolte) return 'remplit la jauge';
   if (coup.contre) return 'contre';
   if (coup.boucle) return `${nombre(coup.degats)} par coup`;
   if (coup.rehit) {
@@ -31,7 +35,10 @@ export function listeDesCoups({ moveset }, manette) {
   const auSol = [chaine(normal, sol.rapide.neutre)];
   const { maintien } = coups[sol.rapide.neutre];
   if (maintien) auSol.push(ligne(`${normal} maintenu ou martelé`, coups[maintien]));
-  if (sol.rapide.avant) auSol.push(ligne(`← → léger + ${normal}`, coups[sol.rapide.avant]));
+  if (sol.rapide.avant) {
+    const cote = chaine(normal, sol.rapide.avant);
+    auSol.push({ ...cote, commande: `← → léger + ${cote.commande}` });
+  }
   auSol.push(ligne(`↑ léger + ${normal}`, coups[sol.rapide.haut]), ligne(`↓ léger + ${normal}`, coups[sol.rapide.bas]));
   if (course) auSol.push(ligne(`${normal} en courant`, coups[course]));
   if (!sol.rapide.avant) {
@@ -58,14 +65,12 @@ export function listeDesCoups({ moveset }, manette) {
   ];
   if (speciale) {
     const lignes = [
-      ligne(`${special}${coups[speciale.neutre].charge ? ' (maintenir pour charger)' : ''}`, coups[speciale.neutre]),
-      ligne(`← → + ${special}`, coups[speciale.cote]),
-      ligne(`↑ + ${special}`, coups[speciale.haut]),
-      ligne(`↓ + ${special}`, coups[speciale.bas]),
+      ...[['neutre', ''], ['cote', '← → + '], ['haut', '↑ + '], ['bas', '↓ + ']].map(([cle, direction]) => ligne(`${direction}${special}${tenir(coups[speciale[cle]])}`, coups[speciale[cle]])),
     ];
     const pas = coups[speciale.cote];
     if (typeof pas.suite === 'object') lignes[1].nom += ` : encore ${special} jusqu’à 4 fois, avec ↑ ou ↓ pour varier`;
     if (speciale.ko) lignes.push(ligne(`${special}, jauge KO pleine`, coups[speciale.ko]), ligne(`${special} en l’air, jauge KO pleine`, coups[speciale.koAir]));
+    if (moveset.jauge?.parts) lignes.push({ commande: `${special}, aura pleine`, nom: 'Spéciales à pleine puissance, sans charger', degats: `${moveset.jauge.parts} fois` });
     if (speciale.final) {
       const final = coups[speciale.final];
       const dernier = coups[coups[final.declenche].enchaine ?? final.declenche];

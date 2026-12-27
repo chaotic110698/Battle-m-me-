@@ -58,7 +58,7 @@ test('le bot connaît les coups de chaque personnage sans qu’on les lui décri
 test('ses commandes sont celles d’un joueur, dans toutes les arènes et avec tous les personnages', () => {
   let n = 0;
   for (const arene of ARENES) for (const id of IDS) {
-    const m = monde(id, IDS[n % 3], { arene, mode: 'vies', vies: 9, jaugeFinale: true });
+    const m = monde(id, IDS[(n * 3 + 1) % IDS.length], { arene, mode: 'vies', vies: 9, jaugeFinale: true });
     const bots = [new Bot(BOTS[n % 5], n), new Bot(BOTS[(n + 2) % 5], n + 50)];
     n += 1;
     for (let t = 0; t < 1500; t += 1) {
@@ -85,7 +85,7 @@ for (const [fort, faible] of [['expert', 'normal'], ['difficile', 'facile'], ['n
   test(`${fort} bat ${faible}`, () => {
     let gagnes = 0;
     for (let g = 0; g < 6; g += 1) {
-      const persos = [IDS[g % 3], IDS[Math.floor(g / 2) % 3]];
+      const persos = [IDS[g % IDS.length], IDS[(g * 3 + 1) % IDS.length]];
       // À tour de rôle dans chaque camp.
       const camp = g % 2;
       const r = duel(camp ? [faible, fort] : [fort, faible], persos, g + 1, { arene: ARENES[g % 3] });
@@ -99,8 +99,8 @@ test('combat entre bons bots : coups variés, K.O. à un pourcentage raisonnable
   const coups = Object.fromEntries(IDS.map((id) => [id, new Set()]));
   const kos = [];
   let chutes = 0;
-  for (let g = 0; g < 6; g += 1) {
-    const persos = [IDS[g % 3], IDS[(g + 1) % 3]];
+  for (let g = 0; g < IDS.length * 2; g += 1) {
+    const persos = [IDS[g % IDS.length], IDS[(g + 1 + (g >= IDS.length)) % IDS.length]];
     const r = duel(['difficile', 'difficile'], persos, g + 20, { arene: ARENES[g % 3] });
     assert.notEqual(r.gagnant, null, 'le combat se termine');
     persos.forEach((id, i) => { for (const nom of r.coups[i].keys()) coups[id].add(nom); });

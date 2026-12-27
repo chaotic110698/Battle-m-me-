@@ -15,8 +15,10 @@ const POSES = {
   stickman: { torsion: 20, buste: 13, tete: 2, epauleG: 52, coudeG: 92, epauleD: 14, coudeD: 122, hancheG: 30, genouG: 32, hancheD: -24, genouD: 18 },
   boxeur: { torsion: 24, buste: 12, tete: 6, epauleG: 46, coudeG: 98, epauleD: 14, coudeD: 122, hancheG: 26, genouG: 28, hancheD: -22, genouD: 18 },
   epeiste: { torsion: 6, buste: -3, tete: 5, epauleG: 108, coudeG: 100, epauleD: 34, coudeD: 22, poignet: 354, hancheG: 14, genouG: 8, hancheD: -13, genouD: 6 },
+  gigachad: { buste: -4, epauleG: 20, coudeG: 30, epauleD: -10, coudeD: 30, hancheG: 12, genouG: 6, hancheD: -12, genouD: 6 },
 };
-const EFFORT = { boxeur: 0.5, epeiste: 0.12 }; // expression du visage
+const FIGURES = { gigachad: process.env.FIGURE ?? 'menton' }; // pose en volume, s'il en prend une (src/data/figures.js)
+const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 } }; // expression
 
 async function ouvrir(largeur, hauteur) {
   const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -89,7 +91,7 @@ async function poses(perso) {
   for (const camp of [0, 1]) {
     const page = await ouvrir(640, 360);
     await entrainement(page, perso, perso, 'trois');
-    const pieces = await page.evaluate(async ({ camp, pose, effort }) => {
+    const pieces = await page.evaluate(async ({ camp, pose, figure, visage }) => {
       const { ancrer } = await import('/src/data/squelette.js');
       const { ANIMATIONS } = await import('/src/data/animations.js');
       const { partie } = window.__jeu;
@@ -97,24 +99,27 @@ async function poses(perso) {
       const combattant = partie.monde.combattants[camp];
       partie.monde.combattants.forEach((c, i) => c.placer({ x: i * 2 - 1, y: 0, sens: 1 - i * 2 }));
       pas(14);
-      combattant.moveset.animations = { ...(combattant.moveset.animations ?? ANIMATIONS), victoire: { type: 'suite', poses: [[0, ancrer(pose)]] } };
+      combattant.moveset.animations = { ...(combattant.moveset.animations ?? ANIMATIONS), victoire: { type: 'suite', figure, poses: [[0, ancrer(pose)]] } };
       partie.monde.resultat = { gagnant: camp, classement: [camp, 1 - camp] };
       partie.apresFin = 89;
       partie.surFin = () => {};
       pas(170);
-      vue.modele.grimacer({ cligne: 0, douleur: 0, effort }, 5);
+      vue.modele.grimacer({ cligne: 0, douleur: 0, effort: 0, ...visage }, 5);
       vue.objet.updateMatrixWorld(true);
       const { x: ox, y: oy } = vue.objet.position;
       const sortie = [];
       const lire = (maille, nom, genre) => {
         const { position, normal, uv: carte, _peau } = maille.geometry.attributes;
         const V = maille.position.constructor;
-        const [v, w, n] = [new V(), new V(), new V()];
+        const [v, w, n, d] = [new V(), new V(), new V(), new V()];
+        const formes = (maille.geometry.morphAttributes.normal ?? []).map((a, i) => [a, maille.morphTargetInfluences[i]]).filter(([, part]) => part);
         const piece = { nom, genre, pos: [], nor: [], uv: [], peau: [], index: [] };
         for (let k = 0; k < position.count; k += 1) {
           // La normale se déduit d'un second point, décalé le long d'elle : les deux suivent les mêmes os.
           v.fromBufferAttribute(position, k);
           n.fromBufferAttribute(normal, k);
+          for (const [ecarts, part] of formes) n.addScaledVector(d.fromBufferAttribute(ecarts, k), part);
+          n.normalize();
           w.copy(v).addScaledVector(n, 0.01);
           if (maille.isSkinnedMesh) {
             const base = v.clone();
@@ -143,7 +148,7 @@ async function poses(perso) {
         for (const o of maille.children) lire(o, 'broche', 'metal');
       }
       return sortie;
-    }, { camp, pose: POSES[perso], effort: EFFORT[perso] ?? 0 });
+    }, { camp, pose: POSES[perso], figure: FIGURES[perso], visage: VISAGES[perso] });
     const nom = `pose-${perso}${camp ? '-cible' : ''}.json`;
     fs.writeFileSync(path.join(SORTIE, nom), JSON.stringify(pieces));
     console.log(nom, pieces.map((p) => `${p.nom} ${p.pos.length / 3}`).join(', '));

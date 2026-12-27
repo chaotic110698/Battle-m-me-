@@ -74,6 +74,11 @@ const SONS = {
     b({ filtre: 'bandpass', q: 5, de: 2100, a: 760, duree: 0.13, gain: 0.55 });
     t({ de: 210, a: 120, duree: 0.09, gain: 0.3, grain: 2 });
   },
+  // Peau huilée : une claque mouillée.
+  claque: ({ b }) => {
+    b({ filtre: 'bandpass', q: 1.6, de: 2100, a: 800, duree: 0.06, gain: 0.9 });
+    b({ filtre: 'bandpass', q: 3, de: 3400, a: 1500, duree: 0.05, gain: 0.4, retard: 0.016 });
+  },
   meteore: (c) => {
     SONS.fort(c);
     c.t({ type: 'sawtooth', de: 1100, a: 80, duree: 0.6, gain: 0.16 });
@@ -110,6 +115,62 @@ const SONS = {
     s({ de: 700, sommet: 2600 + force * 60, a: 800, duree: 0.19 + force * 0.004, gain: 0.26 + force * 0.018, q: 1.5 });
     s({ de: 3400, sommet: 6800, a: 3600, duree: 0.2, gain: 0.07 + force * 0.006, q: 7 });
   },
+  // Un double d'aura surgit : un souffle grave et un chœur voilé.
+  aura: ({ t, s, force }) => {
+    s({ de: 180, sommet: 900 + force * 45, a: 260, duree: 0.3, gain: 0.45, q: 1 });
+    t({ de: 104, a: 55, duree: 0.24, gain: 0.35, grain: 1.6 });
+    for (const f of [110, 164.8, 220, 329.6]) for (const ecart of [0.994, 1.006]) t({ type: 'sawtooth', de: f * ecart, a: f * ecart * 1.03, duree: 0.34 + force * 0.012, gain: 0.07, attaque: 0.05, voile: [320, 1500 + force * 90, 240] });
+  },
+  // La vague qu'il renvoie après une parade.
+  vague: ({ t, b, s }) => {
+    s({ de: 240, sommet: 2600, a: 300, duree: 0.6, gain: 0.7, q: 0.8 });
+    b({ de: 2600, a: 110, duree: 0.6, gain: 0.6, grain: 2 });
+    t({ de: 130, a: 34, duree: 0.6, gain: 0.8, grain: 2.4 });
+    for (const f of [146.8, 220, 293.7, 440]) for (const ecart of [0.995, 1.005]) t({ type: 'sawtooth', de: f * ecart, a: f * ecart, duree: 0.9, gain: 0.07, attaque: 0.04, voile: [500, 2800, 240] });
+  },
+  // Il accumule son aura : un bourdon qui monte avec la jauge (`force`, de 0 à 20).
+  recolte: ({ t, s, force }) => {
+    const f = 98 * 2 ** (force / 13);
+    for (const r of [1, 1.5, 2, 3]) t({ type: 'sawtooth', de: f * r, a: f * r * 1.05, duree: 0.42, gain: 0.08, attaque: 0.14, voile: [240, 700 + force * 90, 260] });
+    s({ de: 380, sommet: 1400 + force * 130, a: 620, duree: 0.38, gain: 0.16, q: 1.4 });
+  },
+  auraPleine: ({ t, b, s }) => {
+    s({ de: 260, sommet: 5200, a: 900, duree: 0.8, gain: 0.45, q: 0.9 });
+    b({ de: 3400, a: 100, duree: 0.7, gain: 0.5, grain: 2.4 });
+    t({ de: 120, a: 32, duree: 0.8, gain: 0.8, grain: 2.4 });
+    [146.8, 220, 293.7, 370, 440, 587.3].forEach((f, i) => { for (const ecart of [0.996, 1.004]) t({ type: 'sawtooth', de: f * ecart, a: f * ecart, duree: 1.7, gain: 0.06, retard: i * 0.035, attaque: 0.08, voile: [500, 3200, 300] }); });
+  },
+  // Stick Man dessine : la mine gratte d'un trait, ou va et vient ; une page claque ; la gomme frotte ; le point s'écrase.
+  crayon: ({ t, b, s }) => {
+    t({ type: 'triangle', de: 240, a: 760, duree: 0.2, gain: 0.28, attaque: 0.02 });
+    s({ de: 1500, sommet: 5200, a: 2600, duree: 0.26, gain: 0.5, q: 1.8 });
+    for (let i = 0; i < 9; i += 1) b({ filtre: 'bandpass', q: 3.5, de: 2600 + i * 260, a: 3400 + i * 260, duree: 0.03, gain: alea(0.25, 0.6), retard: i * 0.021 });
+    b({ filtre: 'bandpass', q: 2, de: 900, a: 1500, duree: 0.2, gain: 0.22 });
+  },
+  gribouille: ({ b, s }) => {
+    for (let i = 0; i < 8; i += 1) {
+      const aller = i % 2 ? [4200, 2300] : [2100, 3900];
+      b({ filtre: 'bandpass', q: 2.6, de: aller[0], a: aller[1], duree: 0.055, gain: alea(0.4, 0.75), retard: i * 0.047, attaque: 0.012 });
+    }
+    s({ de: 300, sommet: 1300, a: 500, duree: 0.44, gain: 0.3, q: 0.9 });
+  },
+  page: ({ b, s }) => {
+    s({ de: 900, sommet: 4200, a: 1800, duree: 0.09, gain: 0.55, q: 0.9 });
+    b({ filtre: 'highpass', de: 3800, a: 2600, duree: 0.03, gain: 0.7, retard: 0.05 });
+    b({ filtre: 'bandpass', q: 1.2, de: 1400, a: 700, duree: 0.05, gain: 0.4, retard: 0.055 });
+  },
+  gomme: ({ t, b }) => {
+    for (let i = 0; i < 4; i += 1) {
+      b({ filtre: 'bandpass', q: 1.6, de: i % 2 ? 1500 : 800, a: i % 2 ? 700 : 1700, duree: 0.07, gain: 0.7, retard: i * 0.055, attaque: 0.02 });
+      t({ type: 'triangle', de: 520 + i * 60, a: 700 + i * 60, duree: 0.05, gain: 0.07, retard: i * 0.055 });
+    }
+  },
+  encre: ({ t, b, s }) => {
+    t({ de: 300, a: 48, duree: 0.34, gain: 0.8, grain: 1.4 });
+    b({ filtre: 'bandpass', q: 1.4, de: 900, a: 240, duree: 0.24, gain: 0.8 });
+    s({ de: 1200, sommet: 3600, a: 700, duree: 0.34, gain: 0.35, q: 1.2 });
+    for (let i = 0; i < 7; i += 1) t({ de: alea(500, 1300), a: alea(180, 360), duree: 0.06, gain: 0.13, retard: 0.07 + i * alea(0.02, 0.05) });
+  },
   elan: ({ t, s }) => { s({ de: 200, sommet: 1300, a: 180, duree: 0.42, gain: 0.75, q: 0.8 }); t({ de: 120, a: 48, duree: 0.26, gain: 0.3, grain: 1.6 }); },
   concentration: ({ t, b, s }) => {
     s({ de: 220, sommet: 3400, a: 1600, duree: 0.42, gain: 0.6, q: 1.2 });
@@ -128,6 +189,9 @@ const SONS = {
     t({ de: 105, a: 36, duree: 0.36, gain: 0.7, grain: 2.4 });
     for (let i = 0; i < 6; i += 1) b({ filtre: 'bandpass', q: 3, de: alea(900, 3200), a: 700, duree: 0.05, gain: alea(0.1, 0.32), retard: 0.06 + i * alea(0.025, 0.06) });
   },
+  // La lame qu'on tire, puis qu'on rentre jusqu'à la garde.
+  degaine: ({ b, s, m }) => { s({ de: 2400, sommet: 6400, a: 5200, duree: 0.2, gain: 0.5, q: 2.4 }); b({ filtre: 'bandpass', q: 5, de: 3000, a: 5800, duree: 0.15, gain: 0.35 }); m({ f: 2650, duree: 0.6, gain: 0.06, retard: 0.1 }); },
+  rengaine: ({ b, s, m }) => { s({ de: 5200, sommet: 4000, a: 1700, duree: 0.18, gain: 0.45, q: 2.2 }); b({ filtre: 'bandpass', q: 2, de: 1900, a: 900, duree: 0.035, gain: 0.7, retard: 0.15 }); m({ f: 1450, duree: 0.12, gain: 0.05, retard: 0.15 }); },
   sprint: ({ b, s }) => { b({ de: 900, a: 200, duree: 0.12, gain: 0.45 }); s({ de: 200, sommet: 900, a: 220, duree: 0.32, gain: 0.34, q: 0.8 }); },
   freinage: ({ b }) => { b({ filtre: 'bandpass', q: 1.4, de: 1700, a: 800, duree: 0.28, gain: 0.4, attaque: 0.03 }); },
   roulade: ({ b, s }) => { b({ de: 600, a: 200, duree: 0.34, gain: 0.45, attaque: 0.05 }); s({ de: 300, sommet: 1000, a: 260, duree: 0.34, gain: 0.26, q: 0.8 }); },
@@ -173,10 +237,11 @@ const SONS = {
 // Table de mixage : [volume, part renvoyée par le lieu]. Volumes réglés à la mesure, du pas discret à l'éjection.
 const MIXAGE = {
   faible: [2.7, 0.05], moyen: [1.78, 0.14], fort: [1.27, 0.3], ko: [1.15, 0.75], coupe: [3, 0.14], coupeForte: [1.35, 0.3], pointe: [2.06, 0.32],
-  meteore: [1.4, 0.35], dechire: [1.6, 0.12], tole: [2.9, 0.2], entaille: [1.78, 0.8], armure: [2.54, 0.14], bouclier: [2.07, 0.14], perce: [2.57, 0.2], brisure: [1.1, 0.5],
+  meteore: [1.4, 0.35], aura: [0.6, 0.35], vague: [0.8, 0.6], recolte: [0.83, 0.3], auraPleine: [0.37, 0.6], claque: [5.7, 0.08], dechire: [1.6, 0.12], tole: [2.9, 0.2], entaille: [1.78, 0.8], armure: [2.54, 0.14], bouclier: [2.07, 0.14], perce: [2.57, 0.2], brisure: [1.1, 0.5],
   contre: [1.27, 0.6], contreActif: [1.26, 0.2], saisie: [2.34, 0.1], geste: [0.39, 0.05], lame: [0.51, 0.07], elan: [0.45, 0.14],
+  crayon: [0.84, 0.12], gribouille: [0.67, 0.12], page: [1.37, 0.08], gomme: [0.72, 0.1], encre: [2.3, 0.3],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
-  sprint: [0.41, 0.08], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
+  sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
   fin: [0.93, 0.8], victoire: [0.68, 0.6], curseur: [4.7, 0], retour: [1.06, 0.1], valide: [1.55, 0.15], pret: [0.63, 0.45],
 };
@@ -190,7 +255,8 @@ export function sonDe(e) {
       if (e.partie && niveau === 'fort') return 'coupeForte';
       return e.partie && (niveau === 'faible' || niveau === 'moyen') ? 'coupe' : niveau;
     }
-    case 'geste': return e.lame ? 'lame' : 'geste';
+    case 'geste': return e.onde ? 'vague' : e.aura ? 'aura' : e.lame ? 'lame' : 'geste';
+    case 'son': return e.son in SONS ? e.son : null;
     case 'bouclier': return e.perce ? 'perce' : 'bouclier';
     case 'atterrissage': return e.dur ? 'receptionDure' : 'reception';
     case 'ko': return 'ejection';
@@ -423,7 +489,7 @@ export class Sons {
   evenement(e, centre = 0, matiere = null) {
     const pan = borner(((e.x ?? centre) - centre) / 14, -0.75, 0.75);
     this.jouer(sonDe(e), { force: e.force, pan, poids: e.echelle });
-    if (matiere) this.jouer({ tissu: 'dechire', metal: 'tole' }[matiere], { pan });
+    if (matiere) this.jouer({ tissu: 'dechire', metal: 'tole', huile: 'claque' }[matiere], { pan });
     if (e.critique) this.jouer('entaille', { pan });
     if (e.plaquage) this.jouer('receptionDure', { pan });
     // Le monde retient son souffle après un coup décisif.

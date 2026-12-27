@@ -54,7 +54,7 @@ export function sortirait(attaque, sens, cible, monde, puissance = 1) {
   const degats = attaque.degats * puissance;
   if (regles.mode === 'pv') return cible.pvRestants <= degats;
   const { angle, base, croissance } = attaque.ejection;
-  const force = (base + croissance * (cible.pourcentage + degats)) * puissance * regles.ratio;
+  const force = ((base + croissance * (cible.pourcentage + degats)) * puissance * regles.ratio) / (cible.physique?.poids ?? 1);
   const radians = (angle * Math.PI) / 180;
   let { x, y } = cible;
   let vx = Math.cos(radians) * force * sens;

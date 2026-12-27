@@ -11,6 +11,7 @@ const EN_L_AIR = 900; // assez haut pour ne jamais retomber pendant l'essai
 const VERS = 0.3; // incline assez pour se tourner, trop peu pour changer de coup
 
 const connus = new WeakMap(); // moveset → { gestes, commandes }
+const remplirAura = (c) => { c.jauge = 100; c.auraPleine = true; };
 
 function cobaye(moveset, lieu) {
   const y = lieu === 'air' ? EN_L_AIR : 0;
@@ -23,9 +24,10 @@ function cobaye(moveset, lieu) {
 // Un geste, image par image. Positions en mètres, x vers l'avant :
 // `dx`, `dy` : déplacement du corps dû au coup ; `images` : [{ k, zones }], zones relatives au corps ;
 // `libre` : en l'air, le corps continue sur son élan au lieu de suivre `dx`, `dy`.
-function mesurer(moveset, coup, lieu) {
+function mesurer(moveset, coup, lieu, pleine) {
   const c = cobaye(moveset, lieu);
   const [x0, y0] = [c.x, c.y];
+  if (pleine) remplirAura(c);
   c.lancer(coup, coup === moveset.saisie ? { saisie: true } : {});
   const { action } = c;
   const geste = { coup, lieu, images: [], dx: [0], dy: [0], total: dureeTotale(coup), libre: lieu === 'air' && !coup.trajet, degats: 0, avance: 0 };
@@ -74,13 +76,14 @@ function fiche(moveset) {
   return connus.get(moveset);
 }
 
-// Le geste d'un coup, au sol ou en l'air.
-export function gesteDe(moveset, coup, lieu) {
+// Le geste d'un coup, au sol ou en l'air. `pleine` : renforcé par une aura au maximum.
+export function gesteDe(moveset, coup, lieu, pleine = false) {
   const { gestes } = fiche(moveset);
   if (!gestes.has(coup)) gestes.set(coup, {});
   const mesures = gestes.get(coup);
-  mesures[lieu] ??= mesurer(moveset, coup, lieu);
-  return mesures[lieu];
+  const cle = pleine ? `${lieu} pleine` : lieu;
+  mesures[cle] ??= mesurer(moveset, coup, lieu, pleine);
+  return mesures[cle];
 }
 
 const versSmash = (cote) => (cote > 0 ? 'droite' : 'gauche');
@@ -120,6 +123,11 @@ function demandes(moveset) {
       const tenir = () => ({ specialeTenu: true });
       ajouter('sol', 'speciale', (c) => ({ speciale: true, axeX: VERS * c, ...vers(c) }), { tourne: true, tenir, cle });
       ajouter('air', 'speciale', (c) => ({ speciale: true, ...vers(c) }), { tourne: cle !== 'neutre', tenir, cle });
+      if (!moveset.coups[speciale[cle]].aura) continue;
+      // Aura pleine : la même commande part à pleine puissance.
+      const pleine = { reserve: (m) => m.auraPleine, preparer: remplirAura, cle, pleine: true };
+      ajouter('sol', 'speciale', (c) => ({ speciale: true, axeX: VERS * c, ...vers(c) }), { tourne: true, ...pleine });
+      ajouter('air', 'speciale', (c) => ({ speciale: true, ...vers(c) }), { tourne: cle !== 'neutre', ...pleine });
     }
     const neutre = (c) => ({ speciale: true, axeX: VERS * c });
     if (speciale.ko) ajouter('sol', 'jauge', neutre, { tourne: true, reserve: (m) => m.jauge >= 100 && !m.smashFinal, preparer: (m) => { m.jauge = 100; } });
@@ -138,15 +146,16 @@ export function commandesDe(moveset) {
   const vus = new Set();
   connu.commandes = { sol: [], air: [] };
   for (const demande of demandes(moveset)) {
-    const { lieu, preparer, lance } = demande;
+    const { lieu, preparer, lance, pleine } = demande;
     const c = cobaye(moveset, lieu);
     preparer?.(c);
     if (lance) for (let i = 0; i < 20; i += 1) c.avancer({ ...intentionsVides(), axeX: 1 }, SALLE, []);
     c.avancer({ ...intentionsVides(), ...demande.entree(1) }, SALLE, []);
     const coup = c.attaqueEnCours;
-    if (!coup || vus.has(`${lieu}/${coup.nom}`)) continue;
-    vus.add(`${lieu}/${coup.nom}`);
-    connu.commandes[lieu].push({ ...demande, coup, geste: gesteDe(moveset, coup, lieu) });
+    const nom = `${lieu}/${coup?.nom}${pleine ? '/pleine' : ''}`;
+    if (!coup || vus.has(nom)) continue;
+    vus.add(nom);
+    connu.commandes[lieu].push({ ...demande, coup, geste: gesteDe(moveset, coup, lieu, pleine) });
   }
   return connu.commandes;
 }

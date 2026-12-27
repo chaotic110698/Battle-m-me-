@@ -26,6 +26,20 @@ const pose = (...morceaux) => {
 };
 const marche = (p) => ancrer({ ...garde, ...p }, { lever: true });
 
+// Une foulée en huit temps : [hanche, genou] de la jambe droite, du contact au retour ; la gauche suit d'une demi-foulée.
+// Le pied touche devant, pousse loin derrière, puis le talon remonte sous la cuisse et le genou part haut.
+const PAS_DE_COURSE = [[27, 16], [6, 30], [-16, 18], [-27, 26], [-16, 78], [20, 108], [56, 84], [50, 36]];
+const PAS_DE_SPRINT = [[31, 18], [5, 33], [-21, 18], [-35, 24], [-22, 90], [25, 128], [73, 98], [67, 42]];
+function foulee(jambe, corps, { balance, coude, torsion, envol }) {
+  return jambe.map(([hancheD, genouD], i) => {
+    const [hancheG, genouG] = jambe[(i + 4) % 8];
+    // 1 quand la jambe droite finit de pousser : le bras droit et l'épaule sont alors en avant.
+    const bras = Math.cos((i / 8 - 0.3) * Math.PI * 2);
+    const p = ancrer({ ...corps, torsion: torsion * bras, epauleG: -14 - 5 * bras, coudeG: 62, epauleD: 9 + balance * bras, coudeD: coude + 13 * bras, poignet: 0, hancheD, genouD, hancheG, genouG }, { lever: true });
+    return { ...p, bassin: p.bassin + envol * [0, 0, 0.35, 1][i % 4] }; // entre deux appuis, il ne touche plus terre
+  });
+}
+
 export const ANIMATIONS_EPEISTE = {
   ...ANIMATIONS,
   repos: {
@@ -46,25 +60,10 @@ export const ANIMATIONS_EPEISTE = {
       marche({ hancheD: 26, genouD: 52, hancheG: -14, genouG: 10 }),
     ],
   },
-  // En courant, l'épée est portée basse, pointe vers l'arrière.
-  course: {
-    type: 'cycle', periode: 28,
-    poses: [
-      { buste: 20, tete: -10, torsion: -12, epauleG: 58, coudeG: 84, epauleD: -44, coudeD: 34, poignet: -40, hancheG: -40, genouG: 45, hancheD: 50, genouD: 20 },
-      { buste: 20, tete: -10, epauleG: 10, coudeG: 80, epauleD: -34, coudeD: 40, poignet: -44, hancheG: 30, genouG: 120, hancheD: -5, genouD: 15, bassin: 0.07 },
-      { buste: 20, tete: -10, torsion: 12, epauleG: -56, coudeG: 60, epauleD: -20, coudeD: 44, poignet: -48, hancheG: 50, genouG: 20, hancheD: -40, genouD: 45 },
-      { buste: 20, tete: -10, epauleG: -5, coudeG: 80, epauleD: -34, coudeD: 40, poignet: -44, hancheG: -5, genouG: 15, hancheD: 30, genouD: 120, bassin: 0.07 },
-    ],
-  },
-  sprint: {
-    type: 'cycle', periode: 21,
-    poses: [
-      { buste: 32, tete: -20, torsion: -14, epauleG: 72, coudeG: 90, epauleD: -58, coudeD: 22, poignet: -26, hancheG: -52, genouG: 60, hancheD: 66, genouD: 30 },
-      { buste: 32, tete: -20, epauleG: 10, coudeG: 90, epauleD: -50, coudeD: 26, poignet: -30, hancheG: 34, genouG: 130, hancheD: -8, genouD: 12, bassin: 0.06 },
-      { buste: 32, tete: -20, torsion: 14, epauleG: -66, coudeG: 60, epauleD: -40, coudeD: 30, poignet: -34, hancheG: 66, genouG: 30, hancheD: -52, genouD: 60 },
-      { buste: 32, tete: -20, epauleG: -5, coudeG: 90, epauleD: -50, coudeD: 26, poignet: -30, hancheG: -8, genouG: 12, hancheD: 34, genouD: 130, bassin: 0.06 },
-    ],
-  },
+  // Il court l'épée au fourreau (src/render/fourreau.js) : la main gauche la tient à la hanche, le bras droit rythme la foulée.
+  // `tenue` : bras droit tant que la lame n'est pas rangée, pointée vers l'adversaire.
+  course: { type: 'cycle', periode: 26, poses: foulee(PAS_DE_COURSE, { buste: 15, tete: -8 }, { balance: 42, coude: 86, torsion: 11, envol: 0.03 }), tenue: { epauleD: 28, coudeD: 60, poignet: 34 } },
+  sprint: { type: 'cycle', periode: 21, poses: foulee(PAS_DE_SPRINT, { buste: 27, tete: -16 }, { balance: 58, coude: 94, torsion: 16, envol: 0.05 }), tenue: { epauleD: 34, coudeD: 60, poignet: 40 } },
   saut: { type: 'pose', pose: pose({ buste: 6, tete: -10, epauleD: 26, coudeD: 84, poignet: 30, epauleG: -70, coudeG: 30, hancheD: 58, genouD: 92, hancheG: -14, genouG: 40, bassin: 0 }) },
   chute: { type: 'pose', pose: pose({ buste: 8, tete: 10, epauleD: 48, coudeD: 40, poignet: 20, epauleG: -96, coudeG: 20, hancheD: 30, genouD: 44, hancheG: -16, genouG: 30, bassin: 0 }) },
   chuteRapide: { type: 'pose', pose: pose({ buste: 30, tete: 16, epauleD: 24, coudeD: 24, poignet: -6, epauleG: -124, coudeG: 14, hancheD: 22, genouD: 50, hancheG: -20, genouG: 64, bassin: 0 }) },

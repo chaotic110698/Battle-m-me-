@@ -1,20 +1,23 @@
 // La liste des combattants. Pour en ajouter un : un moveset (données) et une apparence.
 // `eclat` : couleur de l'énergie et des impacts du personnage.
-// `matiere` : ce qui jaillit quand il est blessé (metal, sang ou tissu) ; `lambeaux` : couleurs des morceaux arrachés.
-import { MOVESET_BASE } from './movesets/base.js';
+// `aura` : couleur de son double de lumière (src/render/aura.js), s'il en a un.
+// `crayon` : couleur des traits qu'il dessine en frappant (src/render/crayon.js), s'il en dessine.
+// `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
+import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
+import { MOVESET_STICKMAN } from './personnages/stickman.js';
 
 export const PERSONNAGES = [
   {
     id: 'stickman',
     nom: 'Stick Man',
-    devise: 'Poings et pieds, polyvalent',
+    devise: 'Polyvalent, un dessin qui frappe',
     teinte: '#ff8a3d',
-    moveset: MOVESET_BASE,
-    apparence: { style: 'stickman', couleur: 0xff8a3d, accent: 0x2de2e6, eclat: 0x59f0dd, matiere: 'sang' },
+    moveset: MOVESET_STICKMAN,
+    apparence: { style: 'stickman', couleur: 0xff8a3d, accent: 0x2de2e6, eclat: 0x59f0dd, crayon: 0x2ff0dc, matiere: 'sang' },
     // Tenue de l'adversaire d'entraînement.
-    apparenceCible: { style: 'stickman', couleur: 0xc9b89a, accent: 0xd94f4f, eclat: 0xff8a6a, cible: true, matiere: 'sang' },
+    apparenceCible: { style: 'stickman', couleur: 0xc9b89a, accent: 0xd94f4f, eclat: 0xff8a6a, crayon: 0xff5a3c, cible: true, matiere: 'sang' },
   },
   {
     id: 'boxeur',
@@ -33,6 +36,15 @@ export const PERSONNAGES = [
     moveset: MOVESET_EPEISTE,
     apparence: { style: 'epeiste', couleur: 0xe8b98f, accent: 0x2450a8, cape: 0x1a2b5c, eclat: 0x86d8ff, matiere: 'tissu', lambeaux: [0x2450a8, 0xe6e0d2, 0x2450a8, 0x9c2030] },
     apparenceCible: { style: 'epeiste', couleur: 0xe8b98f, accent: 0xa8232b, cape: 0x26222a, eclat: 0xa9c4ff, cible: true, matiere: 'tissu', lambeaux: [0xa8232b, 0xe6e0d2, 0xa8232b, 0x2a2529] },
+  },
+  {
+    id: 'gigachad',
+    nom: 'Giga Chad',
+    devise: 'Lourd, inébranlable, aura débordante',
+    teinte: '#e0b04c',
+    moveset: MOVESET_GIGACHAD,
+    apparence: { style: 'gigachad', couleur: 0xc98d5e, accent: 0xe0a93c, slip: 0x17141c, eclat: 0xc58bff, aura: 0x8a3dff, matiere: 'huile' },
+    apparenceCible: { style: 'gigachad', couleur: 0xb57d52, accent: 0xd9d4cc, slip: 0xa3182a, eclat: 0xff9d6a, aura: 0xff4a2a, cible: true, matiere: 'huile' },
   },
 ];
 

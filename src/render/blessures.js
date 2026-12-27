@@ -234,6 +234,38 @@ const COUCHES = {
         hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
         hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici));`,
   },
+  // Peau huilée : elle se ternit par plaques, des bleus la marquent, puis elle s'érafle.
+  // Carte : niveau où elle s'érafle (rouge), où elle perd son huile (vert), où un bleu apparaît (bleu).
+  huile: {
+    tete: `${OUTILS}
+  float hauteur(vec3 plaie) {
+    float ouvert = vPlaie.x - plaie.r;
+    return 0.0011 * smoothstep(-0.10, 0.0, ouvert) - 0.0024 * smoothstep(0.0, 0.12, ouvert);
+  }`,
+    debut: `
+      vec3 plaie = texture2D(carteDegats, vMapUv).rgb;
+      float nue = clamp(vPeau, 0.0, 1.0);
+      float ouvert = vPlaie.x - plaie.r;
+      float griffe = smoothstep(0.0, 0.015 + fwidth(ouvert), ouvert) * nue;
+      float terne = smoothstep(0.0, 0.16, vPlaie.x - plaie.g);
+      float bleu = smoothstep(0.0, 0.30, vPlaie.x - plaie.b) * nue;`,
+    matiere: `
+      // Sans son huile, la peau redevient mate, un peu grise, et la poussière s'y accroche.
+      float gris = dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(gris), diffuseColor.rgb, 0.72) * vec3(0.90, 0.85, 0.80), terne * nue);
+      roughnessFactor = mix(roughnessFactor, 0.92, terne * mix(0.45, 1.0, nue));
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.62, 0.42, 0.52), bleu * 0.75);
+      // Autour de l'éraflure, la peau est rouge ; dedans, elle est à vif.
+      float irrite = smoothstep(-0.14, 0.0, ouvert) * nue;
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.05, 0.52, 0.45), irrite * 0.8);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.42, 0.075, 0.050), vec3(0.16, 0.010, 0.008), smoothstep(0.02, 0.20, ouvert)), griffe);
+      roughnessFactor = mix(roughnessFactor, 0.48, griffe);`,
+    relief: `
+      float ici = hauteur(plaie);
+      normal = incliner(normal, vec2(
+        hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
+        hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici) * nue);`,
+  },
   // Les poils partent avec la peau qui les porte : leur attribut \`_peau\` est son seuil.
   poils: { tete: 'varying vec2 vPlaie;', debut: 'if (vPlaie.x > vPeau - 0.02) discard;' },
   // Ce que la peau cachait : dessiné seulement là où elle s'ouvre, plus sombre sous ses bords.

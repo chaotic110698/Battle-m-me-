@@ -212,6 +212,7 @@ export class Partie {
         const vue = this.vues[i];
         vue.maj(c, alpha, dt * regles.vitesse * tempo);
         if (vue.heurt) this.reagir({ type: 'atterrissage', id: c.id, x: c.x, y: c.y, dur: true, secousse: Math.min(0.16, vue.heurt * 0.011) });
+        if (vue.lame) this.sons.evenement({ type: vue.lame, x: c.x }, this.camera.centre.x);
         if (!vue.pas) return;
         this.effets.pas(c, vue.pas);
         this.sons.evenement({ type: 'pas', x: c.x, echelle: vue.pas }, this.camera.centre.x);
@@ -228,7 +229,7 @@ export class Partie {
     this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce, this.bilan);
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
-    rendu.render(this.scene, this.camera.camera, dt);
+    rendu.render(this.scene, this.camera.camera, dt, this.vues);
   }
 
   detruire() {

@@ -348,3 +348,13 @@ test('d’anciens réglages passent à la disposition PS5 sans conflit', () => {
   assert.deepEqual(r.clavier.saut, ['KeyU']);
   assert.deepEqual(r.clavier.speciale, []);
 });
+
+test('le sprint arrive sur L3 et E sans voler un bouton ou une touche déjà choisis', () => {
+  const lire = (reglages) => { const r = chargerReglages({ getItem: () => JSON.stringify(reglages) }); return [r.manette.sprint, r.clavier.sprint]; };
+  const { manette, clavier } = reglagesParDefaut();
+  const sans = (table) => { const { sprint, ...reste } = table; return reste; };
+  assert.deepEqual(lire({}), [[10], ['KeyE']]);
+  assert.deepEqual(lire({ manette: sans(manette), clavier: sans(clavier) }), [[10], ['KeyE']]);
+  assert.deepEqual(lire({ manette: { ...sans(manette), saut: [10] }, clavier: { ...sans(clavier), saisie: ['KeyE'] } }), [[], []]);
+  assert.deepEqual(lire({ manette: { ...manette, sprint: [11] }, clavier }), [[11], ['KeyE']], 'un choix du joueur est gardé');
+});

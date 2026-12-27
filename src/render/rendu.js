@@ -232,10 +232,11 @@ export class Rendu {
     this.moteur.render(this.quad, this.plan);
   }
 
-  // `dt` : durée réelle de cette image, en secondes (0 en pause).
-  render(scene, camera, dt = 0) {
+  // `dt` : durée réelle de cette image, en secondes (0 en pause) ; `vues` : les combattants à l'écran.
+  render(scene, camera, dt = 0, vues = []) {
     const { moteur, etages, reduire, agrandir, finir, cible } = this;
     moteur.info.reset();
+    for (const { aura } of vues) aura?.dessiner(moteur, camera);
     moteur.setRenderTarget(cible);
     moteur.clear();
     moteur.render(scene, camera);
@@ -297,8 +298,9 @@ export class Rendu {
   }
 
   // Prépare matières et textures avant le premier affichage : pas d'à-coup au début du combat.
-  async preparer(scene, camera) {
+  async preparer(scene, camera, vues = []) {
     const { moteur } = this;
+    for (const { aura } of vues) aura?.dessiner(moteur, camera, true);
     moteur.setRenderTarget(this.cible);
     try {
       await moteur.compileAsync(scene, camera);

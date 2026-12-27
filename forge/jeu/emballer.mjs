@@ -1,8 +1,8 @@
 // Compresse les fichiers de la forge vers src/assets.
-// usage : node emballer.mjs <boxeur|epeiste|stickman|boxeur-robot|degats|trois|plate|duo|effets|portraits|photos> …
+// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|boxeur-robot|degats|trois|plate|duo|effets|portraits|photos> …
 import { NodeIO } from '@gltf-transform/core';
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune } from '@gltf-transform/functions';
+import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
+import { dedup, prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import sharp from 'sharp';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const TRAVAIL = process.env.FORGE ?? fileURLToPath(new URL('../travail', import.meta.url));
 const source = (nom) => `${TRAVAIL}/sortie/${nom}`;
 const jeu = (nom) => fileURLToPath(new URL(`../../src/assets/${nom}`, import.meta.url));
-const PERSOS = ['boxeur', 'epeiste', 'stickman'];
+const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad'];
 const ARENES = ['trois', 'plate', 'duo'];
 
 async function webp(image, destination, options) {
@@ -29,8 +29,11 @@ async function modele(nom, destination, quantizePosition) {
   await document.transform(
     dedup(),
     prune({ keepAttributes: true, keepLeaves: true, keepExtras: true }),
-    meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition, quantizeNormal: 10, quantizeTexcoord: 14, quantizeGeneric: 12 }),
+    reorder({ encoder: MeshoptEncoder, target: 'size' }),
+    // Les normales des formes (doigts, visage) tournent jusqu'au demi-tour : trop pour des entiers entre -1 et 1.
+    quantize({ quantizePosition, quantizeNormal: 10, quantizeTexcoord: 14, quantizeGeneric: 12, patternTargets: /^POSITION$/ }),
   );
+  document.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
   mkdirSync(dirname(jeu(destination)), { recursive: true });
   await io.write(jeu(destination), document);
 }

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { AMBIANCES } from '../data/ambiances.js';
 import { CHARGE, CORPS } from '../data/config.js';
 import { zonesActives } from '../sim/combat.js';
+import { aEffets } from '../sim/moveset.js';
 import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
 
 const BLANC = 0xffffff;
@@ -29,6 +30,7 @@ const IMPACTS = {
 // Nombre de morceaux par force de coup ; il augmente avec les dégâts déjà reçus.
 const JAILLIT = { faible: 3, moyen: 6, fort: 12, ko: 20, pointe: 9, meteore: 12 };
 const SANG = 0x5c0407;
+const HUILE = 0xf0b878;
 
 export class Effets {
   constructor(scene, arene, rendu) {
@@ -133,7 +135,7 @@ export class Effets {
     if (dessous && Math.abs(lieu[2]) < 1.4) this.taches.poser({ x: lieu[0], y: dessous.y + 0.012, z: lieu[2], taille: taille * alea(4.5, 8), couleur, retard: t, allonge: 1 + Math.min(0.9, Math.abs(vx) * 0.13), angle: 0, duree: alea(11, 17) });
   }
 
-  // Ce qui s'arrache du corps sous un coup : peau et boulons, sang, ou tissu.
+  // Ce qui s'arrache du corps sous un coup : peau et boulons, sang, tissu, ou l'huile qui le fait briller.
   jaillir(vue, x, y, nombre, vers, vitesse = 5) {
     const { matiere, couleurs = [] } = vue;
     if (!matiere) return;
@@ -142,6 +144,7 @@ export class Effets {
       const v = vitesse * alea(0.35, 1.3);
       const elan = { x: x + alea(-0.08, 0.08), y: y + alea(-0.1, 0.1), z: 0.18, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v + 1.2, vz: alea(-0.6, 1) * v * 0.35 };
       if (matiere === 'sang') this.goutte(elan.x, elan.y, elan.z, elan.vx, elan.vy, elan.vz, alea(0.022, 0.05), SANG);
+      else if (matiere === 'huile') this.debris.poser({ ...elan, taille: alea(0.016, 0.042), duree: alea(0.35, 0.8), couleur: HUILE, plat: 1.1, rugosite: 0.05, gravite: 15, frein: 1.4, tournoie: 6, efface: 0.8 });
       else if (matiere === 'metal' && i % 4 === 3) this.debris.poser({ ...elan, taille: alea(0.03, 0.055), duree: alea(0.6, 1.1), couleur: 0x9aa0ad, rugosite: 0.3 });
       else {
         const leger = matiere === 'tissu';
@@ -169,7 +172,7 @@ export class Effets {
   // Un corps très abîmé continue de saigner, ou de faire des étincelles, entre deux coups.
   suivreBlessures(c, vue, images) {
     const { blessures } = vue.modele ?? {};
-    if (!blessures || !vue.matiere || c.estKO || vue.matiere === 'tissu') return;
+    if (!blessures || c.estKO || !['metal', 'sang'].includes(vue.matiere)) return;
     const chance = vue.matiere === 'metal' ? (blessures.pire - 0.35) * 0.045 : (blessures.ecoulement - 0.15) * 0.06;
     for (let i = 0; i < images.length * this.part; i += 1) {
       if (Math.random() > chance) continue;
@@ -189,6 +192,20 @@ export class Effets {
     for (const sens of [-1, 1]) this.bouffees(x + sens * 0.15, y + 0.12, 5 * echelle, { vitesse: 5.2 * echelle, vers: sens > 0 ? 0.2 : Math.PI - 0.2, ouverture: 0.6, taille: 0.95 * echelle, duree: 0.75, opacite: 0.95, monte: 0.45 });
     this.eclat(ECLAT.souffle, x, y + 0.05, { angle: 0, plat: 0.13, taille: 0.6 * echelle, grossit: 9 * echelle, duree: 0.24, couleur: this.sol.poussiere, force: 0.7, z: 0 });
     if (violent) this.gravats(x, y, 9 * echelle, 5.5);
+  }
+
+  // Vague d'aura : des anneaux de lumière filent devant lui, l'air ondule et la poussière est soufflée.
+  vague(x, y, sens, couleur) {
+    const [debut, haut] = [x + sens * 0.7, y + 1.1];
+    for (let i = 0; i < 4; i += 1) {
+      this.eclat(ECLAT.souffle, debut + sens * i * 0.25, haut, { angle: Math.PI / 2, plat: 0.42, retard: i * 0.05, taille: 0.9 + i * 0.35, grossit: 7, vx: sens * (7 + i * 1.5), duree: 0.34, couleur, force: 1.9 - i * 0.3, z: 0.1 });
+    }
+    this.eclat(ECLAT.halo, debut, haut, { taille: 2.4, grossit: 6, duree: 0.26, couleur, force: 1.3, z: -0.2 });
+    this.etincelles(debut, haut, 44, { couleur, vitesse: 17, vers: sens > 0 ? 0 : Math.PI, ouverture: 1.1, braise: false, duree: 0.5, gravite: 5 });
+    this.lignes(debut, y + 0.2, sens > 0 ? 0 : Math.PI, 10, couleur);
+    this.bouffees(debut, y + 0.15, 12, { vitesse: 9, vers: sens > 0 ? 0.12 : Math.PI - 0.12, ouverture: 0.35, taille: 1.2, duree: 0.8, opacite: 0.9, monte: 0.7, ecart: 0.4 });
+    this.eclairer(debut + sens, haut, couleur, 16, 0.45);
+    this.rendu.onde(debut + sens * 0.6, haut, 0.8, 4.6, 0.42);
   }
 
   // Un pied qui se pose en pleine course.
@@ -288,13 +305,15 @@ export class Effets {
     const { type, x, y, id } = evenement;
     const eclatDe = (i) => vues[i]?.eclat ?? OR;
     const propre = eclatDe(id);
+    const parade = vues[id]?.aura ? propre : 0x9fd8ff; // l'éclat d'un contre
     switch (type) {
       case 'coup':
         this.impact(evenement, eclatDe(combattants[id]?.dernierAttaquant));
         this.blesser(evenement, vues[id]);
         break;
       case 'geste':
-        if (evenement.rasant) this.secousseSol(x + evenement.sens * 0.7, y, 0.5);
+        if (evenement.rasant) for (const cote of evenement.miroir ? [1, -1] : [1]) this.secousseSol(x + evenement.sens * 0.7 * cote, y, 0.5);
+        if (evenement.onde) this.vague(x, y, evenement.sens, propre);
         break;
       case 'concentration':
         this.eclat(ECLAT.halo, x, y + 0.9, { taille: 3.2, grossit: -5, duree: 0.34, couleur: propre, force: 2.4 });
@@ -345,7 +364,7 @@ export class Effets {
         else this.bouffees(x, y + 0.08, 8, { vitesse: 3.2, ouverture: 3, taille: 0.75, duree: 0.55, opacite: 0.85 });
         break;
       case 'elan':
-        this.lignes(x, y, evenement.haut ? -Math.PI / 2 : evenement.sens > 0 ? Math.PI : 0, 9, propre);
+        this.lignes(x, y, evenement.vers !== undefined ? evenement.vers + Math.PI : evenement.haut ? -Math.PI / 2 : evenement.sens > 0 ? Math.PI : 0, 9, propre);
         if (evenement.sol) this.poussiere(x, y, evenement.sens, 0.8);
         break;
       case 'freinage':
@@ -364,15 +383,21 @@ export class Effets {
         this.eclairer(x, y, propre, 5, 0.18);
         break;
       case 'contreActif':
-        this.eclat(ECLAT.anneau, x, y + 0.95, { taille: 2.6, grossit: -4, duree: 0.35, couleur: 0x7fc4ff, force: 1.6 });
-        this.eclat(ECLAT.croix, x + 0.3, y + 1.2, { angle: 0, taille: 1.6, duree: 0.3, couleur: 0xbfe4ff, force: 6 });
+        this.eclat(ECLAT.anneau, x, y + 0.95, { taille: 2.6, grossit: -4, duree: 0.35, couleur: parade, force: 1.6 });
+        this.eclat(ECLAT.croix, x + 0.3, y + 1.2, { angle: 0, taille: 1.6, duree: 0.3, couleur: parade, force: 6 });
         break;
       case 'contre':
-        this.eclat(ECLAT.croix, x, y, { angle: 0.4, taille: 4.4, grossit: 7, duree: 0.4, couleur: 0x9fd8ff, force: 6 });
-        this.eclat(ECLAT.halo, x, y, { taille: 2.6, grossit: 3, duree: 0.32, couleur: 0x6fb8ff, force: 1.1 });
-        this.eclat(ECLAT.anneau, x, y, { taille: 0.6, grossit: 16, duree: 0.4, couleur: 0x9fd8ff, force: 2.4 });
-        this.etincelles(x, y, 46, { couleur: 0xbfe6ff, vitesse: 15, braise: false, duree: 0.55 });
-        this.eclairer(x, y, 0x7fc4ff, 13, 0.45);
+        if (vues[id]?.aura) { // la vague qui suit fait le reste
+          this.eclat(ECLAT.croix, x, y, { angle: 0.4, taille: 2.6, grossit: 3, duree: 0.2, couleur: parade, force: 5 });
+          this.eclat(ECLAT.anneau, x, y, { taille: 0.5, grossit: 9, duree: 0.26, couleur: parade, force: 2 });
+          this.eclairer(x, y, parade, 8, 0.3);
+          break;
+        }
+        this.eclat(ECLAT.croix, x, y, { angle: 0.4, taille: 4.4, grossit: 7, duree: 0.4, couleur: parade, force: 6 });
+        this.eclat(ECLAT.halo, x, y, { taille: 2.6, grossit: 3, duree: 0.32, couleur: parade, force: 1.1 });
+        this.eclat(ECLAT.anneau, x, y, { taille: 0.6, grossit: 16, duree: 0.4, couleur: parade, force: 2.4 });
+        this.etincelles(x, y, 46, { couleur: parade, vitesse: 15, braise: false, duree: 0.55 });
+        this.eclairer(x, y, parade, 13, 0.45);
         this.rendu.onde(x, y, 0.8, 5, 0.45);
         break;
       case 'ultime':
@@ -383,6 +408,22 @@ export class Effets {
         this.eclairer(x, y, propre, 20, 0.6);
         this.rendu.onde(x, y, 1, 7, 0.55);
         this.rendu.choc(x, y, 0.7);
+        break;
+      // L'aura qu'il accumule est aspirée depuis le sol, de plus en plus vive.
+      case 'recolte': {
+        const part = evenement.force / 20;
+        this.eclat(ECLAT.souffle, x, y + 0.06, { angle: 0, plat: 0.2, taille: 4.2, grossit: -9, duree: 0.32, couleur: propre, force: 0.7 + part * 1.4, z: 0 });
+        this.bouffees(x, y + 0.1, 3 + part * 3, { vitesse: 1.6, ouverture: 2.6, taille: 0.7, duree: 0.7, opacite: 0.45, monte: 1.8, ecart: 0.7 });
+        this.eclairer(x, y + 0.9, propre, 3 + part * 9, 0.36);
+        break;
+      }
+      case 'auraPleine':
+        this.eclat(ECLAT.souffle, x, y - 0.9, { angle: 0, plat: 0.22, taille: 0.8, grossit: 20, duree: 0.5, couleur: propre, force: 2, z: 0 });
+        this.eclat(ECLAT.gerbe, x, y, { taille: 3.2, grossit: 9, duree: 0.4, couleur: propre, force: 3, z: -0.4 });
+        for (const cote of [-1, 1]) this.etincelles(x + cote * 0.7, y - 1, 24, { couleur: propre, vitesse: 13, vers: Math.PI / 2 - cote * 0.35, ouverture: 0.9, gravite: 5, duree: 0.9 });
+        this.secousseSol(x, y - 1, 1);
+        this.eclairer(x, y, propre, 20, 0.6);
+        this.rendu.onde(x, y, 0.8, 5, 0.5);
         break;
       case 'jaugePleine':
       case 'smashFinal': {
@@ -403,13 +444,13 @@ export class Effets {
     if (c.estKO || c.arretImpact > 0) return;
     const enTrajet = action?.coup.trajet && action.image >= action.coup.trajet.debut && action.image < action.coup.trajet.debut + action.coup.trajet.duree;
     const cadence = (n) => images.some((i) => i % n === 0);
-    if (((esquive && esquive.image < 20) || enTrajet) && cadence(4)) vue.laisserFantome(action?.coup.ultime ? OR : vue.eclat);
+    if (((esquive && esquive.image < 20) || (enTrajet && !action.coup.stand && !action.coup.dessin)) && cadence(4)) vue.laisserFantome(action?.coup.ultime ? OR : vue.eclat);
     const { coup } = action ?? {};
-    const enCharge = coup?.charge && action.charge > 0 && action.image < coup.duree.preparation;
+    const enCharge = (coup?.charge || coup?.vise) && action.charge > 0 && action.image < coup.duree.preparation;
     if (enCharge) {
-      // Des éclats convergent vers le poing ou la lame, de plus en plus vite.
+      // Des éclats convergent vers le poing, la lame ou le torse, de plus en plus vite.
       const t = action.charge / CHARGE.max;
-      const centre = vue.foyer();
+      const centre = vue.aura ? { x: c.x, y: c.y + 1.2 } : vue.foyer();
       for (let i = 0; i < images.length; i += 1) {
         const angle = Math.random() * TOUR;
         const distance = 0.9 + t * 0.9;
@@ -427,7 +468,29 @@ export class Effets {
       this.etincelles(c.x + c.sens * 0.35, c.y + 0.6, 4, { couleur, vitesse: 10, vers: Math.PI / 2, ouverture: 0.7, gravite: 6, duree: 0.35 });
     }
     if (frappe && coup.vrille && cadence(4)) this.eclat(ECLAT.souffle, c.x, c.y + 0.9, { angle: 0, taille: 1.1, grossit: 5, plat: 0.28, duree: 0.28, force: 0.9, z: 0 });
-    if ((c.jauge >= 100 || c.smashFinal) && cadence(5)) {
+    if (coup?.efface && action.image > coup.efface[0] - 5 && action.image <= coup.efface[0] + 1) {
+      // Des miettes de gomme tombent là où il s'efface.
+      const haut = 1.8 * (1 - (action.image - coup.efface[0] + 5) / 6);
+      for (let i = 0; i < 7 * this.part; i += 1) {
+        this.eclats.poser({
+          x: c.x + alea(-0.28, 0.28), y: c.y + Math.max(0.1, haut + alea(-0.2, 0.2)), z: alea(0, 0.4), vx: alea(-2.2, 2.2), vy: alea(-0.5, 2.6), vz: alea(-0.4, 0.8),
+          duree: alea(0.35, 0.75), taille: alea(0.022, 0.05), file: 0.012, couleur: vue.eclat, force: alea(2, 5), gravite: 15, frein: 1.6, sol: this.solSous(c.x, c.y) + 0.02, image: ECLAT.etincelle,
+        });
+      }
+    }
+    const recolte = coup?.recolte && action.tenue > 0 && action.image < coup.duree.preparation;
+    if (recolte || (c.auraPleine && cadence(3))) {
+      // Des filets d'aura montent tout autour de lui.
+      const part = recolte ? c.jauge / 100 : 0.4;
+      for (let i = 0; i < (recolte ? 0.4 + part : 1) * this.part; i += 1) {
+        const ecart = alea(-1, 1) * (recolte ? 1.15 : 0.6);
+        this.eclats.poser({
+          x: c.x + ecart, y: c.y + alea(0, recolte ? 0.3 : 1), z: alea(-0.8, -0.1), vx: -ecart * 0.9, vy: alea(2, 4.5) * (1 + part), duree: alea(0.45, 0.85),
+          taille: 0.022 + part * 0.012, file: 0.09, couleur: vue.eclat, force: 3 + part * 3, image: ECLAT.braise,
+        });
+      }
+    }
+    if (((c.jauge >= 100 && !c.auraPleine) || c.smashFinal) && cadence(5)) {
       const couleur = c.smashFinal ? 0xff8fe0 : OR;
       this.eclats.poser({ x: c.x + alea(-0.45, 0.45), y: c.y + alea(0, 1.5), z: alea(-0.3, 0.4), vy: alea(1.2, 2.4), vx: alea(-0.3, 0.3), duree: 0.7, taille: 0.05, file: 0.03, couleur, force: 7, image: ECLAT.braise });
     }
@@ -450,7 +513,7 @@ export class Effets {
     this.heure.value += dt;
     const images = Array.from({ length: Math.floor(this.heure.value * 60) - avant }, (_, i) => avant + i + 1);
     combattants.forEach((c, i) => {
-      if (vues[i] && c.moveset.effets) this.suivre(c, vues[i], images);
+      if (vues[i] && (aEffets(c) || c.smashFinal)) this.suivre(c, vues[i], images);
       if (vues[i]) this.suivreBlessures(c, vues[i], images);
       this.suivreEjection(c, images);
     });

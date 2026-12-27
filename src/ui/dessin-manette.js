@@ -33,6 +33,6 @@ export class DessinManette {
 
   demander({ bouton, axe }) {
     for (const [i, e] of this.boutons) e.classList.toggle('demande', i === bouton);
-    for (const [i, e] of this.sticks) e.classList.toggle('demande', axe === i || axe === i + 1);
+    for (const [i, e] of this.sticks) e.classList.toggle('demande', axe === i || axe === i + 1 || bouton === (i ? 11 : 10));
   }
 }

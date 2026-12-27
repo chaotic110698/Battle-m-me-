@@ -83,7 +83,7 @@ const jeu = {
       surPause: mettreEnPause,
       surFin: () => menus.resultats(partie),
     });
-    await rendu.preparer(nouvelle.scene, nouvelle.camera.camera);
+    await rendu.preparer(nouvelle.scene, nouvelle.camera.camera, nouvelle.vues);
     await chargement.fermer();
     partie = nouvelle;
     montrerScene(true);
@@ -116,7 +116,7 @@ const jeu = {
     }
     return suivant;
   },
-  jaugeKO() {
+  remplirJauge() {
     partie.monde.combattants[0].remplirJauge();
     jeu.reprendre();
   },

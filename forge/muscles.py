@@ -2,8 +2,9 @@
 from commun import *
 
 
-def relief(corps, p, n, w, force=1.0, sec=1.0):
-    """`force` : volume des muscles ; `sec` : netteté des sillons."""
+def relief(corps, p, n, w, force=1.0, sec=1.0, fondu=1.0):
+    """`force` : volume des muscles ; `sec` : netteté des sillons ; `fondu` au-dessus de 1 : sillons plus larges et moins
+    profonds, pectoraux qui montent jusqu'à la clavicule, pour des muscles très gros qui ne ressemblent pas à des plaques."""
     j = corps.j
     # Repères ramenés à une carrure de référence.
     ez = (j['brasG'][2] - j['cuisseG'][2]) / 0.454
@@ -19,8 +20,9 @@ def relief(corps, p, n, w, force=1.0, sec=1.0):
     h = np.zeros(len(p))
 
     # --- buste, face avant ---
-    pec = dome(ax - 0.095, z - 1.318, 0.088, 0.078, 2.5, 0.62, 14) * avant
-    pec *= 1 - 0.35 * ligne(np.stack([ax, z], 1), [(0.03, 1.335), (0.17, 1.352)], 0.007) * sec
+    monte = z - 1.318
+    pec = dome(ax - 0.095, np.where(monte > 0, monte / fondu ** 0.6, monte), 0.088, 0.078, 2.5, 0.62, 14) * avant
+    pec *= 1 - 0.35 / fondu ** 2 * ligne(np.stack([ax, z], 1), [(0.03, 1.335), (0.17, 1.352)], 0.007 * fondu) * sec
     abdos = np.zeros(len(p))
     for zc, demi, haut in [(1.186, 0.026, 1.0), (1.132, 0.0255, 1.0), (1.079, 0.0245, 0.92)]:
         abdos = np.maximum(abdos, haut * dome(ax - 0.037, z - zc - (ax - 0.037) * 0.12, 0.033, demi, 3.2, 0.55))
@@ -35,8 +37,8 @@ def relief(corps, p, n, w, force=1.0, sec=1.0):
     fosse = ligne(np.stack([ax, z], 1), [(0.045, 1.447), (0.10, 1.455)], 0.014) * marche(0.0, 0.5, n[:, 2] - 0.5 * n[:, 1])
     h += tronc * (0.0128 * pec + 0.0052 * abdos * sec + 0.0055 * oblique + 0.0046 * dentele * sec + 0.0045 * clavicule - 0.004 * fosse)
     # Sillons du sternum et de la ligne blanche.
-    h -= tronc * avant * sec * (0.0042 * np.exp(-(ax / 0.0075) ** 2) * marche(1.20, 1.25, z) * (1 - marche(1.38, 1.41, z))
-                                + 0.0026 * np.exp(-(ax / 0.005) ** 2) * marche(0.95, 1.0, z) * (1 - marche(1.2, 1.23, z)))
+    h -= tronc * avant * sec * (0.0042 / fondu ** 0.6 * np.exp(-(ax / (0.0075 * fondu)) ** 2) * marche(1.20, 1.25, z) * (1 - marche(1.38, 1.41, z))
+                                + 0.0026 / fondu ** 0.3 * np.exp(-(ax / (0.005 * fondu)) ** 2) * marche(0.95, 1.0, z) * (1 - marche(1.2, 1.23, z)))
     # Arc des côtes sous les pectoraux.
     h -= tronc * avant * sec * 0.0022 * ligne(np.stack([ax, z], 1), [(0.012, 1.232), (0.055, 1.205), (0.095, 1.150), (0.118, 1.10)], 0.008)
     nombril = np.exp(-((ax / 0.0075) ** 2 + ((z - 1.053) / 0.010) ** 2)) * avant
@@ -50,7 +52,7 @@ def relief(corps, p, n, w, force=1.0, sec=1.0):
     lombes = dome(ax - 0.029, z - 1.05, 0.024, 0.135, 2.4, 0.7) * arriere
     dos = np.maximum.reduce([0.0088 * grand_dorsal, 0.009 * trapeze, 0.0066 * trapeze_bas, 0.0074 * epine, 0.0066 * lombes])
     h += tronc * dos
-    h -= tronc * arriere * sec * 0.0052 * np.exp(-(ax / 0.009) ** 2) * marche(0.93, 1.0, z) * (1 - marche(1.42, 1.47, z))
+    h -= tronc * arriere * sec * 0.0052 / fondu ** 0.8 * np.exp(-(ax / (0.009 * fondu)) ** 2) * marche(0.93, 1.0, z) * (1 - marche(1.42, 1.47, z))
 
     # --- cou ---
     cou = poids('cou', 'torse', 'tete')

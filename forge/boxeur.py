@@ -367,15 +367,23 @@ def deltas(pose):
     return f
 
 
+OURLET = 0.655  # bas du short
+
+
 def avec_nom(p):
     d = donnees(p)
+    if p.nom == 'peau':
+        # Hanche pliée, la cuisse passerait à travers le short : on n'en garde que ce qui dépasse de l'ourlet.
+        hauteur = d['p'][:, 2]
+        d = sans(d, (d['w'][:, [INDICE[n + c] for n in ('cuisse', 'cuisseV') for c in 'GD']].sum(1) > 0.3) & (hauteur > OURLET + 0.045))
     d['nom'] = p.nom
     return d
 
 
 for p in pieces + poils_p:
     print('  ', p.nom, len(p.leger.data.polygons))
-corps_, poils_ = [avec_nom(p) for p in pieces], [avec_nom(p) for p in poils_p]
+# La doublure ne sert qu'à la cuisson : le jeu dessine l'envers du short, elle ressortirait dans les plis.
+corps_, poils_ = [avec_nom(p) for p in pieces if p.nom != 'doublure'], [avec_nom(p) for p in poils_p]
 # La peau et les yeux humains s'arrachent ; la tenue tient bon. Les poils partent avec la peau qui les porte.
 seuil = blessures.boxeur(C)
 carte(corps_, 1024, lambda p, nom: seuil(p) if nom in ('peau', 'yeux') else np.ones(len(p)), SORTIE + 'boxeur-degats.png')

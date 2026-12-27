@@ -124,9 +124,9 @@ EXPRESSIONS = {
 }
 
 
-def expressions_visage(C, ids, accessoires, colles=()):
+def expressions_visage(C, ids, accessoires, colles=(), plus=None):
     """Déformations du visage pour la peau et ce qui y est accroché (sourcils, cils).
-    `colles` : pièces qui suivent le point de peau le plus proche (moustache, barbe)."""
+    `colles` : pièces qui suivent le point de peau le plus proche (moustache, barbe) ; `plus` : expressions propres au personnage."""
     F = C.fiche
     arbre = KDTree(13380)
     for i, q in enumerate(C.v[:13380]):
@@ -151,11 +151,12 @@ def expressions_visage(C, ids, accessoires, colles=()):
                 return (vers_blender(humain.ajuster(brut, paquet)[2]) - vers_blender(humain.ajuster(C.brut, paquet)[2]))[d['ids']]
             return np.zeros((len(d['p']), 3))
         return f
-    return {k: une(e) for k, e in EXPRESSIONS.items()}
+    return {k: une(e) for k, e in {**EXPRESSIONS, **(plus or {})}.items()}
 
 
-def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degats=None):
-    """`degats(C, pieces)` : où ce personnage s’abîme, une fonction à donner à `carte` (blessures.py)."""
+def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degats=None, avant_export=None):
+    """`degats(C, pieces)` : où ce personnage s’abîme, une fonction à donner à `carte` (blessures.py).
+    `avant_export()` : change la pose au repos une fois les textures cuites (poings qui se ferment)."""
     if APERCU:
         apercu(nom, pieces, poils_p, matieres, palettes['cible' if VARIANTE else 'couleur'])
         return
@@ -168,6 +169,8 @@ def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degat
         poser(pieces, matieres(palettes['cible']))
         cuire(pieces, nom, TAILLE // 2, ('couleur',), base='cible')
         dit('cuisson de la variante')
+    if avant_export:
+        avant_export()
     def avec_nom(p):
         d = donnees(p)
         d['nom'] = p.nom

@@ -5,6 +5,7 @@ import { nomTouche, nomBouton, echapper } from './libelles.js';
 
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
+const JAUGES = { ko: 'K.O.', aura: 'Aura' }; // jauge propre à un personnage : son étiquette
 
 // Du blanc au rouge sombre, `t` de 0 à 1.
 const chaleur = (t) => `hsl(${Math.round(52 - 52 * t)} 100% ${Math.round(t < 0.75 ? 96 - 52 * t : 57 - 60 * (t - 0.75))}%)`;
@@ -36,7 +37,7 @@ export class Hud {
             <span class="detail"></span>
             <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
             <span class="jauges">
-              ${fiches[i].moveset.jauge ? jauge('ko', 'Jauge KO', 'K.O.') : ''}
+              ${fiches[i].moveset.jauge ? jauge(fiches[i].moveset.jauge.genre, fiches[i].moveset.jauge.nom, JAUGES[fiches[i].moveset.jauge.genre]) : ''}
               ${fiches[i].moveset.commandes.speciale?.final ? jauge('finale', 'Smash Final', 'Smash Final') : ''}
             </span>
           </div>
@@ -47,7 +48,7 @@ export class Hud {
     pause.addEventListener('click', surPause);
     this.cartes = [...racine.querySelectorAll('.carte')].map((carte) => ({
       carte, vu: {}, sante: null, fort: carte.querySelector('strong'), detail: carte.querySelector('.detail'), garde: carte.querySelector('.garde'),
-      serie: carte.querySelector('.serie'), ko: carte.querySelector('.jauge-ko'), finale: carte.querySelector('.jauge-finale'),
+      serie: carte.querySelector('.serie'), propre: carte.querySelector('.jauge:not(.jauge-finale)'), finale: carte.querySelector('.jauge-finale'),
     }));
     this.chrono = racine.querySelector('.chrono');
     this.annonce = racine.querySelector('.annonce');
@@ -97,7 +98,7 @@ export class Hud {
         e.garde.dataset.reste = c.bouclier;
         [...e.garde.children].forEach((pan, k) => pan.classList.toggle('perdu', k >= c.bouclier));
       }
-      this.majJauge(e.ko, c.jauge);
+      this.majJauge(e.propre, c.jauge, c.auraPleine);
       this.majJauge(e.finale, c.smashFinal ? 100 : c.jaugeFinale);
       this.majSerie(e, bilan?.[i]);
     });
@@ -141,14 +142,16 @@ export class Hud {
   }
 
   // Sombre au départ, elle se remplit, bat quand elle est presque pleine, puis devient dorée.
-  majJauge(element, valeur) {
+  // `active` : elle a été remplie et se dépense par parts ; elle reste brillante jusqu'à la dernière.
+  majJauge(element, valeur, active = false) {
     if (!element) return;
     const arrondi = Math.floor(valeur);
-    if (element.dataset.valeur === String(arrondi)) return;
-    element.dataset.valeur = arrondi;
+    const etat = `${arrondi}${active ? ' active' : ''}`;
+    if (element.dataset.etat === etat) return;
+    element.dataset.etat = etat;
     element.style.setProperty('--part', arrondi / 100);
-    element.classList.toggle('presque', arrondi >= 70 && arrondi < 100);
-    element.classList.toggle('pleine', arrondi >= 100);
+    element.classList.toggle('presque', arrondi >= 70 && arrondi < 100 && !active);
+    element.classList.toggle('pleine', arrondi >= 100 || active);
   }
 
   // Éclair plein écran ; redémarre l'animation à chaque appel.

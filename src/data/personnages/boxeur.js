@@ -240,7 +240,7 @@ export const MOVESET_BOXEUR = {
     vitesseSaut: 10.6, vitesseDoubleSaut: 9, accelerationAir: 85, frictionAir: 34, accelerationProjete: 20, frictionProjete: 6,
   },
   mecaniques: { marche: true, accroupi: true, esquives: true, rebord: true, miseAuSol: true, chuteRapide: true, petitSaut: true, regardAerien: true },
-  jauge: true, // jauge KO
+  jauge: { genre: 'ko', nom: 'Jauge KO' }, // monte en frappant et en encaissant ; pleine, elle change △
   coups: COUPS,
   commandes: {
     sol: {

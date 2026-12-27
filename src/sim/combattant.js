@@ -1,10 +1,11 @@
 // Logique d'un combattant. Aucune dépendance à Three.js : le rendu ne fait que lire cet état.
-import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CHARGE, ROULADE, IMAGES_PAR_SECONDE } from '../data/config.js';
-import { dureeTotale, frappesDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
+import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CHARGE, ROULADE, VISEE, IMAGES_PAR_SECONDE } from '../data/config.js';
+import { aEffets, dureeTotale, frappesDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
 const DT = 1 / IMAGES_PAR_SECONDE;
+const RAD = Math.PI / 180;
 
 const DUREE_ROULADE = ROULADE.preparation + ROULADE.deplacement + ROULADE.recuperation;
 
@@ -62,7 +63,8 @@ export class Combattant {
     this.pourcentage = this.regles.degatsDepart;
     this.pvRestants = this.regles.pv;
     this.dernierAttaquant = null;
-    this.jauge = 0; // jauge KO, de 0 à 100
+    this.jauge = 0; // jauge propre au personnage (KO ou aura), de 0 à 100
+    this.auraPleine = false; // atteinte une fois, l'aura renforce les spéciales jusqu'à ce qu'elle soit vide
     this.degatsJaugePleine = 0;
     this.signaux = []; // évènements à annoncer (jauge pleine…)
   }
@@ -203,13 +205,13 @@ export class Combattant {
     return c;
   }
 
-  // Deux impulsions rapides dans la même direction, la seconde maintenue : sprint.
-  detecterSprint({ axeX }) {
+  // Sprint : deux impulsions rapides dans la même direction, la seconde maintenue, ou le bouton prévu.
+  detecterSprint({ axeX, sprint }) {
     const { impulsion, tenue } = this;
     tenue.images = axeX && Math.sign(axeX) === tenue.sens ? tenue.images + 1 : 0;
     tenue.sens = Math.sign(axeX);
     if (impulsion.delai > 0) impulsion.delai -= 1;
-    const incline = Math.abs(axeX) > 0.7 ? Math.sign(axeX) : Math.abs(axeX) < 0.35 ? 0 : this.stickIncline;
+    const incline = Math.abs(axeX) > (sprint ? 0.35 : 0.7) ? Math.sign(axeX) : Math.abs(axeX) < 0.35 ? 0 : this.stickIncline;
     this.nouvelleImpulsion = incline !== this.stickIncline ? incline : 0;
     if (this.nouvelleImpulsion) {
       if (impulsion.sens === incline && impulsion.delai > 0) this.sprint = incline;
@@ -217,6 +219,7 @@ export class Combattant {
       impulsion.delai = PHYSIQUE.delaiDoubleImpulsion;
     }
     this.stickIncline = incline;
+    if (sprint && incline) this.sprint = incline;
     // Le sprint dure jusqu'au relâchement.
     if (this.sprint && incline !== this.sprint) this.sprint = 0;
     if (!this.sprint) this.sprintLance = false;
@@ -389,7 +392,9 @@ export class Combattant {
   }
 
   lancer(coup, options = {}) {
-    this.action = { coup, image: 0, touches: new Set(), charge: 0, tour: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
+    this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
+    if (coup.vise) this.action.angle = coup.vise.angle;
+    if (coup.aura && this.auraPleine) this.depenserAura();
     for (const cle of ['rapide', 'puissante', 'speciale', 'saisie', 'smash']) this.memoire[cle] = 0;
     if (coup.uneFois && !this.sol) this.utilises.add(coup.nom);
     this.descenteEnAttente = 0;
@@ -399,17 +404,8 @@ export class Combattant {
     const { action } = this;
     const { coup } = action;
     const { preparation, active } = coup.duree;
-    // Charge : on reste au bout de la préparation tant que la commande est maintenue.
-    if (coup.charge && action.image === preparation - 1 && action.charge < CHARGE.max) {
-      if (coup.chargeTouche && intentions.bouclier) {
-        this.action = null; // le bouclier annule la charge
-        return;
-      }
-      if (coup.chargeTouche ? intentions.specialeTenu : intentions.smashTenu === action.direction) {
-        action.charge += 1;
-        return;
-      }
-    }
+    if (coup.vise && action.image < preparation) this.viser(intentions);
+    if (action.image === preparation - 1 && this.tenirPose(intentions, evenements)) return;
     action.image += 1;
     if (action.image === preparation) {
       if (coup.elan && this.sol) this.vx = coup.elan * this.sens;
@@ -450,10 +446,51 @@ export class Combattant {
     else if (coup.chuteLibre && !this.sol) this.libre = true;
   }
 
+  // On reste au bout de la préparation tant que la commande est maintenue : charge, visée ou récolte d'aura.
+  // Renvoie vrai si la pose est tenue (ou abandonnée) à cette image.
+  tenirPose(intentions, evenements) {
+    const { action } = this;
+    const { coup } = action;
+    if (!coup.charge && !coup.vise && !coup.recolte) return false;
+    if (coup.chargeTouche && intentions.bouclier) {
+      this.action = null; // le bouclier annule la charge
+      return true;
+    }
+    if (!(coup.chargeTouche ? intentions.specialeTenu : intentions.smashTenu === action.direction)) return false;
+    if (coup.recolte) {
+      if (this.jauge >= 100) return false;
+      this.jauge = Math.min(100, this.jauge + coup.recolte);
+      if (action.tenue % 16 === 0) evenements.push({ type: 'recolte', id: this.id, x: this.x, y: this.y, force: this.jauge / 5 });
+      if (this.jauge >= 100) this.remplirJauge();
+    } else if (coup.vise) {
+      if (action.tenue >= coup.vise.max) return false;
+      action.charge = Math.min(CHARGE.max, action.charge + CHARGE.max / coup.vise.max);
+    } else {
+      if (action.charge >= CHARGE.max) return false;
+      action.charge += 1;
+    }
+    action.tenue += 1;
+    return true;
+  }
+
+  // Le bras se tourne vers la direction du joystick. L'angle se compte depuis l'avant, positif vers le haut.
+  viser({ axeX, axeY, versX, versY }) {
+    const { action } = this;
+    const [x, y] = versX || versY ? [versX, versY] : [axeX, axeY];
+    if (Math.hypot(x, y) > 0.35) {
+      const monde = this.sens > 0 ? action.angle : 180 - action.angle;
+      const ecart = ((Math.atan2(y, x) / RAD - monde + 540) % 360 + 360) % 360 - 180;
+      const vers = (monde + Math.min(VISEE.rotation, Math.max(-VISEE.rotation, ecart))) * RAD;
+      if (Math.abs(Math.cos(vers)) > 0.02) this.sens = Math.sign(Math.cos(vers));
+      action.angle = Math.asin(Math.sin(vers)) / RAD;
+    }
+    if (this.sol) action.angle = Math.max(action.angle, 0); // on ne s'élance pas dans le sol
+  }
+
   // Moments forts d'un coup, pour les effets visuels et sonores.
   annoncerAction(evenements) {
     const { image, coup, charge } = this.action;
-    if (!this.moveset.effets) return;
+    if (!aEffets(this)) return;
     const signaler = (type, donnees) => evenements.push({ type, id: this.id, x: this.x, y: this.y, sens: this.sens, ...donnees });
     if (image === 1 && coup.concentration) signaler('concentration', { secousse: 0.12 });
     const frappes = frappesDe(coup);
@@ -462,12 +499,20 @@ export class Combattant {
       signaler('geste', {
         force: (frappe.degats ?? coup.degats ?? 2) * (1 + charge / CHARGE.max), // une saisie n'a pas de dégâts
         lame: Boolean(frappe.lame),
+        aura: Boolean(coup.stand),
+        onde: Boolean(coup.onde),
+        miroir: Boolean(coup.miroir),
         sens: this.sens * (frappe.dos ?? coup.dos ? -1 : 1),
         // Au ras du sol : poussière, au premier et au dernier coup d'une série.
         rasant: Boolean(coup.rasant && this.sol && (frappe === frappes[0] || frappe === frappes.at(-1))),
       });
     }
-    if (image === (coup.trajet?.debut ?? (coup.elan >= 9 ? coup.duree.preparation : -1))) signaler('elan', { haut: (coup.trajet?.vy ?? 0) > 6, sol: Boolean(this.sol) });
+    if (image === (coup.trajet?.debut ?? (coup.elan >= 9 ? coup.duree.preparation : -1))) {
+      const { angle } = this.action;
+      const vers = coup.vise && Math.atan2(Math.sin(angle * RAD), Math.cos(angle * RAD) * this.sens); // direction choisie
+      signaler('elan', { haut: (coup.trajet?.vy ?? 0) > 6, sol: Boolean(this.sol), ...(coup.vise && { vers }) });
+    }
+    for (const [debut, son] of coup.sons ?? []) if (image === debut) signaler('son', { son });
     if (image === coup.armure?.[0]) signaler('armureActive');
     if (image === coup.contre?.debut) signaler('contreActif');
   }
@@ -478,7 +523,11 @@ export class Combattant {
     if (!trajet) return false;
     const { image, charge, coup } = this.action;
     const fin = trajet.debut + trajet.duree;
-    if (image === fin && trajet.vyFin !== undefined && !this.sol) this.vy = trajet.vyFin;
+    if (coup.vise) return this.suivreVisee(trajet, fin);
+    if (image === fin) {
+      if (trajet.vyFin !== undefined && !this.sol) this.vy = trajet.vyFin;
+      if (trajet.vxFin !== undefined) this.vx = trajet.vxFin * this.sens;
+    }
     if (image < trajet.debut || image >= fin) return false;
     const elan = coup.charge ? 0.6 + (0.8 * charge) / CHARGE.max : 1;
     this.vx = trajet.vx * elan * this.sens;
@@ -487,6 +536,24 @@ export class Combattant {
       if (trajet.vy > 0) this.sol = null;
     }
     return true;
+  }
+
+  // En l'air, il reste suspendu le temps de viser ; puis il file tout droit dans la direction de son bras.
+  suivreVisee({ debut, vitesse, frein = 0.35 }, fin) {
+    const { image, charge, angle } = this.action;
+    if (image > fin || (image < debut && this.sol)) return false;
+    if (image < debut) {
+      this.vx = rapprocher(this.vx, 0, 40 * DT);
+      this.vy = PHYSIQUE.gravite * this.regles.gravite * DT; // annule la chute
+      return true;
+    }
+    const elan = vitesse * (1 + (VISEE.elan * charge) / CHARGE.max) * (image === fin ? frein : 1);
+    this.vx = Math.cos(angle * RAD) * elan * this.sens;
+    if (!this.sol || angle > 5) {
+      this.vy = Math.sin(angle * RAD) * elan;
+      if (this.vy > 0) this.sol = null;
+    }
+    return image < fin;
   }
 
   // ---------- esquives, rebord, mise au sol ----------
@@ -615,7 +682,7 @@ export class Combattant {
       this.jaugeFinale = Math.min(100, this.jaugeFinale + degats * (subi ? 0.9 : 0.6));
       if (this.jaugeFinale >= 100) this.donnerSmashFinal();
     }
-    if (!this.moveset.jauge) return;
+    if (this.moveset.jauge?.genre !== 'ko') return; // l'aura ne monte qu'en posant (`recolte`)
     if (this.jauge >= 100) {
       // Trop encaisser en la gardant pleine la fait retomber.
       if (subi) this.degatsJaugePleine += degats;
@@ -630,7 +697,18 @@ export class Combattant {
     if (!this.moveset.jauge) return;
     this.jauge = 100;
     this.degatsJaugePleine = 0;
-    this.signaux.push('jaugePleine');
+    this.auraPleine = this.moveset.jauge.genre === 'aura';
+    this.signaux.push(this.auraPleine ? 'auraPleine' : 'jaugePleine');
+  }
+
+  // Aura au maximum : la spéciale part à pleine puissance sans charge, et consomme une part de la jauge.
+  depenserAura() {
+    this.action.charge = CHARGE.max;
+    this.action.pleine = true;
+    this.jauge = Math.max(0, this.jauge - 100 / this.moveset.jauge.parts);
+    if (this.jauge > 1) return;
+    this.jauge = 0;
+    this.auraPleine = false;
   }
 
   donnerSmashFinal() {
@@ -727,7 +805,7 @@ export class Combattant {
     if (vertical) cle = axeY > 0 ? 'haut' : 'bas';
     else if (Math.abs(axeX) > 0.3) cle = 'cote';
     else if (this.smashFinal) cle = 'final';
-    else if (this.jauge >= 100) cle = this.sol ? 'ko' : 'koAir';
+    else if (this.jauge >= 100 && speciale.ko) cle = this.sol ? 'ko' : 'koAir';
     this.memoire.speciale = 0;
     const coup = coups[speciale[cle]];
     if (this.utilises.has(coup.nom)) return;
@@ -905,7 +983,7 @@ export class Combattant {
     const { angle, base, croissance } = attaque.ejection;
     // En mode PV, l'éjection reste faible : on gagne en vidant la jauge.
     const cumul = this.regles.mode === 'pv' ? 0 : this.pourcentage;
-    const force = (base + croissance * cumul) * puissance * this.regles.ratio;
+    const force = ((base + croissance * cumul) * puissance * this.regles.ratio) / this.physique.poids;
     this.culbute = Boolean(this.mecaniques.miseAuSol && force >= CULBUTE);
     this.projete = true;
     const radians = (angle * Math.PI) / 180;
