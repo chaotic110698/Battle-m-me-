@@ -23,6 +23,7 @@ export function verifierMoveset(moveset, animations) {
     .concat(Object.values(commandes.smash));
   for (const id of references) if (!coups[id]) throw new Error(`Commande : attaque « ${id} » introuvable.`);
   verifier('saisie', saisie, CHAMPS_DUREE, animations);
+  verifier('coup en saisie', moveset.coupSaisie, ['degats', 'delai']);
   for (const nom of ['avant', 'arriere', 'haut', 'bas']) verifier(`projection ${nom}`, projections[nom], CHAMPS_COUP, animations);
   return moveset;
 }

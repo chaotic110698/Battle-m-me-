@@ -265,6 +265,8 @@ export class StickmanVue {
     const charge = c.action?.charge ?? 0;
     const enCharge = charge > 0 && c.action.image < c.attaqueEnCours.duree.preparation;
     if (enCharge) this.objet.position.x += Math.sin(charge * 2.4) * 0.04;
+    // La victime qui se débat gigote.
+    if (c.etat === 'tenu' && c.agitation > 0) this.objet.position.x += Math.sin(c.agitation * 2.1) * 0.09;
     const lueur = enCharge && charge % 10 < 5 ? 0.25 + charge / 200 : 0;
     // Légère lueur tant que les coups passent à travers.
     const intensite = Math.max(this.flashRestant > 0 ? this.flashRestant / 8 : 0, lueur, c.intangible ? 0.3 : 0);

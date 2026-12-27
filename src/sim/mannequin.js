@@ -5,14 +5,31 @@ export const COMPORTEMENTS = [
   { id: 'immobile', nom: 'Immobile' },
   { id: 'bouclier', nom: 'Bouclier levé' },
   { id: 'riposte', nom: 'Riposte' },
+  { id: 'saisie', nom: 'Saisie' }, // pour s'entraîner à se dégager
 ];
 
 export function intentionsMannequin(comportement, mannequin, joueur, image) {
   const intentions = intentionsVides();
+  const ecart = joueur.x - mannequin.x;
+  const vers = 0.01 * (Math.sign(ecart) || 1); // se tourner sans avancer
+  if (comportement === 'immobile') return intentions;
+  // Saisi, il se débat (sauf quand il est réglé sur « immobile »).
+  if (mannequin.tenuPar !== null) {
+    intentions.axeX = Math.floor(image / 14) % 2 ? 1 : -1;
+    return intentions;
+  }
   if (comportement === 'bouclier') intentions.bouclier = true;
-  if (comportement === 'riposte' && Math.abs(joueur.x - mannequin.x) < 2.2 && image % 70 === 0) {
-    intentions.axeX = 0.01 * (Math.sign(joueur.x - mannequin.x) || 1); // se tourner sans avancer
+  if (comportement === 'riposte' && Math.abs(ecart) < 2.2 && image % 70 === 0) {
+    intentions.axeX = vers;
     intentions.rapide = true;
+  }
+  if (comportement === 'saisie') {
+    if (mannequin.tient !== null) {
+      intentions.rapide = image % 35 === 0;
+    } else if (Math.abs(ecart) < 1.5 && image % 60 === 0) {
+      intentions.axeX = vers;
+      intentions.saisie = true;
+    }
   }
   return intentions;
 }

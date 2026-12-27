@@ -56,6 +56,14 @@ function poseRoulade(combattant) {
 
 export function poseDe(combattant) {
   if (combattant.etat === 'roulade' && combattant.roulade) return poseRoulade(combattant);
+  // Coup donné en saisie : recul du bras, puis frappe.
+  if (combattant.etat === 'porte' && combattant.coupSaisie > 0) {
+    const { porte, coupEnSaisie } = ANIMATIONS;
+    const avancement = 1 - combattant.coupSaisie / combattant.moveset.coupSaisie.delai;
+    const arme = { ...porte.pose, epauleD: -35, coudeD: 110, torsion: -20 };
+    if (avancement < 0.2) return interpoler(porte.pose, arme, 1);
+    return interpoler(coupEnSaisie.pose, porte.pose, Math.max(0, (avancement - 0.5) * 2));
+  }
   if (combattant.etat !== 'attaque' || !combattant.action) {
     const animation = ANIMATIONS[combattant.etat] ?? ANIMATIONS.repos;
     return animation.type === 'cycle' ? poseCycle(animation, combattant.imageEtat) : interpoler(animation.pose, {}, 0);

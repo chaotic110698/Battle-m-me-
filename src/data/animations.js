@@ -68,6 +68,11 @@ export const ANIMATIONS = {
     type: 'pose',
     pose: { buste: 8, epauleG: 80, coudeG: 25, epauleD: 95, coudeD: 15, hancheG: 25, genouG: 25, hancheD: -25, genouD: 15 },
   },
+  // Un bras tient, l'autre frappe.
+  coupEnSaisie: {
+    type: 'pose',
+    pose: { buste: 24, torsion: 22, epauleG: 85, coudeG: 25, epauleD: 95, coudeD: 0, hancheG: 25, genouG: 25, hancheD: -28, genouD: 12 },
+  },
   tenu: {
     type: 'pose',
     pose: { buste: -15, tete: -15, epauleG: -25, coudeG: 20, epauleD: -35, coudeD: 15, hancheG: 15, genouG: 30, hancheD: -5, genouD: 45, bassin: 0.12 },

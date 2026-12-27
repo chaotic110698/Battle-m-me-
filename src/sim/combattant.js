@@ -71,6 +71,11 @@ export class Combattant {
     this.tenuPar = null;
     this.imagesSaisie = 0;
     this.projection = null; // direction demandée pendant une saisie
+    this.coupSaisie = 0; // images restantes du coup donné en tenant l'adversaire
+    this.coupDonne = false;
+    this.cote = 0; // dernier côté du joystick quand on se débat
+    this.secousses = 0; // changements de côté pas encore pris en compte
+    this.agitation = 0;
     this.descenteEnAttente = 0;
     this.roulade = null; // { image, direction, sensDepart }
     this.nouvelleImpulsion = 0; // direction tout juste inclinée
@@ -143,6 +148,7 @@ export class Combattant {
 
     // Saisi : on ne fait plus rien, le porteur décide de la position.
     if (this.tenuPar !== null) {
+      this.seDebattre(intentions);
       this.etat = 'tenu';
       return;
     }
@@ -169,6 +175,7 @@ export class Combattant {
     } else if (this.tient !== null) {
       this.vx = 0;
       if (intentions.smashAppui) this.projection = intentions.smashAppui;
+      else this.frapperEnSaisie();
     } else if (this.roulade) {
       this.rouler();
     } else {
@@ -194,6 +201,28 @@ export class Combattant {
     this.mettreAJourEtat();
     for (const cle of Object.keys(this.memoire)) {
       if (this.memoire[cle] > 0) this.memoire[cle] -= 1;
+    }
+  }
+
+  // Chaque aller-retour gauche/droite rapproche de la libération.
+  seDebattre({ axeX }) {
+    if (this.agitation > 0) this.agitation -= 1;
+    const cote = Math.abs(axeX) > 0.6 ? Math.sign(axeX) : 0;
+    if (!cote || cote === this.cote) return;
+    this.cote = cote;
+    this.secousses += 1;
+    this.agitation = 8;
+  }
+
+  frapperEnSaisie() {
+    if (this.coupSaisie > 0) {
+      this.coupSaisie -= 1;
+      return;
+    }
+    if (this.memoire.rapide > 0) {
+      this.memoire.rapide = 0;
+      this.coupSaisie = this.moveset.coupSaisie.delai;
+      this.coupDonne = true; // les dégâts sont appliqués avec les autres coups
     }
   }
 
@@ -367,6 +396,13 @@ export class Combattant {
     return true;
   }
 
+  // Coup reçu en étant tenu : des dégâts, aucune éjection.
+  encaisserEnSaisie(degats, attaquant) {
+    this.pourcentage = Math.min(this.pourcentage + degats, COMBAT.pourcentageMax);
+    this.pvRestants = Math.max(this.pvRestants - degats, 0);
+    this.dernierAttaquant = attaquant;
+  }
+
   subirCoup(attaque, sensAttaquant, attaquant = null, puissance = 1) {
     const degats = attaque.degats * puissance;
     this.pourcentage = Math.min(this.pourcentage + degats, COMBAT.pourcentageMax);
@@ -397,6 +433,10 @@ export class Combattant {
     this.action = null;
     this.tient = victime.id;
     this.imagesSaisie = SAISIE.duree;
+    this.coupSaisie = 0;
+    this.memoire.rapide = 0;
+    victime.cote = 0;
+    victime.secousses = 0;
     victime.tenuPar = this.id;
     victime.action = null;
     victime.roulade = null;
@@ -411,6 +451,9 @@ export class Combattant {
   relacher(victime) {
     this.tient = null;
     this.projection = null;
+    this.coupSaisie = 0;
+    this.coupDonne = false;
+    this.memoire.rapide = 0;
     if (victime) victime.tenuPar = null;
   }
 

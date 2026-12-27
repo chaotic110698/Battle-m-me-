@@ -6,7 +6,7 @@ import { verifierMoveset } from '../src/sim/moveset.js';
 import { ARENE } from '../src/data/arena.js';
 import { ANIMATIONS } from '../src/data/animations.js';
 import { MOVESET_BASE } from '../src/data/movesets/base.js';
-import { BOUCLIER, COMBAT, PHYSIQUE, ROULADE } from '../src/data/config.js';
+import { BOUCLIER, COMBAT, PHYSIQUE, ROULADE, SAISIE } from '../src/data/config.js';
 
 const nouveauMonde = () => new Monde(ARENE, [
   { nom: 'J1', moveset: MOVESET_BASE },
@@ -324,4 +324,44 @@ test('sans bouclier, incliner le stick fait courir, pas rouler', () => {
   attendre(monde, 2);
   attendre(monde, 5, appui({ axeX: 1 }));
   assert.equal(j.roulade, null);
+});
+
+function saisirMannequin(monde) {
+  const [j, m] = approcher(monde, 1);
+  monde.avancer(appui({ saisie: true }));
+  attendre(monde, 10);
+  assert.equal(j.tient, 1);
+  return [j, m];
+}
+
+test('en saisie, chaque coup de poing fait des dégâts sans éjecter ni lâcher', () => {
+  const monde = nouveauMonde();
+  const [j, m] = saisirMannequin(monde);
+  for (let i = 0; i < 3; i += 1) {
+    monde.avancer(appui({ rapide: true }));
+    attendre(monde, 20);
+  }
+  assert.equal(m.pourcentage, 4.5);
+  assert.equal(j.tient, 1);
+  assert.equal(m.vx, 0);
+  attendre(monde, 200);
+  assert.equal(j.attaqueEnCours, null, 'aucun coup parti après la libération');
+});
+
+test('secouer le joystick à gauche et à droite libère plus vite', () => {
+  const duree = (debat) => {
+    const monde = nouveauMonde();
+    const [j] = saisirMannequin(monde);
+    let n = 0;
+    while (j.tient !== null) {
+      monde.avancer([undefined, { ...intentionsVides(), axeX: debat(n) }]);
+      n += 1;
+    }
+    return n;
+  };
+  const passive = duree(() => 0);
+  const active = duree((n) => (Math.floor(n / 4) % 2 ? 1 : -1));
+  assert.ok(passive > SAISIE.duree - 15);
+  assert.ok(active < passive / 2, `${active} contre ${passive}`);
+  assert.ok(duree(() => 1) > passive - 20, 'garder le stick d’un côté ne sert presque à rien');
 });

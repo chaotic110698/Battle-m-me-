@@ -1,5 +1,5 @@
 // Détection et résolution des coups, saisies et projections.
-import { CORPS, CHARGE } from '../data/config.js';
+import { CORPS, CHARGE, SAISIE } from '../data/config.js';
 import { phaseAttaque } from './moveset.js';
 
 export function zonesActives(combattant) {
@@ -68,6 +68,15 @@ function gererSaisies(combattants, evenements) {
     victime.y = porteur.y;
     victime.sens = -porteur.sens;
 
+    porteur.imagesSaisie -= victime.secousses * SAISIE.parSecousse;
+    victime.secousses = 0;
+
+    if (porteur.coupDonne) {
+      porteur.coupDonne = false;
+      victime.encaisserEnSaisie(porteur.moveset.coupSaisie.degats, porteur.id);
+      evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1.2, sens: porteur.sens, force: 2, secousse: 0.05 });
+    }
+
     const visee = porteur.projection;
     if (visee) {
       const cote = visee === 'gauche' || visee === 'droite';
@@ -82,7 +91,7 @@ function gererSaisies(combattants, evenements) {
       const sens = cote ? sensVise : porteur.sens;
       const force = victime.subirCoup(projection, sens, porteur.id);
       evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1, sens, force, secousse: projection.secousse });
-    } else if (porteur.arretImpact === 0 && --porteur.imagesSaisie <= 0) {
+    } else if (porteur.arretImpact === 0 && (porteur.imagesSaisie -= 1) <= 0) {
       porteur.relacher(victime);
       victime.vx = porteur.sens * 4;
       porteur.vx = -porteur.sens * 4;

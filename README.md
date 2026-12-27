@@ -81,13 +81,15 @@ La manette n'est détectée par le navigateur qu'après un premier appui sur un 
 | Smash uppercut (chargeable) | stick droit en haut, maintenu |
 | Smash balayette (chargeable) | stick droit en bas, maintenu |
 | Projections | R1, puis stick droit dans la direction voulue |
+| Coup de poing en saisie | □ pendant que vous tenez l'adversaire |
+| Se dégager | stick à gauche puis à droite, rapidement |
 
 - **Smash** : la charge ajoute jusqu'à 40 % de dégâts et de force, et part seule après 1,5 s. En l'air, le stick droit donne l'attaque aérienne de cette direction.
 - **Bouclier** : il arrête 3 coups en ne laissant passer que 10 % des dégâts, puis se brise (3 s sans défense). Il récupère un coup toutes les 5 s.
 - **Roulade** : 30 images au sol, 1,4 m, intouchable pendant 12 images. Vers l'avant, on finit dos à la direction prise ; vers l'arrière, l'orientation est conservée. Elle s'arrête au bord des plateformes. Réglages : `ROULADE` dans `src/data/config.js`.
-- **Saisie** : elle traverse le bouclier. La victime se libère au bout de 2,5 s.
+- **Saisie** : elle traverse le bouclier. La victime se libère au bout de 2,5 s, plus tôt si elle se débat (chaque changement de côté compte). Chaque coup en saisie inflige 1,5 %.
 
-À l'entraînement, le menu pause permet de choisir le mannequin : immobile, bouclier levé ou riposte.
+À l'entraînement, le menu pause permet de choisir le mannequin : immobile, bouclier levé, riposte ou saisie. Il se débat quand vous le tenez, sauf sur « immobile ».
 
 ## Définir vos attaques
 

@@ -72,6 +72,8 @@ export const MOVESET_BASE = {
   },
   // La saisie passe à travers le bouclier.
   saisie: { nom: 'Saisie', animation: 'saisie', duree: { preparation: 6, active: 4, recuperation: 24 }, zone: { x: 0.85, y: 1.15, rayon: 0.4 } },
+  // Coup donné en tenant l'adversaire (bouton du coup rapide).
+  coupSaisie: { nom: 'Coup en saisie', degats: 1.5, delai: 16 }, // delai : images entre deux coups
   projections: {
     avant: coup('Projection avant', 'saisie', [0, 1, 20], 8, [0, 0, 0], [40, 7, 0.07]),
     arriere: coup('Projection arrière', 'saisie', [0, 1, 20], 10, [0, 0, 0], [40, 7.5, 0.08]),

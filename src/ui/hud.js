@@ -38,6 +38,8 @@ export class Hud {
     const fleches = ['smashGauche', 'smashHaut', 'smashBas', 'smashDroite'].map(clavier).join(' ');
     lignes.push(`<tr><td>Smash, projection</td><td>${fleches}</td><td>Stick droit</td></tr>`);
     lignes.push(`<tr><td>Roulade</td><td>${clavier('bouclier')} + direction</td><td>${manette('bouclier')} + direction</td></tr>`);
+    lignes.push(`<tr><td>Frapper en saisie</td><td>${clavier('rapide')}</td><td>${manette('rapide')}</td></tr>`);
+    lignes.push('<tr><td>Se dégager</td><td>gauche / droite, vite</td><td>stick ← →</td></tr>');
     if (this.entrainement) lignes.push('<tr><td>Zones de frappe</td><td><kbd>H</kbd></td><td></td></tr>');
     aide.innerHTML = `<table><tr><th></th><th>Clavier</th><th>Manette</th></tr>${lignes.join('')}</table>`;
   }

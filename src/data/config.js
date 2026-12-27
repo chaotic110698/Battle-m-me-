@@ -36,7 +36,10 @@ export const ROULADE = {
   distance: 1.4, // mètres, soit deux largeurs de corps
 };
 
-export const SAISIE = { duree: 150 }; // images avant que la victime se libère
+export const SAISIE = {
+  duree: 150, // images avant que la victime se libère d'elle-même
+  parSecousse: 14, // images gagnées à chaque changement gauche/droite du joystick
+};
 export const CHARGE = { max: 90, bonus: 0.4 }; // charge complète : +40 % de dégâts et de force
 
 // Gabarit de la zone vulnérable d'un combattant (une capsule verticale).
