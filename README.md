@@ -66,6 +66,10 @@ Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 
 Tout se change dans **Réglages** (le stick droit et la pause sont fixes). La manette n'est détectée qu'après un premier appui sur un bouton.
 
+### Manette virtuelle (téléphone, tablette)
+
+**Réglages → Manette → Manette virtuelle** : deux sticks (déplacement, smash) et les boutons PS5 s'affichent pendant le combat. Elle se comporte comme une vraie manette et peut s'utiliser en même temps. Le bouton ↺ replace le mannequin ; la pause est le bouton en haut à droite.
+
 ## Reconnaissance des commandes
 
 Le jeu reconnaît 70 commandes, même sans animation : liste et état dans [`docs/COMMANDES.md`](docs/COMMANDES.md).

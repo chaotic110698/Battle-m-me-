@@ -7,6 +7,7 @@ import './style.css';
 import { chargerReglages, sauverReglages } from './reglages.js';
 import { Clavier } from './input/clavier.js';
 import { Manette } from './input/manette.js';
+import { ManetteVirtuelle } from './input/virtuelle.js';
 import { Navigation } from './ui/navigation.js';
 import { Menus } from './ui/menus.js';
 import { Partie } from './partie.js';
@@ -14,7 +15,8 @@ import { COMPORTEMENTS } from './sim/mannequin.js';
 
 const reglages = chargerReglages();
 const clavier = new Clavier();
-const manette = new Manette(reglages, 0);
+const virtuelle = new ManetteVirtuelle();
+const manette = new Manette(reglages, 0, virtuelle);
 
 const rendu = new THREE.WebGLRenderer({ antialias: true });
 rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -101,6 +103,7 @@ let precedent = performance.now();
 rendu.setAnimationLoop((maintenant) => {
   const dt = Math.min(Math.max((maintenant - precedent) / 1000, 0), 0.1);
   precedent = maintenant;
+  virtuelle.montrer(Boolean(reglages.manetteVirtuelle && partie && !enPause && !partie.monde.resultat));
   manette.lire();
   navigation.maj(maintenant);
   if (partie) partie.maj(enPause ? 0 : dt, rendu);

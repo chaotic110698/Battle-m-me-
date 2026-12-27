@@ -135,7 +135,7 @@ export class Menus {
       </div>`;
     } else {
       const nom = onglet === 'clavier' ? nomTouche : nomBouton;
-      contenu = `<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
+      contenu = `${onglet === 'manette' ? `<div class="liste">${this.ligneChoix('manetteVirtuelle', 'Manette virtuelle (tactile)', r.manetteVirtuelle ? 'Activée' : 'Désactivée')}</div>` : ''}<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
         <div class="liste">${(onglet === 'clavier' ? ACTIONS : ACTIONS_MANETTE).map((a) => `<button class="nav ligne attribution" type="button" data-action="${a.id}">
           <span>${a.nom}</span><span>${r[onglet][a.id].map((v) => `<kbd>${echapper(nom(v))}</kbd>`).join(' ')}</span></button>`).join('')}
         ${onglet === 'manette' ? `
@@ -153,7 +153,7 @@ export class Menus {
     this.clic('.onglet', (b) => rouvrir(undefined, b.dataset.onglet));
     this.clic('.defaut', () => {
       const d = reglagesParDefaut();
-      const cles = { manette: ['manette', 'sautStick', 'zoneMorte'], clavier: ['clavier'], affichage: ['aide', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
+      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'manetteVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
       for (const cle of cles) r[cle] = d[cle];
       sauverReglages(r);
       rouvrir('.defaut');
@@ -164,6 +164,7 @@ export class Menus {
       sauverReglages(r);
       rouvrir(`[data-cle="${cle}"]`);
     });
+    cycle('manetteVirtuelle', [false, true]);
     cycle('aide', [true, false]);
     cycle('secousse', [0, 0.5, 1]);
     cycle('debug', [false, true]);

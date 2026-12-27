@@ -38,6 +38,7 @@ export function reglagesParDefaut() {
     manette: Object.fromEntries(ACTIONS_MANETTE.map(({ id }) => [id, [...MANETTE[id]]])),
     zoneMorte: MANETTE.zoneMorte,
     sautStick: false,
+    manetteVirtuelle: false,
     debug: false,
     techniquesAvancees: true,
     seuilDash: 0.8,

@@ -1,5 +1,6 @@
 import { MANETTE } from '../data/config.js';
 import { ACTIONS_MANETTE } from '../reglages.js';
+import { reunir } from './virtuelle.js';
 
 export function manettes() {
   return [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
@@ -7,7 +8,8 @@ export function manettes() {
 
 // `rang` : 0 = première manette branchée, 1 = deuxième (futur 2e joueur).
 export class Manette {
-  constructor(reglages, rang = 0) {
+  constructor(reglages, rang = 0, virtuelle = null) {
+    this.virtuelle = virtuelle;
     this.reglages = reglages;
     this.rang = rang;
     this.nom = null;
@@ -23,7 +25,7 @@ export class Manette {
 
   // À appeler à chaque image affichée : la Gamepad API n'envoie pas d'événements de boutons.
   lire() {
-    const manette = manettes()[this.rang];
+    const manette = reunir(manettes()[this.rang], this.virtuelle?.lire());
     const { manette: boutons, zoneMorte, sautStick } = this.reglages;
     const actives = new Set();
     this.nom = manette?.id ?? null;
