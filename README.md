@@ -23,6 +23,12 @@ Ouvrir `index.html` directement depuis le disque ne fonctionne pas.
 | `npm test` | tests de la physique et du combat |
 | `npm run build` puis `npm run preview` | version à mettre en ligne (dossier `dist/`) |
 
+## Mettre en ligne (GitHub Pages)
+
+Dans le dépôt : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
+Chaque push teste, construit et publie ensuite le jeu (`.github/workflows/pages.yml`).
+Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources sans les construire.
+
 ## Commandes
 
 | Action | Clavier (AZERTY) | Manette (type Xbox) |
