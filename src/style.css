@@ -58,6 +58,7 @@ h1 span {
 }
 h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 52%, #ff9a1f 54%, #ff5a1c 90%); filter: drop-shadow(0 0.022em 0 #7a1c12) drop-shadow(0 0.05em 0.09em rgb(0 0 0 / 0.75)); }
 .clignote { font: 400 clamp(8px, 1.6vh, 12px) var(--pixel); color: var(--doux); animation: clignote 1.2s steps(2) infinite; }
+.clignote kbd { font: 600 1.4em / 1.35 var(--police); } /* la police pixel n'a pas les symboles de la manette */
 @keyframes clignote { 50% { opacity: 0.25; } }
 
 /* Menus : la liste à gauche, les combattants à droite. */

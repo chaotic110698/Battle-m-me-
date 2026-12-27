@@ -61,7 +61,7 @@ export class Menus {
     this.afficher('ecran accueil', `
       <h1><span>Battle</span> <span>Même</span></h1>
       <button class="nav gros" type="button">Commencer</button>
-      <p class="clignote">Appuyez sur ✕, Entrée ou cliquez</p>`);
+      <p class="clignote">Appuyez sur <kbd>✕</kbd> ou <kbd>Entrée</kbd>, ou cliquez</p>`);
     this.clic('.gros', () => this.menu('principal'));
   }
 
