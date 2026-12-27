@@ -59,7 +59,7 @@ export class Modele {
       roughnessMap: charge.orm, metalnessMap: charge.orm, aoMap: charge.orm, roughness: 1, metalness: 1,
     });
     preparerMatiere(corps, uniforms);
-    const poils = new THREE.MeshStandardMaterial({ map: charge.poils, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
+    const poils = new THREE.MeshStandardMaterial({ map: charge.poils ?? null, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
     preparerMatiere(poils, uniforms);
     this.matieres = [corps, poils];
 
