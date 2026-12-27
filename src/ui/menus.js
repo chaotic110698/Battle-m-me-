@@ -2,7 +2,7 @@
 import { MENUS } from '../data/modes.js';
 import { ARENES } from '../data/arena.js';
 import { OPTIONS_REGLES, OPTIONS_SPECIALES, REGLES_ENTRAINEMENT } from '../data/regles.js';
-import { ACTIONS, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribuer, reglagesParDefaut, sauverReglages } from '../reglages.js';
+import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribuer, reglagesParDefaut, sauverReglages } from '../reglages.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
 
 export class Menus {
@@ -39,14 +39,14 @@ export class Menus {
   }
 
   pied() {
-    return '<footer><span><kbd>A</kbd> / <kbd>Entrée</kbd> valider</span><span><kbd>B</kbd> / <kbd>Échap</kbd> retour</span><span>Stick, croix, flèches ou souris pour choisir</span></footer>';
+    return '<footer><span><kbd>✕</kbd> / <kbd>Entrée</kbd> valider</span><span><kbd>○</kbd> / <kbd>Échap</kbd> retour</span><span>Stick, croix, flèches ou souris pour choisir</span></footer>';
   }
 
   accueil() {
     this.afficher('ecran accueil', `
       <h1><span>Battle</span><span>Même</span></h1>
       <button class="nav gros" type="button">▶ Commencer</button>
-      <p class="clignote">Appuyez sur A, Entrée ou cliquez</p>`);
+      <p class="clignote">Appuyez sur ✕, Entrée ou cliquez</p>`);
     this.clic('.gros', () => this.menu('principal'));
   }
 
@@ -132,13 +132,13 @@ export class Menus {
     } else {
       const nom = onglet === 'clavier' ? nomTouche : nomBouton;
       contenu = `<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
-        <div class="liste">${ACTIONS.map((a) => `<button class="nav ligne attribution" type="button" data-action="${a.id}">
+        <div class="liste">${(onglet === 'clavier' ? ACTIONS : ACTIONS_MANETTE).map((a) => `<button class="nav ligne attribution" type="button" data-action="${a.id}">
           <span>${a.nom}</span><span>${r[onglet][a.id].map((v) => `<kbd>${echapper(nom(v))}</kbd>`).join(' ')}</span></button>`).join('')}
         ${onglet === 'manette' ? `
-          ${this.ligneChoix('sautStick', 'Sauter avec le stick vers le haut', r.sautStick ? 'Oui' : 'Non')}
+          ${this.ligneChoix('sautStick', 'Sauter en visant vers le haut', r.sautStick ? 'Oui' : 'Non')}
           ${this.ligneChoix('zoneMorte', 'Zone morte du stick', `${Math.round(r.zoneMorte * 100)} %`)}` : ''}
         </div>
-        ${onglet === 'manette' ? '<p class="info">Le stick gauche déplace toujours. Dans les menus : A valide, B revient, Start met en pause.</p>' : ''}`;
+        ${onglet === 'manette' ? '<p class="info">Stick gauche : se déplacer et viser. Stick droit : smash et projections. Menus : ✕ valide, ○ revient, Options met en pause.</p>' : ''}`;
     }
     this.afficher('ecran reglage commandes', `${this.entete('Réglages')}
       <nav class="onglets">${onglets.map(([id, nom]) => `<button class="nav onglet${id === onglet ? ' actif' : ''}" type="button" data-onglet="${id}">${nom}</button>`).join('')}</nav>
@@ -181,11 +181,18 @@ export class Menus {
   pause(entrainement, prefere) {
     this.afficher('ecran voile', `<div class="panneau"><h2>Pause</h2>
       <button class="nav gros" type="button" data-a="reprendre">▶ Reprendre</button>
-      ${entrainement ? '<button class="nav" type="button" data-a="replacer">Replacer le mannequin</button>' : ''}
+      ${entrainement ? `<button class="nav" type="button" data-a="replacer">Replacer le mannequin</button>
+        ${this.ligneChoix('comportement', 'Mannequin', this.jeu.comportement())}` : ''}
       <button class="nav" type="button" data-a="commandes">Commandes et réglages</button>
       <button class="nav" type="button" data-a="rejouer">Recommencer</button>
       <button class="nav" type="button" data-a="quitter">Quitter le combat</button></div>`,
     () => this.jeu.reprendre(), prefere);
+    if (entrainement) {
+      this.choix('comportement', (sens) => {
+        this.jeu.comportement(sens);
+        this.pause(entrainement, '[data-cle="comportement"]');
+      });
+    }
     this.clic('[data-a]', (b) => {
       if (b.dataset.a === 'commandes') this.commandes('manette', () => this.pause(entrainement, '[data-a="commandes"]'));
       else this.jeu[b.dataset.a]();

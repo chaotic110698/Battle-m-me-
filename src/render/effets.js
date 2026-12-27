@@ -1,7 +1,7 @@
 // Particules, éclairs d'impact et affichage des zones (touche H).
 import * as THREE from 'three';
 import { CORPS } from '../data/config.js';
-import { zoneActive } from '../sim/combat.js';
+import { zonesActives } from '../sim/combat.js';
 
 export class Effets {
   constructor(scene) {
@@ -44,6 +44,14 @@ export class Effets {
       this.ajouter(this.anneau, 0xffd34d, x, y, 0.75, { duree: 0.25, taille: taille * 0.8, grossit: 8 });
       this.gerbe(x, y, 8 + Math.round(evenement.force), 0xffb13b, 5 + evenement.force * 0.4,
         evenement.sens > 0 ? 0.6 : Math.PI - 0.6, 2);
+    } else if (type === 'bouclier') {
+      this.ajouter(this.anneau, 0x3cc8ff, x, y, 0.9, { duree: 0.25, taille: 0.4, grossit: 5 });
+      this.gerbe(x, y, 6, 0x8ff0ff, 6);
+    } else if (type === 'brisure') {
+      this.ajouter(this.anneau, 0xff4d5e, x, y, 0.9, { duree: 0.5, taille: 0.8, grossit: 9 });
+      this.gerbe(x, y, 30, 0x3cc8ff, 12);
+    } else if (type === 'saisie') {
+      this.ajouter(this.anneau, 0xffffff, x, y, 0.9, { duree: 0.2, taille: 0.7, grossit: -2 });
     } else if (type === 'ko') {
       const cx = THREE.MathUtils.clamp(x, -15, 15);
       const cy = THREE.MathUtils.clamp(y, -7, 11);
@@ -96,8 +104,7 @@ export class Effets {
       if (c.estKO) continue;
       const capsule = new THREE.CapsuleGeometry(CORPS.rayon, CORPS.hauteur - 2 * CORPS.rayon, 3, 8);
       filaire(capsule, 0x55ff88, c.x, c.y + CORPS.hauteur / 2);
-      const zone = zoneActive(c);
-      if (zone) filaire(new THREE.SphereGeometry(zone.rayon, 10, 8), 0xff3355, zone.x, zone.y);
+      for (const zone of zonesActives(c)) filaire(new THREE.SphereGeometry(zone.rayon, 10, 8), 0xff3355, zone.x, zone.y);
     }
   }
 }

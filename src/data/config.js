@@ -17,6 +17,17 @@ export const PHYSIQUE = {
   memoireCommande: 6, // un appui un peu trop tôt reste valable ce temps-là
 };
 
+export const BOUCLIER = {
+  coups: 3, // coups encaissés avant de se briser
+  degats: 0.1, // part des dégâts qui passe
+  recharge: 300, // images sans bouclier pour récupérer un coup
+  etourdi: 180, // images sans défense après la brisure
+  recul: 3,
+};
+
+export const SAISIE = { duree: 150 }; // images avant que la victime se libère
+export const CHARGE = { max: 90, bonus: 0.4 }; // charge complète : +40 % de dégâts et de force
+
 // Gabarit de la zone vulnérable d'un combattant (une capsule verticale).
 export const CORPS = { hauteur: 1.8, rayon: 0.35 };
 
@@ -34,10 +45,18 @@ export const TOUCHES = {
   joueur1: {
     gauche: ['KeyA'],
     droite: ['KeyD'],
+    haut: ['KeyW'],
     bas: ['KeyS'],
-    saut: ['Space', 'KeyW'],
+    saut: ['Space'],
     rapide: ['KeyJ'],
     puissante: ['KeyK'],
+    bouclier: ['KeyL'],
+    saisie: ['KeyI'],
+    // Les flèches remplacent le joystick droit (smash et projections).
+    smashGauche: ['ArrowLeft'],
+    smashDroite: ['ArrowRight'],
+    smashHaut: ['ArrowUp'],
+    smashBas: ['ArrowDown'],
   },
   // joueur2 : à remplir le jour où le 2e joueur sera développé.
   generales: {
@@ -46,16 +65,21 @@ export const TOUCHES = {
   },
 };
 
-// Boutons de la disposition standard de la Gamepad API.
+// Boutons de la disposition standard de la Gamepad API (noms PS5 en commentaire).
+// Le joystick droit (axes 2 et 3) sert aux smash et aux projections.
 export const MANETTE = {
-  saut: [0], // A
-  rapide: [2], // X
-  puissante: [1, 3], // B, Y
-  reinitialiser: [8], // Select / View
+  saut: [0], // Croix
+  rapide: [2], // Carré
+  puissante: [1, 3], // Rond, Triangle
+  saisie: [5], // R1
+  bouclier: [7], // R2
+  reinitialiser: [8], // Create
   // Menus et pause : boutons fixes, voir src/ui/navigation.js.
+  haut: [12],
   gauche: [14],
   droite: [15],
   bas: [13],
   zoneMorte: 0.25,
   seuilBas: 0.6,
+  seuilSmash: 0.55,
 };

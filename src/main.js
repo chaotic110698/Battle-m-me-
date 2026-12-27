@@ -10,6 +10,7 @@ import { Manette } from './input/manette.js';
 import { Navigation } from './ui/navigation.js';
 import { Menus } from './ui/menus.js';
 import { Partie } from './partie.js';
+import { COMPORTEMENTS } from './sim/mannequin.js';
 
 const reglages = chargerReglages();
 const clavier = new Clavier();
@@ -49,6 +50,12 @@ const jeu = {
   replacer() {
     partie.replacerMannequin();
     jeu.reprendre();
+  },
+  comportement(sens = 0) {
+    const i = COMPORTEMENTS.findIndex((c) => c.id === partie.comportement);
+    const suivant = COMPORTEMENTS[(i + sens + COMPORTEMENTS.length) % COMPORTEMENTS.length];
+    partie.comportement = suivant.id;
+    return suivant.nom;
   },
   rejouer() {
     jeu.lancer(dernier.arene, dernier.regles);
@@ -97,4 +104,4 @@ rendu.setAnimationLoop((maintenant) => {
 });
 
 // Accès pour le débogage en développement.
-if (import.meta.env.DEV) window.__jeu = { get monde() { return partie?.monde; } };
+if (import.meta.env.DEV) window.__jeu = { get partie() { return partie; }, get monde() { return partie?.monde; } };

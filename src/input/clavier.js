@@ -5,7 +5,7 @@ export class Clavier {
 
     cible.addEventListener('keydown', (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+      if (e.code === 'Space' || e.code === 'Tab' || e.code.startsWith('Arrow')) e.preventDefault();
       if (!e.repeat) this.appuis.add(e.code);
       this.enfoncees.add(e.code);
     });

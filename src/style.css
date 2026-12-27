@@ -92,6 +92,8 @@ h1 span + span { color: var(--cyan); }
   text-align: center;
 }
 .panneau .nav { padding: 12px; background: #221b52; }
+.panneau .ligne { padding: 8px 12px; gap: 10px; }
+.panneau .choix output { min-width: 110px; }
 .panneau .gros { background: var(--rose); }
 .panneau table { border-collapse: collapse; margin: 8px 0; }
 .panneau th, .panneau td { padding: 5px 12px; }
@@ -140,6 +142,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .scores .carte-1 { border-bottom-color: #c9b89a; }
 .carte .nom { display: block; font-size: 13px; color: var(--doux); }
 .carte strong { display: block; font: 400 26px/1.6 var(--pixel); }
+.carte .garde { display: block; min-height: 20px; color: var(--cyan); font-size: 14px; }
 .carte .detail { display: block; min-height: 20px; color: var(--rose); font-weight: 700; }
 
 @media (max-width: 760px) { .grille { grid-template-columns: repeat(2, 1fr); } .aide { font-size: 10px; } }

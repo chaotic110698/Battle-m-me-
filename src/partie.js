@@ -11,6 +11,7 @@ import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
 import { StickmanVue } from './render/stickman.js';
 import { Hud } from './ui/hud.js';
+import { intentionsMannequin } from './sim/mannequin.js';
 
 const moveset = verifierMoveset(MOVESET_BASE, ANIMATIONS);
 const PAS = 1 / IMAGES_PAR_SECONDE;
@@ -43,6 +44,8 @@ export class Partie {
     this.hud = new Hud(hud, this.monde, reglages, surPause);
 
     this.accumulateur = 0;
+    this.comportement = 'immobile';
+    this.image = 0;
     this.decompte = this.entrainement ? 0 : DUREE_DECOMPTE;
     this.apresFin = 0;
     this.vider();
@@ -83,12 +86,16 @@ export class Partie {
       return;
     }
 
-    const evenements = monde.avancer(this.commandes.map((c) => c?.intentions()));
+    this.image += 1;
+    const [joueur, mannequin] = monde.combattants;
+    const intentions = this.commandes.map((c) => c?.intentions());
+    if (this.entrainement) intentions[1] = intentionsMannequin(this.comportement, mannequin, joueur, this.image);
+    const evenements = monde.avancer(intentions);
     this.vider();
     for (const evenement of evenements) {
       this.effets.reagir(evenement);
-      if (evenement.type === 'coup') {
-        this.vues[evenement.id].flash();
+      if (evenement.type === 'coup' || evenement.type === 'bouclier' || evenement.type === 'brisure') {
+        if (evenement.type === 'coup') this.vues[evenement.id].flash();
         this.camera.secouer(evenement.secousse * this.reglages.secousse);
       } else if (evenement.type === 'ko') {
         this.camera.secouer(0.6 * this.reglages.secousse);

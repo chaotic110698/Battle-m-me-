@@ -1,33 +1,81 @@
-// Attaques de test. Ce fichier ne contient que des données : modifiez-le librement.
+// Moveset du combattant. Ce fichier ne contient que des données : modifiez-le librement.
 //
 // duree       : en images (60 = 1 seconde). La zone ne frappe que pendant `active`.
 // degats      : pourcentage ajouté à la cible.
-// zone        : cercle de frappe. x = devant le combattant, y = au-dessus de ses pieds.
+// zone        : cercle de frappe. x = devant (négatif = derrière), y = au-dessus des pieds.
+// miroir      : frappe aussi la zone symétrique derrière soi.
 // ejection    : angle en degrés (0 = vers l'avant, 90 = vers le haut) ;
 //               force en m/s = base + croissance × pourcentage de la cible après le coup.
-// arretImpact : images de gel à l'impact, pour les deux combattants.
-// secousse    : amplitude de la secousse de caméra.
+// suite       : coup suivant de l'enchaînement, en rappuyant sur le même bouton.
+// elan        : petit pas en avant (m/s) au moment de frapper, au sol.
+// charge      : coup smash, se charge tant que la direction est maintenue.
 // animation   : nom d'une animation de src/data/animations.js.
 
+const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
+  nom,
+  animation,
+  duree: { preparation, active, recuperation },
+  degats,
+  zone: { x, y, rayon },
+  ejection: { angle, base, croissance },
+  arretImpact: Math.round(2 + degats * 0.5),
+  secousse: Math.round(degats * 2) / 100,
+  ...options,
+});
+
+export const COUPS = {
+  // Coup rapide : droite, gauche, uppercut.
+  poing1: coup('Direct du droit', 'directDroit', [3, 3, 12], 3, [1.15, 1.3, 0.48], [60, 2.5, 0.005], { suite: 'poing2', elan: 3 }),
+  poing2: coup('Direct du gauche', 'directGauche', [4, 3, 12], 3, [1.15, 1.3, 0.48], [60, 2.5, 0.005], { suite: 'poing3', elan: 5 }),
+  poing3: coup('Uppercut', 'uppercut', [6, 4, 20], 7, [0.95, 1.5, 0.65], [78, 7, 0.07], { elan: 6 }),
+  // Coup puissant : pied droit, pied gauche, coup de pied retourné.
+  pied1: coup('Pied droit', 'piedDroit', [8, 4, 14], 5, [1.15, 1.0, 0.52], [55, 3, 0.005], { suite: 'pied2', elan: 3 }),
+  pied2: coup('Pied gauche', 'piedGauche', [7, 4, 15], 6, [1.15, 1.1, 0.52], [55, 3, 0.005], { suite: 'pied3', elan: 5 }),
+  pied3: coup('Coup de pied retourné', 'piedRetourne', [12, 5, 24], 11, [1.15, 1.2, 0.65], [38, 7.5, 0.085], { elan: 7 }),
+
+  // Vers le haut et vers le bas.
+  poingHaut: coup('Poing vers le haut', 'poingHaut', [5, 4, 14], 5, [0.3, 2.1, 0.6], [88, 5, 0.04]),
+  poingBas: coup('Poing au ras du sol', 'poingBas', [4, 3, 12], 4, [1.1, 0.4, 0.45], [70, 3.5, 0.03]),
+  piedHaut: coup('Pied au ciel', 'piedHaut', [9, 5, 20], 9, [0.35, 2.15, 0.7], [86, 6.5, 0.085]),
+  piedBas: coup('Balayage', 'balayage', [8, 4, 20], 8, [1.2, 0.3, 0.5], [25, 6, 0.05]),
+
+  // En l'air.
+  airPoing: coup('Poing aérien', 'directDroit', [4, 6, 12], 5, [1.0, 1.2, 0.5], [45, 4.5, 0.05]),
+  airPoingHaut: coup('Poing aérien haut', 'poingHaut', [5, 5, 12], 6, [0.2, 2.1, 0.6], [85, 5, 0.06]),
+  airMarteau: coup('Marteau', 'marteau', [10, 6, 18], 9, [0.55, 0.3, 0.6], [-70, 5, 0.06]),
+  airPied: coup('Pied sauté', 'piedSaute', [7, 8, 16], 8, [1.1, 0.9, 0.55], [42, 6, 0.08]),
+  airPiedArriere: coup('Pied arrière', 'piedArriere', [8, 5, 16], 10, [-1.1, 0.95, 0.55], [140, 6.5, 0.09]),
+  airPiedHaut: coup('Salto', 'salto', [6, 6, 18], 9, [0.1, 2.15, 0.7], [87, 6, 0.08]),
+  airPiedBas: coup('Plongeon', 'piedPlongeant', [12, 8, 18], 11, [0.35, 0.05, 0.55], [-75, 6, 0.07]),
+
+  // Coups smash (joystick droit).
+  smashCote: coup('Smash de côté', 'smashPied', [14, 5, 28], 16, [1.25, 1.0, 0.68], [38, 8, 0.11], { charge: true, elan: 6 }),
+  smashHaut: coup('Smash uppercut', 'smashUppercut', [12, 6, 28], 15, [0.45, 2.0, 0.8], [88, 8, 0.11], { charge: true }),
+  smashBas: coup('Smash balayette', 'balayage', [10, 5, 30], 13, [1.15, 0.3, 0.55], [28, 7, 0.09], { charge: true, miroir: true }),
+};
+
+const aerien = (neutre, haut, bas, arriere = neutre) => ({ neutre, avant: neutre, arriere, haut, bas });
+
 export const MOVESET_BASE = {
-  rapide: {
-    nom: 'Coup rapide',
-    animation: 'coupDePoing',
-    duree: { preparation: 4, active: 3, recuperation: 9 },
-    degats: 4,
-    zone: { x: 0.9, y: 1.2, rayon: 0.45 },
-    ejection: { angle: 40, base: 4, croissance: 0.08 },
-    arretImpact: 4,
-    secousse: 0.08,
+  coups: COUPS,
+  // Quel coup sort pour chaque bouton et chaque direction.
+  commandes: {
+    sol: {
+      rapide: { neutre: 'poing1', haut: 'poingHaut', bas: 'poingBas' },
+      puissante: { neutre: 'pied1', haut: 'piedHaut', bas: 'piedBas' },
+    },
+    air: {
+      rapide: aerien('airPoing', 'airPoingHaut', 'airMarteau'),
+      puissante: aerien('airPied', 'airPiedHaut', 'airPiedBas', 'airPiedArriere'),
+    },
+    smash: { cote: 'smashCote', haut: 'smashHaut', bas: 'smashBas' },
   },
-  puissante: {
-    nom: 'Coup puissant',
-    animation: 'coupDePied',
-    duree: { preparation: 14, active: 4, recuperation: 24 },
-    degats: 15,
-    zone: { x: 1.0, y: 1.0, rayon: 0.6 },
-    ejection: { angle: 40, base: 7, croissance: 0.09 },
-    arretImpact: 10,
-    secousse: 0.35,
+  // La saisie passe à travers le bouclier.
+  saisie: { nom: 'Saisie', animation: 'saisie', duree: { preparation: 6, active: 4, recuperation: 24 }, zone: { x: 0.85, y: 1.15, rayon: 0.4 } },
+  projections: {
+    avant: coup('Projection avant', 'saisie', [0, 1, 20], 8, [0, 0, 0], [40, 7, 0.07]),
+    arriere: coup('Projection arrière', 'saisie', [0, 1, 20], 10, [0, 0, 0], [40, 7.5, 0.08]),
+    haut: coup('Projection en l’air', 'saisie', [0, 1, 20], 7, [0, 0, 0], [88, 8, 0.07]),
+    bas: coup('Plaquage au sol', 'saisie', [0, 1, 20], 6, [0, 0, 0], [72, 6, 0.05]),
   },
 };

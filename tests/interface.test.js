@@ -36,14 +36,14 @@ test('mode chrono : le K.O. revient au dernier attaquant, égalité possible', (
 
 test('mode points de vie : la jauge vide élimine', () => {
   const m = monde({ mode: 'pv', pv: 10 });
-  m.combattants[1].subirCoup(MOVESET_BASE.puissante, 1, 0);
+  m.combattants[1].subirCoup(MOVESET_BASE.coups.smashCote, 1, 0);
   m.avancer();
   assert.equal(m.resultat.gagnant, 0);
 });
 
 test('les règles modifient les dégâts de départ et l’éjection', () => {
-  const normal = monde({}).combattants[1].subirCoup(MOVESET_BASE.rapide, 1);
-  const double = monde({ ratio: 2 }).combattants[1].subirCoup(MOVESET_BASE.rapide, 1);
+  const normal = monde({}).combattants[1].subirCoup(MOVESET_BASE.coups.poing1, 1);
+  const double = monde({ ratio: 2 }).combattants[1].subirCoup(MOVESET_BASE.coups.poing1, 1);
   assert.equal(double, normal * 2);
   assert.equal(monde({ degatsDepart: 300 }).combattants[0].pourcentage, 300);
 });

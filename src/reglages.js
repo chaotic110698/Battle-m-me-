@@ -7,12 +7,20 @@ const CLE = 'battle-meme-reglages';
 export const ACTIONS = [
   { id: 'gauche', nom: 'Aller à gauche' },
   { id: 'droite', nom: 'Aller à droite' },
-  { id: 'bas', nom: 'Descendre' },
+  { id: 'haut', nom: 'Viser en haut' },
+  { id: 'bas', nom: 'Viser en bas, descendre' },
   { id: 'saut', nom: 'Sauter' },
-  { id: 'rapide', nom: 'Coup rapide' },
-  { id: 'puissante', nom: 'Coup puissant' },
+  { id: 'rapide', nom: 'Coup rapide (poings)' },
+  { id: 'puissante', nom: 'Coup puissant (pieds)' },
+  { id: 'bouclier', nom: 'Bouclier' },
+  { id: 'saisie', nom: 'Saisir' },
+  { id: 'smashGauche', nom: 'Smash à gauche', clavierSeul: true },
+  { id: 'smashDroite', nom: 'Smash à droite', clavierSeul: true },
+  { id: 'smashHaut', nom: 'Smash en haut', clavierSeul: true },
+  { id: 'smashBas', nom: 'Smash en bas', clavierSeul: true },
   { id: 'reinitialiser', nom: 'Replacer le mannequin' },
 ];
+export const ACTIONS_MANETTE = ACTIONS.filter((a) => !a.clavierSeul);
 // Échap et Start ouvrent toujours la pause : on ne peut pas les attribuer.
 export const TOUCHES_RESERVEES = [
   'Escape', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight',
@@ -24,7 +32,7 @@ const copie = (v) => JSON.parse(JSON.stringify(v));
 export function reglagesParDefaut() {
   return {
     clavier: copie({ ...TOUCHES.joueur1, reinitialiser: TOUCHES.generales.reinitialiser }),
-    manette: Object.fromEntries(ACTIONS.map(({ id }) => [id, [...MANETTE[id]]])),
+    manette: Object.fromEntries(ACTIONS_MANETTE.map(({ id }) => [id, [...MANETTE[id]]])),
     zoneMorte: MANETTE.zoneMorte,
     sautStick: false,
     aide: true,
@@ -47,7 +55,14 @@ function fusionner(defaut, lu) {
 
 export function chargerReglages(stockage = globalThis.localStorage) {
   try {
-    return fusionner(reglagesParDefaut(), JSON.parse(stockage.getItem(CLE)));
+    const lu = JSON.parse(stockage.getItem(CLE));
+    const reglages = fusionner(reglagesParDefaut(), lu);
+    // Réglages d'avant « viser en haut » : Z servait à sauter, il faut le libérer.
+    if (lu?.clavier && !lu.clavier.haut) {
+      const saut = reglages.clavier.saut.filter((c) => !reglages.clavier.haut.includes(c));
+      reglages.clavier.saut = saut.length ? saut : ['Space'];
+    }
+    return reglages;
   } catch {
     return reglagesParDefaut();
   }

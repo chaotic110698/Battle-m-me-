@@ -1,5 +1,5 @@
 // Logique d'un combattant. Aucune dépendance à Three.js : le rendu ne fait que lire cet état.
-import { PHYSIQUE, CORPS, COMBAT, IMAGES_PAR_SECONDE } from '../data/config.js';
+import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CHARGE, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { dureeTotale } from './moveset.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
@@ -25,6 +25,8 @@ export class Combattant {
 
   reinitialiser() {
     this.remettreSante();
+    this.bouclier = BOUCLIER.coups;
+    this.recharge = 0;
     this.imagesKO = 0;
     this.invincibilite = 0;
     this.placer(this.emplacement.depart);
@@ -50,10 +52,18 @@ export class Combattant {
     this.sautsRestants = PHYSIQUE.nombreSauts;
     this.plateformeIgnoree = null;
     this.imagesDescente = 0;
-    this.action = null; // { id, image, touches }
+    this.action = null; // { id, coup, image, touches, charge, direction, suite }
+    this.enGarde = false;
+    this.etourdi = 0; // bouclier brisé
+    this.tient = null; // identifiant de la victime saisie
+    this.tenuPar = null;
+    this.imagesSaisie = 0;
+    this.projection = null; // direction demandée pendant une saisie
+    this.descenteEnAttente = 0;
     this.etourdissement = 0;
     this.arretImpact = 0;
-    this.memoire = { saut: 0, rapide: 0, puissante: 0 };
+    this.memoire = { saut: 0, rapide: 0, puissante: 0, saisie: 0, smash: 0 };
+    this.smashDemande = null;
     this.etat = 'repos';
     this.imageEtat = 0;
   }
@@ -63,13 +73,20 @@ export class Combattant {
   }
 
   get attaqueEnCours() {
-    return this.action ? this.moveset[this.action.id] : null;
+    return this.action?.coup ?? null;
   }
 
   memoriser(intentions) {
     for (const cle of Object.keys(this.memoire)) {
       if (intentions[cle]) this.memoire[cle] = PHYSIQUE.memoireCommande;
     }
+    if (intentions.smashAppui) {
+      this.memoire.smash = PHYSIQUE.memoireCommande;
+      this.smashDemande = intentions.smashAppui;
+    }
+    // Rappuyer sur le même bouton pendant un coup demande la suite de l'enchaînement.
+    const bouton = this.action?.bouton;
+    if (bouton && this.attaqueEnCours.suite && intentions[bouton]) this.action.suite = true;
   }
 
   avancer(intentions, arene, evenements) {
@@ -83,6 +100,12 @@ export class Combattant {
       return;
     }
 
+    // Saisi : on ne fait plus rien, le porteur décide de la position.
+    if (this.tenuPar !== null) {
+      this.etat = 'tenu';
+      return;
+    }
+
     this.memoriser(intentions);
     if (this.arretImpact > 0) {
       this.arretImpact -= 1;
@@ -91,11 +114,19 @@ export class Combattant {
 
     if (this.invincibilite > 0) this.invincibilite -= 1;
     if (this.imagesDescente > 0 && --this.imagesDescente === 0) this.plateformeIgnoree = null;
+    this.rechargerBouclier();
 
+    this.enGarde = false;
     if (this.etourdissement > 0) {
       this.etourdissement -= 1;
       const frein = this.sol ? PHYSIQUE.frictionSol * 0.5 : COMBAT.freinAirEjection;
       this.vx = rapprocher(this.vx, 0, frein * DT);
+    } else if (this.etourdi > 0) {
+      this.etourdi -= 1;
+      this.vx = rapprocher(this.vx, 0, PHYSIQUE.frictionSol * DT);
+    } else if (this.tient !== null) {
+      this.vx = 0;
+      if (intentions.smashAppui) this.projection = intentions.smashAppui;
     } else {
       this.piloter(intentions, evenements);
     }
@@ -104,7 +135,11 @@ export class Combattant {
     deplacer(this, arene, DT, this.regles.gravite);
     if (this.sol) {
       this.sautsRestants = PHYSIQUE.nombreSauts;
-      if (etaitEnLAir) evenements.push({ type: 'atterrissage', x: this.x, y: this.y });
+      if (etaitEnLAir) {
+        // Toucher le sol interrompt une attaque aérienne.
+        if (this.action?.aerien) this.action = null;
+        evenements.push({ type: 'atterrissage', x: this.x, y: this.y });
+      }
     } else {
       // Quitter le sol sans sauter consomme le premier saut.
       this.sautsRestants = Math.min(this.sautsRestants, PHYSIQUE.nombreSauts - 1);
@@ -116,11 +151,75 @@ export class Combattant {
     }
   }
 
-  piloter(intentions, evenements) {
-    if (this.action) {
-      this.action.image += 1;
-      if (this.action.image >= dureeTotale(this.attaqueEnCours)) this.action = null;
+  rechargerBouclier() {
+    if (this.enGarde || this.etourdi > 0 || this.bouclier >= BOUCLIER.coups) return;
+    this.recharge += 1;
+    if (this.recharge >= BOUCLIER.recharge) {
+      this.recharge = 0;
+      // Brisé, il revient entier ; entamé, il regagne un coup à la fois.
+      this.bouclier = this.bouclier === 0 ? BOUCLIER.coups : this.bouclier + 1;
     }
+  }
+
+  lancer(coup, options = {}) {
+    this.action = { coup, image: 0, touches: new Set(), charge: 0, suite: false, aerien: !this.sol, ...options };
+    for (const cle of ['rapide', 'puissante', 'saisie', 'smash']) this.memoire[cle] = 0;
+    this.descenteEnAttente = 0;
+  }
+
+  avancerAction(intentions) {
+    const { action } = this;
+    const coup = action.coup;
+    const { preparation, active } = coup.duree;
+    // Smash : on reste au bout de la préparation tant que la direction est maintenue.
+    if (coup.charge && action.image === preparation - 1 && action.charge < CHARGE.max
+        && intentions.smashTenu === action.direction) {
+      action.charge += 1;
+      return;
+    }
+    action.image += 1;
+    if (action.image === preparation && coup.elan && this.sol) this.vx = coup.elan * this.sens;
+    if (action.suite && action.image >= preparation + active + 2) {
+      const suite = this.moveset.coups[coup.suite];
+      if (intentions.axeX) this.sens = Math.sign(intentions.axeX);
+      this.lancer(suite, { bouton: action.bouton });
+      return;
+    }
+    if (action.image >= dureeTotale(coup)) this.action = null;
+  }
+
+  // Choisit l'attaque à lancer selon le bouton et la direction.
+  demarrerAttaque(intentions) {
+    const { commandes, coups, saisie } = this.moveset;
+    if (this.memoire.saisie > 0 && this.sol) {
+      this.lancer(saisie, { saisie: true });
+      return;
+    }
+    if (this.memoire.smash > 0) {
+      const direction = this.smashDemande;
+      const cote = direction === 'gauche' || direction === 'droite';
+      const sensVise = direction === 'droite' ? 1 : -1;
+      if (this.sol) {
+        if (cote) this.sens = sensVise;
+        this.lancer(coups[commandes.smash[cote ? 'cote' : direction]], { direction });
+      } else {
+        // En l'air, le joystick droit donne l'attaque aérienne de cette direction.
+        const visee = cote ? (sensVise === this.sens ? 'avant' : 'arriere') : direction;
+        this.lancer(coups[commandes.air.puissante[visee]]);
+      }
+      return;
+    }
+    const bouton = ['puissante', 'rapide'].find((id) => this.memoire[id] > 0);
+    if (!bouton) return;
+    const { axeX, axeY } = intentions;
+    const vertical = Math.abs(axeY) > 0.5 && Math.abs(axeY) >= Math.abs(axeX);
+    let direction = vertical ? (axeY > 0 ? 'haut' : 'bas') : 'neutre';
+    if (!this.sol && !vertical && Math.abs(axeX) > 0.3) direction = Math.sign(axeX) === this.sens ? 'avant' : 'arriere';
+    this.lancer(coups[commandes[this.sol ? 'sol' : 'air'][bouton][direction]], { bouton });
+  }
+
+  piloter(intentions, evenements) {
+    if (this.action) this.avancerAction(intentions);
 
     const axe = intentions.axeX;
     if (this.action) {
@@ -130,18 +229,19 @@ export class Combattant {
       return;
     }
 
-    if (axe) this.sens = Math.sign(axe);
-    const acceleration = this.sol
-      ? (axe ? PHYSIQUE.accelerationSol : PHYSIQUE.frictionSol)
-      : (axe ? PHYSIQUE.accelerationAir : PHYSIQUE.frictionAir);
-    this.vx = rapprocher(this.vx, axe * PHYSIQUE.vitesseCourse, acceleration * DT);
-
-    if (intentions.bas && this.sol?.type === 'traversable') {
-      this.plateformeIgnoree = this.sol;
-      this.imagesDescente = PHYSIQUE.imagesDescente;
-      this.sol = null;
-      this.vy = -2;
+    this.enGarde = Boolean(intentions.bouclier && this.sol && this.bouclier > 0);
+    if (this.enGarde) {
+      this.vx = rapprocher(this.vx, 0, PHYSIQUE.frictionSol * DT);
+    } else {
+      if (axe) this.sens = Math.sign(axe);
+      const acceleration = this.sol
+        ? (axe ? PHYSIQUE.accelerationSol : PHYSIQUE.frictionSol)
+        : (axe ? PHYSIQUE.accelerationAir : PHYSIQUE.frictionAir);
+      this.vx = rapprocher(this.vx, axe * PHYSIQUE.vitesseCourse, acceleration * DT);
     }
+
+    // La descente attend quelques images : « bas + attaque » ne doit pas faire tomber.
+    if (intentions.bas && !this.enGarde && this.sol?.type === 'traversable') this.descenteEnAttente = 7;
 
     if (this.memoire.saut > 0 && this.sautsRestants > 0) {
       const double = !this.sol;
@@ -149,35 +249,80 @@ export class Combattant {
       this.sautsRestants -= 1;
       this.memoire.saut = 0;
       this.sol = null;
+      this.enGarde = false;
+      this.descenteEnAttente = 0;
       evenements.push({ type: double ? 'doubleSaut' : 'saut', x: this.x, y: this.y });
     }
 
-    const demande = ['puissante', 'rapide'].find((id) => this.memoire[id] > 0 && this.moveset[id]);
-    if (demande) {
-      this.action = { id: demande, image: 0, touches: new Set() };
-      this.memoire[demande] = 0;
+    this.demarrerAttaque(intentions);
+    if (this.action) this.enGarde = false;
+
+    if (this.descenteEnAttente > 0 && --this.descenteEnAttente === 0 && this.sol?.type === 'traversable') {
+      this.plateformeIgnoree = this.sol;
+      this.imagesDescente = PHYSIQUE.imagesDescente;
+      this.sol = null;
+      this.vy = -2;
     }
   }
 
-  subirCoup(attaque, sensAttaquant, attaquant = null) {
-    this.pourcentage = Math.min(this.pourcentage + attaque.degats, COMBAT.pourcentageMax);
-    this.pvRestants = Math.max(this.pvRestants - attaque.degats, 0);
+  // Coup arrêté par le bouclier : une fraction des dégâts, et un « point » de bouclier en moins.
+  bloquer(attaque, sensAttaquant, attaquant, puissance) {
+    const degats = attaque.degats * puissance * BOUCLIER.degats;
+    this.pourcentage = Math.min(this.pourcentage + degats, COMBAT.pourcentageMax);
+    this.pvRestants = Math.max(this.pvRestants - degats, 0);
+    this.dernierAttaquant = attaquant;
+    this.vx = sensAttaquant * BOUCLIER.recul;
+    this.bouclier -= 1;
+    this.recharge = 0;
+    if (this.bouclier > 0) return false;
+    this.enGarde = false;
+    this.etourdi = BOUCLIER.etourdi;
+    return true;
+  }
+
+  subirCoup(attaque, sensAttaquant, attaquant = null, puissance = 1) {
+    const degats = attaque.degats * puissance;
+    this.pourcentage = Math.min(this.pourcentage + degats, COMBAT.pourcentageMax);
+    this.pvRestants = Math.max(this.pvRestants - degats, 0);
     this.dernierAttaquant = attaquant;
     const { angle, base, croissance } = attaque.ejection;
     // En mode PV, l'éjection reste faible : on gagne en vidant la jauge.
     const cumul = this.regles.mode === 'pv' ? 0 : this.pourcentage;
-    const force = (base + croissance * cumul) * this.regles.ratio;
+    const force = (base + croissance * cumul) * puissance * this.regles.ratio;
     const radians = (angle * Math.PI) / 180;
     this.vx = Math.cos(radians) * force * sensAttaquant;
     this.vy = Math.sin(radians) * force;
+    if (this.sol && this.vy < 0) this.vy = -this.vy; // frappé vers le bas au sol : on rebondit
     this.sens = -sensAttaquant;
     this.sol = null;
     this.action = null;
+    this.enGarde = false;
+    this.etourdi = 0;
     this.etourdissement = Math.round(force * COMBAT.imagesEtourdissementParForce);
     this.sautsRestants = Math.max(this.sautsRestants, 1);
     this.etat = 'touche';
     this.imageEtat = 0;
     return force;
+  }
+
+  saisir(victime) {
+    this.action = null;
+    this.tient = victime.id;
+    this.imagesSaisie = SAISIE.duree;
+    victime.tenuPar = this.id;
+    victime.action = null;
+    victime.enGarde = false;
+    victime.etourdi = 0;
+    victime.etourdissement = 0;
+    victime.vx = 0;
+    victime.vy = 0;
+    victime.etat = 'tenu';
+  }
+
+  relacher(victime) {
+    this.tient = null;
+    this.projection = null;
+    if (victime) victime.tenuPar = null;
   }
 
   ejecter(evenements) {
@@ -188,11 +333,14 @@ export class Combattant {
     this.action = null;
     this.etourdissement = 0;
     this.arretImpact = 0;
+    this.etourdi = 0;
+    this.enGarde = false;
     this.etat = 'ko';
   }
 
   reapparaitre(evenements) {
     this.remettreSante();
+    this.bouclier = BOUCLIER.coups;
     this.placer(this.emplacement.reapparition);
     this.invincibilite = COMBAT.imagesInvincibilite;
     evenements.push({ type: 'reapparition', id: this.id, x: this.x, y: this.y + CORPS.hauteur / 2 });
@@ -201,6 +349,9 @@ export class Combattant {
   mettreAJourEtat() {
     let etat;
     if (this.etourdissement > 0) etat = 'touche';
+    else if (this.etourdi > 0) etat = 'etourdi';
+    else if (this.tient !== null) etat = 'porte';
+    else if (this.enGarde) etat = 'garde';
     else if (this.action) etat = 'attaque';
     else if (!this.sol) etat = this.vy > 0 ? 'saut' : 'chute';
     else etat = Math.abs(this.vx) > 0.5 ? 'course' : 'repos';

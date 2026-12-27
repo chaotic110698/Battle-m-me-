@@ -1,5 +1,5 @@
 import { MANETTE } from '../data/config.js';
-import { ACTIONS } from '../reglages.js';
+import { ACTIONS_MANETTE } from '../reglages.js';
 
 export function manettes() {
   return [...(navigator.getGamepads?.() ?? [])].filter(Boolean);
@@ -12,6 +12,9 @@ export class Manette {
     this.rang = rang;
     this.nom = null;
     this.axeX = 0;
+    this.axeY = 0;
+    this.smash = null; // direction du joystick droit
+    this.smashAppui = null;
     this.enfoncees = new Set();
     this.appuis = new Set();
   }
@@ -23,13 +26,20 @@ export class Manette {
     const actives = new Set();
     this.nom = manette?.id ?? null;
     this.axeX = 0;
+    this.axeY = 0;
+    let smash = null;
 
     if (manette) {
       const presse = (indices) => indices.some((i) => manette.buttons[i]?.pressed);
-      for (const { id } of ACTIONS) {
+      for (const { id } of ACTIONS_MANETTE) {
         if (presse(boutons[id])) actives.add(id);
       }
-      const [x = 0, y = 0] = manette.axes;
+      const [x = 0, y = 0, dx = 0, dy = 0] = manette.axes;
+      if (Math.abs(y) > zoneMorte) this.axeY = -y;
+      if (Math.hypot(dx, dy) > MANETTE.seuilSmash) {
+        if (Math.abs(dx) > Math.abs(dy)) smash = dx > 0 ? 'droite' : 'gauche';
+        else smash = dy > 0 ? 'bas' : 'haut';
+      }
       if (y > MANETTE.seuilBas) actives.add('bas');
       if (sautStick && y < -MANETTE.seuilBas) actives.add('saut');
       if (Math.abs(x) > zoneMorte) {
@@ -37,7 +47,12 @@ export class Manette {
       }
       if (actives.has('gauche')) this.axeX = -1;
       if (actives.has('droite')) this.axeX = 1;
+      if (actives.has('haut')) this.axeY = 1;
+      if (actives.has('bas') && this.axeY > -MANETTE.seuilBas) this.axeY = -1;
     }
+
+    if (smash && smash !== this.smash) this.smashAppui = smash;
+    this.smash = smash;
 
     for (const action of actives) {
       if (!this.enfoncees.has(action)) this.appuis.add(action);
@@ -47,5 +62,6 @@ export class Manette {
 
   vider() {
     this.appuis.clear();
+    this.smashAppui = null;
   }
 }

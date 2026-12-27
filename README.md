@@ -39,56 +39,68 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Combat → Mêlée | vies, chrono ou points de vie, force d'éjection réglable |
 | Combat → Mêlée spéciale | en plus : gravité, vitesse du jeu, dégâts de départ |
 | Combat → Mort subite | une vie, départ à 300 % |
-| Jeux et bonus → Entraînement | sans limite, avec les zones de frappe (H) |
+| Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable |
 | Réglages | boutons et touches personnalisables, stick, aide, secousse de caméra |
 
-Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant le mannequin, immobile.
+Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant le mannequin, immobile hors entraînement.
 Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 
 ## Commandes par défaut
 
-| Action | Clavier (AZERTY) | Manette (type Xbox) |
+| Action | Clavier (AZERTY) | Manette PS5 |
 |---|---|---|
-| Courir | Q / D | Stick gauche ou croix |
-| Saut, double saut | Espace ou Z | A |
-| Descendre d'une plateforme | S | Stick ou croix vers le bas |
-| Coup rapide | J | X |
-| Coup puissant | K | B ou Y |
-| Replacer le mannequin | R | Select / View |
+| Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix |
+| Saut, double saut | Espace | ✕ |
+| Descendre d'une plateforme | S | Bas |
+| Coup rapide (poings) | J | □ |
+| Coup puissant (pieds) | K | ○ ou △ |
+| Bouclier | L | R2 |
+| Saisir | I | R1 |
+| Smash, projection | Flèches | Stick droit |
+| Replacer le mannequin | R | Create |
 | Zones de frappe (entraînement) | H | — |
-| Pause | Échap | Start |
+| Pause | Échap | Options |
 
-Elles se changent dans **Réglages**. Les touches sont repérées par leur position (`event.code`).
+Tout se change dans **Réglages** (le stick droit et la pause sont fixes). Les touches sont repérées par leur position (`event.code`).
 La manette n'est détectée par le navigateur qu'après un premier appui sur un bouton.
+
+## Combat
+
+| Coup | Commande |
+|---|---|
+| Direct droit, direct gauche, uppercut | □ trois fois |
+| Pied droit, pied gauche, coup de pied retourné | ○ trois fois |
+| Poing en l'air / au ras du sol | haut ou bas + □ |
+| Pied au ciel / balayage | haut ou bas + ○ |
+| Attaques aériennes | en l'air : □ ou ○, avec ou sans direction |
+| Smash pied (chargeable) | stick droit à gauche ou à droite, maintenu |
+| Smash uppercut (chargeable) | stick droit en haut, maintenu |
+| Smash balayette (chargeable) | stick droit en bas, maintenu |
+| Projections | R1, puis stick droit dans la direction voulue |
+
+- **Smash** : la charge ajoute jusqu'à 40 % de dégâts et de force, et part seule après 1,5 s. En l'air, le stick droit donne l'attaque aérienne de cette direction.
+- **Bouclier** : il arrête 3 coups en ne laissant passer que 10 % des dégâts, puis se brise (3 s sans défense). Il récupère un coup toutes les 5 s.
+- **Saisie** : elle traverse le bouclier. La victime se libère au bout de 2,5 s.
+
+À l'entraînement, le menu pause permet de choisir le mannequin : immobile, bouclier levé ou riposte.
 
 ## Définir vos attaques
 
-Tout est dans [`src/data/movesets/base.js`](src/data/movesets/base.js) :
+Tout est dans [`src/data/movesets/base.js`](src/data/movesets/base.js). Une ligne par coup :
 
 ```js
-rapide: {
-  nom: 'Coup rapide',
-  animation: 'coupDePoing',                                // voir src/data/animations.js
-  duree: { preparation: 4, active: 3, recuperation: 9 },   // en images (60 = 1 s)
-  degats: 4,                                               // en %
-  zone: { x: 0.9, y: 1.2, rayon: 0.45 },                   // cercle : devant, au-dessus des pieds (m)
-  ejection: { angle: 40, base: 4, croissance: 0.08 },      // 0° = devant, 90° = en haut
-  arretImpact: 4,                                          // images de gel à l'impact
-  secousse: 0.08,                                          // secousse de caméra
-},
+//             nom               animation      préparation, active, récupération   dégâts
+poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],                          3,
+//  zone : devant, hauteur, rayon    éjection : angle, base, croissance
+    [1.15, 1.3, 0.48],               [60, 2.5, 0.005],  { suite: 'poing2', elan: 3 }),
 ```
 
-Force d'éjection (m/s) = `base + croissance × pourcentage de la cible après le coup`.
-L'étourdissement est proportionnel à cette force. Une attaque touche chaque cible une seule fois.
+Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcentage de la cible`.
 
-- **Modifier une attaque** : changez ses valeurs, puis appuyez sur H en jeu pour voir sa zone.
-- **Nouvelle animation** : ajoutez une entrée de type `attaque` (poses `preparation`, `active`, `recuperation`) dans `src/data/animations.js`.
-- **Bouton supplémentaire** : pour l'instant, deux emplacements existent (`rapide`, `puissante`). Un troisième demande d'ajouter l'action dans `config.js`, `reglages.js`, `intentions.js`, `commandes.js` et `combattant.js`.
-
-Une donnée manquante dans un moveset arrête le jeu avec un message dans la console du navigateur.
-
-Avec les valeurs actuelles, mannequin au centre, le coup puissant l'éjecte à partir d'environ 95 %
-et le coup rapide à partir d'environ 155 % (pourcentage avant le coup).
+- `commandes` indique quel coup sort pour chaque bouton et direction.
+- `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
+- `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
+- Les poses sont dans `src/data/animations.js`. En entraînement, H affiche les zones de frappe.
 
 ## Organisation
 

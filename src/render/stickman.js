@@ -5,7 +5,7 @@ import { ANIMATIONS } from '../data/animations.js';
 import { phaseAttaque } from '../sim/moveset.js';
 
 const DEG = Math.PI / 180;
-const ARTICULATIONS = ['buste', 'tete', 'epauleG', 'coudeG', 'epauleD', 'coudeD', 'hancheG', 'genouG', 'hancheD', 'genouD', 'bassin'];
+const ARTICULATIONS = ['buste', 'tete', 'epauleG', 'coudeG', 'epauleD', 'coudeD', 'hancheG', 'genouG', 'hancheD', 'genouD', 'bassin', 'avance', 'bascule'];
 const HAUTEUR_BASSIN = 0.84;
 
 function interpoler(a, b, t) {
@@ -42,6 +42,15 @@ export function poseDe(combattant) {
         : interpoler(animation.recuperation, neutre, t * 2 - 1);
     }
   }
+}
+
+// Toupie ou salto pendant que le coup part.
+function rotationDe(combattant, cle) {
+  const attaque = combattant.etat === 'attaque' && combattant.attaqueEnCours;
+  const total = attaque && ANIMATIONS[attaque.animation]?.[cle];
+  if (!total) return 0;
+  const { preparation, active } = attaque.duree;
+  return total * Math.min(1, combattant.action.image / (preparation + active)) * DEG;
 }
 
 export class StickmanVue {
@@ -83,7 +92,17 @@ export class StickmanVue {
     };
 
     this.bassin = new THREE.Group();
-    this.rotation.add(this.bassin);
+    this.pivot = new THREE.Group(); // centre du corps, pour les saltos
+    this.pivot.position.y = HAUTEUR_BASSIN;
+    this.rotation.add(this.pivot);
+    this.pivot.add(this.bassin);
+
+    this.bulle = new THREE.Mesh(
+      new THREE.SphereGeometry(1.15, 32, 24),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false }),
+    );
+    this.bulle.position.y = 0.95;
+    this.objet.add(this.bulle);
     this.buste = new THREE.Group();
     this.bassin.add(this.buste);
     const tronc = os(0.44, 0.13);
@@ -137,13 +156,20 @@ export class StickmanVue {
       c.yPrecedent + (c.y - c.yPrecedent) * alpha,
       0,
     );
-    this.rotation.rotation.y = c.sens > 0 ? -0.35 : Math.PI + 0.35;
+    this.rotation.rotation.y = (c.sens > 0 ? -0.35 : Math.PI + 0.35) + rotationDe(c, 'tour');
+
+    this.bulle.visible = c.etat === 'garde';
+    if (this.bulle.visible) {
+      this.bulle.material.color.set([0xff4d5e, 0xffc93c, 0x3cc8ff][Math.min(c.bouclier, 3) - 1]);
+      this.bulle.scale.setScalar(0.75 + c.bouclier * 0.09);
+    }
 
     const voulue = poseDe(c);
     // Fondu court entre deux animations ; les attaques restent nettes.
     this.pose = this.pose ? interpoler(this.pose, voulue, c.etat === 'attaque' ? 0.8 : 0.35) : voulue;
     const p = this.pose;
-    this.bassin.position.y = HAUTEUR_BASSIN + p.bassin;
+    this.bassin.position.set(p.avance, p.bassin, 0);
+    this.pivot.rotation.z = -p.bascule * DEG - rotationDe(c, 'salto');
     this.buste.rotation.z = -p.buste * DEG;
     this.tete.rotation.z = -p.tete * DEG;
     for (const cote of ['G', 'D']) {
@@ -153,7 +179,12 @@ export class StickmanVue {
       this[`genou${cote}`].rotation.z = -p[`genou${cote}`] * DEG;
     }
 
-    const intensite = this.flashRestant > 0 ? this.flashRestant / 8 : 0;
+    // Un smash en charge scintille et tremble.
+    const charge = c.action?.charge ?? 0;
+    const enCharge = charge > 0 && c.action.image < c.attaqueEnCours.duree.preparation;
+    if (enCharge) this.objet.position.x += Math.sin(charge * 2.4) * 0.04;
+    const lueur = enCharge && charge % 10 < 5 ? 0.25 + charge / 200 : 0;
+    const intensite = Math.max(this.flashRestant > 0 ? this.flashRestant / 8 : 0, lueur);
     for (const materiau of [this.corps, this.detail]) materiau.emissive.setScalar(intensite);
     if (this.flashRestant > 0) this.flashRestant -= 0.5;
   }

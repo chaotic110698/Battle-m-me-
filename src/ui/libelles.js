@@ -13,7 +13,8 @@ export function nomTouche(code) {
     ?? code.replace(/^Key|^Digit/, '').replace('Numpad', 'Pavé ');
 }
 
-const BOUTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Select', 'Start', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →'];
+// Noms d'une manette PS5.
+const BOUTONS = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'PS', 'Pavé'];
 export const nomBouton = (i) => BOUTONS[i] ?? `Bouton ${i}`;
 
 export const echapper = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
