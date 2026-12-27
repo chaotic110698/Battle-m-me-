@@ -39,8 +39,6 @@ export class StickmanVue {
     this.etirement = new Ressort(1);
     this.temps = 0;
     this.etaitAuSol = true;
-    this.sauts = 2;
-    this.salto = 0; // salto du double saut, de 0 à 1
 
     const gradientMap = degradeToon();
     const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap });
@@ -169,17 +167,12 @@ export class StickmanVue {
     this.majTrainee(c, h);
   }
 
-  // Écrasement à l'atterrissage, étirement au saut, salto du double saut.
+  // Écrasement à l'atterrissage, étirement au saut.
   majSecousses(c, h) {
     const auSol = Boolean(c.sol);
     if (auSol && !this.etaitAuSol) this.etirement.vitesse -= 4.5;
     if (!auSol && this.etaitAuSol && c.vy > 0) this.etirement.vitesse += 3.5;
-    if (!auSol && c.sautsRestants < this.sauts && !this.etaitAuSol) this.salto = 0.001;
     this.etaitAuSol = auSol;
-    this.sauts = c.sautsRestants;
-
-    if (this.salto > 0) this.salto += h / 0.38;
-    if (this.salto >= 1 || auSol || c.action || c.etat === 'touche' || c.etat === 'tenu') this.salto = 0;
 
     const e = THREE.MathUtils.clamp(this.etirement.suivre(1, 22, h, 0.45), 0.75, 1.22);
     this.rotation.scale.set(1 / Math.sqrt(e), e, 1 / Math.sqrt(e));
@@ -246,8 +239,7 @@ export class StickmanVue {
     this.bassin.position.x -= boule * 0.22;
     this.bassin.position.y -= boule * 0.12;
     this.rotation.rotation.y = face + total('tour');
-    const salto = this.salto * this.salto * (3 - 2 * this.salto) * Math.PI * 2;
-    this.pivot.rotation.z = -p.bascule * DEG - total('salto') - salto - roue;
+    this.pivot.rotation.z = -p.bascule * DEG - total('salto') - roue;
 
     this.bulle.visible = c.etat === 'garde';
     if (this.bulle.visible) {
