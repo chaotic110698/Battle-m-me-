@@ -1,6 +1,6 @@
-// Vue 3D d'un combattant. Pour passer à des modèles 3D, écrivez une classe avec la même
-// interface : `objet` (Object3D), `maj(combattant, alpha, dt)`, `flash()`, `encaisser(evenement)` et
-// `fantome(couleur)`.
+// Vue 3D d'un combattant. Interface : `objets` (à placer dans la scène), `maj(combattant, alpha, dt)`, `flash()`,
+// `encaisser(evenement)`, `encaisserBouclier()`, `laisserFantome(couleur)`, `eclat` (couleur de son énergie) et `foyer()`.
+// La pose du jeu est appliquée à un squelette simple ; le modèle réaliste le suit (modele.js, posture.js).
 import * as THREE from 'three';
 import { ANIMATIONS } from '../data/animations.js';
 import { CHARGE, ROULADE } from '../data/config.js';
@@ -8,8 +8,9 @@ import { OS, ancrer } from '../data/squelette.js';
 import { EPEE } from '../sim/lame.js';
 import { dosTourne } from '../sim/moveset.js';
 import { ARTICULATIONS, Ressort, groupement, poseDe, portion } from './mouvement.js';
-import { construireCorps } from './costumes.js';
-import { Ruban } from './ruban.js';
+import { construireCorps, construireSquelette } from './costumes.js';
+import { creerBulle, creerLueur, creerTrainee } from './lueurs.js';
+import { Modele, modelePret } from './modele.js';
 import { Sillage } from './sillage.js';
 
 const DEG = Math.PI / 180;
@@ -20,9 +21,16 @@ const AXE_Y = new THREE.Vector3(0, 1, 0);
 const AXE_Z = new THREE.Vector3(0, 0, 1);
 const BRAS_ARME = new Set(['epauleD', 'coudeD', 'poignet']);
 const TAILLE_GEANT = 1.75;
+const OR = new THREE.Color(0xffa928);
+const BLANC = new THREE.Color(1, 0.96, 0.9);
+const BLEU = new THREE.Color(0x4aa8ff);
+const SOUFFLE = new THREE.Color(0xdfe9ff);
+const NIVEAUX_BOUCLIER = [0xff3a4a, 0xffb52e, 0x2fb8ff].map((c) => new THREE.Color(c));
 
 export class CombattantVue {
   constructor(apparence) {
+    this.eclat = apparence.eclat;
+    this.energie = new THREE.Color(apparence.eclat);
     this.objet = new THREE.Group();
     this.rotation = new THREE.Group(); // orientation, écrasement et étirement
     this.objet.add(this.rotation);
@@ -39,10 +47,17 @@ export class CombattantVue {
     this.yeux = [];
     this.lumineux = [];
 
-    Object.assign(this, construireCorps(this.rotation, apparence));
+    // Sans modèle chargé (réseau coupé par exemple), on garde les corps simples.
+    const charge = modelePret(apparence.style);
+    Object.assign(this, (charge ? construireSquelette : construireCorps)(this.rotation, apparence));
+    if (charge) {
+      this.modele = new Modele(charge, apparence);
+      this.rotation.add(this.modele.objet);
+    }
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet)];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
-    this.trainee = new Ruban(10, 0xffffff, 0.55);
+    this.trainee = creerTrainee(12);
     this.trace = [];
     this.objet.add(this.trainee.maille);
     if (this.poignet) {
@@ -50,23 +65,17 @@ export class CombattantVue {
       this.objet.add(this.sillage.objet);
     }
 
-    this.bulle = new THREE.Mesh(
-      new THREE.SphereGeometry(1.15, 32, 24),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.32, depthWrite: false }),
-    );
+    this.bulle = creerBulle(1.15);
     this.bulle.position.y = 0.95;
     this.objet.add(this.bulle);
 
-    // Énergie qui s'accumule dans le gant ou au bout de la lame.
-    this.halo = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 20, 16),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending }),
-    );
+    // Énergie qui s'accumule dans le gant ou le long de la lame.
+    this.halo = creerLueur();
     this.halo.visible = false;
     if (this.poignet) this.poignet.add(this.halo);
     else this.extremites.gantD.add(this.halo);
-    // Autour de toute la lame, ou du gant.
     this.halo.position.y = this.poignet ? OS.bras + OS.avantBras - EPEE.prise - EPEE.longueur / 2 : -0.05;
+    this.ampleur = 0.26; // largeur de la traînée
     this.tremblement = 0;
     this.saisi = false; // vient d'encaisser un coup
     this.imagePosee = null; // dernière image d'attaque dessinée
@@ -76,9 +85,28 @@ export class CombattantVue {
     this.flashRestant = Math.max(this.flashRestant, force);
   }
 
+  // Lumière qui court sur le corps, en plus de celle de la scène.
+  illuminer(couleur, force) {
+    if (this.modele) this.modele.flash.value.copy(couleur).multiplyScalar(force);
+    else for (const { emissive } of this.lumineux) emissive.copy(couleur).multiplyScalar(force * 0.5);
+  }
+
+  laisserFantome(couleur) {
+    this.modele?.laisserFantome(couleur);
+  }
+
+  // D'où part son énergie, dans le monde.
+  foyer() {
+    return this.halo.getWorldPosition(new THREE.Vector3());
+  }
+
+  encaisserBouclier() {
+    this.bulle.material.uniforms.choc.value = 1;
+  }
+
   // Coup reçu : éclair blanc et, face à un personnage à effets détaillés, le corps vibre et s'écrase.
   encaisser({ simple, niveau }) {
-    this.flash();
+    this.flash({ faible: 4, moyen: 6 }[niveau]);
     if (simple) return;
     this.saisi = true;
     this.tremblement = { faible: 0.035, moyen: 0.06 }[niveau] ?? 0.1;
@@ -105,12 +133,13 @@ export class CombattantVue {
     else if (c.arretImpact > 0) this.objet.position.x += Math.sin(c.arretImpact * 2.5) * this.tremblement;
     this.majSecousses(c, attaque, h);
     this.majPose(c, attaque, h, nette);
-    this.majVisage(c);
+    this.majVisage(c, h);
     this.majEnergie(c, attaque);
     this.objet.updateMatrixWorld(true);
     for (const etoffe of this.etoffes) etoffe.maj(h, c.sens, this.temps, this.objet.position);
     this.majTrainee(c, attaque, h);
     this.sillage?.maj(c, attaque, h, this.objet.position);
+    for (const fantome of this.modele?.fantomes ?? []) fantome.maj(dt);
   }
 
   // Écrasement à l'atterrissage, étirement au saut.
@@ -126,7 +155,9 @@ export class CombattantVue {
     this.chute = c.vy;
 
     const allonge = c.chuteRapide ? 1.08 : 1;
-    const e = THREE.MathUtils.clamp(this.etirement.suivre(allonge, 22, h, 0.45), 0.75, 1.22);
+    // Un corps réaliste se déforme à peine : ce sont ses genoux et son dos qui amortissent.
+    let e = THREE.MathUtils.clamp(this.etirement.suivre(allonge, 22, h, 0.45), 0.75, 1.22);
+    if (this.modele) e = 1 + (e - 1) * 0.22;
     const t = this.taille.suivre(attaque?.geant ? TAILLE_GEANT : 1, 16, h, 0.6);
     this.rotation.scale.set(t / Math.sqrt(e), t * e, t / Math.sqrt(e));
   }
@@ -204,12 +235,33 @@ export class CombattantVue {
     this.rotation.rotation.y = face + total('tour');
     this.pivot.rotation.z = -p.bascule * DEG - total('salto') - roue;
     if (this.poignet) this.viserLame(p, face);
+    if (this.modele) this.majModele(c, attaque, p, { souffle: respiration, boule }, h);
 
     this.bulle.visible = c.etat === 'garde';
     if (this.bulle.visible) {
-      this.bulle.material.color.set([0xff4d5e, 0xffc93c, 0x3cc8ff][Math.min(c.bouclier, 3) - 1]);
-      this.bulle.scale.setScalar(0.75 + c.bouclier * 0.09 + Math.sin(this.temps * 9) * 0.015);
+      const { couleur, temps, choc } = this.bulle.material.uniforms;
+      couleur.value.copy(NIVEAUX_BOUCLIER[Math.min(c.bouclier, 3) - 1]);
+      temps.value = this.temps;
+      choc.value *= Math.exp(-h * 9);
+      this.bulle.scale.setScalar(0.75 + c.bouclier * 0.09 + Math.sin(this.temps * 9) * 0.008 + choc.value * 0.06);
     }
+  }
+
+  majModele(c, attaque, p, nuances, h) {
+    const animation = attaque && (c.moveset.animations ?? ANIMATIONS)[attaque.animation];
+    const image = c.action?.image ?? 0;
+    const frappe = attaque && image >= attaque.duree.preparation - 2 && image <= attaque.duree.preparation + attaque.duree.active + 2;
+    const penche = Math.abs(Math.sin(this.pivot.rotation.z / 2)) > 0.15;
+    this.modele.suivre(this, p, {
+      ...nuances,
+      auSol: Boolean(c.sol) && !penche,
+      course: c.etat === 'sprint' ? 1 : c.etat === 'course' ? 0.8 : 0,
+      membre: animation?.membre,
+      frappe: frappe ? 1 : 0,
+    }, h);
+    const blesse = ['touche', 'etourdi', 'tenu', 'culbute', 'aterre'].includes(c.etat);
+    const force = Boolean(attaque) && (frappe || (c.action.charge ?? 0) > 0);
+    this.modele.grimacer({ cligne: this.temps % 3.4 < 0.12 ? 1 : 0, douleur: blesse ? 1 : 0, effort: force ? 1 : c.etat === 'porte' ? 0.6 : 0 }, h);
   }
 
   // Garde le bras armé et la lame dans le plan du jeu, quelle que soit la torsion du corps.
@@ -223,7 +275,7 @@ export class CombattantVue {
     this.poignet.rotation.z = p.poignet * DEG;
   }
 
-  majVisage(c) {
+  majVisage(c, h) {
     const blesse = ['touche', 'etourdi', 'tenu', 'culbute', 'aterre'].includes(c.etat);
     const cligne = this.temps % 3.4 < 0.12;
     for (const oeil of this.yeux) oeil.scale.y = blesse ? 0.3 : cligne ? 0.1 : 1;
@@ -234,20 +286,18 @@ export class CombattantVue {
     if (enCharge) this.objet.position.x += Math.sin(charge * 2.4) * 0.04;
     // La victime qui se débat gigote.
     if (c.etat === 'tenu' && c.agitation > 0) this.objet.position.x += Math.sin(c.agitation * 2.1) * 0.09;
-    const lueur = enCharge && charge % 10 < 5 ? 0.25 + charge / 200 : 0;
-    // Légère lueur tant que les coups passent à travers ; plus discrète pendant une super-armure.
-    const armure = c.enArmure ? 0.2 + 0.12 * Math.sin(this.temps * 40) : 0;
-    const intensite = Math.max(this.flashRestant > 0 ? this.flashRestant / 8 : 0, lueur, c.intangible ? 0.3 : 0, armure);
-    for (const materiau of this.lumineux) materiau.emissive.setScalar(intensite);
-    // Prêt à contrer : reflet bleu.
+
+    // Un seul message à la fois, du plus urgent au plus discret.
     const contre = c.action?.coup.contre;
-    if (contre && c.action.image >= contre.debut && c.action.image < contre.fin) {
-      for (const materiau of this.lumineux) materiau.emissive.setRGB(0.05, 0.2, 0.5);
-    }
-    if (this.flashRestant > 0) this.flashRestant -= 0.5;
+    if (this.flashRestant > 0) this.illuminer(BLANC, (this.flashRestant / 8) * 2);
+    else if (contre && c.action.image >= contre.debut && c.action.image < contre.fin) this.illuminer(BLEU, 1.6);
+    else if (enCharge) this.illuminer(this.energie, (charge % 10 < 5 ? 0.35 : 0.1) + charge / 90);
+    else if (c.enArmure) this.illuminer(this.energie, 0.7 + 0.35 * Math.sin(this.temps * 40));
+    else this.illuminer(BLANC, c.intangible ? 0.55 : 0); // les coups passent à travers
+    this.flashRestant = Math.max(0, this.flashRestant - h * 40);
   }
 
-  // Gant doré quand la jauge KO est pleine, énergie d'une spéciale en charge.
+  // Jauge pleine, spéciale en charge : l'énergie du personnage se voit dans son gant ou sur sa lame.
   majEnergie(c, attaque) {
     const image = c.action?.image ?? 0;
     const part = (c.action?.charge ?? 0) / CHARGE.max;
@@ -258,20 +308,18 @@ export class CombattantVue {
       else if (attaque.concentration || attaque.ultime) niveau = 0.6;
     }
     const pleine = c.jauge >= 100 || attaque?.niveau === 'ko';
+    const teinte = pleine ? OR : this.energie;
+    const vibre = 1 + 0.12 * Math.sin(this.temps * (pleine ? 14 : 30));
     this.halo.visible = niveau > 0 || pleine;
     if (this.halo.visible) {
-      const pulsation = 1 + 0.12 * Math.sin(this.temps * (pleine ? 14 : 30));
-      if (this.poignet) {
-        const epaisseur = (0.07 + (pleine ? 0.14 : niveau * 0.1)) * pulsation;
-        this.halo.scale.set(epaisseur, EPEE.longueur * 0.6, epaisseur);
-      } else this.halo.scale.setScalar((pleine ? 0.3 : 0.14 + niveau * 0.26) * pulsation);
-      this.halo.material.color.set(this.poignet ? 0x5fd4ff : pleine ? 0xffc21c : 0xff7a1c);
+      const { couleur, longueur, large } = this.halo.material.uniforms;
+      longueur.value = this.poignet ? EPEE.longueur : 0;
+      large.value = (this.poignet ? 0.16 + (pleine ? 0.16 : niveau * 0.18) : pleine ? 0.62 : 0.28 + niveau * 0.62) * vibre;
+      couleur.value.copy(teinte).multiplyScalar(pleine ? 1.7 : 0.8 + niveau * 2.2);
     }
-    if (this.gants) {
-      const force = pleine ? 0.45 + 0.25 * Math.sin(this.temps * 14) : niveau * 0.8;
-      if (force > 0) this.gants.emissive.setRGB(force, force * (pleine ? 0.7 : 0.3), 0);
-    }
-    if (this.pointe) this.pointe.emissive.setRGB(niveau * 0.3, niveau * 0.7, niveau);
+    const force = pleine ? 1.1 + 0.5 * Math.sin(this.temps * 14) : niveau * 1.6;
+    if (this.modele) this.modele.energie.value.copy(teinte).multiplyScalar(force);
+    else for (const lisible of [this.gants, this.pointe]) lisible?.emissive.copy(teinte).multiplyScalar(force * 0.5);
   }
 
   // Sillage derrière le poing ou le pied qui frappe.
@@ -282,32 +330,19 @@ export class CombattantVue {
     if (h > 0) {
       if (active) this.trace.unshift(this.extremites[membre].getWorldPosition(new THREE.Vector3()));
       else this.trace.splice(-2);
-      this.trace.length = Math.min(this.trace.length, 10);
+      this.trace.length = Math.min(this.trace.length, 12);
     }
-    if (active && c.moveset.effets) {
-      const fort = attaque.charge || attaque.niveau === 'fort';
-      this.trainee.maille.material.color.set(attaque.niveau === 'ko' ? 0xffc21c : fort ? 0xffa14a : 0xffffff);
+    if (active) {
+      // Un coup léger laisse un simple souffle ; un coup puissant, la couleur du personnage.
+      const fort = attaque.charge || attaque.niveau === 'fort' || attaque.degats >= 13;
+      this.trainee.couleur.copy(attaque.niveau === 'ko' ? OR : fort ? this.energie : SOUFFLE).multiplyScalar(attaque.niveau === 'ko' ? 2.4 : fort ? 1.6 : 0.4);
+      this.ampleur = attaque.niveau === 'ko' ? 0.62 : fort ? 0.46 : 0.26;
     }
     this.trainee.maille.visible = this.trace.length > 1;
-    if (this.trainee.maille.visible) this.trainee.dessiner(this.trace, 0.3 * this.taille.valeur, this.objet.position);
+    if (this.trainee.maille.visible) this.trainee.dessiner(this.trace, this.ampleur * this.taille.valeur, this.objet.position);
   }
 
-  // Copie translucide de la pose actuelle, pour les images rémanentes. Partage les géométries.
-  fantome(couleur) {
-    const materiau = new THREE.MeshBasicMaterial({ color: couleur, transparent: true, depthWrite: false });
-    const copie = this.rotation.clone(true);
-    const contours = [];
-    copie.traverse((o) => {
-      if (!o.isMesh) return;
-      if (o.material.side === THREE.BackSide || o.material.blending === THREE.AdditiveBlending) contours.push(o);
-      o.material = materiau;
-      o.castShadow = false;
-    });
-    for (const o of contours) o.removeFromParent();
-    const fantome = new THREE.Group();
-    fantome.position.copy(this.objet.position);
-    fantome.add(copie);
-    fantome.material = materiau;
-    return fantome;
+  detruire() {
+    this.modele?.detruire();
   }
 }

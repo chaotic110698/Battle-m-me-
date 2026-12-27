@@ -1,4 +1,5 @@
-// Corps et tenues. Tous les personnages partagent le même squelette ; seule l'apparence change.
+// Corps et tenues simples, façon dessin animé : servent si un modèle réaliste n'a pas pu être chargé.
+// Tous les personnages partagent le même squelette ; seule l'apparence change.
 // Pour un nouveau style : une fonction qui habille le squelette, ajoutée à COSTUMES.
 import * as THREE from 'three';
 import { OS } from '../data/squelette.js';
@@ -283,6 +284,13 @@ function epeiste(s, o, { couleur, accent, cape, cible }) {
 }
 
 const COSTUMES = { stickman, boxeur, epeiste };
+
+// Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
+export function construireSquelette(racine, { style }) {
+  const s = squelette(racine, outillage());
+  if (style === 'epeiste') s.extremites.gantD.add(s.poignet = new THREE.Group());
+  return Object.assign(s, { etoffes: [], yeux: [], lumineux: [] });
+}
 
 // Construit le corps complet sous `racine` et renvoie ses articulations.
 export function construireCorps(racine, apparence) {

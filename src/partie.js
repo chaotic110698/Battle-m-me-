@@ -24,7 +24,7 @@ const RALENTI = 0.28; // vitesse du jeu pendant un ralenti
 
 export class Partie {
   // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js.
-  constructor({ arene, regles, choix, reglages, clavier, manette, hud, sons, surPause, surFin }) {
+  constructor({ arene, regles, choix, reglages, clavier, manette, hud, sons, rendu, surPause, surFin }) {
     this.arene = arene;
     this.reglages = reglages;
     this.clavier = clavier;
@@ -42,11 +42,11 @@ export class Partie {
     this.entrainement = this.monde.regles.mode === 'entrainement';
 
     this.scene = new THREE.Scene();
-    this.decor = creerDecor(this.scene, arene);
+    this.decor = creerDecor(this.scene, arene, rendu, this.fiches.length);
     this.camera = new CameraJeu();
-    this.effets = new Effets(this.scene);
+    this.effets = new Effets(this.scene, arene, rendu);
     this.vues = [this.fiches[0].apparence, this.fiches[1].apparenceCible].map((a) => new CombattantVue(a));
-    this.vues.forEach((vue) => this.scene.add(vue.objet));
+    this.vues.forEach((vue) => this.scene.add(...vue.objets));
     this.hud = new Hud(hud, this.monde, this.fiches, reglages, surPause);
 
     // Reconnaissance des commandes du joueur 1.
@@ -120,7 +120,7 @@ export class Partie {
 
   reagir(evenement) {
     const { type, id, niveau, secousse = 0, ralenti = 0 } = evenement;
-    this.effets.reagir(evenement, this.vues);
+    this.effets.reagir(evenement, this.vues, this.monde.combattants);
     this.sons.evenement(evenement);
     if (type === 'coup') this.vues[id].encaisser(evenement);
     if (type === 'armureActive') this.vues[id].flash(4);
@@ -157,21 +157,26 @@ export class Partie {
     if (dt > 0) {
       combattants.forEach((c, i) => this.vues[i].maj(c, alpha, dt * regles.vitesse * tempo));
       this.effets.maj(dt * tempo, combattants, this.vues);
-      this.decor.maj(dt * tempo);
+      this.decor.maj(dt * tempo, combattants);
       const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
       this.camera.maj(combattants, this.arene.limites, dt, gros?.length ? gros : null);
+      this.decor.flou(THREE.MathUtils.clamp((17 - this.camera.distance) / 3, 0, 3));
     }
     this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce);
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
-    rendu.render(this.scene, this.camera.camera);
+    rendu.render(this.scene, this.camera.camera, dt);
   }
 
   detruire() {
-    this.scene.background?.dispose();
+    for (const vue of this.vues) vue.detruire();
+    this.effets.detruire();
+    this.decor.detruire();
     this.scene.traverse((o) => {
-      o.geometry?.dispose();
-      o.material?.dispose();
+      if (!o.userData.partage && !o.isSkinnedMesh) {
+        o.geometry?.dispose();
+        o.material?.dispose();
+      }
       o.shadow?.dispose();
     });
   }

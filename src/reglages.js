@@ -45,6 +45,7 @@ export function reglagesParDefaut() {
     buffer: 6,
     aide: true,
     secousse: 1,
+    qualite: 'auto',
     sons: 1,
     personnages: { joueur: 'stickman', adversaire: 'stickman' },
     regles: { ...REGLES_PAR_DEFAUT },

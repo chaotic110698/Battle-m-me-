@@ -6,6 +6,7 @@ import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribue
 import { PERSONNAGES, personnage } from '../data/personnages.js';
 import { portrait } from '../render/portraits.js';
 import { listeDesCoups } from './coups.js';
+import { QUALITES } from '../render/rendu.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
 
 const CAMPS = { joueur: { nom: 'Joueur 1', jeton: 'J1' }, adversaire: { nom: 'Mannequin', jeton: 'M' } };
@@ -31,6 +32,7 @@ export class Menus {
   }
 
   fermer() {
+    this.retour = () => {};
     this.racine.hidden = true;
     this.racine.innerHTML = '';
     this.navigation.ouvrir(null);
@@ -213,6 +215,7 @@ export class Menus {
     if (onglet === 'affichage') {
       contenu = `<div class="liste">
         ${this.ligneChoix('aide', 'Aide des commandes en combat', r.aide ? 'Oui' : 'Non')}
+        ${this.ligneChoix('qualite', 'Qualité graphique', (QUALITES.find(([id]) => id === r.qualite) ?? QUALITES[0])[1])}
         ${this.ligneChoix('sons', 'Sons', ['Coupés', 'Faibles', 'Normaux'][[0, 0.5, 1].indexOf(r.sons)] ?? 'Normaux')}
         ${this.ligneChoix('secousse', 'Secousse de caméra', ['Aucune', 'Légère', 'Normale'][[0, 0.5, 1].indexOf(r.secousse)] ?? 'Normale')}
         ${this.ligneChoix('debug', 'Mode debug des commandes (F2)', r.debug ? 'Oui' : 'Non')}
@@ -240,19 +243,22 @@ export class Menus {
     this.clic('.onglet', (b) => rouvrir(undefined, b.dataset.onglet));
     this.clic('.defaut', () => {
       const d = reglagesParDefaut();
-      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'manetteVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'sons', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
+      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'manetteVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'qualite', 'sons', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
       for (const cle of cles) r[cle] = d[cle];
       sauverReglages(r);
+      this.jeu.qualite();
       rouvrir('.defaut');
     });
-    const cycle = (cle, valeurs) => this.racine.querySelector(`[data-cle="${cle}"]`) && this.choix(cle, (sens) => {
+    const cycle = (cle, valeurs, apres) => this.racine.querySelector(`[data-cle="${cle}"]`) && this.choix(cle, (sens) => {
       const i = Math.max(valeurs.indexOf(r[cle]), 0);
       r[cle] = valeurs[(i + sens + valeurs.length) % valeurs.length];
       sauverReglages(r);
+      apres?.();
       rouvrir(`[data-cle="${cle}"]`);
     });
     cycle('manetteVirtuelle', [false, true]);
     cycle('aide', [true, false]);
+    cycle('qualite', QUALITES.map(([id]) => id), () => this.jeu.qualite());
     cycle('sons', [0, 0.5, 1]);
     cycle('secousse', [0, 0.5, 1]);
     cycle('debug', [false, true]);
