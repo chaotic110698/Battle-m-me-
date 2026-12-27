@@ -1,0 +1,54 @@
+# La forge
+
+Les outils qui ont fabriqué les modèles, les arènes, les effets et les portraits de `src/assets/`.
+Le jeu tourne sans eux : ils servent à modifier ces fichiers ou à créer d'autres personnages et arènes.
+
+Tout est écrit en Python et calculé par [Blender](https://www.blender.org/), utilisé comme bibliothèque (`bpy`) : il n'y a pas d'application à ouvrir, ni de carte graphique à avoir.
+
+## Préparer
+
+Il faut Python 3.13, Node.js et environ 2 Go de disque. Depuis ce dossier :
+
+```bash
+python3.13 -m venv travail/python
+travail/python/bin/pip install bpy==5.3.1 numpy pillow
+
+mkdir -p travail/sources/corps travail/sources/matieres
+npm pack ara3d-data@1.4.0 aframe-enviropacks@0.10.0 --pack-destination travail/sources
+tar -xzf travail/sources/ara3d-data-1.4.0.tgz -C travail/sources/corps
+tar -xzf travail/sources/aframe-enviropacks-0.10.0.tgz -C travail/sources/matieres
+
+(cd jeu && npm install)
+```
+
+Ces deux paquets contiennent les ressources de départ, libres de droits (CC0) : corps humains de MakeHuman, photos de matières et de ciels.
+Le dossier `travail/` n'est pas envoyé dans le dépôt. Pour le placer ailleurs, donnez son chemin complet dans la variable `FORGE`.
+
+## Fabriquer
+
+Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `travail/sortie/`, puis `emballer.mjs` compresse le résultat dans `src/assets/`.
+
+| Quoi | Commandes |
+|---|---|
+| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`) |
+| Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
+| Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
+| Les portraits | `node jeu/photographe.cjs poses boxeur`, `python portraits.py boxeur corps`, `python portraits.py boxeur tete`, les deux mêmes avec `boxeur-cible`, puis `node jeu/emballer.mjs portraits` |
+| Vignettes et accueil | `node jeu/photographe.cjs trois` (ou `plate`, `duo`, `accueil`), puis `node jeu/emballer.mjs photos` |
+
+- `apercu`, ajouté à la fin, donne une image rapide au lieu du calcul complet : commencez toujours par là.
+- `loin` (la colonnade du fond) n'existe que pour `trois`. `python polir.py trois` nettoie son ciel après `fond`.
+- `emballer.mjs portraits` attend les portraits des trois personnages.
+- `photographe.cjs` a besoin du jeu ouvert (`npm run dev` dans un autre terminal) et de [Playwright](https://playwright.dev/).
+
+## Où changer quoi
+
+| Fichier | Rôle |
+|---|---|
+| `visages.py` | morphologie, traits, peau et yeux de chaque personnage |
+| `boxeur.py`, `epeiste.py`, `stickman.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
+| `tenues.py`, `poils.py`, `muscles.py` | patrons de vêtements, cheveux, relief des muscles |
+| `arenes.py` | relief, matières et lumière des trois arènes |
+| `commun.py`, `fabrique.py`, `nuances.py`, `atelier*.py`, `decor.py` | outils partagés : squelette, dépliage, cuisson des textures, export |
+
+Pour un nouveau personnage, partez de `stickman.py`, le plus simple. Le squelette est le même pour tous : les animations du jeu fonctionnent donc aussitôt. Il reste à le déclarer dans le jeu (README principal, « Ajouter un personnage »).

@@ -1,7 +1,11 @@
 # Battle Même — prototype
 
+![Les trois combattants dans les ruines](src/assets/ecran/accueil.webp)
+
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
 Trois combattants : Stick Man, le Boxeur et l'Épéiste. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+
+**Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
 
 ## Lancer le jeu
 
@@ -20,7 +24,7 @@ Ouvrir `index.html` directement depuis le disque ne fonctionne pas.
 | Commande | Rôle |
 |---|---|
 | `npm run dev` | jeu en développement, rechargé à chaque modification |
-| `npm test` | tests de la physique, du combat, des commandes et des personnages |
+| `npm test` | tests de la physique, du combat, des commandes, des personnages et de leurs fichiers |
 | `npm run build` puis `npm run preview` | version à mettre en ligne (dossier `dist/`) |
 
 ## Mettre en ligne (GitHub Pages)
@@ -40,7 +44,7 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Combat → Mêlée spéciale | en plus : gravité, vitesse du jeu, dégâts de départ |
 | Combat → Mort subite | une vie, départ à 300 % |
 | Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable, Smash Final à volonté |
-| Réglages | boutons et touches personnalisables, stick, aide, sons, secousse de caméra |
+| Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
 Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant un mannequin, immobile hors entraînement.
 Il y a trois arènes. Les réglages sont conservés dans le navigateur.
@@ -48,6 +52,14 @@ Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 **Choix du combattant** : après l'arène, une main se déplace au stick, à la souris, au doigt ou au clavier.
 Posez votre jeton sur un personnage (✕), reprenez-le avec ○. Pour changer l'adversaire, choisissez son cadre.
 Le menu pause permet de changer de combattant et affiche la **liste des coups**.
+
+## Graphismes
+
+Combattants en maillage à squelette, avec visage expressif et vêtements animés ; arènes en matières photographiées, avec ombres et reflets.
+
+**Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
+
+Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
 
 ## Commandes par défaut
 
@@ -158,8 +170,11 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 
 1. Un moveset dans `src/data/personnages/` : ses coups, ses commandes, sa physique et ses `mecaniques`.
    `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame.
-2. Une apparence dans `src/render/costumes.js`.
-3. Une fiche dans `src/data/personnages.js` : il apparaît alors dans l'écran de choix, la liste des coups et les tests.
+2. Une fiche dans `src/data/personnages.js` : il apparaît alors dans l'écran de choix, la liste des coups et les tests.
+   Avec le `style` d'un personnage existant, il est déjà jouable sous cette apparence.
+3. Son propre modèle, fabriqué dans [`forge/`](forge/README.md) : `src/assets/modeles/<style>.glb` et ses textures, puis ses portraits.
+   Cape, écharpe et rubans se décrivent dans `src/data/etoffes.js`.
+4. Un corps de secours dans `src/render/costumes.js`, montré si le modèle ne se charge pas.
 
 ## Organisation
 
@@ -169,12 +184,14 @@ src/
   data/      arènes, règles, menus, physique, animations, movesets, personnages
   sim/       physique, états et combat — sans aucune dépendance à Three.js
   input/     clavier, manette et manette virtuelle, traduits en « intentions »
-  render/    arène, combattants, costumes, caméra, effets
+  render/    arène, combattants, étoffes, caméra, effets, image finale
   ui/        menus, curseur et navigation, informations en combat
+  assets/    modèles, textures, arènes, portraits
   partie.js  un combat : simulation à 60 images par seconde et affichage
   son.js     sons synthétisés, aucun fichier audio
   reglages.js préférences sauvegardées
   main.js    relie menus, combat et commandes
+forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jouer)
 ```
 
 | Rôle | Où |
@@ -183,14 +200,12 @@ src/
 | Movesets et enchaînements | `data/movesets/`, `data/personnages/`, `sim/moveset.js` |
 | Zones de frappe et zones vulnérables | `sim/combat.js`, `sim/lame.js` (épée et pointe) |
 | Dégâts, éjection, armure, jauges | `sim/combattant.js` |
-| Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js` |
-| Effets et sons | `render/effets.js`, `render/sillage.js`, `son.js` |
+| Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js`, `render/posture.js` |
+| Modèles et étoffes | `render/combattant.js`, `render/modele.js`, `render/tissu.js` |
+| Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
+| Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `son.js` |
 
-### Remplacer un combattant par un modèle 3D
-
-La simulation ignore l'apparence. Écrivez une classe avec la même interface que `CombattantVue`
-(`src/render/combattant.js`) : `objet` (un `Object3D`), `maj(combattant, alpha, dt)`, `encaisser(evenement)` et `flash()`,
-puis utilisez-la dans `partie.js`. Le combattant fournit notamment `x`, `y`, `sens`, `etat`, `imageEtat` et `action`.
+La simulation ignore l'apparence : `render/combattant.js` lit `x`, `y`, `sens`, `etat`, `imageEtat` et `action`, sans jamais les modifier.
 
 ### Ajouter un 2e joueur (non développé)
 
@@ -200,3 +215,14 @@ puis utilisez-la dans `partie.js`. Le combattant fournit notamment `x`, `y`, `se
 3. Ajouter son emplacement de réapparition dans `arena.js`.
 
 Les coups entre joueurs fonctionnent déjà : la simulation traite une liste de combattants.
+
+## Crédits
+
+Les personnages, leurs noms et leurs coups sont propres à ce jeu. Ses ressources de départ sont libres de droits :
+
+| Ressource | Source | Licence |
+|---|---|---|
+| Base des corps, peaux, yeux, cils, sourcils | [MakeHuman](http://www.makehumancommunity.org), via [ara3d-data](https://www.npmjs.com/package/ara3d-data) | CC0 |
+| Photos de ciels et de matières | [Poly Haven](https://polyhaven.com/) et [ambientCG](https://ambientcg.com/), via [aframe-enviropacks](https://www.npmjs.com/package/aframe-enviropacks) | CC0 |
+| Polices Chakra Petch et Press Start 2P | [Fontsource](https://fontsource.org/) | OFL 1.1 |
+| Moteur 3D | [Three.js](https://threejs.org/) | MIT |

@@ -1,0 +1,53 @@
+// Fichiers et réglages d'apparence : rien ne manque, et tous les modèles ont le squelette attendu.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { PERSONNAGES } from '../src/data/personnages.js';
+import { ARENES } from '../src/data/arena.js';
+import { AMBIANCES } from '../src/data/ambiances.js';
+import { ETOFFES } from '../src/data/etoffes.js';
+
+const chemin = (nom) => new URL(`../src/assets/${nom}`, import.meta.url);
+const present = (nom) => assert.ok(existsSync(chemin(nom)), `${nom} manque`);
+
+// Description d'un modèle (en-tête JSON du fichier .glb).
+function lireGlb(nom) {
+  const octets = readFileSync(chemin(nom));
+  assert.equal(octets.toString('latin1', 0, 4), 'glTF', nom);
+  return JSON.parse(octets.subarray(20, 20 + octets.readUInt32LE(12)));
+}
+const osDe = ({ skins, nodes }) => new Set(skins.flatMap((s) => s.joints).map((i) => nodes[i].name));
+
+const COTES = ['clavicule', 'bras', 'brasV', 'avant', 'avantV', 'main', 'cuisse', 'cuisseV', 'tibia', 'pied', 'orteils'];
+const OS_ATTENDUS = ['bassin', 'dos1', 'dos2', 'torse', 'cou', 'tete', ...COTES.flatMap((os) => [`${os}G`, `${os}D`])];
+
+test('chaque personnage a son modèle, ses textures et ses portraits', () => {
+  for (const { id, apparence } of PERSONNAGES) {
+    for (const suite of ['.glb', '-couleur.webp', '-cible.webp', '-normale.webp', '-orm.webp']) present(`modeles/${apparence.style}${suite}`);
+    for (const tenue of ['', '-cible']) for (const cadre of ['tete', 'corps']) present(`portraits/${id}${tenue}-${cadre}.webp`);
+  }
+});
+
+test('chaque modèle a le squelette commun et les expressions du visage', () => {
+  for (const { apparence, moveset } of PERSONNAGES) {
+    const modele = lireGlb(`modeles/${apparence.style}.glb`);
+    const os = osDe(modele);
+    for (const nom of OS_ATTENDUS) assert.ok(os.has(nom), `${apparence.style} : os « ${nom} » absent`);
+    const avecLame = Object.values(moveset.coups).some((c) => c.lame);
+    assert.equal(os.has('arme'), avecLame, `${apparence.style} : os de l'arme`);
+    const corps = modele.meshes.find((m) => m.name === 'corps');
+    assert.deepEqual(corps.extras.targetNames, ['cligne', 'effort', 'douleur']);
+    // Chaque étoffe tient à un os qui existe.
+    const { nappes = [], bourrelets = [] } = ETOFFES[apparence.style] ?? {};
+    for (const e of [...nappes, ...bourrelets]) assert.ok(os.has(e.os), `étoffe sur « ${e.os} »`);
+  }
+});
+
+test('chaque arène a son décor, sa lumière et ses sons', () => {
+  for (const { id } of ARENES) {
+    for (const nom of ['socle.glb', ...['couleur', 'normale', 'orm', 'lumiere', 'fond', 'ambiance', 'vignette'].map((n) => `${n}.webp`)]) present(`arenes/${id}-${nom}`);
+    const ambiance = AMBIANCES[id];
+    assert.ok(ambiance, `ambiance de ${id}`);
+    for (const cle of ['soleil', 'face', 'contre', 'image', 'air', 'sol', 'son', 'simple']) assert.ok(ambiance[cle], `${id} : ${cle}`);
+  }
+});
