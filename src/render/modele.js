@@ -42,7 +42,7 @@ export function preparerMatiere(materiau, uniforms) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         float brille = clamp(-vPeau - 1.0, 0.0, 1.0);
         totalEmissiveRadiance += energie * clamp(-vPeau, 0.0, 1.0) * (1.0 - brille) + diffuseColor.rgb * brille * 1.4;
-        totalEmissiveRadiance += flash * (0.05 + pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.6));`);
+        totalEmissiveRadiance += flash * (0.05 + pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 2.6));`);
   };
   materiau.customProgramCacheKey = () => 'personnage';
   return materiau;

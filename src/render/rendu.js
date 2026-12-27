@@ -17,11 +17,15 @@ const passe = (uniforms, fragmentShader, options) => new THREE.RawShaderMaterial
   uniforms, vertexShader: SOMMETS, fragmentShader: `precision highp float;\nvarying vec2 vUv;\n${fragmentShader}`, depthTest: false, depthWrite: false, ...options,
 });
 
+// Un pixel mal calculé (« NaN ») deviendrait une grande tache en passant dans le halo : on l'éteint.
+const NET = 'vec3 net(vec3 c) { return c.r >= 0.0 && c.g >= 0.0 && c.b >= 0.0 ? min(c, vec3(30.0)) : vec3(0.0); }';
+
 // Réduction de moitié sur 13 points : pas de scintillement, même autour d'une étincelle.
 const REDUIRE = `
 uniform sampler2D carte; uniform vec2 pas; uniform float seuil;
+${NET}
 vec3 lire(float x, float y) {
-  vec3 c = min(texture2D(carte, vUv + vec2(x, y) * pas).rgb, vec3(30.0));
+  vec3 c = net(texture2D(carte, vUv + vec2(x, y) * pas).rgb);
   float fort = max(c.r, max(c.g, c.b));
   float genou = clamp(fort - seuil + 0.4, 0.0, 0.8);
   return seuil > 0.0 ? c * max(genou * genou / 1.6, fort - seuil) / max(fort, 1e-4) / (1.0 + fort * 0.06) : c;

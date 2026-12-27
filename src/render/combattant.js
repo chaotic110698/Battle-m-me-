@@ -28,6 +28,10 @@ const BLANC = new THREE.Color(1, 0.96, 0.9);
 const BLEU = new THREE.Color(0x4aa8ff);
 const SOUFFLE = new THREE.Color(0xdfe9ff);
 const PAS = { marche: 0.55, course: 0.8, sprint: 1.1 };
+// Traînée d'un coup : articulation autour de laquelle tourne chaque extrémité, durée en secondes, finesse.
+const RACINES = { gantG: 'epauleG', gantD: 'epauleD', botteG: 'hancheG', botteD: 'hancheD' };
+const DUREE_TRACE = 0.2;
+const POINTS_TRACE = 48;
 const NIVEAUX_BOUCLIER = [0xff3a4a, 0xffb52e, 0x2fb8ff].map((c) => new THREE.Color(c));
 
 export class CombattantVue {
@@ -61,7 +65,7 @@ export class CombattantVue {
     this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...(this.tissus?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
-    this.trainee = creerTrainee(12);
+    this.trainee = creerTrainee(POINTS_TRACE);
     this.trace = [];
     this.objet.add(this.trainee.maille);
     if (this.poignet) {
@@ -350,18 +354,47 @@ export class CombattantVue {
     const image = c.action?.image ?? 0;
     const active = membre && image >= attaque.duree.preparation - 2 && image <= attaque.duree.preparation + attaque.duree.active + 3;
     if (h > 0) {
-      if (active) this.trace.unshift(this.extremites[membre].getWorldPosition(new THREE.Vector3()));
-      else this.trace.splice(-2);
-      this.trace.length = Math.min(this.trace.length, 12);
+      for (const point of this.trace) point.age += active ? h : h * 2;
+      if (active) this.tracer(membre, h);
+      this.trace = this.trace.filter((point) => point.age < DUREE_TRACE).slice(0, POINTS_TRACE);
     }
     if (active) {
       // Un coup léger laisse un simple souffle ; un coup puissant, la couleur du personnage.
       const fort = attaque.charge || attaque.niveau === 'fort' || attaque.degats >= 13;
-      this.trainee.couleur.copy(attaque.niveau === 'ko' ? OR : fort ? this.energie : SOUFFLE).multiplyScalar(attaque.niveau === 'ko' ? 2.4 : fort ? 1.6 : 0.4);
+      this.trainee.reglages.couleur.value.copy(attaque.niveau === 'ko' ? OR : fort ? this.energie : SOUFFLE).multiplyScalar(attaque.niveau === 'ko' ? 2.4 : fort ? 1.6 : 0.4);
       this.ampleur = attaque.niveau === 'ko' ? 0.62 : fort ? 0.46 : 0.26;
     }
     this.trainee.maille.visible = this.trace.length > 1;
-    if (this.trainee.maille.visible) this.trainee.dessiner(this.trace, this.ampleur * this.taille.valeur, this.objet.position);
+    if (!this.trainee.maille.visible) return;
+    this.trainee.reglages.force.value = 1 - this.trace[0].age / DUREE_TRACE;
+    this.trainee.dessiner(this.trace, this.ampleur * this.taille.valeur, this.objet.position);
+  }
+
+  // Entre deux images, le poing ou le pied décrit un arc autour de l'épaule ou de la hanche :
+  // le tracé suit cet arc, même quand tout le geste tient en une seule image.
+  tracer(membre, h) {
+    const bout = this.extremites[membre].getWorldPosition(new THREE.Vector3());
+    const axe = this[RACINES[membre]].getWorldPosition(new THREE.Vector3());
+    const [dx, dy] = [bout.x - axe.x, bout.y - axe.y];
+    const nouveau = { membre, axe, x: bout.x, y: bout.y, z: bout.z, rayon: Math.hypot(dx, dy), angle: Math.atan2(dy, dx), age: 0 };
+    const avant = this.trace[0];
+    const ecart = avant?.membre === membre ? Math.hypot(bout.x - avant.x, bout.y - avant.y) : Infinity;
+    if (ecart < 0.01) return;
+    // Autre membre, ou combattant déplacé d'un coup : la traînée repart de zéro.
+    if (ecart > 2.5) {
+      this.trace = [nouveau];
+      return;
+    }
+    const { lerp } = THREE.MathUtils;
+    const tour = THREE.MathUtils.euclideanModulo(nouveau.angle - avant.angle + Math.PI, Math.PI * 2) - Math.PI;
+    const n = Math.min(16, Math.ceil(ecart / 0.06));
+    for (let i = 1; i < n; i += 1) {
+      const t = i / n;
+      const angle = avant.angle + tour * t;
+      const rayon = lerp(avant.rayon, nouveau.rayon, t);
+      this.trace.unshift({ x: lerp(avant.axe.x, axe.x, t) + Math.cos(angle) * rayon, y: lerp(avant.axe.y, axe.y, t) + Math.sin(angle) * rayon, z: lerp(avant.z, bout.z, t), age: h * (1 - t) });
+    }
+    this.trace.unshift(nouveau);
   }
 
   detruire() {

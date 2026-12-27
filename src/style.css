@@ -239,7 +239,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
   content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(var(--biais)); border-bottom: 3px solid var(--teinte);
   background: linear-gradient(90deg, color-mix(in srgb, var(--teinte) 72%, transparent), rgb(8 8 18 / 0.82) 42%, rgb(8 8 18 / 0.68)); box-shadow: 0 10px 30px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.25);
 }
-.carte > img { position: absolute; left: -8px; bottom: 3px; width: 118px; height: 118px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.55)); }
+.carte > img { position: absolute; left: -8px; bottom: 3px; width: 118px; height: 118px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.55)); mask-image: linear-gradient(90deg, #000 74%, transparent 97%); }
 .carte strong { position: absolute; left: 104px; bottom: 21px; font: italic 700 58px / 0.8 var(--police); font-variant-numeric: tabular-nums; letter-spacing: -0.06em; white-space: nowrap; color: var(--chaleur, #fff); text-shadow: 0 0 2px #000, 0 3px 12px rgb(0 0 0 / 0.85); transform-origin: 40% 80%; }
 .carte strong small { margin-left: 0.08em; font-size: 0.42em; }
 .colonne { position: absolute; right: 20px; top: 10px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
@@ -256,7 +256,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .jauge { position: relative; width: 84px; height: 12px; overflow: hidden; transform: skewX(var(--biais)); background: rgb(255 255 255 / 0.13); }
 .jauge-ko { width: 50px; }
 .jauge i { position: absolute; inset: 0; transform: scaleX(var(--part, 0)); transform-origin: left; transition: transform 0.2s; background: linear-gradient(90deg, #a34a08, #ffa02e); }
-.jauge b { position: absolute; inset: 0; font: italic 700 9px / 12px var(--police); text-transform: uppercase; text-align: center; white-space: nowrap; color: rgb(255 255 255 / 0.9); text-shadow: 0 1px 3px #000; }
+.jauge b { position: absolute; inset: 0; transform: skewX(calc(var(--biais) * -1)); font: italic 700 9px / 12px var(--police); text-transform: uppercase; text-align: center; white-space: nowrap; color: rgb(255 255 255 / 0.9); text-shadow: 0 1px 3px #000; }
 .jauge-finale i { background: linear-gradient(90deg, #6a2ac0, #ff5fd0); }
 .jauge.presque { animation: batement 0.45s ease-in-out infinite alternate; }
 .jauge.pleine { overflow: visible; animation: batement 0.3s ease-in-out infinite alternate; }
@@ -274,7 +274,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .carte-droite .colonne { right: auto; left: 20px; align-items: flex-start; }
 .carte-droite .garde { flex-direction: row-reverse; }
 .carte-droite :is(.jauge, .detail i, .garde i) { transform: skewX(calc(var(--biais) * -1)); }
-.carte-droite .jauge b { transform: skewX(0); }
+.carte-droite .jauge b { transform: skewX(var(--biais)); }
 .carte-droite .jauge i { transform-origin: right; }
 .carte-droite .serie { left: auto; right: 112px; text-align: right; }
 

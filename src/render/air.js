@@ -63,7 +63,7 @@ function particules(genre, couleur, part) {
       uniform vec3 teinte; varying float vForce;
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
-        gl_FragColor = vec4(teinte, smoothstep(1.0, 0.15, d) * vForce);
+        gl_FragColor = vec4(teinte, (1.0 - smoothstep(0.15, 1.0, d)) * vForce);
       }`,
     transparent: true, depthWrite: false, blending: genre === 'neige' ? THREE.NormalBlending : THREE.AdditiveBlending,
   });
@@ -168,7 +168,7 @@ function feu([x, y, z]) {
         float t = temps * 1.9;
         float n = bruit(vec2(p.x * 2.2 + graine, p.y * 2.4 - t)) * 0.55 + bruit(vec2(p.x * 5.0 - graine, p.y * 5.0 - t * 1.7)) * 0.3 + bruit(vec2(p.x * 11.0, p.y * 9.0 - t * 2.6)) * 0.15;
         p.x += (n - 0.5) * 0.75 * p.y + sin(temps * 2.3 + graine) * 0.06 * p.y;
-        float large = 0.62 * pow(1.0 - p.y, 0.7) * smoothstep(0.0, 0.12, p.y + 0.03);
+        float large = 0.62 * pow(clamp(1.0 - p.y, 0.0, 1.0), 0.7) * smoothstep(0.0, 0.12, p.y + 0.03);
         float f = (1.0 - abs(p.x) / max(large, 0.001)) * 0.9 + (n - 0.55) * 1.5 - p.y * 0.35;
         f = clamp(f, 0.0, 1.0);
         vec3 c = mix(vec3(1.0, 0.13, 0.02), vec3(1.0, 0.45, 0.08), smoothstep(0.0, 0.45, f));

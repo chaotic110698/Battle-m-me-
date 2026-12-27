@@ -23,8 +23,8 @@ const ARC = {
       float r = vRayon * 21.0;
       float f = fract(r);
       float strie = mix(alea(floor(r)), alea(floor(r) + 1.0), f * f * (3.0 - 2.0 * f));
-      float fil = smoothstep(0.84, 0.97, vRayon) * smoothstep(1.0, 0.98, vRayon);
-      float a = vTeinte.a * smoothstep(0.0, 0.55, vRayon) * smoothstep(1.0, 0.97, vRayon);
+      float fil = smoothstep(0.84, 0.97, vRayon) * (1.0 - smoothstep(0.98, 1.0, vRayon));
+      float a = vTeinte.a * smoothstep(0.0, 0.55, vRayon) * (1.0 - smoothstep(0.97, 1.0, vRayon));
       gl_FragColor = vec4((vTeinte.rgb * (0.35 + 1.3 * strie * strie) + (vTeinte.rgb + 0.6) * fil * 2.2) * a, a * (0.16 + 0.3 * strie));
     }`,
 };
@@ -33,7 +33,7 @@ const TRAIT = {
   fragmentShader: `
     uniform vec3 couleur; uniform float force; varying vec2 vUv;
     void main() {
-      float large = sin(3.1416 * pow(vUv.x, 1.6)) + 0.001;
+      float large = sin(3.1416 * pow(clamp(vUv.x, 0.0, 1.0), 1.6)) + 0.001;
       float v = (vUv.y * 2.0 - 1.0) / large;
       float a = exp(-v * v * 3.0) * smoothstep(0.0, 0.35, vUv.x) * force;
       gl_FragColor = vec4((couleur * 1.5 + 3.0 * exp(-v * v * 30.0)) * a, a * 0.25);
