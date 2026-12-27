@@ -55,6 +55,8 @@ function particules(genre, couleur, part) {
         // Trop petit pour être vu : on pâlit plutôt que de scintiller. Près des bords, on s'efface.
         vec3 bord = min(p - coin, coin + boite - p);
         vForce = min(1.0, r / 1.6) * smoothstep(0.0, 1.2, min(bord.x, min(bord.y, bord.z)));
+        // Trop près de l'objectif, un flocon deviendrait une tache.
+        vForce *= smoothstep(1.5, 4.5, -vue.z);
         vForce *= mix(1.0, 0.35 + 0.65 * pow(0.5 + 0.5 * sin(temps * (1.0 + graine.z * 3.0) + graine.x * 40.0), 2.0), scintille);
       }`,
     fragmentShader: `

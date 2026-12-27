@@ -40,9 +40,13 @@ const TRAJET = `
     return p;
   }`;
 
+// `flat` : la même valeur sur toute la particule. Interpolée, une image « 4 » deviendrait 3,9999 par endroits,
+// et ces pixels seraient lus dans la case voisine de la planche.
+const VARIABLES = 'varying vec2 vCoin; flat varying vec2 vAxe; flat varying vec4 vTeinte; flat varying float vVie; flat varying float vImage; flat varying vec3 vLieu;';
+
 const SOMMETS = `
   attribute vec4 depart; attribute vec4 elan; attribute vec4 forme; attribute vec4 teinte; attribute vec4 regle; attribute vec2 etire;
-  varying vec2 vCoin; varying vec2 vAxe; varying vec4 vTeinte; varying float vVie; varying float vImage; varying vec3 vLieu;
+  ${VARIABLES}
   ${TRAJET}
   void main() {
     float t = temps - depart.w;
@@ -69,7 +73,7 @@ const SOMMETS = `
     vLieu = p;
   }`;
 
-const EN_TETE = 'uniform sampler2D carte;\nvarying vec2 vCoin; varying vec2 vAxe; varying vec4 vTeinte; varying float vVie; varying float vImage; varying vec3 vLieu;\n'
+const EN_TETE = `uniform sampler2D carte;\n${VARIABLES}\n`
   + 'vec2 caseDe(float n, vec2 grille) { return (vec2(mod(n, grille.x), floor(n / grille.x)) + vec2(0.5 + vCoin.x, 0.5 - vCoin.y)) / grille; }\n';
 
 const DESSINS = {
@@ -113,7 +117,8 @@ const DESSINS = {
     void main() {
       float f = vVie * 15.0;
       vec4 s = mix(texture2D(carte, caseDe(floor(f), vec2(4.0))), texture2D(carte, caseDe(min(floor(f) + 1.0, 15.0), vec2(4.0))), fract(f));
-      float h = s.r;
+      // Là où l'image est transparente, sa couleur ne veut rien dire (elle est inventée par la compression).
+      float h = s.r * smoothstep(0.02, 0.3, s.a);
       vec3 c = mix(vec3(0.7, 0.05, 0.01), vec3(1.0, 0.33, 0.05), smoothstep(0.05, 0.45, h));
       c = mix(c, vec3(1.0, 0.82, 0.45), smoothstep(0.45, 0.95, h)) * h * h * 12.0;
       gl_FragColor = vec4((c * vTeinte.rgb + vec3(0.13, 0.12, 0.12) * (soleil * s.g + ambiance) * s.a) * vTeinte.a, s.a * vTeinte.a);

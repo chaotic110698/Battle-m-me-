@@ -175,8 +175,8 @@ body.main-libre, body.main-libre * { cursor: none; }
 .bloc h3 { margin-bottom: 6px; font: italic 700 21px var(--police); text-transform: uppercase; color: var(--jaune); }
 .bloc table { width: 100%; border-collapse: collapse; }
 .bloc td { padding: 5px 8px 5px 0; border-top: 1px solid rgb(255 255 255 / 0.11); vertical-align: top; }
-.bloc td:first-child { width: 34%; font-weight: 700; color: var(--cyan); }
-.bloc td:last-child { width: 26%; text-align: right; color: var(--doux); }
+.bloc td:first-child { width: 28%; font-weight: 700; color: var(--cyan); }
+.bloc td:last-child { width: 35%; text-align: right; white-space: nowrap; color: var(--doux); }
 
 /* ---------- résultats : le gagnant pose à gauche, son bilan à droite ---------- */
 .resultats { padding-block: 0; }
@@ -361,6 +361,16 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .jeton { width: 28px; height: 28px; font-size: 8px; }
   .fiche .jeton { width: 20px; height: 20px; font-size: 6px; }
   .fiche small { display: none; }
+
+  /* Bilan resserré : les deux boutons secondaires côte à côte. */
+  .bilan { width: min(430px, 49vw); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }
+  .bilan > * { grid-column: 1 / -1; }
+  .bilan .nav:not(.gros) { grid-column: auto; padding: 8px 4px; font-size: 13px; }
+  .bilan .gros { padding: 9px; }
+  .bilan .de { display: none; }
+  .bilan table { margin: 0; font-size: 13px; }
+  .bilan :is(th, td) { padding-block: 2.5px; }
+  .bilan td img { height: 32px; }
 
   /* Compteurs sur une seule ligne, collés au bord bas. */
   .scores { bottom: max(5px, env(safe-area-inset-bottom)); gap: 14px; }
