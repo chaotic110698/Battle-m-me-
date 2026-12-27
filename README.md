@@ -36,7 +36,7 @@ Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources san
 ## Menus
 
 Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) ou à la manette
-(stick ou croix, A pour valider, B pour revenir). Un cadre jaune marqué « J1 » montre la sélection.
+(stick ou croix, ✕ pour valider, ○ pour revenir). Un cadre jaune marqué « J1 » montre la sélection.
 
 | Jouable | Détail |
 |---|---|
