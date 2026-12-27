@@ -1,15 +1,19 @@
-// Caméra de profil : cadre tous les combattants, se resserre un peu au corps à corps et accuse les coups forts.
+// Caméra de profil : suit les combattants le long du terrain, recule quand ils s'éloignent et accuse les coups forts.
 import * as THREE from 'three';
 
-const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const { clamp, lerp } = THREE.MathUtils;
 const ECART_GROS = 5; // au-delà, plus de plan rapproché
+// Plan le plus serré, en mètres : assez large pour voir venir un sprint et les plateformes du dessus.
+const CADRE = { largeur: 15.4, bas: -2.5, haut: 6.3 };
+const MARGE = { cote: 4.6, bas: 2.7, haut: 4 }; // autour des combattants
+const SORTIE = 6; // un combattant éjecté est suivi jusqu'à cette distance du bord
 const VIOLENTS = { fort: 0.55, meteore: 0.7, pointe: 0.7, ko: 1 };
 
 export class CameraJeu {
   constructor() {
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
     this.centre = new THREE.Vector2(0, 2);
-    this.distance = 30;
+    this.distance = 24;
     this.temps = 0;
     this.amplitude = 0; // secousse en cours, en mètres
     this.direction = new THREE.Vector2(1, 0);
@@ -52,18 +56,23 @@ export class CameraJeu {
   }
 
   // `gros` : combattants à filmer de près, pendant une attaque ultime par exemple.
-  maj(combattants, limites, dt, gros = null) {
+  maj(combattants, { plateformes: [sol], limites }, dt, gros = null) {
     const visibles = combattants.filter((c) => !c.estKO);
-    const xs = visibles.map((c) => clamp(c.x, limites.gauche, limites.droite));
-    const ys = visibles.map((c) => clamp(c.y, limites.bas, limites.haut));
-    // Plan large : la plateforme principale reste dans le champ. Au corps à corps, on gagne un mètre.
-    const ecart = Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-    const serre = visibles.length > 1 ? 1 - smoothstep(ecart, 2, 9) : 0;
-    const milieu = visibles.length ? clamp((Math.max(...xs) + Math.min(...xs)) / 2, -9, 9) * 0.16 * serre : 0;
-    let minX = Math.min(milieu - 9 + serre, ...xs.map((x) => x - 4.5));
-    let maxX = Math.max(milieu + 9 - serre, ...xs.map((x) => x + 4.5));
-    let minY = Math.min(-3 + 0.35 * serre, ...ys.map((y) => y - 3));
-    let maxY = Math.max(8 - 0.85 * serre, ...ys.map((y) => y + 4));
+    const bout = sol.largeur / 2 + SORTIE;
+    const xs = visibles.length ? visibles.map((c) => clamp(c.x, sol.x - bout, sol.x + bout)) : [this.centre.x];
+    const ys = visibles.length ? visibles.map((c) => clamp(c.y, limites.bas, limites.haut)) : [0];
+    let minX = Math.min(...xs) - MARGE.cote;
+    let maxX = Math.max(...xs) + MARGE.cote;
+    let minY = Math.min(CADRE.bas, ...ys.map((y) => y - MARGE.bas));
+    let maxY = Math.max(CADRE.haut, ...ys.map((y) => y + MARGE.haut));
+    // Le cadre est plus large que nécessaire : la place en trop va du côté du terrain plutôt que du vide.
+    const reste = Math.max(CADRE.largeur, (maxY - minY) * this.camera.aspect) - (maxX - minX);
+    if (reste > 0) {
+      const milieu = (minX + maxX) / 2 - sol.x;
+      const vers = -clamp(milieu * 0.35, -reste / 2, reste / 2);
+      minX += vers - reste / 2;
+      maxX += vers + reste / 2;
+    }
     // La cible s'envole : on reprend du recul plutôt que de filmer le vide entre les deux.
     if (gros && Math.hypot(Math.max(...gros.map((c) => c.x)) - Math.min(...gros.map((c) => c.x)), Math.max(...gros.map((c) => c.y)) - Math.min(...gros.map((c) => c.y))) > ECART_GROS) gros = null;
     if (gros) {
@@ -75,10 +84,11 @@ export class CameraJeu {
 
     const tangente = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const voulue = Math.max((maxY - minY) / 2 / tangente, (maxX - minX) / 2 / (tangente * this.camera.aspect));
-    const lissage = 1 - Math.exp(-dt * (gros ? 9 : 5));
-    this.centre.x += ((minX + maxX) / 2 - this.centre.x) * lissage;
-    this.centre.y += ((minY + maxY) / 2 - this.centre.y) * lissage;
-    this.distance += (voulue - this.distance) * lissage;
+    // On recule vite pour ne perdre personne, on se rapproche sans hâte : l'image ne « pompe » pas.
+    const suivre = (vitesse) => 1 - Math.exp(-dt * (gros ? 9 : vitesse));
+    this.centre.x += ((minX + maxX) / 2 - this.centre.x) * suivre(5);
+    this.centre.y += ((minY + maxY) / 2 - this.centre.y) * suivre(4);
+    this.distance += (voulue - this.distance) * suivre(voulue > this.distance ? 5.5 : 2.2);
 
     // La secousse oscille et s'éteint, sans jamais trembler au hasard.
     this.temps += dt;

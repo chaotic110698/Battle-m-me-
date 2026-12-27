@@ -3,7 +3,7 @@ export const MENUS = {
   principal: {
     titre: 'Menu principal',
     elements: [
-      { nom: 'Combat', desc: 'Réglez les règles et affrontez-vous', menu: 'combat', icone: '⚔' },
+      { nom: 'Combat', desc: 'Affrontez le bot, à vos règles', menu: 'combat', icone: '⚔' },
       { nom: 'Jeux et bonus', desc: 'Entraînement et défis', menu: 'bonus', icone: '★' },
       { nom: 'Aventure', desc: 'Campagne et collection d’âmes', icone: '✦' },
       { nom: 'En ligne', desc: 'Affronter d’autres joueurs', icone: '◎' },
@@ -25,7 +25,7 @@ export const MENUS = {
   bonus: {
     titre: 'Jeux et bonus',
     elements: [
-      { nom: 'Entraînement', desc: 'Le mannequin, sans limite', action: 'entrainement', icone: '◉' },
+      { nom: 'Entraînement', desc: 'Mannequin ou bot, sans limite', action: 'entrainement', icone: '◉' },
       { nom: 'Mode classique', desc: 'Une série de combats', icone: '♜' },
       { nom: 'Multi-mêlée', desc: 'Seul contre une horde', icone: '⁂' },
       { nom: 'Concours de frappe', desc: 'Envoyez le mannequin au loin', icone: '➹' },

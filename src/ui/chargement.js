@@ -14,14 +14,15 @@ export class Chargement {
     this.actif = false;
   }
 
-  ouvrir(arene, [joueur, adversaire]) {
+  // `fiches` et `camps` : le personnage et le joueur de chaque côté (voir camps.js).
+  ouvrir(arene, fiches, camps) {
     this.actif = true;
     this.fin = performance.now() + DUREE_MIN;
-    const cote = (fiche, camp, nom) => `<figure class="affiche affiche-${camp}" style="--teinte:${fiche.teinte}">
-      <div><img src="${portrait(fiche.id, camp === 'adversaire').corps}" alt="" draggable="false"></div>
-      <figcaption><small>${nom}</small><strong>${echapper(fiche.nom)}</strong></figcaption></figure>`;
+    const cotes = camps.map(({ cle, nom, variante }, i) => `<figure class="affiche affiche-${cle}" style="--teinte:${fiches[i].teinte}">
+      <div><img src="${portrait(fiches[i].id, variante).corps}" alt="" draggable="false"></div>
+      <figcaption><small>${nom}</small><strong>${echapper(fiches[i].nom)}</strong></figcaption></figure>`);
     this.racine.innerHTML = `<img class="lieu" src="${adresse(`arenes/${arene.id}-vignette.webp`)}" alt="">
-      ${cote(joueur, 'joueur', 'Joueur 1')}${cote(adversaire, 'adversaire', 'Mannequin')}
+      ${cotes.join('')}
       <b class="versus">VS</b><p>${echapper(arene.nom)}</p><div class="barre"><i></i></div>`;
     this.barre = this.racine.querySelector('.barre i');
     this.racine.className = 'visible';

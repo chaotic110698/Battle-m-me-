@@ -4,6 +4,7 @@
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
 Trois combattants : Stick Man, le Boxeur et l'Épéiste. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+On joue seul contre un bot, à cinq niveaux de difficulté.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
 
@@ -46,8 +47,14 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable, Smash Final à volonté |
 | Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
-Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant un mannequin, immobile hors entraînement.
-Il y a trois arènes. Les réglages sont conservés dans le navigateur.
+Les autres modes sont affichés « Bientôt ». En combat, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
+Les réglages sont conservés dans le navigateur.
+
+**Trois arènes** de 34 m de long : *Champ des ruines* a sept plateformes sur deux étages, *Double pont* en a six, *Terrain nu* n'en a aucune.
+
+**Niveau du bot** : Débutant, Facile, Normal, Difficile ou Expert. Il se choisit avec les règles, sur l'écran des combattants ou en pause.
+Le bot joue avec vos commandes et vos règles, sans dégâts ni vitesse en plus : seuls changent ses réflexes et la justesse de ses choix.
+Aux niveaux élevés il se protège beaucoup : la saisie (R1) est la meilleure réponse.
 
 **Choix du combattant** : après l'arène, une main se déplace au stick, à la souris, au doigt ou au clavier.
 Posez votre jeton sur un personnage (✕), reprenez-le avec ○. Pour changer l'adversaire, choisissez son cadre.
@@ -76,7 +83,7 @@ Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navi
 | Roulade d'esquive | L + Q ou D | L2 / R2 + stick ← → |
 | Saisir | I | R1 |
 | Smash, projection | Flèches | Stick droit (ou stick gauche vif + □) |
-| Replacer le mannequin | R | Create |
+| Replacer le mannequin (entraînement) | R | Create |
 | Zones de frappe / mode debug | H / F2 | — |
 | Pause | Échap | Options |
 
@@ -148,7 +155,7 @@ Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâ
 - **Roulade** : 30 images au sol, 1,4 m, intouchable pendant 12 images. Vers l'avant, on finit dos à la direction prise ; vers l'arrière, l'orientation est conservée. Elle s'arrête au bord des plateformes. Réglages : `ROULADE` dans `src/data/config.js`.
 - **Saisie** : elle traverse le bouclier. La victime se libère au bout de 2,5 s, plus tôt si elle se débat (chaque changement de côté compte). Chaque coup en saisie inflige environ 1,5 %.
 
-À l'entraînement, le menu pause permet de choisir le mannequin : immobile, bouclier levé, riposte ou saisie. Il se débat quand vous le tenez, sauf sur « immobile ».
+À l'entraînement, le menu pause permet de choisir le mannequin : immobile, bouclier levé, riposte, saisie, ou combat (il joue alors comme le bot). Il se débat quand vous le tenez, sauf sur « immobile ».
 
 ## Définir vos attaques
 
@@ -187,6 +194,7 @@ src/
   commandes/ reconnaissance des 70 commandes
   data/      arènes, règles, menus, physique, animations, movesets, personnages
   sim/       physique, états et combat — sans aucune dépendance à Three.js
+  ia/        le bot : ce qu'il voit, ce qu'il prévoit, ce qu'il décide
   input/     clavier, manette et manette virtuelle, traduits en « intentions »
   render/    arène, combattants, étoffes, caméra, effets, image finale
   ui/        menus, curseur et navigation, informations en combat
@@ -204,6 +212,7 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Movesets et enchaînements | `data/movesets/`, `data/personnages/`, `sim/moveset.js` |
 | Zones de frappe et zones vulnérables | `sim/combat.js`, `sim/lame.js` (épée et pointe) |
 | Dégâts, éjection, armure, jauges | `sim/combattant.js` |
+| Bot et niveaux de difficulté | `ia/bot.js`, `ia/prevision.js`, `ia/connaissances.js`, `data/bots.js` |
 | Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js`, `render/posture.js` |
 | Modèles et étoffes | `render/combattant.js`, `render/modele.js`, `render/tissu.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |

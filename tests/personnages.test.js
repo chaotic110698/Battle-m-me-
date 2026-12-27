@@ -11,7 +11,7 @@ import { zonesActives } from '../src/sim/combat.js';
 import { listeDesCoups } from '../src/ui/coups.js';
 import { sonDe } from '../src/son.js';
 import { PHYSIQUE } from '../src/data/config.js';
-import { banc } from './banc.js';
+import { banc, BORD } from './banc.js';
 
 const NOUVEAUX = ['boxeur', 'epeiste'];
 const nomDe = (id, coup) => personnage(id).moveset.coups[coup].nom;
@@ -228,7 +228,7 @@ for (const id of NOUVEAUX) {
   test(`${id} : rebord, toutes les façons d'en partir`, () => {
     const accroche = () => {
       const b = banc(id, {}, { xm: 0 });
-      b.placer({ x: 8.6, y: 1.5, sens: -1, xm: 0 });
+      b.placer({ x: BORD + 0.6, y: 1.5, sens: -1, xm: 0 });
       b.jusqua(() => b.j.rebord, 60);
       assert.equal(b.compte('rebord'), 1);
       assert.ok(b.j.intangible, 'protégé en s’accrochant');

@@ -190,9 +190,10 @@ export class Effets {
 
   // Sortie de l'arène : un jet de lumière part du bord vers le terrain.
   ejection(x, y, couleur) {
-    const cx = THREE.MathUtils.clamp(x, -15, 15);
-    const cy = THREE.MathUtils.clamp(y, -7, 11);
-    const vers = Math.atan2(2 - cy, -cx);
+    const { plateformes: [sol], limites: { gauche, droite, bas, haut } } = this.arene;
+    const cx = THREE.MathUtils.clamp(x, gauche + 2, droite - 2); // juste avant la limite : visible à l'écran
+    const cy = THREE.MathUtils.clamp(y, bas + 2, haut - 2);
+    const vers = Math.atan2(2 - cy, sol.x + THREE.MathUtils.clamp(cx - sol.x, -sol.largeur / 2, sol.largeur / 2) * 0.6 - cx);
     for (let i = 0; i < 7; i += 1) {
       const angle = vers + alea(-0.24, 0.24);
       const long = alea(6, 13);

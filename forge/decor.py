@@ -483,39 +483,62 @@ def filmique(a, expo=1.0):
 
 
 # ---------- éclairage précalculé et export ----------
-def cuire_lumiere(pieces, prefixe, taille=1024, echantillons=192, sources=()):
-    """Lumière du ciel et des feux reçue par chaque surface, rebonds compris ; le soleil est ajouté par le jeu."""
+def cuire_lumiere(pieces, prefixe, places, uniques=(), taille=1024, echantillons=192):
+    """Lumière du ciel et des feux reçue par chaque surface, rebonds compris ; le soleil est ajouté par le jeu.
+
+    Les copies d'une pièce partagent la lumière de la première, sauf les `uniques` : la deuxième a la sienne,
+    calculée à sa place et rangée dans la moitié droite de l'image."""
     s = bpy.context.scene
     s.cycles.use_denoising = False
     s.cycles.samples = echantillons
     s.cycles.max_bounces = 4
     s.cycles.sample_clamp_indirect = 4
     canal('rendu')
-    im = bpy.data.images.new('lumiere', taille, taille, alpha=False, float_buffer=True)
-    im.colorspace_settings.name = 'Non-Color'
+    lieux = {p.nom: places.get(p.nom, [(0, 0, 0)]) for p in pieces}
+    cibles, doubles = {}, {}
     for p in pieces:
         m = bpy.data.materials.new('cible')
         m.use_nodes = True
-        t = m.node_tree.nodes.new('ShaderNodeTexImage')
-        t.image = im
+        cibles[p.nom] = t = m.node_tree.nodes.new('ShaderNodeTexImage')
         m.node_tree.nodes.active = t
         m.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.4, 0.38, 0.35, 1)
         habiller(p.leger, m)
         p.leger.data.uv_layers.active = p.leger.data.uv_layers['atlas']
-        p.leger.hide_render = False
+        p.leger.hide_render = True
         for d in p.detail:
             d.hide_render = True
-    for p in pieces:
-        bpy.ops.object.select_all(action='DESELECT')
-        p.leger.select_set(True)
-        bpy.context.view_layer.objects.active = p.leger
-        bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_selected_to_active=False, margin=8, use_clear=False)
-    a = np.empty(taille * taille * 4, np.float32)
-    im.pixels.foreach_get(a)
-    a = a.reshape(taille, taille, 4)[::-1, :, :3]
-    bpy.data.images.remove(im)
+        # Une copie à chaque endroit fait de l'ombre et renvoie de la lumière.
+        doubles[p.nom] = []
+        for d in lieux[p.nom]:
+            q = p.leger.copy()
+            bpy.context.scene.collection.objects.link(q)
+            q.location, q.hide_render = d, False
+            doubles[p.nom].append(q)
+    moities = []
+    for k in range(2 if any(p.nom in uniques for p in pieces) else 1):
+        im = bpy.data.images.new('lumiere', taille, taille, alpha=False, float_buffer=True)
+        im.colorspace_settings.name = 'Non-Color'
+        for t in cibles.values():
+            t.image = im
+        for p in pieces:
+            if k and p.nom not in uniques:
+                continue
+            p.leger.location, p.leger.hide_render = lieux[p.nom][k], False
+            doubles[p.nom][k].hide_render = True
+            bpy.context.view_layer.update()
+            bpy.ops.object.select_all(action='DESELECT')
+            p.leger.select_set(True)
+            bpy.context.view_layer.objects.active = p.leger
+            bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_selected_to_active=False, margin=8, use_clear=False)
+            p.leger.hide_render, doubles[p.nom][k].hide_render = True, False
+        a = np.empty(taille * taille * 4, np.float32)
+        im.pixels.foreach_get(a)
+        moities.append(a.reshape(taille, taille, 4)[::-1, :, :3])
+        bpy.data.images.remove(im)
+    for q in sum(doubles.values(), []):
+        bpy.data.objects.remove(q)
     # Le grain restant s'efface avec un léger flou, sans mélanger les îlots éloignés.
-    a = flouter(np.minimum(a, 8), 1.3 * taille / 1024)
+    a = np.concatenate([flouter(np.minimum(a, 8), 1.3 * taille / 1024) for a in moities], 1)
     compresser(a).save(SORTIE + prefixe + '-lumiere.png')
     return a
 
@@ -525,31 +548,36 @@ def monde_jeu(v):
     return np.stack([v[:, 0], v[:, 2], -v[:, 1]], 1)
 
 
-def exporter_decor(chemin, pieces, places, brille):
-    """Décor sans squelette : une maille « decor » (textures cuites) et une maille « lueur »."""
+def exporter_decor(chemin, pieces, places, uniques, brille):
+    """Décor sans squelette. Les pièces posées aux mêmes endroits forment une maille « decor », partagée par ses copies ;
+    `lumiere` : quelle moitié de l'image de lumière elle utilise. Ce qui brille est dans des mailles « lueur »."""
     g = Glb()
-    def lot(p, endroits):
-        p.poids = np.zeros((len(p.leger.data.vertices), 1))
-        d = donnees(p)
-        return [{**d, 'p': d['p'] + np.array(e, float)} for e in endroits]
-    for nom, liste, avec_uv in (('decor', [(p, places.get(p.nom, [(0, 0, 0)])) for p in pieces], True), ('lueur', brille, False)):
-        lots = [d for p, e in liste for d in lot(p, e)]
-        if not lots:
-            continue
+    for nom in ('decor', 'lueur'):
+        g.j['materials'].append(dict(name=nom))
+    def poser(nom, lots, endroits, unique=False):
         base = np.cumsum([0] + [len(d['p']) for d in lots])
         c = lambda k: np.concatenate([d[k] for d in lots])
         attributs = dict(POSITION=g.acces(monde_jeu(c('p')), 'VEC3', 5126, bornes=True), NORMAL=g.acces(monde_jeu(c('n')), 'VEC3', 5126))
-        if avec_uv:
+        if nom == 'decor':
             uv, t = c('uv'), c('t')
             attributs['TEXCOORD_0'] = g.acces(np.stack([uv[:, 0], 1 - uv[:, 1]], 1), 'VEC2', 5126)
             attributs['TANGENT'] = g.acces(np.concatenate([monde_jeu(t[:, :3]), t[:, 3:]], 1), 'VEC4', 5126)
         idx = np.concatenate([d['i'] + b for d, b in zip(lots, base)])
-        prim = dict(attributes=attributs, indices=g.acces(idx.ravel()[:, None], 'SCALAR', 5123 if base[-1] < 65536 else 5125, cible=34963), material=len(g.j['materials']))
-        g.j['materials'].append(dict(name=nom))
+        prim = dict(attributes=attributs, indices=g.acces(idx.ravel()[:, None], 'SCALAR', 5123 if base[-1] < 65536 else 5125, cible=34963), material=int(nom == 'lueur'))
         g.j['meshes'].append(dict(name=nom, primitives=[prim]))
-        g.j['nodes'].append(dict(name=nom, mesh=len(g.j['meshes']) - 1))
-        g.j['scenes'][0]['nodes'].append(len(g.j['nodes']) - 1)
-        print(f'  {nom}: {base[-1]} sommets, {len(idx)} triangles')
+        for k, e in enumerate(endroits):
+            g.j['scenes'][0]['nodes'].append(len(g.j['nodes']))
+            g.j['nodes'].append(dict(name=nom, mesh=len(g.j['meshes']) - 1, translation=[float(x) for x in monde_jeu(np.array([e], float))[0]], extras=dict(genre=nom, lumiere=k if unique else 0)))
+        print(f'  {nom}: {base[-1]} sommets, {len(idx)} triangles, {len(endroits)} fois')
+    groupes = {}
+    for p in pieces:
+        p.poids = np.zeros((len(p.leger.data.vertices), 1))
+        groupes.setdefault((p.nom in uniques, tuple(places.get(p.nom, [(0, 0, 0)]))), []).append(donnees(p))
+    for (unique, endroits), lots in groupes.items():
+        poser('decor', lots, endroits, unique)
+    for p, endroits in brille:
+        p.poids = np.zeros((len(p.leger.data.vertices), 1))
+        poser('lueur', [donnees(p)], endroits)
     g.ecrire(chemin)
 
 

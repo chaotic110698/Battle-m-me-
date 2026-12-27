@@ -588,7 +588,12 @@ FONDS = {'trois': fond_trois, 'plate': fond_plate, 'duo': fond_duo}
 
 # ---------------------------------------------------------------- terrains de jeu
 # Repère : x à droite, y vers le fond, z en haut ; les combattants marchent sur z = 0, en y = 0.
+# Le grand sol fait 34 m : deux travées identiques de 17 m, posées côte à côte, qui partagent leurs textures.
+# Leur lumière, elle, est calculée pour chacune (voir UNIQUES).
 DEVANT, FOND_ = -1.55, 2.05
+D = 8.5  # demi-longueur d'une travée
+TRAVEES_SOL = [(-D, 0, 0), (D, 0, 0)]
+BASSES, HAUTES = (-12.75, -4.25, 4.25, 12.75), (-8.5, 0, 8.5)  # centres des plateformes, comme dans src/data/arena.js
 
 
 def dallage(v, alea, x0, x1, rangees, epaisseur=0.08, joint=0.024, large=(0.9, 1.7), jeu_=0.005):
@@ -713,19 +718,24 @@ def pointe(x, y, z, r, l):
     return (lambda p: capsule(p, a, b, r, r * 0.06)), np.minimum(a, b) - r - 0.5, np.maximum(a, b) + r + 0.5
 
 
-def rocher_suspendu(alea, demi, prof, y0, epais, pas, amplitude, nb, fin=True):
-    """Dessous d'île : une masse qui s'effile, des aiguilles, des strates."""
+def rocher_suspendu(alea, lobes, y0, epais, pas, amplitude, nb, fin=True):
+    """Dessous d'île : des masses qui s'effilent, des aiguilles, des strates. `lobes` : (centre, demi-largeur, profondeur)."""
+    demi, prof = max(abs(x) + d for x, d, _ in lobes), max(l[2] for l in lobes)
     v = Volume((-demi - 0.7, y0 - epais - 0.6, -prof - 0.6), (demi + 0.7, y0 + epais + 0.6, -0.75), pas)
-    def masse(p):
-        t = np.clip((-1.0 - p[:, 2]) / (prof - 1.0), 0, 1)
-        rx, ry = demi * (1 - t) ** 0.75 + 0.12, epais * (1 - 0.8 * t) + 0.05
-        r = np.sqrt((p[:, 0] / rx) ** 2 + ((p[:, 1] - y0 - 0.5 * t) / ry) ** 2)
-        return np.maximum((r - 1) * np.minimum(rx, ry), np.maximum(p[:, 2] + 0.95, -prof - p[:, 2]))
-    v.poser(masse, v.mini, -v.mini + [0, 9, 0])
-    for _ in range(nb):
-        x = alea.uniform(-demi * 0.86, demi * 0.86)
-        l = alea.uniform(0.8, 2.3) * (1.25 - abs(x) / demi)
-        v.poser(*pointe(x, y0 + alea.uniform(-0.35, 0.4) * epais, -1.0, alea.uniform(0.35, 0.75), l + 0.5), k=0.28)
+    def masse(cx, demi, prof):
+        def f(p):
+            t = np.clip((-1.0 - p[:, 2]) / (prof - 1.0), 0, 1)
+            rx, ry = demi * (1 - t) ** 0.75 + 0.12, epais * (1 - 0.8 * t) + 0.05
+            r = np.sqrt(((p[:, 0] - cx) / rx) ** 2 + ((p[:, 1] - y0 - 0.5 * t) / ry) ** 2)
+            return np.maximum((r - 1) * np.minimum(rx, ry), np.maximum(p[:, 2] + 0.95, -prof - p[:, 2]))
+        return f
+    for k, (cx, d, h) in enumerate(lobes):
+        v.poser(masse(cx, d, h), v.mini, -v.mini + [0, 9, 0], **(dict(k=0.5) if k else {}))
+    for i in range(nb):
+        cx, d, h = lobes[i % len(lobes)]
+        x = alea.uniform(-d * 0.86, d * 0.86)
+        l = alea.uniform(0.8, 2.3) * (1.25 - abs(x) / d) * (h / 7.6) ** 0.5
+        v.poser(*pointe(cx + x, y0 + alea.uniform(-0.35, 0.4) * epais, -1.0, alea.uniform(0.35, 0.75), l + 0.5), k=0.28)
     def h(p):
         q = p + 0.35 * np.stack([fbm3(p, 0.7, 2, graine=k) for k in (31, 41, 51)], 1)
         strates = np.abs(((q[:, 2] * 1.55 + fbm3(p, 0.5, 2, graine=61) * 1.3) % 1) - 0.5) * 2
@@ -734,20 +744,25 @@ def rocher_suspendu(alea, demi, prof, y0, epais, pas, amplitude, nb, fin=True):
     return v
 
 
+def ame(v):
+    """Cœur de la travée, en retrait des façades : on ne voit pas le jour entre deux travées."""
+    v.poser(*bloc((0, 0.30, -0.60), (D - 0.003, 1.62, 0.52), 0.003))
+
+
 def ile_trois(fin):
     """Dallage, frise gravée, moulure, bossages. `fin` faux : mêmes masses sans gravures ni joints, pour le maillage du jeu."""
     alea = np.random.default_rng(12)
     gemmes = []
-    v = Volume((-8.2, -1.78, -1.36), (8.2, 2.2, 0.13), 0.032 if APERCU or not fin else 0.0195)
-    nb = 11
-    l = 16 / nb
+    v = Volume((-D - 0.2, -1.78, -1.36), (D + 0.2, 2.2, 0.13), 0.032 if APERCU or not fin else 0.0195)
+    nb = 12
+    l = 2 * D / nb
     if fin:
-        dallage(v, alea, -8, 8, [DEVANT, -0.70, 0.22, 1.13, FOND_])
+        dallage(v, alea, -D, D, [DEVANT, -0.70, 0.22, 1.13, FOND_])
     else:
-        v.poser(*bloc((0, 0.25, -0.082), (8, 1.80, 0.080), 0.02))
-        v.poser(*bloc((0, 0.25, -0.385), (7.99, 1.72, 0.224), 0.018))
+        v.poser(*bloc((0, 0.25, -0.082), (D, 1.80, 0.080), 0.02))
+        v.poser(*bloc((0, 0.25, -0.385), (D - 0.01, 1.72, 0.224), 0.018))
     for i in range(nb if fin else 0):
-        cx, cz = -8 + (i + 0.5) * l, -0.385
+        cx, cz = -D + (i + 0.5) * l, -0.385
         v.poser(*bloc((cx, 0.25, cz), (l / 2 - 0.011, 1.72, 0.222), 0.018, alea.uniform(-0.003, 0.003, 3)))
         y = -1.47
         v.creuser(*bloc((cx, y, cz), (l / 2 - 0.075, 0.030, 0.158), 0.008))
@@ -757,26 +772,27 @@ def ile_trois(fin):
         v.poser(*lozenge(cx, cz, 0.185, y + 0.004, 0.026))
         v.creuser(*lozenge(cx, cz, 0.122, y - 0.03, 0.05))
         gemmes.append(objet_lozenge(f'gemme{i}', (cx, y + 0.012, cz), 0.112, 0.045))
-    x = -8.0
-    while x < 8:
-        k = min(8.0, x + alea.uniform(1.6, 3.4)) if fin else 8.0
+    x = -D
+    while x < D:
+        k = min(D, x + alea.uniform(1.6, 3.4)) if fin else D
         bout = 0.03 if fin else 0.05
         a, b = np.array([x + bout, -1.46, -0.655]), np.array([k - bout, -1.46, -0.655])
         v.poser(lambda p, a=a, b=b: capsule(p, a, b, 0.056), a - 0.15, b + 0.15)
         x = k
-    v.poser(*bloc((0, 0.3, -0.70), (7.98, 1.74, 0.10), 0.01))
+    v.poser(*bloc((0, 0.3, -0.70), (D - 0.02, 1.74, 0.10), 0.01))
+    ame(v)
     if fin:
-        x = -8.0
-        while x < 8 - 0.05:
+        x = -D
+        while x < D - 0.05:
             k = x + alea.uniform(0.62, 1.15)
-            k = 8.0 if 8 - k < 0.4 else k
+            k = D if D - k < 0.4 else k
             v.poser(*bloc(((x + k) / 2, 0.3 + alea.uniform(-0.02, 0.03), -0.955), ((k - x) / 2 - 0.010, 1.72, 0.232), 0.04, alea.uniform(-0.010, 0.010, 3)))
             x = k
-        v.poser(*bloc((0, 0.34, -0.95), (7.90, 1.69, 0.22), 0.02))
-        v.poser(*bloc((0, 0.30, -0.40), (7.97, 1.735, 0.30), 0.01))
+        v.poser(*bloc((0, 0.34, -0.95), (D - 0.10, 1.69, 0.22), 0.02))
+        v.poser(*bloc((0, 0.30, -0.40), (D - 0.03, 1.735, 0.30), 0.01))
         v.rider(usure(1.0, 2), 0.09)
     else:
-        v.poser(*bloc((0, 0.3, -0.955), (7.99, 1.725, 0.232), 0.04))
+        v.poser(*bloc((0, 0.3, -0.955), (D - 0.01, 1.725, 0.232), 0.04))
         v.rider(lambda p: np.clip(fbm3(p, 3.4, 2, graine=2) - 0.24, 0, 1) * 0.05, 0.09)
     return sans_miettes(v.maille('ile' if fin else 'ile-simple'), 0.004), gemmes
 
@@ -809,11 +825,14 @@ def table_trois(nom, large, fin, graine):
     return sans_miettes(v.maille(nom if fin else nom + '-simple'))
 
 
+LOBES = [(0, 16.2, 3.4), (-0.6, 8.2, 8.8), (-10.6, 5.4, 6.4), (10.2, 5.8, 7.0)]  # dessous de l'île : centre, demi-largeur, profondeur
+
+
 def socle_trois():
     ile, gemmes_ = ile_trois(True)
     dit('maçonnerie', len(ile.data.polygons))
-    roc = sans_miettes(rocher_suspendu(np.random.default_rng(12), 7.5, 7.6, 1.95, 1.35, 0.10 if APERCU else 0.055, 0.42, 26).maille('roc'))
-    roc_simple = sans_miettes(rocher_suspendu(np.random.default_rng(12), 7.5, 7.6, 1.95, 1.35, 0.10, 0.42, 26, fin=False).maille('roc-simple'))
+    roc = sans_miettes(rocher_suspendu(np.random.default_rng(12), LOBES, 1.95, 1.35, 0.10 if APERCU else 0.06, 0.42, 60).maille('roc'))
+    roc_simple = sans_miettes(rocher_suspendu(np.random.default_rng(12), LOBES, 1.95, 1.35, 0.10, 0.42, 60, fin=False).maille('roc-simple'))
     dit('rocher', len(roc.data.polygons))
     alea = np.random.default_rng(5)
     tables, lueurs = [], []
@@ -822,7 +841,7 @@ def socle_trois():
         tables.append((table_trois(nom, large, True, graine), table_trois(nom, large, False, graine)))
         lueurs.append(joindre([runes(nom + '-lueur', alea, -d + 0.20, d - 0.20, -0.923, -0.135, 0.036), objet_lozenge(nom + '-cristal', (0, -0.18, -1.22), 0.085, 0.085, 2.1)], 'lueur' + nom[-1]))
     dit('dalles', [len(t.data.polygons) for t, _ in tables])
-    legers = [alleger(ile_trois(False)[0], 5200, 'ile-l'), alleger(roc_simple, 4200, 'roc-l'), alleger(tables[0][1], 1500, 'dalleB-l'), alleger(tables[1][1], 1400, 'dalleH-l')]
+    legers = [alleger(ile_trois(False)[0], 5200, 'ile-l'), alleger(roc_simple, 6800, 'roc-l'), alleger(tables[0][1], 1500, 'dalleB-l'), alleger(tables[1][1], 1400, 'dalleH-l')]
     for o in list(bpy.data.objects):
         if o.name.endswith('-simple'):
             bpy.data.objects.remove(o)
@@ -834,17 +853,18 @@ def socle_trois():
     for t in tables:
         habiller(t, pierre2)
     sommet = lambda p: np.where(p[:, 2] < -1.25, 0.45, np.where(p[:, 1] > 1.2, 0.7, 1.0))
-    pieces = [Piece('ile', ile, legers[0], None, sommet, saillie=0.06), Piece('roc', roc, legers[1], None, lambda p: np.where(p[:, 2] < -4, 0.22, 0.42), saillie=0.20),
+    pieces = [Piece('ile', ile, legers[0], None, sommet, saillie=0.06), Piece('roc', roc, legers[1], None, lambda p: np.where(p[:, 2] < -4, 0.20, 0.36), saillie=0.20),
               Piece('dalleB', tables[0], legers[2], None, 1.25, saillie=0.05), Piece('dalleH', tables[1], legers[3], None, 1.25, saillie=0.05)]
-    places = {'dalleB': [(-4.3, 0, 2.2), (4.3, 0, 2.2)], 'dalleH': [(0, 0, 4.2)]}
-    brille = [(joindre(gemmes_, 'gemmes'), [(0, 0, 0)]), (lueurs[0], places['dalleB']), (lueurs[1], places['dalleH'])]
+    places = {'ile': TRAVEES_SOL, 'dalleB': [(x, 0, 2.2) for x in BASSES], 'dalleH': [(x, 0, 4.2) for x in HAUTES]}
+    brille = [(joindre(gemmes_, 'gemmes'), TRAVEES_SOL), (lueurs[0], places['dalleB']), (lueurs[1], places['dalleH'])]
     return pieces, places, brille
 
 
 # ---------- estrade de basalte et de bronze, sur sa pile en arches
-FENETRES = [-7 + 2 * i for i in range(8)]  # centre de chaque fenêtre de papier
+PAS_F = 2 * D / 8
+FENETRES = [-D + PAS_F * (i + 0.5) for i in range(8)]  # centre de chaque fenêtre de papier
 FEN_Z, FEN_L, FEN_H = -0.43, 0.66, 0.185
-FEUX_PLATE = ((-7.35, 1.5, 1.02), (7.35, 1.5, 1.02))
+FEUX_PLATE = tuple((x, 1.5, 1.02) for x in (-16.25, -5.4, 5.4, 16.25))
 
 
 def ecailles():
@@ -866,25 +886,26 @@ def ecailles():
 def estrade_plate(fin):
     """Dalles polies, nez de marche, frise à fenêtres, soubassement gravé."""
     alea = np.random.default_rng(21)
-    v = Volume((-8.2, -1.72, -1.36), (8.2, 2.2, 0.12), 0.032 if APERCU or not fin else 0.019)
+    v = Volume((-D - 0.2, -1.72, -1.36), (D + 0.2, 2.2, 0.12), 0.032 if APERCU or not fin else 0.019)
     if fin:
-        dallage(v, alea, -8, 8, [DEVANT, -0.65, 0.25, 1.15, FOND_], 0.06, 0.016, (1.5, 2.3), 0.0015)
+        dallage(v, alea, -D, D, [DEVANT, -0.65, 0.25, 1.15, FOND_], 0.06, 0.016, (1.5, 2.3), 0.0015)
     else:
-        v.poser(*bloc((0, 0.25, -0.062), (8, 1.80, 0.060), 0.014))
-    v.poser(*bloc((0, 0.27, -0.43), (7.93, 1.71, 0.33), 0.01))           # frise en retrait
+        v.poser(*bloc((0, 0.25, -0.062), (D, 1.80, 0.060), 0.014))
+    v.poser(*bloc((0, 0.27, -0.43), (D - 0.07, 1.71, 0.33), 0.01))       # frise en retrait
     if fin:
         for cx in FENETRES:
             v.creuser(*bloc((cx, -1.44, FEN_Z), (FEN_L + 0.012, 0.045, FEN_H + 0.012), 0.004))
         for i in range(9):                                                   # pilastres entre les fenêtres
-            cx = max(-7.80, min(7.80, -8 + 2 * i))
+            cx = max(-D + 0.2, min(D - 0.2, -D + PAS_F * i))
             v.poser(*bloc((cx, -1.46, -0.43), (0.235 if 0 < i < 8 else 0.13, 0.030, 0.285), 0.010))
-    x = -8.0
-    while x < 8 - 0.05:                                                      # soubassement
-        k = x + alea.uniform(1.1, 1.9) if fin else 8.0
-        k = 8.0 if 8 - k < 0.6 else k
+    x = -D
+    while x < D - 0.05:                                                      # soubassement
+        k = x + alea.uniform(1.1, 1.9) if fin else D
+        k = D if D - k < 0.6 else k
         v.poser(*bloc(((x + k) / 2, 0.25, -0.975), ((k - x) / 2 - (0.007 if fin else 0), 1.80, 0.225), 0.016))
         x = k
-    v.poser(*bloc((0, 0.27, -0.96), (7.95, 1.75, 0.21), 0.01))
+    v.poser(*bloc((0, 0.27, -0.96), (D - 0.05, 1.75, 0.21), 0.01))
+    ame(v)
     if fin:
         v.rider(usure(0.35, 8), 0.06)
     else:
@@ -903,9 +924,9 @@ def anneau(cx, cz, y, r, demi, prof):
 
 def bronze_plate():
     """Tout ce qui est en métal : filets, treillis des fenêtres, rosaces, cornières, rosace du sol."""
-    v = Volume((-8.2, -1.72, -1.30), (8.2, 2.2, 0.06), 0.032 if APERCU else 0.0165)
+    v = Volume((-D - 0.2, -1.72, -1.30), (D + 0.2, 2.2, 0.06), 0.032 if APERCU else 0.0165)
     for z, demi, y in ((-0.138, 0.016, -1.545), (-0.735, 0.020, -1.535)):
-        v.poser(*bloc((0, y + 0.14, z), (7.99, 0.15, demi), 0.010))
+        v.poser(*bloc((0, y + 0.14, z), (D - 0.01, 0.15, demi), 0.010))
     for cx in FENETRES:
         y = -1.452
         for dz in (-FEN_H, -0.075, 0.075, FEN_H):
@@ -914,11 +935,11 @@ def bronze_plate():
             v.poser(*bloc((cx + f * FEN_L, y, FEN_Z), (0.020 if abs(f) == 1 else 0.0125, 0.020 if abs(f) == 1 else 0.012, FEN_H + 0.02), 0.005))
     for sens in (-1, 1):                                                     # cornières
         for z0, z1, dy in ((-0.11, 0.004, -1.555), (-1.19, -0.755, -1.555)):
-            v.poser(*bloc((sens * 7.93, dy + 0.12, (z0 + z1) / 2), (0.085, 0.14, (z1 - z0) / 2), 0.008))
+            v.poser(*bloc((sens * (D - 0.07), dy + 0.12, (z0 + z1) / 2), (0.085, 0.14, (z1 - z0) / 2), 0.008))
     # Sol : filets le long des bords et grande rosace centrale, au ras des dalles.
     for y in (-1.22, 1.76):
-        v.poser(*bloc((0, y, -0.017), (7.62, 0.024, 0.021), 0.004))
-    for x in (-7.62, 7.62):
+        v.poser(*bloc((0, y, -0.017), (D - 0.38, 0.024, 0.021), 0.004))
+    for x in (-D + 0.38, D - 0.38):
         v.poser(*bloc((x, 0.27, -0.017), (0.024, 1.49, 0.021), 0.004))
     for r, demi in ((1.36, 0.030), (1.16, 0.014), (0.42, 0.020)):
         c = np.array([0, 0.25, -0.004])
@@ -946,7 +967,7 @@ def bronze_plate():
         o = modele.copy()
         o.data = modele.data.copy()
         bpy.context.scene.collection.objects.link(o)
-        o.location = (-8 + 2 * i, 0, -0.43)
+        o.location = (-D + PAS_F * i, 0, -0.43)
         rosaces.append(o)
     bpy.data.objects.remove(modele)
     for o in rosaces:
@@ -956,10 +977,10 @@ def bronze_plate():
 
 
 def pile_plate(fin):
-    """Mur de soutien percé de trois arches, qui plonge dans le lac."""
-    v = Volume((-7.2, 0.25, -7.9), (7.2, 2.25, -1.05), 0.085 if APERCU or not fin else 0.045)
-    v.poser(*bloc((0, 1.35, -4.5), (6.85, 0.72, 3.35), 0.03))
-    centres, r, naissance = (-4.45, 0, 4.45), 1.55, -3.55
+    """Mur de soutien percé de sept arches, qui plonge dans le lac."""
+    v = Volume((-16.25, 0.25, -7.9), (16.25, 2.25, -1.05), 0.085 if APERCU or not fin else 0.05)
+    v.poser(*bloc((0, 1.35, -4.5), (15.75, 0.72, 3.35), 0.03))
+    centres, r, naissance = [4.45 * k for k in range(-3, 4)], 1.55, -3.55
     def arche(p, cx):
         q = np.hypot(p[:, 0] - cx, np.maximum(p[:, 2] - naissance, 0)) - r
         return np.where(p[:, 2] < naissance, np.abs(p[:, 0] - cx) - r, q)
@@ -967,8 +988,8 @@ def pile_plate(fin):
         a, b = np.array([cx - r - 0.5, 0.2, -8.2]), np.array([cx + r + 0.5, 2.4, naissance + r + 0.5])
         v.poser(lambda p, cx=cx: np.maximum(np.abs(arche(p, cx) - 0.14) - 0.17, np.maximum(0.565 - p[:, 1], p[:, 1] - 1.9)), a, b)
         v.creuser(lambda p, cx=cx: arche(p, cx), a, b)
-    v.poser(*bloc((0, 1.30, naissance + r + 0.62), (6.95, 0.80, 0.09), 0.03))   # bandeau
-    for x in (-6.45, -2.225, 2.225, 6.45):                                      # avant-becs
+    v.poser(*bloc((0, 1.30, naissance + r + 0.62), (15.85, 0.80, 0.09), 0.03))   # bandeau
+    for x in [-15.3, *(4.45 * k + 2.225 for k in range(-3, 3)), 15.3]:          # avant-becs
         v.poser(*bloc((x, 1.25, -7.0), (0.72, 0.92, 0.95), 0.05))
         v.poser(*bloc((x, 1.25, -5.98), (0.64, 0.86, 0.10), 0.05))
     def joints(p):
@@ -1063,7 +1084,7 @@ def socle_plate():
     estrade, metal, pile = estrade_plate(True), bronze_plate(), pile_plate(True)
     dit('estrade', len(estrade.data.polygons), len(metal.data.polygons), len(pile.data.polygons))
     simples = [estrade_plate(False), pile_plate(False)]
-    legers = [alleger(simples[0], 1500, 'estrade-l'), alleger(simples[1], 3000, 'pile-l'), vasque(18, 'vasque-l')]
+    legers = [alleger(simples[0], 1500, 'estrade-l'), alleger(simples[1], 6400, 'pile-l'), vasque(18, 'vasque-l')]
     cacher_dos(legers[2])
     for o in simples:
         bpy.data.objects.remove(o)
@@ -1074,10 +1095,10 @@ def socle_plate():
     coupe = vasque(72, 'vasque')
     habiller(coupe, bronze('bronze-vasque', 0.7))
     pieces = [Piece('estrade', [estrade, metal], legers[0], None, lambda p: np.where(p[:, 1] > 1.9, 0.5, np.where(p[:, 2] > -0.02, 1.0, 1.25)), saillie=0.062),
-              Piece('pile', pile, legers[1], None, lambda p: np.where(p[:, 2] < -4.4, 0.30, 0.55), saillie=0.16), Piece('vasque', coupe, legers[2], None, 1.0, saillie=0.02)]
-    places = {'vasque': [(x, y, 0) for x, y, _ in FEUX_PLATE]}
+              Piece('pile', pile, legers[1], None, lambda p: np.where(p[:, 2] < -4.4, 0.24, 0.42), saillie=0.16), Piece('vasque', coupe, legers[2], None, 1.0, saillie=0.02)]
+    places = {'estrade': TRAVEES_SOL, 'vasque': [(x, y, 0) for x, y, _ in FEUX_PLATE]}
     braises = tourner_profil('braises', [(0.355, 0.862), (0.22, 0.885), (0.01, 0.90)], 16)
-    return pieces, places, [(papiers(), [(0, 0, 0)]), (braises, places['vasque'])]
+    return pieces, places, [(papiers(), TRAVEES_SOL), (braises, places['vasque'])]
 
 
 # ---------- pont de bois enneigé
@@ -1138,14 +1159,16 @@ def stalactites(alea, lignes):
     return o
 
 
-TRAVEES = 12
-NOEUDS_PONT = [-7.85 + 15.7 * i / TRAVEES for i in range(TRAVEES + 1)]
+TRAVEES = 13
+NOEUDS_PONT = [-D + 0.15 + (2 * D - 0.3) * i / TRAVEES for i in range(TRAVEES + 1)]
 
 
 def epaisseur_pont(x, y):
     """Neige du tablier : tassée au milieu, en congère au fond, en bourrelet au bord."""
-    b = fbm3(plan(x, y), 1.1, 4, graine=91)
-    fin = fbm3(plan(x, y), 5.0, 3, graine=92)
+    # Le bout droit rejoint le bout gauche : les deux travées se touchent sans marche dans la neige.
+    w = marche(D - 2, D, x)
+    b = fbm3(plan(x, y), 1.1, 4, graine=91) * (1 - w) + fbm3(plan(x - 2 * D, y), 1.1, 4, graine=91) * w
+    fin = fbm3(plan(x, y), 5.0, 3, graine=92) * (1 - w) + fbm3(plan(x - 2 * D, y), 5.0, 3, graine=92) * w
     fond = marche(0.75, 1.95, y + b * 0.35) * (0.13 + b * 0.10)
     bord = marche(-1.24, -1.42, y + b * 0.16) * (0.052 + b * 0.05)
     pistes = marche(0.02, 0.24, b + fin * 0.35 - 0.10 * marche(1.0, 0.2, np.abs(y))) * 0.030
@@ -1155,31 +1178,31 @@ def epaisseur_pont(x, y):
 def tablier_duo(fin):
     alea = np.random.default_rng(33)
     pas = 0.032 if APERCU or not fin else 0.019
-    cadre = (-8.2, -1.76, -1.36), (8.2, 2.25, 0.30), pas
+    cadre = (-D - 0.2, -1.76, -1.36), (D + 0.2, 2.25, 0.30), pas
     if not fin:
         v = Volume(*cadre)
-        v.poser(*bloc((0, 0.25, -0.055), (8, 1.80, 0.040), 0.012))
-        v.poser(*bloc((0, -1.36, -0.225), (7.99, 0.16, 0.135), 0.02))
-        v.poser(*bloc((0, -1.36, -1.085), (7.99, 0.16, 0.115), 0.02))
-        v.poser(*bloc((0, 0.40, -0.65), (7.90, 1.68, 0.54), 0.01))
+        v.poser(*bloc((0, 0.25, -0.055), (D, 1.80, 0.040), 0.012))
+        v.poser(*bloc((0, -1.36, -0.225), (D - 0.01, 0.16, 0.135), 0.02))
+        v.poser(*bloc((0, -1.36, -1.085), (D - 0.01, 0.16, 0.115), 0.02))
+        v.poser(*bloc((0, 0.40, -0.65), (D - 0.004, 1.68, 0.54), 0.003))
         for i, x in enumerate(NOEUDS_PONT):
             v.poser(*bloc((x, -1.36, -0.66), (0.085, 0.10, 0.36), 0.012))
             if i < TRAVEES:
                 a, b = (x + 0.04, -1.375, -0.97), (NOEUDS_PONT[i + 1] - 0.04, -1.375, -0.35)
                 v.poser(*poutre((a[0], a[1], b[2] if i % 2 else a[2]), (b[0], b[1], a[2] if i % 2 else b[2]), 0.055, 0.058))
-        v.poser(*manteau(epaisseur_pont, -8.04, 8.04, -1.62, 2.12, -0.03))
+        v.poser(*manteau(epaisseur_pont, -D - 0.06, D + 0.06, -1.62, 2.12, -0.03))
         return sans_miettes(v.maille('tablier-simple'), 0.004)
     dessus = Volume(*cadre)
-    planches(dessus, alea, -8, 8, DEVANT, FOND_, -0.018, 0.070)
+    planches(dessus, alea, -D, D, DEVANT, FOND_, -0.018, 0.070)
     longues = Volume(*cadre)
-    for z, demi, coupes in ((-0.225, 0.133, (-8, -3.3, 2.4, 8)), (-1.085, 0.113, (-8, -5.1, 0.7, 5.2, 8))):
+    for z, demi, coupes in ((-0.225, 0.133, (-D, -3.3, 2.4, D)), (-1.085, 0.113, (-D, -5.1, 0.7, 5.2, D))):
         for a, b in zip(coupes, coupes[1:]):
             longues.poser(*bloc(((a + b) / 2, -1.36, z), ((b - a) / 2 - 0.006, 0.16, demi), 0.022, alea.uniform(-0.0012, 0.0012, 3)))
     longues.rider(lambda p: np.clip(fbm3(p * [0.35, 1, 1], 5, 3, graine=36) - 0.10, 0, 1) * 0.022, 0.05)
     debout = Volume(*cadre)
-    debout.poser(*bloc((0, 0.40, -0.65), (7.90, 1.68, 0.54), 0.01))
-    x = -7.9
-    while x < 7.9:  # paroi de planches au fond du treillis
+    debout.poser(*bloc((0, 0.40, -0.65), (D - 0.004, 1.68, 0.54), 0.003))
+    x = -D + 0.1
+    while x < D - 0.1:  # paroi de planches au fond du treillis
         debout.creuser(*bloc((x, -1.29, -0.66), (0.007, 0.022, 0.6), 0.002))
         x += alea.uniform(0.17, 0.24)
     for i, x in enumerate(NOEUDS_PONT):
@@ -1188,7 +1211,7 @@ def tablier_duo(fin):
     for i in range(TRAVEES):
         a, b = (NOEUDS_PONT[i] + 0.04, -1.375, -0.97), (NOEUDS_PONT[i + 1] - 0.04, -1.375, -0.35)
         biais.poser(*poutre((a[0], a[1], b[2] if i % 2 else a[2]), (b[0], b[1], a[2] if i % 2 else b[2]), 0.052, 0.055))
-    fer = Volume((-8.2, -1.76, -1.36), (8.2, -1.2, 0.02), 0.032 if APERCU else 0.0135)
+    fer = Volume((-D - 0.2, -1.76, -1.36), (D + 0.2, -1.2, 0.02), 0.032 if APERCU else 0.0135)
     boulon = lambda x, y, z, r: fer.poser(lambda p: np.linalg.norm((p - [x, y, z]) * [1, 1.4, 1], axis=1) - r, np.array([x, y, z]) - 0.1, np.array([x, y, z]) + 0.1)
     for x in NOEUDS_PONT:
         for z in (-0.225, -1.085):
@@ -1201,12 +1224,12 @@ def tablier_duo(fin):
         for dx in (-0.30, -0.18, -0.06, 0.06, 0.18, 0.30):
             boulon(x + dx, -1.540, z, 0.024)
     for sens in (-1, 1):
-        fer.poser(*bloc((sens * 7.965, -1.42, -0.225), (0.050, 0.125, 0.148), 0.006))
-        fer.poser(*bloc((sens * 7.965, -1.42, -1.085), (0.050, 0.125, 0.128), 0.006))
+        fer.poser(*bloc((sens * (D - 0.035), -1.42, -0.225), (0.050, 0.125, 0.148), 0.006))
+        fer.poser(*bloc((sens * (D - 0.035), -1.42, -1.085), (0.050, 0.125, 0.128), 0.006))
     blanc = Volume(*cadre)
-    blanc.poser(*manteau(epaisseur_pont, -8.04, 8.04, -1.62, 2.12, -0.03))
+    blanc.poser(*manteau(epaisseur_pont, -D - 0.06, D + 0.06, -1.62, 2.12, -0.03))
     rebord = lambda x, y: 0.035 + 0.05 * np.clip(fbm3(plan(x, y), 1.6, 4, graine=95) + 0.15, 0, 1)
-    blanc.poser(*manteau(rebord, -7.98, 7.98, -1.51, -1.26, -0.975))
+    blanc.poser(*manteau(rebord, -D - 0.05, D + 0.05, -1.51, -1.26, -0.975))
     return [sans_miettes(o.maille(n), 0.0005) if n != 'neige' else o.maille(n) for o, n in ((dessus, 'planches'), (longues, 'poutres'), (debout, 'montants'), (biais, 'biais'), (fer, 'fer'), (blanc, 'neige'))]
 
 
@@ -1255,6 +1278,17 @@ def passerelle_duo(fin):
     blanc = Volume(*haut)
     blanc.poser(*manteau(epaisseur_passerelle, -2.13, 2.13, -0.95, 0.95, -0.025))
     return [o.maille(n) for o, n in ((dessus, 'planches2'), (longues, 'poutres2'), (debout, 'montants2'), (fer, 'fer2'), (blanc, 'neige2'))]
+
+
+def pied_duo(fin):
+    """Étage du bas des ponts hauts : deux poteaux croisillonnés, posés sur le tablier."""
+    v = Volume((-2.1, 0.55, -0.1), (2.1, 1.05, 2.5), 0.032 if APERCU or not fin else 0.0155)
+    for sens in (-1, 1):
+        v.poser(*bloc((sens * 1.78, 0.79, 1.17), (0.088, 0.088, 1.17), 0.014))
+        v.poser(*bloc((sens * 1.78, 0.79, 0.09), (0.15, 0.15, 0.09), 0.02))
+        v.poser(*poutre((sens * -1.70, 0.79 + sens * 0.035, 0.30), (sens * 1.70, 0.79 + sens * 0.035, 2.08), 0.032, 0.052))
+    v.poser(*bloc((0, 0.79, 2.20), (1.95, 0.075, 0.075), 0.014))
+    return v.maille('pied' if fin else 'pied-simple')
 
 
 def treteaux_duo(fin):
@@ -1360,8 +1394,9 @@ def socle_duo():
     alea = np.random.default_rng(3)
     tablier, haut, treteaux, lampe = tablier_duo(True), passerelle_duo(True), treteaux_duo(True), lampadaire(True)
     dit('bois', [[len(o.data.polygons) for o in l] for l in (tablier, haut, treteaux, lampe)])
-    simples = [tablier_duo(False), passerelle_duo(False), treteaux_duo(False), lampadaire(False)]
-    legers = [alleger(o, t, n) for o, t, n in zip(simples, (5200, 2600, 2400, 520), ('tablier-l', 'passerelle-l', 'treteaux-l', 'lampe-l'))]
+    pied = pied_duo(True)
+    simples = [tablier_duo(False), passerelle_duo(False), treteaux_duo(False), lampadaire(False), pied_duo(False)]
+    legers = [alleger(o, t, n) for o, t, n in zip(simples, (5400, 2300, 2400, 480, 520), ('tablier-l', 'passerelle-l', 'treteaux-l', 'lampe-l', 'pied-l'))]
     for o in simples:
         bpy.data.objects.remove(o)
     dit('allégé', [len(o.data.polygons) for o in legers])
@@ -1374,7 +1409,8 @@ def socle_duo():
     habiller(treteaux[1], neige_)
     for o, mat in zip(lampe, (bois('b-poteau', 'z', 0.9), fer, neige_)):
         habiller(o, mat)
-    glace = stalactites(alea, [(-7.9, 7.9, -1.49, -1.195, 74, 0.05, 0.62), (-7.9, 7.9, -1.545, -0.085, 46, 0.03, 0.17), (-7.9, 7.9, -1.47, -0.355, 26, 0.04, 0.22)])
+    habiller(pied, bois('b-pied', 'z', 0.85))
+    glace = stalactites(alea, [(-8.4, 8.4, -1.49, -1.195, 78, 0.05, 0.62), (-8.4, 8.4, -1.545, -0.085, 48, 0.03, 0.17), (-8.4, 8.4, -1.47, -0.355, 27, 0.04, 0.22)])
     glace2 = stalactites(alea, [(-2.0, 2.0, -0.86, -0.22, 26, 0.04, 0.34), (-2.0, 2.0, -0.90, -0.065, 12, 0.02, 0.09)])
     paires = []
     for o in (glace, glace2):
@@ -1384,18 +1420,23 @@ def socle_duo():
     pieces = [Piece('tablier', tablier, legers[0], None, lambda p: np.where(p[:, 1] > 1.9, 0.55, np.where(p[:, 1] < -1.2, 1.15, 0.85)), saillie=0.07),
               Piece('passerelle', haut, legers[1], None, lambda p: np.where(p[:, 2] < -0.35, 0.6, 1.2), saillie=0.05),
               Piece('treteaux', treteaux, legers[2], None, lambda p: np.where(p[:, 2] < -4.2, 0.26, 0.42), saillie=0.12), Piece('lampe', lampe, legers[3], None, 0.9, saillie=0.035),
+              Piece('pied', pied, legers[4], None, 0.7, saillie=0.035),
               Piece('glace', glace, paires[0], None, 0.45, saillie=0.004), Piece('glace2', glace2, paires[1], None, 0.45, saillie=0.004)]
-    places = {'passerelle': [(-3.6, 0, 2.4), (3.6, 0, 2.4)], 'glace2': [(-3.6, 0, 2.4), (3.6, 0, 2.4)], 'lampe': [(x, y, 0) for x, y, _ in LAMPES_DUO]}
+    ponts = [(x, 0, 2.4) for x in BASSES] + [(x, 0, 4.7) for x in PONTS_HAUTS]
+    places = {'tablier': TRAVEES_SOL, 'glace': TRAVEES_SOL, 'treteaux': [(-8.28, 0, 0), (8.28, 0, 0)], 'passerelle': ponts, 'glace2': ponts,
+              'pied': [(x, 0, 0) for x in PONTS_HAUTS], 'lampe': [(x, y, 0) for x, y, _ in LAMPES_DUO]}
     vitres = boite((0, 0, 2.44), (0.228, 0.228, 0.27), None)
     activer(vitres)
     bpy.ops.object.transform_apply(location=True, scale=True)
     return pieces, places, [(vitres, places['lampe'])]
 
 
-LAMPES_DUO = ((-7.5, 1.72, 2.44), (7.5, 1.72, 2.44))
+LAMPES_DUO = tuple((x, 1.72, 2.44) for x in (-16.4, -8.5, 8.5, 16.4))
+PONTS_HAUTS = (-8.5, 8.5)
 
 
 SOCLES = {'trois': socle_trois, 'plate': socle_plate, 'duo': socle_duo}
+UNIQUES = ('ile', 'estrade', 'tablier', 'glace', 'treteaux')  # pièces posées deux fois, chacune avec sa propre lumière
 TEINTES = {'trois': (0.25, 0.85, 1.0), 'plate': (1.0, 0.36, 0.09), 'duo': (1.0, 0.55, 0.18)}  # couleur de ce qui brille, pour la lumière précalculée
 SOLEILS = {'trois': (direction(-62, 28), 4.0, (1.0, 0.72, 0.45)), 'plate': (direction(40, 52), 1.6, (0.62, 0.70, 1.0)), 'duo': (direction(48, 32), 4.2, (1.0, 0.80, 0.58))}  # aperçu seulement
 
@@ -1422,7 +1463,7 @@ def lumiere_socle():
         for f in FEUX_PLATE:
             point_lumineux(np.array(f) + [0, 0, 0.25], 260, (1.0, 0.42, 0.13))
         # Lanternes du public, hors champ, côté caméra.
-        for x in (-11, -4, 4, 11):
+        for x in (-19, -11.5, -4, 4, 11.5, 19):
             point_lumineux((x, -13, 3.2), 420, (1.0, 0.50, 0.22), 1.2)
 
 
@@ -1605,8 +1646,8 @@ def ambiance_duo():
     ciel(BIBLI + 'hdris/' + HDR + '.hdr', tourne_ciel, 1.0)
     soleil(direction(48, 32), 4.2, (1.0, 0.80, 0.58), 1.0)
     boite((0, 0, -9), (900, 900, 1), simple('lac', (0.020, 0.060, 0.070), 0.1))
-    boite((0, 0.25, -0.6), (16, 3.6, 1.2), simple('neige', (0.52, 0.52, 0.55), 0.8))
-    for x in (-3.6, 3.6):
+    boite((0, 0.25, -0.6), (4 * D, 3.6, 1.2), simple('neige', (0.52, 0.52, 0.55), 0.8))
+    for x in BASSES:
         boite((x, 0, 2.29), (4.2, 1.8, 0.22), simple('bois', (0.16, 0.11, 0.075), 0.8))
 
 
@@ -1614,7 +1655,7 @@ def ambiance_plate():
     """Nuit violette, lac sombre, et la chaleur des lanternes du côté de la caméra."""
     monde_image(voute_nuit, 1024, 2.0)
     boite((0, 0, -9), (900, 900, 1), simple('lac', (0.012, 0.016, 0.030), 0.1))
-    boite((0, 0.25, -0.6), (16, 3.6, 1.2), simple('basalte', (0.055, 0.055, 0.070), 0.35))
+    boite((0, 0.25, -0.6), (4 * D, 3.6, 1.2), simple('basalte', (0.055, 0.055, 0.070), 0.35))
     papier = lueur_papier('papier', 8, -1e3, 1e3)
     for x in (-13, -7.5, 7.5, 13):
         boite((x, -11, 4.2 + 0.15 * abs(x)), (1.5, 0.3, 2.3), papier)
@@ -1628,8 +1669,8 @@ def ambiance_trois():
     lumiere_socle()
     soleil(direction(-60, 38), 4.6, (1.0, 0.68, 0.42), 1.0)
     pierre = simple('pierre', (0.42, 0.33, 0.26))
-    boite((0, 0.25, -0.6), (16, 3.6, 1.2), pierre)
-    for x, z, l in ((-4.3, 2.2, 3.4), (4.3, 2.2, 3.4), (0, 4.2, 3)):
+    boite((0, 0.25, -0.6), (4 * D, 3.6, 1.2), pierre)
+    for x, z, l in [(x, 2.2, 3.4) for x in BASSES] + [(x, 4.2, 3) for x in HAUTES]:
         boite((x, 0, z - 0.11), (l, 1.8, 0.22), pierre)
     boite((0, 0, -40), (900, 900, 1), simple('nuages', (0.85, 0.80, 0.84)))
 
@@ -1705,7 +1746,7 @@ if QUOI == 'socle':
                     bpy.context.scene.collection.objects.link(q)
                 q.location = d
         soleil(*SOLEILS[QUI], 1.0)
-        for nom, pos, cible, foc, l, h in [('large', (0, -21, 4), (0, 0, 2.3), 38, 1500, 850), ('pres', (-4.2, -7.5, 1.9), (-4.6, 0, 0.4), 40, 1300, 800)]:
+        for nom, pos, cible, foc, l, h in [('large', (0, -37, 5), (0, 0, 0.6), 38, 1600, 760), ('pres', (-1.6, -9.5, 1.9), (-1.2, 0, 0.6), 40, 1300, 800)]:
             camera(pos, cible, foc)
             a = rendre_lineaire('socle-apercu', l, h, 24)
             filmique(a, 1.5).save(SORTIE + f'vue-socle-{QUI}-{nom}.png')
@@ -1717,29 +1758,14 @@ if QUOI == 'socle':
     cuire(pieces, QUI, 2048)
     ecarter(pieces, 0)
     dit('cuit')
-    # Chaque pièce à sa place pour recevoir la bonne lumière ; les copies partagent celle de la première.
-    for p in pieces:
-        for d in places.get(p.nom, [])[:1]:
-            placer(p.leger, d)
     for o, ds in brille:
         placer(o, ds[0])
-    # Les autres exemplaires font aussi de l'ombre.
-    ombres = []
-    for p in pieces:
-        for d in places.get(p.nom, [])[1:]:
-            q = p.leger.copy()
-            bpy.context.scene.collection.objects.link(q)
-            placer(q, d)
-            q.hide_render = False
-            ombres.append(q)
-    cuire_lumiere(pieces, QUI, 1024, 256)
-    for q in ombres:
-        bpy.data.objects.remove(q)
+    cuire_lumiere(pieces, QUI, places, UNIQUES, 1024, 256)
     dit('lumière')
     for p in pieces:
         placer(p.leger, (0, 0, 0))
     for o, _ in brille:
         placer(o, (0, 0, 0))
         o.data.uv_layers.new(name='atlas')
-    exporter_decor(SORTIE + f'{QUI}-socle.glb', pieces, places, [(Piece('lueur%d' % i, o, o, None), ds) for i, (o, ds) in enumerate(brille)])
+    exporter_decor(SORTIE + f'{QUI}-socle.glb', pieces, places, UNIQUES, [(Piece('lueur%d' % i, o, o, None), ds) for i, (o, ds) in enumerate(brille)])
     dit('fini')

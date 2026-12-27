@@ -9,7 +9,7 @@ import { adresse, chargerGlb, chargerPixels, chargerTexture } from './ressources
 const OEIL = new THREE.Vector3(0, 4, 21); // d'où le panorama a été calculé : la place moyenne de la caméra
 const CHAMP = { gauche: -50, droite: 50, bas: -30, haut: 28 }; // degrés couverts par l'image
 const DEBORD = 0.3; // au-delà, l'image continue en miroir (écrans très larges)
-const ZONE_OMBRE = new THREE.Box3(new THREE.Vector3(-9.2, -1.4, -2.2), new THREE.Vector3(9.2, 8.5, 1.8));
+const ZONE_OMBRE = { bas: -1.4, haut: 8.5, fond: -2.2, devant: 1.8, cote: 1.2 }; // autour du grand sol
 const prets = new Map();
 
 // Charge une arène ; ensuite `creerDecor` l'utilise aussitôt.
@@ -22,7 +22,31 @@ export async function chargerArene(id, { max = 0 } = {}) {
     carte('couleur', { couleur: true, max }), carte('normale', { max }), carte('orm', { max }), carte('lumiere', { couleur: true }),
     adresse(`arenes/${id}-ambiance.webp`) && chargerPixels(`arenes/${id}-ambiance.webp`),
   ]);
+  if (socle) preparerSocle(socle.scene);
+  if (lumiere) lumiere.channel = 1;
   prets.set(id, { fond, loin, flux, socle, couleur, normale, orm, lumiere, ambiance });
+}
+
+// Le grand sol est fait de deux travées identiques. Elles partagent sommets et textures, mais chacune a sa propre
+// lumière, rangée dans une moitié de l'image : seules ses coordonnées dans cette image changent.
+function preparerSocle(scene) {
+  const faites = new Map();
+  scene.traverse((o) => {
+    if (!o.isMesh || o.userData.genre === 'lueur') return;
+    const moitie = o.userData.lumiere ?? 0;
+    const cle = `${o.geometry.uuid}/${moitie}`;
+    if (!faites.has(cle)) {
+      const geometrie = new THREE.BufferGeometry();
+      for (const [nom, attribut] of Object.entries(o.geometry.attributes)) geometrie.setAttribute(nom, attribut);
+      geometrie.setIndex(o.geometry.index);
+      const { uv } = o.geometry.attributes;
+      const uv1 = new Float32Array(uv.count * 2);
+      for (let i = 0; i < uv.count; i += 1) uv1.set([(uv.getX(i) + moitie) / 2, uv.getY(i)], i * 2);
+      geometrie.setAttribute('uv1', new THREE.BufferAttribute(uv1, 2));
+      faites.set(cle, geometrie);
+    }
+    o.geometry = faites.get(cle);
+  });
 }
 
 // Les images enregistrent c / (1 + c) : les lumières les plus vives tiennent dans un fichier ordinaire.
@@ -112,17 +136,22 @@ function lumiere(scene, { vers, couleur, force }) {
   return source;
 }
 
-// Cadre la carte d'ombre au plus juste autour du terrain, pour des contours nets.
-function projeterOmbres(source, taille) {
+// Cadre la carte d'ombre au plus juste autour du terrain, pour des contours nets. Le terrain est tout en longueur :
+// la carte aussi, et elle s'aligne sur lui.
+function projeterOmbres(source, taille, sol) {
   source.castShadow = true;
   const { camera } = source.shadow;
+  const { bas, haut, fond, devant, cote } = ZONE_OMBRE;
+  const demi = sol.largeur / 2 + cote;
   camera.position.copy(source.position);
+  camera.up.crossVectors(source.position, new THREE.Vector3(1, 0, 0)).normalize();
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
-  const boite = ZONE_OMBRE.clone().applyMatrix4(camera.matrixWorld.clone().invert());
+  const boite = new THREE.Box3(new THREE.Vector3(sol.x - demi, bas, fond), new THREE.Vector3(sol.x + demi, haut, devant)).applyMatrix4(camera.matrixWorld.clone().invert());
   Object.assign(camera, { left: boite.min.x, right: boite.max.x, bottom: boite.min.y, top: boite.max.y, near: Math.max(0.1, -boite.max.z - 4), far: -boite.min.z + 1 });
   camera.updateProjectionMatrix();
-  source.shadow.mapSize.set(taille, taille);
+  // Autant de points par mètre dans les deux sens.
+  source.shadow.mapSize.set(taille, Math.ceil((taille * (boite.max.y - boite.min.y)) / (boite.max.x - boite.min.x) / 4) * 4);
   source.shadow.bias = -0.0006;
   source.shadow.normalBias = 0.025;
   source.shadow.radius = 2.2;
@@ -168,7 +197,8 @@ function decorSimple(scene, arene, { ciel, horizon, sol }) {
   });
 }
 
-// `nombre` : combien de combattants suivre au sol. Renvoie { maj(dt, combattants), detruire() }.
+// `nombre` : combien de combattants suivre au sol. Renvoie { maj(dt, combattants, centre), flou(valeur), detruire() } ;
+// `centre` : abscisse que vise la caméra.
 export function creerDecor(scene, arene, rendu, nombre = 2) {
   const ambiance = AMBIANCES[arene.id];
   const { niveau } = rendu;
@@ -182,7 +212,7 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
 
   rendu.etalonner(ambiance.image);
   const soleil = lumiere(scene, ambiance.soleil);
-  projeterOmbres(soleil, niveau.ombre);
+  projeterOmbres(soleil, Math.min(niveau.ombre * 2, rendu.moteur.capabilities.maxTextureSize), arene.plateformes[0]);
   lumiere(scene, ambiance.face);
   lumiere(scene, ambiance.contre);
 
@@ -208,8 +238,9 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
     terrain.traverse((o) => {
       if (!o.isMesh) return;
       o.userData.partage = true;
-      o.material = o.name === 'lueur' ? lueur : pierre;
-      o.castShadow = o.receiveShadow = o.name !== 'lueur';
+      const brille = o.userData.genre === 'lueur';
+      o.material = brille ? lueur : pierre;
+      o.castShadow = o.receiveShadow = !brille;
     });
     scene.add(terrain);
   } else {
@@ -221,11 +252,11 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
   const contacts = Array.from({ length: nombre }, () => garder(ombreContact()));
 
   let temps = 0;
-  const maj = (dt, combattants = []) => {
+  const maj = (dt, combattants = [], centre = 0) => {
     temps += dt;
     for (const { material } of fonds) material.uniforms.temps.value = temps;
     if (lueur) lueur.color.copy(teinteLueur).multiplyScalar(1 + ambiance.lueur.bat * Math.sin(temps * 1.7));
-    air.maj(dt, temps);
+    air.maj(dt, temps, centre);
     contacts.forEach((tache, i) => {
       const c = combattants[i];
       const sous = c && !c.estKO && arene.plateformes

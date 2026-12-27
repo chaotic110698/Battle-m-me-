@@ -127,7 +127,7 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .carte-arene.choisi .cadre { scale: 1.05; }
 .carte-arene.choisi .cadre img { scale: 1.08; filter: none; }
 .carte-arene strong { position: absolute; left: 5%; right: 12%; bottom: 5%; font: italic 700 clamp(16px, 2.5vw, 46px) / 0.95 var(--police); text-transform: uppercase; text-align: left; letter-spacing: -0.02em; text-shadow: 0 2px 14px #000; }
-.carte-arene svg { position: absolute; z-index: 1; right: 4%; top: 6%; width: 24%; fill: #fff; opacity: 0.85; filter: drop-shadow(0 2px 6px #000); }
+.carte-arene svg { position: absolute; z-index: 1; right: 4%; top: 6%; width: 36%; fill: #fff; opacity: 0.85; filter: drop-shadow(0 2px 6px #000); }
 
 /* ---------- pause ---------- */
 .voile { align-items: center; justify-content: safe center; padding-bottom: 30px; }
@@ -175,6 +175,9 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .case .jetons { position: absolute; top: -10px; right: -8px; display: flex; flex-direction: column; gap: 6px; }
 .case .jeton { animation: poser 0.22s cubic-bezier(0.2, 2, 0.5, 1); }
 @keyframes poser { from { transform: scale(2.4) translateY(-18px); opacity: 0; } }
+.niveau-bot { position: absolute; top: clamp(10px, 3.4vh, 34px); right: max(clamp(12px, 2.4vw, 46px), env(safe-area-inset-right)); z-index: 3; animation: none !important; }
+.niveau-bot .ligne { font-weight: 700; }
+.niveau-bot .choix output { min-width: 96px; }
 .place-depart { position: absolute; left: 0; right: 0; top: 41%; z-index: 2; display: grid; place-items: center; animation: none !important; }
 .depart { width: 112%; padding: clamp(8px, 2.2vh, 24px); display: flex; align-items: center; justify-content: center; gap: 26px; color: var(--nuit); animation: bandeau 0.22s ease-out; }
 .depart::before { transform: rotate(-1.200deg); background: linear-gradient(90deg, #ff5a1c, var(--jaune) 26% 74%, #ff5a1c); box-shadow: 0 0 0 3px var(--nuit), 0 0 70px rgb(255 170 30 / 0.6); }

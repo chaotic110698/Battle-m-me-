@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 const SORTIE = path.join(process.env.FORGE ?? path.join(__dirname, '..', 'travail'), 'sortie');
 const ADRESSE = process.env.JEU ?? 'http://localhost:5173/';
 // Œil, puis point visé.
-const VUES = { trois: [-5.6, 3.2, 13.4, 0.4, 2.3, 0], plate: [-5, 2.7, 11.2, 0.8, 1.7, 0], duo: [5, 3, 11.6, -0.8, 1.9, 0] };
+const VUES = { trois: [-9.5, 4.4, 21, 0.6, 2.4, 0], plate: [-10.5, 4.6, 17.5, 1.2, 1.2, 0], duo: [10.5, 4.6, 18.5, -1.2, 2.0, 0] };
 const POSES = {
   stickman: { torsion: 20, buste: 13, tete: 2, epauleG: 52, coudeG: 92, epauleD: 14, coudeD: 122, hancheG: 30, genouG: 32, hancheD: -24, genouD: 18 },
   boxeur: { torsion: 24, buste: 12, tete: 6, epauleG: 46, coudeG: 98, epauleD: 14, coudeD: 122, hancheG: 26, genouG: 28, hancheD: -22, genouD: 18 },
@@ -43,7 +43,7 @@ async function entrainement(page, joueur, adversaire, arene) {
         partie.uneImage();
         const acteurs = partie.scenario?.acteurs ?? partie.monde.combattants;
         acteurs.forEach((c, k) => partie.vues[k].maj(c, 1, 1 / 60));
-        partie.decor.maj(1 / 60, acteurs);
+        partie.decor.maj(1 / 60, acteurs, partie.camera.centre.x);
         if (partie.scenario) partie.scenario.temps += 1 / 60;
       }
     };
@@ -73,7 +73,8 @@ async function vignette(arene) {
     const { partie } = window.__jeu;
     pas(90);
     for (const vue of partie.vues) for (const o of vue.objets) o.visible = false;
-    partie.decor.maj(1 / 60, partie.monde.combattants.map(() => ({ estKO: true, x: 60, y: 60 })));
+    for (const { maille } of partie.effets.couches) maille.visible = false; // pas de poussière oubliée
+    partie.decor.maj(1 / 60, partie.monde.combattants.map(() => ({ estKO: true, x: 60, y: 60 })), 0);
     const { camera } = partie.camera;
     camera.position.set(x, y, z);
     camera.lookAt(cx, cy, cz);

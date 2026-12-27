@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { IMAGES_PAR_SECONDE, TOUCHES } from './data/config.js';
 import { ANIMATIONS } from './data/animations.js';
 import { personnage } from './data/personnages.js';
+import { bot } from './data/bots.js';
+import { Bot } from './ia/bot.js';
 import { Monde } from './sim/monde.js';
 import { verifierMoveset } from './sim/moveset.js';
 import { CommandesJoueur } from './input/commandes.js';
@@ -13,6 +15,7 @@ import { CombattantVue } from './render/combattant.js';
 import { liberer } from './render/rendu.js';
 import { Hud } from './ui/hud.js';
 import { PanneauDebug } from './ui/debug.js';
+import { camps } from './ui/camps.js';
 import { SystemeCommandes } from './commandes/systeme.js';
 import { capacitesDe } from './commandes/capacites.js';
 import { PARAMETRES } from './commandes/parametres.js';
@@ -39,21 +42,20 @@ export class Partie {
     this.surFin = surFin;
     this.fiches = [personnage(choix.joueur), personnage(choix.adversaire)];
     for (const { moveset } of this.fiches) verifierMoveset(moveset, moveset.animations ?? ANIMATIONS);
-    this.monde = new Monde(arene, [
-      { nom: 'Joueur 1', moveset: this.fiches[0].moveset },
-      { nom: 'Mannequin', moveset: this.fiches[1].moveset },
-    ], regles);
+    this.camps = camps(choix, regles, reglages.bot);
+    this.monde = new Monde(arene, this.camps.map(({ nom }, i) => ({ nom, moveset: this.fiches[i].moveset })), regles);
     // Pour un 2e joueur : lui donner des commandes à la place de `null`.
     this.commandes = [new CommandesJoueur(clavier, reglages, manette), null];
     this.entrainement = this.monde.regles.mode === 'entrainement';
+    this.bot = new Bot(bot(reglages.bot), Math.floor(Math.random() * 1e9));
 
     this.scene = new THREE.Scene();
     this.decor = creerDecor(this.scene, arene, rendu, this.fiches.length);
     this.camera = new CameraJeu();
     this.effets = new Effets(this.scene, arene, rendu);
-    this.vues = [this.fiches[0].apparence, this.fiches[1].apparenceCible].map((a) => new CombattantVue(a));
+    this.vues = this.fiches.map((f, i) => new CombattantVue(this.camps[i].variante ? f.apparenceCible : f.apparence));
     this.vues.forEach((vue) => this.scene.add(...vue.objets));
-    this.hud = new Hud(hud, this.monde, this.fiches, reglages, surPause);
+    this.hud = new Hud(hud, this.monde, this.fiches, this.camps, reglages, surPause);
 
     // Reconnaissance des commandes du joueur 1.
     this.systeme = new SystemeCommandes(PARAMETRES, (e) => {
@@ -78,6 +80,8 @@ export class Partie {
   appliquerReglages() {
     const { zoneMorte, seuilDash, buffer, techniquesAvancees } = this.reglages;
     Object.assign(this.systeme.parametres, { zoneMorte, seuilDash, buffer, techniquesAvancees });
+    this.bot.niveau = bot(this.reglages.bot);
+    if (!this.entrainement) this.monde.combattants[1].nom = `Bot · ${this.bot.niveau.nom}`;
   }
 
   vider() {
@@ -86,7 +90,9 @@ export class Partie {
   }
 
   replacerMannequin() {
-    if (this.entrainement) this.monde.combattants[1].reinitialiser();
+    if (!this.entrainement) return;
+    this.monde.combattants[1].reinitialiser();
+    this.bot.oublier();
   }
 
   get annonce() {
@@ -123,11 +129,13 @@ export class Partie {
     }
 
     this.image += 1;
-    const [joueur, mannequin] = monde.combattants;
+    const [joueur, adversaire] = monde.combattants;
     const intentions = this.commandes.map((c) => c?.intentions());
-    const reconnues = this.systeme.analyser(this.commandes[0].brut(), joueur, this.arene, [mannequin]);
+    const reconnues = this.systeme.analyser(this.commandes[0].brut(), joueur, this.arene, [adversaire]);
     this.systeme.appliquer(reconnues, intentions[0]);
-    if (this.entrainement) intentions[1] = intentionsMannequin(this.comportement, mannequin, joueur, this.image);
+    intentions[1] = this.entrainement && this.comportement !== 'bot'
+      ? intentionsMannequin(this.comportement, adversaire, joueur, this.image)
+      : this.bot.intentions(adversaire, joueur, monde);
     const avant = monde.combattants.map((c) => [c.pourcentage, c.pvRestants]);
     const evenements = monde.avancer(intentions);
     monde.combattants.forEach((c, i) => this.compter(c, avant[i]));
@@ -205,12 +213,12 @@ export class Partie {
         this.sons.evenement({ type: 'pas', x: c.x, echelle: vue.pas }, this.camera.centre.x);
       });
       this.effets.maj(dt * tempo, combattants, this.vues);
-      this.decor.maj(dt * tempo, combattants);
+      this.decor.maj(dt * tempo, combattants, this.camera.centre.x);
       const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
       if (this.scenario) {
         this.scenario.temps += dt;
         this.camera.celebrer(this.arene.plateformes[0], this.scenario.temps);
-      } else this.camera.maj(combattants, this.arene.limites, dt, gros?.length ? gros : null);
+      } else this.camera.maj(combattants, this.arene, dt, gros?.length ? gros : null);
       this.decor.flou(THREE.MathUtils.clamp((15.2 - this.camera.distance) / 2.6, 0, 3));
     }
     this.hud.cinema(cinema);

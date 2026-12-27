@@ -1,4 +1,4 @@
-// Comportements du mannequin à l'entraînement.
+// Comportements du mannequin à l'entraînement. « bot » : il se bat pour de bon (voir src/ia/bot.js).
 import { intentionsVides } from './intentions.js';
 
 export const COMPORTEMENTS = [
@@ -6,6 +6,7 @@ export const COMPORTEMENTS = [
   { id: 'bouclier', nom: 'Bouclier levé' },
   { id: 'riposte', nom: 'Riposte' },
   { id: 'saisie', nom: 'Saisie' }, // pour s'entraîner à se dégager
+  { id: 'bot', nom: 'Combat' },
 ];
 
 export function intentionsMannequin(comportement, mannequin, joueur, image) {

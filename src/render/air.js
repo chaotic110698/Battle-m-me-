@@ -2,8 +2,9 @@
 // Tout bouge dans les cartes graphiques : le processeur ne fait qu'avancer l'heure.
 import * as THREE from 'three';
 
-const COIN = new THREE.Vector3(-15, -5, -7);
-const BOITE = new THREE.Vector3(30, 17, 13);
+// Volume d'air autour de la caméra, qu'il suit ; ce qui en sort d'un côté revient de l'autre.
+const COIN = new THREE.Vector3(-21, -5, -7);
+const BOITE = new THREE.Vector3(42, 17, 13);
 
 // Hasard reproductible : le décor est le même à chaque partie.
 function hasard(graine) {
@@ -15,9 +16,9 @@ function hasard(graine) {
 }
 
 const GENRES = {
-  pollen: { nombre: 260, taille: 0.034, vent: [0.34, 0.05, 0.02], ondule: 0.55, eclat: 2.2, scintille: 1 },
-  neige: { nombre: 900, taille: 0.05, vent: [-0.75, -1.05, 0.1], ondule: 0.35, eclat: 0.95, scintille: 0 },
-  braises: { nombre: 150, taille: 0.03, vent: [0.22, 0.62, 0], ondule: 0.7, eclat: 5, scintille: 1 },
+  pollen: { nombre: 360, taille: 0.034, vent: [0.34, 0.05, 0.02], ondule: 0.55, eclat: 2.2, scintille: 1 },
+  neige: { nombre: 1250, taille: 0.05, vent: [-0.75, -1.05, 0.1], ondule: 0.35, eclat: 0.95, scintille: 0 },
+  braises: { nombre: 210, taille: 0.03, vent: [0.22, 0.62, 0], ondule: 0.7, eclat: 5, scintille: 1 },
 };
 
 function particules(genre, couleur, part) {
@@ -35,7 +36,7 @@ function particules(genre, couleur, part) {
   geometrie.setAttribute('graine', new THREE.BufferAttribute(graines, 4));
   const materiau = new THREE.ShaderMaterial({
     uniforms: {
-      temps: { value: 0 }, coin: { value: COIN }, boite: { value: BOITE }, vent: { value: new THREE.Vector3(...g.vent) },
+      temps: { value: 0 }, coin: { value: COIN.clone() }, boite: { value: BOITE }, vent: { value: new THREE.Vector3(...g.vent) },
       ondule: { value: g.ondule }, taille: { value: g.taille }, scintille: { value: g.scintille }, hauteur: { value: 900 },
       teinte: { value: new THREE.Color(couleur).multiplyScalar(g.eclat) },
     },
@@ -76,6 +77,7 @@ function particules(genre, couleur, part) {
     const cible = moteur.getRenderTarget();
     const h = cible ? cible.height : moteur.getDrawingBufferSize(place).y;
     materiau.uniforms.hauteur.value = h / 2 * camera.projectionMatrix.elements[5];
+    materiau.uniforms.coin.value.x = camera.position.x + COIN.x;
   };
   return points;
 }
@@ -129,15 +131,16 @@ function herbes(plateforme, part) {
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };
-  const nombre = Math.round(190 * part);
+  const bouquets = Math.round(plateforme.largeur * 1.06);
+  const nombre = Math.round(12 * plateforme.largeur * part);
   const maille = new THREE.InstancedMesh(geometrie, materiau, nombre);
   const m = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const axe = new THREE.Vector3(0, 1, 0);
   for (let i = 0; i < nombre; i += 1) {
     // Par bouquets, surtout au bord du fond.
-    const bouquet = Math.floor(alea() * 17) / 17;
-    const x = plateforme.x + ((bouquet + (alea() - 0.5) * 0.075 + 0.03) - 0.5) * plateforme.largeur * 0.98;
+    const bouquet = (Math.floor(alea() * bouquets) + 0.5 + (alea() - 0.5) * 1.3) / bouquets;
+    const x = plateforme.x + (bouquet - 0.5) * plateforme.largeur * 0.98;
     const z = -2.02 + alea() ** 2 * 0.55;
     const h = 0.16 + alea() * 0.3;
     q.setFromAxisAngle(axe, alea() * 6.28);
@@ -150,7 +153,7 @@ function herbes(plateforme, part) {
   return maille;
 }
 
-// Une flamme : un plan face à la caméra où monte un bruit qui se déchire, et une lumière qui vacille.
+// Une flamme : un plan face à la caméra où monte un bruit qui se déchire.
 function feu([x, y, z]) {
   const materiau = new THREE.ShaderMaterial({
     uniforms: { temps: { value: 0 }, graine: { value: x * 3.7 } },
@@ -180,12 +183,28 @@ function feu([x, y, z]) {
   const flamme = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 1.7).translate(0, 0.78, 0), materiau);
   flamme.position.set(x, y, z);
   flamme.renderOrder = 4;
-  const lumiere = new THREE.PointLight(0xff8a3c, 22, 9, 1.6);
-  lumiere.position.set(x, y + 0.7, z + 0.5);
-  return { flamme, lumiere, phase: x };
+  return flamme;
 }
 
-// Renvoie { objets, maj(dt, temps), detruire() }.
+// Lumière vacillante des feux. Chaque lampe coûte cher : deux suffisent, qui passent d'un feu à l'autre en suivant
+// la caméra, et sont éteintes au moment du passage.
+const FORCE_FEU = 22;
+function lampes(feux) {
+  const pas = feux.length > 2 ? Math.abs(feux[1][0] - feux[0][0]) : Infinity;
+  return [0, 1].slice(0, feux.length).map((rang) => {
+    const siens = feux.filter((_, i) => i % 2 === rang);
+    const lumiere = new THREE.PointLight(0xff8a3c, FORCE_FEU, 9, 1.6);
+    const maj = (temps, centre) => {
+      const [x, y, z] = siens.reduce((pres, f) => (Math.abs(f[0] - centre) < Math.abs(pres[0] - centre) ? f : pres));
+      const proche = pas === Infinity ? 1 : 1 - THREE.MathUtils.smoothstep(Math.abs(x - centre), pas * 0.7, pas * 0.98);
+      lumiere.position.set(x, y + 0.7, z + 0.5);
+      lumiere.intensity = FORCE_FEU * proche * (0.82 + 0.12 * Math.sin(temps * 11 + x) + 0.09 * Math.sin(temps * 23.7 + x * 2) + 0.05 * Math.sin(temps * 5.1));
+    };
+    return { lumiere, maj };
+  });
+}
+
+// Renvoie { objets, maj(dt, temps, centre), detruire() } ; `centre` : abscisse que vise la caméra.
 export function creerAir(air, arene, niveau) {
   const objets = [];
   const heures = [];
@@ -200,18 +219,18 @@ export function creerAir(air, arene, niveau) {
     objets.push(maille);
     heures.push(maille.userData.heure);
   }
-  const feux = (air.feux ?? []).map(feu);
-  for (const { flamme, lumiere } of feux) {
-    objets.push(flamme, lumiere);
+  const feux = air.feux ?? [];
+  for (const flamme of feux.map(feu)) {
+    objets.push(flamme);
     heures.push(flamme.material.uniforms.temps);
   }
+  const lueurs = lampes(feux);
+  objets.push(...lueurs.map((l) => l.lumiere));
   return {
     objets,
-    maj(dt, temps) {
+    maj(dt, temps, centre = 0) {
       for (const heure of heures) heure.value = temps;
-      for (const { lumiere, phase } of feux) {
-        lumiere.intensity = 22 * (0.82 + 0.12 * Math.sin(temps * 11 + phase) + 0.09 * Math.sin(temps * 23.7 + phase * 2) + 0.05 * Math.sin(temps * 5.1));
-      }
+      for (const lampe of lueurs) lampe.maj(temps, centre);
     },
     detruire() {
       for (const o of objets) {

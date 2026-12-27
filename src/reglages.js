@@ -1,6 +1,7 @@
 // Préférences du joueur, conservées dans le navigateur.
 import { TOUCHES, MANETTE } from './data/config.js';
 import { REGLES_PAR_DEFAUT } from './data/regles.js';
+import { NIVEAU_PAR_DEFAUT } from './data/bots.js';
 
 const CLE = 'battle-meme-reglages';
 
@@ -21,7 +22,7 @@ export const ACTIONS = [
   { id: 'smashDroite', nom: 'Smash à droite', clavierSeul: true },
   { id: 'smashHaut', nom: 'Smash en haut', clavierSeul: true },
   { id: 'smashBas', nom: 'Smash en bas', clavierSeul: true },
-  { id: 'reinitialiser', nom: 'Replacer le mannequin' },
+  { id: 'reinitialiser', nom: 'Replacer l’adversaire' },
 ];
 export const ACTIONS_MANETTE = ACTIONS.filter((a) => !a.clavierSeul);
 // Échap et Start ouvrent toujours la pause : on ne peut pas les attribuer.
@@ -47,7 +48,8 @@ export function reglagesParDefaut() {
     secousse: 1,
     qualite: 'auto',
     sons: 1,
-    personnages: { joueur: 'stickman', adversaire: 'stickman' },
+    personnages: { joueur: 'stickman', adversaire: 'boxeur' },
+    bot: NIVEAU_PAR_DEFAUT,
     regles: { ...REGLES_PAR_DEFAUT },
     arene: 'trois',
   };

@@ -5,7 +5,7 @@ import { zonesActives, touche } from '../src/sim/combat.js';
 import { EPEE } from '../src/sim/lame.js';
 import { dureeTotale } from '../src/sim/moveset.js';
 import { BOUCLIER, CORPS } from '../src/data/config.js';
-import { banc } from './banc.js';
+import { banc, BORD } from './banc.js';
 
 const { moveset } = personnage('epeiste');
 const { coups } = moveset;
@@ -263,7 +263,7 @@ test('envolée tranchante : sert à remonter, le premier contact est le plus for
   proche(haut.m.pourcentage, 7, 'plus faible ensuite');
   // Depuis le bas du terrain, on rattrape la plateforme.
   const chute = banc('epeiste', {}, { xm: 0 });
-  chute.placer({ x: 9.3, y: -3.4, sens: -1, xm: 0 });
+  chute.placer({ x: BORD + 1.3, y: -3.4, sens: -1, xm: 0 });
   chute.jouer({ b: ['triangle'], g: [-0.4, 0.9] }, 3);
   chute.jusqua(() => chute.j.rebord || chute.j.sol, 120, { g: [-1, 0] });
   // Orientée du mauvais côté, la spéciale suit quand même le stick.

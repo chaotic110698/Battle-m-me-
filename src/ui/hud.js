@@ -10,8 +10,8 @@ const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
 const chaleur = (t) => `hsl(${Math.round(52 - 52 * t)} 100% ${Math.round(t < 0.75 ? 96 - 52 * t : 57 - 60 * (t - 0.75))}%)`;
 
 export class Hud {
-  // `fiches` : les personnages, dans l'ordre des combattants.
-  constructor(racine, monde, fiches, reglages, surPause) {
+  // `fiches` et `camps` : le personnage et le joueur de chaque combattant, dans l'ordre (voir camps.js).
+  constructor(racine, monde, fiches, camps, reglages, surPause) {
     this.racine = racine;
     racine.classList.remove('termine');
     this.reglages = reglages;
@@ -29,10 +29,10 @@ export class Hud {
       <section class="scores">${monde.combattants.map((c, i) => `
         <div class="carte carte-${c.id}${i % 2 ? ' carte-droite' : ''}" style="--teinte:${fiches[i].teinte}">
           <p class="serie"><b></b><small></small></p>
-          <img src="${portrait(fiches[i].id, i > 0).tete}" alt="" draggable="false">
+          <img src="${portrait(fiches[i].id, camps[i].variante).tete}" alt="" draggable="false">
           <strong></strong>
           <div class="colonne">
-            <span class="nom"><em>${i ? 'M' : 'J1'}</em> ${echapper(fiches[i].nom)}</span>
+            <span class="nom"><em>${camps[i].jeton}</em> ${echapper(fiches[i].nom)}</span>
             <span class="detail"></span>
             <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
             <span class="jauges">

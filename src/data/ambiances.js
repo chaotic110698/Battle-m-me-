@@ -28,7 +28,7 @@ export const AMBIANCES = {
     fond: 0.62,
     lueur: { couleur: 0xffa054, force: 1.15, bat: 0.12 },
     image: { exposition: 1.12, saturation: 1.08, contraste: 0.24, vignette: 0.36, halo: 0.42, ombres: [0.95, 0.96, 1.08], clartes: [1.03, 1, 0.97] },
-    air: { braises: 0xff9a45, feux: [[-7.35, 1.02, -1.5], [7.35, 1.02, -1.5]] },
+    air: { braises: 0xff9a45, feux: [-16.25, -5.4, 5.4, 16.25].map((x) => [x, 1.02, -1.5]) },
     sol: { poussiere: 0x8d8796, debris: 0x3d3944, ombre: 0x4a4264 },
     son: { echo: [1.8, 0.4], bruits: { vent: 0.35, eau: 1, feu: 1 }, sol: 'pierre' },
     simple: { ciel: 0x120d2a, horizon: 0x8a3c66, sol: 0x4a4658 },

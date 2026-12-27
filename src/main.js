@@ -22,6 +22,8 @@ import { ARENES } from './data/arena.js';
 import { PERSONNAGES, personnage } from './data/personnages.js';
 import { Sons } from './son.js';
 import { COMPORTEMENTS } from './sim/mannequin.js';
+import { BOTS, bot } from './data/bots.js';
+import { camps } from './ui/camps.js';
 
 const reglages = chargerReglages();
 const clavier = new Clavier();
@@ -72,7 +74,7 @@ const jeu = {
     vitrine.fermer();
     dernier = { arene, regles, choix };
     if (revanche) await chargement.voiler();
-    else chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)]);
+    else chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)], camps(choix, regles, reglages.bot));
     if (partie) fermerPartie();
     menus.fermer();
     await charger(arene, [choix.joueur, choix.adversaire]);
@@ -101,7 +103,18 @@ const jeu = {
     const i = COMPORTEMENTS.findIndex((c) => c.id === partie.comportement);
     const suivant = COMPORTEMENTS[(i + sens + COMPORTEMENTS.length) % COMPORTEMENTS.length];
     partie.comportement = suivant.id;
-    return suivant.nom;
+    return suivant;
+  },
+  // Niveau du bot ; en plein combat, il change tout de suite.
+  niveauBot(sens = 0) {
+    const i = BOTS.indexOf(bot(reglages.bot));
+    const suivant = BOTS[(i + sens + BOTS.length) % BOTS.length];
+    if (sens) {
+      reglages.bot = suivant.id;
+      sauverReglages(reglages);
+      partie?.appliquerReglages();
+    }
+    return suivant;
   },
   jaugeKO() {
     partie.monde.combattants[0].remplirJauge();

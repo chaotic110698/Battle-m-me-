@@ -8,6 +8,7 @@ import { ANIMATIONS } from '../src/data/animations.js';
 import { MOVESET_BASE } from '../src/data/movesets/base.js';
 import { BOUCLIER, COMBAT, PHYSIQUE, ROULADE, SAISIE } from '../src/data/config.js';
 
+const BORD = ARENE.plateformes[0].largeur / 2; // demi-largeur du grand sol
 const nouveauMonde = () => new Monde(ARENE, [
   { nom: 'J1', moveset: MOVESET_BASE },
   { nom: 'Mannequin', moveset: MOVESET_BASE },
@@ -46,6 +47,7 @@ test('le moveset est valide et une donnée manquante est signalée', () => {
 test('saut, double saut, pas de triple saut', () => {
   const monde = nouveauMonde();
   const [j] = monde.combattants;
+  j.placer({ x: 6.5, y: 0, sens: 1 }); // rien au-dessus
   attendre(monde, 2);
   monde.avancer(appui({ saut: true }));
   assert.ok(j.vy > 0);
@@ -79,7 +81,7 @@ test('on traverse par en dessous, on se pose, puis on redescend', () => {
 test('tomber du bord mène à une éjection puis une réapparition', () => {
   const monde = nouveauMonde();
   const [j] = monde.combattants;
-  j.placer({ x: -9, y: 1, sens: -1 });
+  j.placer({ x: -BORD - 1, y: 1, sens: -1 });
   const evenements = attendre(monde, 200);
   assert.ok(evenements.some((e) => e.type === 'ko' && e.id === 0));
   assert.ok(evenements.some((e) => e.type === 'reapparition' && e.id === 0));
@@ -312,10 +314,10 @@ test('un coup traverse un combattant intangible', () => {
 test('la roulade s’arrête au bord de la plateforme', () => {
   const monde = nouveauMonde();
   const [j] = monde.combattants;
-  j.placer({ x: 7.6, y: 0, sens: 1 });
+  j.placer({ x: BORD - 0.4, y: 0, sens: 1 });
   rouler(monde, 1);
   attendre(monde, DUREE);
-  assert.ok(j.x <= 8 && j.y === 0 && j.sol);
+  assert.ok(j.x <= BORD && j.y === 0 && j.sol);
 });
 
 test('sans bouclier, incliner le stick fait courir, pas rouler', () => {

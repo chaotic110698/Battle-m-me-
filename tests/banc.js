@@ -8,6 +8,7 @@ import { ARENE } from '../src/data/arena.js';
 import { personnage } from '../src/data/personnages.js';
 import { reglagesParDefaut } from '../src/reglages.js';
 
+export const BORD = ARENE.plateformes[0].largeur / 2; // demi-largeur du grand sol
 const BOUTONS = { croix: 0, rond: 1, carre: 2, triangle: 3, l1: 4, r1: 5, l2: 6, r2: 7 };
 const SANS_CLAVIER = { tenue: () => false, appuyee: () => false };
 

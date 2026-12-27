@@ -168,6 +168,39 @@ export class Combattant {
     return this.action?.coup ?? null;
   }
 
+  // ---------- ce qu'un adversaire attentif peut lire (voir src/ia) ----------
+  // Images pendant lesquelles aucun coup ne l'atteindra.
+  get protege() {
+    let reste = Math.max(this.invincibilite, this.releve);
+    if (this.rebord) reste = Math.max(reste, this.rebord.montee ? REBORD.montee - this.rebord.montee.image + 4 : REBORD.protege - this.rebord.image);
+    if (this.esquive) reste = Math.max(reste, ESQUIVE[this.esquive.air ? 'air' : 'sol'].fin - this.esquive.image);
+    if (this.roulade) reste = Math.max(reste, ROULADE.intangible.debut + ROULADE.intangible.duree - this.roulade.image);
+    return reste;
+  }
+
+  // Images avant qu'il puisse agir de nouveau.
+  get occupe() {
+    const arret = this.arretImpact;
+    if (this.etourdissement > 0) return arret + this.etourdissement;
+    if (this.etourdi > 0) return arret + this.etourdi;
+    if (this.aTerre > 0) return Math.max(0, this.aTerre - (TAPIS.duree - TAPIS.attente));
+    if (this.roulade) return DUREE_ROULADE - this.roulade.image;
+    if (this.esquive) return ESQUIVE[this.esquive.air ? 'air' : 'sol'].duree - this.esquive.image;
+    if (this.action) return arret + dureeTotale(this.action.coup) - this.action.image;
+    return arret;
+  }
+
+  // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
+  copie() {
+    const c = Object.assign(Object.create(Combattant.prototype), this);
+    for (const cle of ['impulsion', 'memoire', 'martelage', 'esquive', 'roulade']) if (c[cle]) c[cle] = { ...c[cle] };
+    if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
+    if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
+    c.utilises = new Set(this.utilises);
+    c.signaux = [];
+    return c;
+  }
+
   // Deux impulsions rapides dans la même direction, la seconde maintenue : sprint.
   detecterSprint({ axeX }) {
     const { impulsion } = this;
