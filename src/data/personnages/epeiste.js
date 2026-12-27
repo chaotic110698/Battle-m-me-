@@ -2,7 +2,7 @@
 // Les valeurs sont propres à ce jeu : ce ne sont pas les statistiques d'un autre jeu.
 // Champs des coups : voir src/data/movesets/base.js. La lame : voir src/sim/lame.js.
 import { coup } from '../movesets/base.js';
-import { ANIMATIONS } from '../animations.js';
+import { ANIMATIONS, GROUPE } from '../animations.js';
 import { ancrer, epauleEpee, statureDe } from '../squelette.js';
 
 const ROUGE = 0xff5d5d;
@@ -69,7 +69,10 @@ export const ANIMATIONS_EPEISTE = {
   chute: { type: 'pose', pose: pose({ buste: 8, tete: 10, epauleD: 48, coudeD: 40, poignet: 20, epauleG: -96, coudeG: 20, hancheD: 30, genouD: 44, hancheG: -16, genouG: 30, bassin: 0 }) },
   chuteRapide: { type: 'pose', pose: pose({ buste: 30, tete: 16, epauleD: 24, coudeD: 24, poignet: -6, epauleG: -124, coudeG: 14, hancheD: 22, genouD: 50, hancheG: -20, genouG: 64, bassin: 0 }) },
   chuteLibre: { type: 'pose', pose: pose({ buste: -6, tete: 14, epauleD: 120, coudeD: 20, poignet: 10, epauleG: -110, coudeG: 16, hancheD: 20, genouD: 40, hancheG: 4, genouG: 52, bassin: 0 }) },
-  touche: { type: 'pose', pose: { ...ANIMATIONS.touche.pose, epauleD: 90, coudeD: 40, poignet: 30 } },
+  // Il se reçoit sur la main libre, la lame déjà pointée vers l'adversaire ; il la garde haute en se relevant.
+  reception: { type: 'pose', pose: { ...ANIMATIONS.reception.pose, epauleG: 72, coudeG: 5, epauleD: 126, coudeD: 18, poignet: 8, hancheG: -40, genouG: 40, hancheD: 101, genouD: 121 } },
+  groupe: { type: 'pose', pose: { ...GROUPE, epauleD: 112, coudeD: 34, poignet: 10 } },
+  groupeVentre: { type: 'pose', pose: { ...GROUPE, epauleD: -34, coudeD: 14, poignet: -6 } },
   garde: { type: 'pose', pose: pose({ descente: 0.1, buste: 10, tete: 10, epauleD: 52, coudeD: 74, poignet: 52, epauleG: 58, coudeG: 104, genouD: 48, genouG: 34 }) },
   // Un moulinet, une taille dans le vide, puis le salut : la lame droite devant le visage.
   victoire: {
@@ -254,7 +257,7 @@ export const MOVESET_EPEISTE = {
   animations: ANIMATIONS_EPEISTE,
   arme: 'epee',
   effets: true,
-  physique: { vitesseCourse: 9.6, vitesseSprint: 14, accelerationSol: 140, vitesseSaut: 12.6, vitesseDoubleSaut: 11.8, accelerationAir: 115, frictionAir: 46, accelerationProjete: 40 },
+  physique: { vitesseCourse: 8.6, vitesseSprint: 12.6, accelerationSol: 140, vitesseSaut: 12.6, vitesseDoubleSaut: 11.8, accelerationAir: 115, frictionAir: 46, accelerationProjete: 40 },
   mecaniques: { marche: true, accroupi: true, esquives: true, rebord: true, miseAuSol: true, chuteRapide: true, petitSaut: true, regardAerien: true },
   coups: COUPS,
   commandes: {

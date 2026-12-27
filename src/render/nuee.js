@@ -171,59 +171,129 @@ export class Nuee {
   }
 }
 
-// Éclats de pierre, de bois ou de glace : de vrais petits volumes éclairés, qui tournent et rebondissent.
-export class Debris {
-  constructor(capacite, heure, couleur) {
+// Tampon où chaque objet occupe `pas` nombres ; quand il est plein, le plus ancien est remplacé.
+class Tampon {
+  constructor(geometrie, capacite, champs, heure) {
+    this.pas = champs.length * 4;
     this.capacite = capacite;
-    this.suivante = 0;
+    this.suivant = 0;
     this.heure = heure;
+    this.donnees = new Float32Array(capacite * this.pas);
+    for (let i = 0; i < capacite; i += 1) this.donnees[i * this.pas + 3] = -1000; // né il y a longtemps : invisible
+    this.tampon = new THREE.InstancedInterleavedBuffer(this.donnees, this.pas, 1).setUsage(THREE.DynamicDrawUsage);
+    champs.forEach((nom, i) => geometrie.setAttribute(nom, new THREE.InterleavedBufferAttribute(this.tampon, 4, i * 4)));
+    geometrie.instanceCount = capacite;
+  }
+
+  ajouter(valeurs) {
+    const place = this.suivant * this.pas;
+    this.donnees.set(valeurs, place);
+    this.tampon.addUpdateRange(place, this.pas);
+    this.tampon.needsUpdate = true;
+    this.suivant = (this.suivant + 1) % this.capacite;
+  }
+}
+
+// Éclats de pierre, lambeaux, gouttes : de vrais petits volumes éclairés, qui tournent et tombent.
+export class Debris {
+  constructor(capacite, heure) {
     const brut = new THREE.IcosahedronGeometry(0.5, 0);
     const p = brut.attributes.position;
     // Un caillou anguleux plutôt qu'une bille : chaque sommet est décalé selon sa place.
     for (let i = 0; i < p.count; i += 1) {
       const s = Math.sin(p.getX(i) * 12.9 + p.getY(i) * 78.2 + p.getZ(i) * 37.7) * 43758.5;
       const r = 0.72 + 0.5 * (s - Math.floor(s));
-      p.setXYZ(i, p.getX(i) * r * 1.25, p.getY(i) * r * 0.8, p.getZ(i) * r);
+      p.setXYZ(i, p.getX(i) * r * 1.25, p.getY(i) * r, p.getZ(i) * r);
     }
-    brut.computeVertexNormals();
     const geometrie = new THREE.InstancedBufferGeometry();
     geometrie.setAttribute('position', p);
-    geometrie.setAttribute('normal', brut.attributes.normal);
-    geometrie.instanceCount = capacite;
-    this.donnees = new Float32Array(capacite * 12);
-    for (let i = 0; i < capacite; i += 1) this.donnees.set([-1000, 0, 0, 0, 0.001], i * 12 + 3);
-    this.tampon = new THREE.InstancedInterleavedBuffer(this.donnees, 12, 1).setUsage(THREE.DynamicDrawUsage);
-    ['depart', 'elan', 'tour'].forEach((nom, i) => geometrie.setAttribute(nom, new THREE.InterleavedBufferAttribute(this.tampon, 4, i * 4)));
-    const materiau = new THREE.MeshStandardMaterial({ color: couleur, roughness: 0.92, flatShading: true });
+    this.objets = new Tampon(geometrie, capacite, ['depart', 'elan', 'tour', 'aspect', 'regle'], heure);
+    const materiau = new THREE.MeshStandardMaterial({ flatShading: true });
     materiau.onBeforeCompile = (shader) => {
       shader.uniforms.temps = heure;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
-          attribute vec4 depart; attribute vec4 elan; attribute vec4 tour;
+          attribute vec4 depart; attribute vec4 elan; attribute vec4 tour; attribute vec4 aspect; attribute vec4 regle;
+          flat varying vec4 vAspect;
           ${TRAJET}
           vec3 tourner(vec3 q, vec3 axe, float a) { return q * cos(a) + cross(axe, q) * sin(a) + axe * dot(axe, q) * (1.0 - cos(a)); }`)
-        .replace('#include <beginnormal_vertex>', `
-          float t = temps - depart.w;
-          float vie = t / elan.w;
-          vec3 axe = normalize(tour.xyz);
-          float angle = length(tour.xyz) * min(t, elan.w);
-          vec3 objectNormal = tourner(normal, axe, angle);`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `
+          float t = temps - depart.w;
+          float vie = t / max(elan.w, 0.001);
           vec3 v;
-          float reste = vie < 0.0 || vie >= 1.0 ? 0.0 : tour.w * (1.0 - smoothstep(0.7, 1.0, vie));
-          vec3 transformed = trajet(depart.xyz, elan.xyz, max(t, 0.0), 24.0, 0.6, -100.0, v) + tourner(position * reste, axe, angle);`);
+          float reste = vie < 0.0 || vie >= 1.0 ? 0.0 : tour.w * (1.0 - smoothstep(regle.w, 1.0, vie));
+          vec3 transformed = trajet(depart.xyz, elan.xyz, max(t, 0.0), regle.y, regle.z, -100.0, v)
+            + tourner(position * vec3(1.0, regle.x, 1.0) * reste, normalize(tour.xyz), length(tour.xyz) * min(t, elan.w));
+          vAspect = aspect;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nflat varying vec4 vAspect;')
+        .replace('#include <color_fragment>', 'diffuseColor.rgb = vAspect.rgb;')
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vAspect.a;');
     };
     this.maille = new THREE.Mesh(geometrie, materiau);
     this.maille.frustumCulled = false;
   }
 
-  poser(x, y, z, vx, vy, vz, taille, duree) {
-    const place = this.suivante * 12;
-    const a = () => (Math.random() - 0.5) * 26;
-    this.donnees.set([x, y, z, this.heure.value, vx, vy, vz, duree, a(), a(), a(), taille], place);
-    this.tampon.addUpdateRange(place, 12);
-    this.tampon.needsUpdate = true;
-    this.suivante = (this.suivante + 1) % this.capacite;
+  // `plat` : épaisseur (1 : caillou, 0,06 : lambeau) ; `rugosite` : 0,1 mouillé, 0,9 mat ; `efface` : part de sa vie où il commence à rapetisser.
+  poser({ x, y, z = 0, vx = 0, vy = 0, vz = 0, taille, duree, couleur, plat = 0.8, rugosite = 0.92, gravite = 24, frein = 0.6, tournoie = 26, efface = 0.7 }) {
+    const { r, g, b } = teinte(couleur);
+    const a = () => (Math.random() - 0.5) * tournoie + 0.01;
+    this.objets.ajouter([x, y, z, this.objets.heure.value, vx, vy, vz, duree, a(), a(), a(), taille, r, g, b, rugosite, plat, gravite, frein, efface]);
+  }
+
+  detruire() {
+    this.maille.geometry.dispose();
+    this.maille.material.dispose();
+  }
+}
+
+// Taches au sol : elles s'étalent en tombant, brillent tant qu'elles sont fraîches, puis sèchent et s'effacent.
+export class Taches {
+  constructor(capacite, heure) {
+    const geometrie = new THREE.InstancedBufferGeometry();
+    geometrie.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, -0.5, 0, -0.5], 3));
+    geometrie.setIndex([0, 1, 2, 0, 2, 3]);
+    this.objets = new Tampon(geometrie, capacite, ['depart', 'aspect', 'forme'], heure);
+    const materiau = new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false });
+    materiau.onBeforeCompile = (shader) => {
+      shader.uniforms.temps = heure;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>
+          attribute vec4 depart; attribute vec4 aspect; attribute vec4 forme;
+          uniform float temps;
+          varying vec2 vCoin; flat varying vec4 vTache;`)
+        .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
+        .replace('#include <begin_vertex>', `
+          float age = temps - depart.w;
+          float vie = age / max(forme.z, 0.001);
+          float cote = vie < 0.0 || vie >= 1.0 ? 0.0 : aspect.w * (0.5 + 0.5 * smoothstep(0.0, 0.16, age));
+          vec2 q = position.xz * vec2(forme.y, 1.0) * cote;
+          vec3 transformed = depart.xyz + vec3(q.x * cos(forme.x) - q.y * sin(forme.x), 0.0, q.x * sin(forme.x) + q.y * cos(forme.x));
+          vCoin = position.xz;
+          vTache = vec4(aspect.rgb * (1.0 - 0.45 * vie), vie);`)
+        // Un peu plus près de l'œil : le relief des dalles ne la recouvre pas.
+        .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4(mvPosition.xyz * 0.996, 1.0);');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec2 vCoin; flat varying vec4 vTache;')
+        .replace('#include <color_fragment>', `
+          float angle = atan(vCoin.y, vCoin.x), graine = vTache.r * 900.0 + vTache.w * 0.0;
+          float contour = 0.70 + 0.13 * sin(angle * 3.0 + graine) + 0.09 * sin(angle * 7.0 + graine * 2.3) + 0.06 * sin(angle * 13.0 + graine * 5.1);
+          float dedans = contour - length(vCoin) * 2.0;
+          diffuseColor = vec4(vTache.rgb * (0.65 + 0.35 * smoothstep(0.0, 0.22, dedans)), smoothstep(0.0, 0.07, dedans) * (1.0 - smoothstep(0.7, 1.0, vTache.w)) * 0.94);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.16, 0.75, smoothstep(0.0, 0.6, vTache.w));');
+    };
+    this.maille = new THREE.Mesh(geometrie, materiau);
+    this.maille.frustumCulled = false;
+    this.maille.receiveShadow = true;
+    this.maille.renderOrder = 2;
+  }
+
+  // `retard` : secondes avant qu'elle n'apparaisse, le temps que la goutte tombe.
+  poser({ x, y, z, taille, couleur, retard = 0, duree = 14, allonge = 1, angle = 0 }) {
+    const { r, g, b } = teinte(couleur);
+    const nuance = 0.8 + Math.random() * 0.4;
+    this.objets.ajouter([x, y, z, this.objets.heure.value + retard, r * nuance, g * nuance, b * nuance, taille, angle, allonge, duree, 0]);
   }
 
   detruire() {

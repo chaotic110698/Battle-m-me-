@@ -31,6 +31,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Quoi | Commandes |
 |---|---|
 | Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`) |
+| Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
 | Les portraits | `node jeu/photographe.cjs poses boxeur`, `python portraits.py boxeur corps`, `python portraits.py boxeur tete`, les deux mêmes avec `boxeur-cible`, puis `node jeu/emballer.mjs portraits` |
@@ -48,6 +49,8 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | `visages.py` | morphologie, traits, peau et yeux de chaque personnage |
 | `boxeur.py`, `epeiste.py`, `stickman.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
 | `tenues.py`, `poils.py`, `muscles.py` | patrons de vêtements, cheveux, relief des muscles |
+| `blessures.py` | où et dans quel ordre chaque corps s'abîme |
+| `robot.py` | châssis, crâne et yeux du Boxeur, visibles sous sa peau déchirée |
 | `arenes.py` | relief, matières et lumière des trois arènes |
 | `commun.py`, `fabrique.py`, `nuances.py`, `atelier*.py`, `decor.py` | outils partagés : squelette, dépliage, cuisson des textures, export |
 

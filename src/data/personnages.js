@@ -1,5 +1,6 @@
 // La liste des combattants. Pour en ajouter un : un moveset (données) et une apparence.
 // `eclat` : couleur de l'énergie et des impacts du personnage.
+// `matiere` : ce qui jaillit quand il est blessé (metal, sang ou tissu) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BASE } from './movesets/base.js';
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
@@ -21,8 +22,8 @@ export const PERSONNAGES = [
     devise: 'Foudroyant au sol, faible en l’air',
     teinte: '#8b5cf6',
     moveset: MOVESET_BOXEUR,
-    apparence: { style: 'boxeur', couleur: 0xb5764c, accent: 0x6c3ce0, gants: 0xffc21c, eclat: 0xffa53a },
-    apparenceCible: { style: 'boxeur', couleur: 0xc9b89a, accent: 0x6b6478, gants: 0xd94f4f, eclat: 0xff8a3a, cible: true },
+    apparence: { style: 'boxeur', couleur: 0xb5764c, accent: 0x6c3ce0, gants: 0xffc21c, eclat: 0xffa53a, matiere: 'metal', lambeaux: [0x8a5236, 0x6d3d28] },
+    apparenceCible: { style: 'boxeur', couleur: 0xc9b89a, accent: 0x6b6478, gants: 0xd94f4f, eclat: 0xff8a3a, cible: true, matiere: 'metal', lambeaux: [0x8a5236, 0x6d3d28] },
   },
   {
     id: 'epeiste',

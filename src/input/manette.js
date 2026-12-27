@@ -3,6 +3,9 @@ import { ACTIONS_MANETTE } from '../reglages.js';
 import { manettes } from './manettes.js';
 import { reunir } from './virtuelle.js';
 
+// Relâché d'un coup, un stick rebondit un instant de l'autre côté : ce n'est pas un demi-tour voulu.
+const REBOND = { fort: 0.6, lectures: 5 };
+
 // `rang` : 0 = la manette dont on se sert, 1 = une autre (futur 2e joueur).
 export class Manette {
   constructor(reglages, rang = 0, virtuelle = null) {
@@ -13,6 +16,7 @@ export class Manette {
     this.axeX = 0;
     this.axeY = 0;
     this.smash = null; // direction du joystick droit
+    this.elan = { cote: 0, depuis: 0 }; // dernière inclinaison franche du stick gauche
     this.stickGauche = { x: 0, y: 0 }; // valeurs brutes, y vers le haut
     this.stickDroit = { x: 0, y: 0 };
     this.smashAppui = null;
@@ -48,7 +52,10 @@ export class Manette {
       }
       if (y > MANETTE.seuilBas) actives.add('bas');
       if (sautStick && y < -MANETTE.seuilBas) actives.add('saut');
-      if (Math.abs(x) > zoneMorte) {
+      if (Math.abs(x) > REBOND.fort) this.elan = { cote: Math.sign(x), depuis: 0 };
+      else this.elan.depuis += 1;
+      const rebond = this.elan.depuis > 0 && this.elan.depuis <= REBOND.lectures && Math.sign(x) === -this.elan.cote;
+      if (Math.abs(x) > zoneMorte && !rebond) {
         this.axeX = Math.sign(x) * Math.min(1, (Math.abs(x) - zoneMorte) / (1 - zoneMorte));
       }
       if (actives.has('gauche')) this.axeX = -1;

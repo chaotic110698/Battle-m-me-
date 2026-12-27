@@ -209,6 +209,20 @@ test('un bouton absent est passé tout seul, un bouton déjà donné est refusé
   assert.deepEqual(a.plan, { boutons: { 0: 'b2', 10: 'b10', 11: 'b11', 16: 'b16' }, axes: STANDARD.axes });
 });
 
+test('un stick relâché d’un coup rebondit de l’autre côté : le jeu n’y voit pas un demi-tour', () => {
+  const p = pad({ mapping: 'standard', axes: [0, 0, 0, 0], boutons: 18 });
+  const manette = new Manette(reglagesParDefaut());
+  const lire = (x) => {
+    p.axes[0] = x;
+    brancher([p], () => manette.lire());
+    return Math.sign(manette.axeX);
+  };
+  lire(0);
+  assert.deepEqual([-1, 0.4, 0.3, 0].map(lire), [-1, 0, 0, 0]);
+  assert.deepEqual([-1, 0.9].map(lire), [-1, 1], 'un vrai aller-retour passe tout de suite');
+  assert.deepEqual([-1, 0.4, 0.4, 0.4, 0.4, 0.4, 0.4].map(lire), [-1, 0, 0, 0, 0, 0, 1], 'une inclinaison légère mais tenue aussi');
+});
+
 test('sans manette, ou si le navigateur refuse l’accès, rien ne casse', () => {
   const m = new Manettes(null);
   brancher([null, null], () => m.lire(0));

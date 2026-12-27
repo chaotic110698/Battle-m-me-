@@ -245,6 +245,70 @@ test('deux impulsions trop espacées ne font pas sprinter', () => {
   assert.equal(j.etat, 'course');
 });
 
+// Joueur posé au sol, regard à droite, loin du mannequin et des bords.
+function debout(sens = 1) {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  j.placer({ x: -7, y: 0, sens });
+  attendre(monde, 2);
+  return { monde, j };
+}
+
+test('un petit coup de stick vers l’arrière retourne sur place, sans avancer', () => {
+  const { monde, j } = debout();
+  const { x } = j;
+  monde.avancer(appui({ axeX: -1 }));
+  assert.equal(j.sens, -1, 'il se retourne aussitôt');
+  attendre(monde, PHYSIQUE.demiTour - 2, appui({ axeX: -1 }));
+  attendre(monde, 20);
+  assert.equal(j.x, x);
+  assert.deepEqual([j.sens, j.etat], [-1, 'repos']);
+});
+
+test('stick maintenu vers l’arrière : demi-tour, puis course', () => {
+  const { monde, j } = debout();
+  attendre(monde, PHYSIQUE.demiTour, appui({ axeX: -1 }));
+  assert.equal(j.vx + 0, 0);
+  attendre(monde, 6, appui({ axeX: -1 }));
+  assert.ok(Math.abs(j.vx + PHYSIQUE.vitesseCourse) < 1e-9);
+  assert.equal(j.etat, 'course');
+});
+
+test('le demi-tour ne retarde ni un départ vers l’avant, ni un saut, ni un sprint, ni une retombée en arrière', () => {
+  const avant = debout();
+  avant.monde.avancer(appui({ axeX: 1 }));
+  assert.ok(avant.j.vx > 1);
+
+  const saut = debout();
+  saut.monde.avancer(appui({ axeX: -1, saut: true, sautTenu: true }));
+  attendre(saut.monde, 2, appui({ axeX: -1, sautTenu: true }));
+  assert.ok(saut.j.vy > 0 && saut.j.vx < -1);
+
+  const sprint = debout();
+  attendre(sprint.monde, 3, appui({ axeX: -1 }));
+  attendre(sprint.monde, 3);
+  attendre(sprint.monde, 2, appui({ axeX: -1 }));
+  assert.ok(sprint.j.sprint === -1 && sprint.j.vx < -1);
+
+  // Il retombe en reculant, stick déjà tenu : au sol il se retourne sans perdre son élan.
+  const chute = debout();
+  chute.j.placer({ x: -7, y: 2, sens: 1 });
+  chute.j.mecaniques = { regardAerien: true };
+  attendre(chute.monde, 60, appui({ axeX: -1 }));
+  assert.ok(chute.j.sol && chute.j.sens === -1);
+  assert.ok(Math.abs(chute.j.vx + PHYSIQUE.vitesseCourse) < 1e-9);
+});
+
+test('en pleine course, changer de côté freine d’abord', () => {
+  const { monde, j } = debout();
+  attendre(monde, 12, appui({ axeX: 1 }));
+  attendre(monde, PHYSIQUE.demiTour, appui({ axeX: -1 }));
+  assert.equal(j.sens, -1);
+  assert.equal(j.vx + 0, 0);
+  attendre(monde, 2, appui({ axeX: -1 }));
+  assert.ok(j.vx < 0);
+});
+
 const DUREE = ROULADE.preparation + ROULADE.deplacement + ROULADE.recuperation;
 // Lève le bouclier, puis incline vers `direction`.
 function rouler(monde, direction, extra = {}) {

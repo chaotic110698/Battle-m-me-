@@ -3,7 +3,7 @@ import sys
 import time
 from fabrique import *
 from PIL import ImageDraw, ImageFont
-import muscles, visages, peaux, poils
+import blessures, muscles, visages, peaux, poils
 
 APERCU = 'apercu' in sys.argv
 TAILLE = 1024 if 'petit' in sys.argv else 2048
@@ -173,17 +173,6 @@ def matieres(P):
     masque = ((zx.abs() - 0.0205)._op('MAXIMUM', zp.abs() - 0.0058)).seuil(0.0012, -0.0006) * zy.seuil(-0.118, -0.124)
     trame = (zx * 5200).sin() * (zp * 5200).sin()
     c = m.mel(c, m.nuance((0.56, 0.44, 0.33), trame * 0.06 + 0.94), masque)
-    if P['cible']:
-        r = m.vec(zx, zz - 1.262)
-        n_ = m.noeud('ShaderNodeVectorMath', operation='LENGTH')
-        m.lier(r, n_.inputs[0])
-        r = X(m, n_.outputs['Value']) + (m.bruit(60, 3) - 0.5) * 0.004
-        use = m.bruit(140, 4, 0.7).seuil(0.36, 0.5) * 0.9 * m.attr('devant')
-        rouge, blanc = (0.55, 0.02, 0.02), (0.85, 0.83, 0.80)
-        c = m.mel(c, rouge, r.seuil(0.112, 0.110) * use)
-        c = m.mel(c, blanc, r.seuil(0.082, 0.080) * use)
-        c = m.mel(c, rouge, r.seuil(0.052, 0.050) * use)
-        c = m.mel(c, blanc, r.seuil(0.022, 0.020) * use)
     sueur = m.bruit(16, 5, 0.6).seuil(0.42, 0.68)
     rug = (m.v(0.54) - sueur * 0.20 + m.attr('creux') * 0.10 + (m.bruit(260, 2) - 0.5) * 0.16)
     rug = rug + m.attr('crane') * 0.10 - m.attr('levres') * 0.12
@@ -273,8 +262,8 @@ def matieres(P):
 
 MAUVE, BLANC = SRGB(0x4A1290), (0.78, 0.77, 0.74)
 PALETTES = {
-    'couleur': dict(cible=False, short=MAUVE, liseré=BLANC, ceinture=BLANC, gant=(0.86, 0.42, 0.018), cuir=(0.76, 0.75, 0.72), langue=(0.10, 0.05, 0.30), semelle=(0.16, 0.08, 0.42)),
-    'cible': dict(cible=True, short=(0.075, 0.075, 0.085), liseré=(0.52, 0.035, 0.035), ceinture=(0.62, 0.60, 0.56), gant=(0.50, 0.022, 0.022), cuir=(0.16, 0.16, 0.17), langue=(0.03, 0.03, 0.035), semelle=(0.42, 0.03, 0.03)),
+    'couleur': dict(short=MAUVE, liseré=BLANC, ceinture=BLANC, gant=(0.86, 0.42, 0.018), cuir=(0.76, 0.75, 0.72), langue=(0.10, 0.05, 0.30), semelle=(0.16, 0.08, 0.42)),
+    'cible': dict(short=(0.075, 0.075, 0.085), liseré=(0.52, 0.035, 0.035), ceinture=(0.62, 0.60, 0.56), gant=(0.50, 0.022, 0.022), cuir=(0.16, 0.16, 0.17), langue=(0.03, 0.03, 0.035), semelle=(0.42, 0.03, 0.03)),
 }
 
 
@@ -341,12 +330,15 @@ if APERCU:
 
 deplier(pieces)
 dit('déplié')
-poser(matieres(PALETTES['couleur']))
-fich = cuire(pieces, 'boxeur', TAILLE)
-dit('cuisson principale')
-poser(matieres(PALETTES['cible']))
-cuire(pieces, 'boxeur', TAILLE // 2, ('couleur',), base='cible')
-dit('cuisson de la variante')
+# « export » : mêmes textures, on ne refait que le maillage ; « variante » : seulement les couleurs de la deuxième tenue.
+if not {'export', 'variante'} & set(sys.argv):
+    poser(matieres(PALETTES['couleur']))
+    cuire(pieces, 'boxeur', TAILLE)
+    dit('cuisson principale')
+if 'export' not in sys.argv:
+    poser(matieres(PALETTES['cible']))
+    cuire(pieces, 'boxeur', TAILLE // 2, ('couleur',), base='cible')
+    dit('cuisson de la variante')
 
 # ---------- expressions ----------
 def expression(details):
@@ -383,5 +375,12 @@ def avec_nom(p):
 
 for p in pieces + poils_p:
     print('  ', p.nom, len(p.leger.data.polygons))
-exporter(SORTIE + 'boxeur.glb', j, [('corps', [avec_nom(p) for p in pieces]), ('poils', [avec_nom(p) for p in poils_p])], infos, {k: deltas(expression(e)) for k, e in EXPRESSIONS.items()})
+corps_, poils_ = [avec_nom(p) for p in pieces], [avec_nom(p) for p in poils_p]
+# La peau et les yeux humains s'arrachent ; la tenue tient bon. Les poils partent avec la peau qui les porte.
+seuil = blessures.boxeur(C)
+carte(corps_, 1024, lambda p, nom: seuil(p) if nom in ('peau', 'yeux') else np.ones(len(p)), SORTIE + 'boxeur-degats.png')
+for d in poils_:
+    d['peau'] = seuil(d['p'])
+dit('carte des dégâts')
+exporter(SORTIE + 'boxeur.glb', j, [('corps', corps_), ('poils', poils_)], infos, {k: deltas(expression(e)) for k, e in EXPRESSIONS.items()})
 dit('export', os.path.getsize(SORTIE + 'boxeur.glb') // 1024, 'Ko')

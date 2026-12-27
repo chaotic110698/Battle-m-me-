@@ -13,6 +13,21 @@
 
 import { ancrer } from './squelette.js';
 
+// Un corps projeté n'a pas de pose : il est emporté (src/render/souplesse.js). Voici ce qui le guide.
+// Coup reçu : le corps se plie autour de l'endroit touché. Le combattant fait face à celui qui le frappe.
+export const REACTIONS = {
+  tete: { buste: -26, tete: -40, torsion: -16, avance: -0.05, epauleG: 34, coudeG: 62, epauleD: -20, coudeD: 50, hancheG: 26, genouG: 30, hancheD: -12, genouD: 34, poignet: 20 },
+  ventre: { buste: 44, tete: 26, avance: -0.16, epauleG: 96, coudeG: 34, epauleD: 76, coudeD: 42, hancheG: 58, genouG: 46, hancheD: 40, genouD: 38, poignet: 20 },
+  jambes: { buste: 32, tete: -16, epauleG: 108, coudeG: 30, epauleD: 66, coudeD: 44, hancheG: -24, genouG: 60, hancheD: -38, genouD: 40, poignet: 20 },
+};
+// Sans force, dans les airs ; étendu au sol, sur le dos ou sur le ventre ; puis ramassé sur soi pour se relever.
+export const RELACHE = { buste: 6, tete: 4, epauleG: 40, coudeG: 32, epauleD: 14, coudeD: 24, hancheG: 26, genouG: 38, hancheD: 8, genouD: 22, poignet: 10 };
+export const COUCHE = {
+  dos: { buste: 2, tete: 10, torsion: 8, epauleG: 96, coudeG: 26, epauleD: 34, coudeD: 48, hancheG: 44, genouG: 82, hancheD: 6, genouD: 12, poignet: 0 },
+  ventre: { buste: 2, tete: -4, torsion: 10, epauleG: 70, coudeG: 40, epauleD: 8, coudeD: 16, hancheG: 24, genouG: 30, hancheD: 2, genouD: 8, poignet: 0 },
+};
+export const GROUPE = { buste: 48, tete: 14, epauleG: 34, coudeG: 58, epauleD: 48, coudeD: 66, hancheG: 114, genouG: 124, hancheD: 90, genouD: 126, poignet: 30 };
+
 export const ANIMATIONS = {
   repos: {
     type: 'cycle',
@@ -46,15 +61,11 @@ export const ANIMATIONS = {
     type: 'pose',
     pose: { buste: 6, tete: -10, epauleG: 130, coudeG: 30, epauleD: -35, coudeD: 40, hancheG: 55, genouG: 90, hancheD: -10, genouD: 45 },
   },
+  // `touche`, `culbute` et `aterre` n'ont pas de pose : le corps est emporté (voir plus haut).
   chute: {
     type: 'pose',
     pose: { buste: 2, tete: 8, epauleG: 100, coudeG: 20, epauleD: -90, coudeD: 20, hancheG: 25, genouG: 35, hancheD: -20, genouD: 30 },
   },
-  touche: {
-    type: 'pose',
-    pose: { buste: -28, tete: -25, epauleG: -60, coudeG: 30, epauleD: 120, coudeD: 40, hancheG: 50, genouG: 40, hancheD: 20, genouD: 60 },
-  },
-
   garde: {
     type: 'pose',
     pose: { buste: 12, tete: 10, epauleG: 70, coudeG: 110, epauleD: 60, coudeD: 120, hancheG: 30, genouG: 40, hancheD: -20, genouD: 35, bassin: -0.1 },
@@ -112,18 +123,10 @@ export const ANIMATIONS = {
     type: 'pose',
     pose: { buste: 34, tete: -20, epauleG: 60, coudeG: 50, epauleD: 50, coudeD: 60, hancheG: 96, genouG: 118, hancheD: 10, genouD: 60 },
   },
-  // Projeté violemment : le corps bascule et bat des bras jusqu'à ce qu'il se reprenne.
-  culbute: {
-    type: 'cycle',
-    periode: 34,
-    poses: [
-      { bascule: -58, buste: -16, tete: -8, epauleG: 158, coudeG: 24, epauleD: 48, coudeD: 60, hancheG: 66, genouG: 40, hancheD: 4, genouD: 84 },
-      { bascule: -100, buste: -4, tete: 10, epauleG: 84, coudeG: 66, epauleD: 146, coudeD: 20, hancheG: 14, genouG: 88, hancheD: 60, genouD: 36 },
-    ],
-  },
-  aterre: {
+  // Réception d'une grande hauteur : un genou près du sol, une main par terre, l'autre bras lancé en arrière.
+  reception: {
     type: 'pose',
-    pose: { bascule: -90, hauteur: -0.66, tete: 14, epauleG: -40, coudeG: 20, epauleD: 60, coudeD: 20, hancheG: 24, genouG: 46, hancheD: 4, genouD: 12 },
+    pose: { buste: 60, tete: -40, torsion: 8, epauleG: -58, coudeG: 26, epauleD: 72, coudeD: 5, hancheG: 101, genouG: 121, hancheD: -40, genouD: 40, bassin: -0.48 },
   },
   chuteLibre: {
     type: 'pose',

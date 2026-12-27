@@ -161,7 +161,7 @@ export class Partie {
     const { gagnant } = this.monde.resultat;
     if (gagnant === null) return;
     const [sol] = this.arene.plateformes;
-    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, roulade: null, estKO: false, celebre: true, regard: FACE_CAMERA };
+    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, releve: 0, roulade: null, estKO: false, celebre: true, regard: FACE_CAMERA };
     this.scenario = { temps: 0, acteurs: this.monde.combattants.map((c) => doublure(c, c.id === gagnant ? place : { estKO: true, imageEtat: 0 })) };
     this.hud.sacrer();
     this.sons.jouer('victoire');
@@ -169,6 +169,7 @@ export class Partie {
 
   reagir(evenement) {
     const { type, id, niveau, secousse = 0, ralenti = 0 } = evenement;
+    if (evenement.couche) return; // le choc s'entend quand le corps touche vraiment le sol (voir maj)
     this.effets.reagir(evenement, this.vues, this.monde.combattants);
     this.sons.evenement(evenement, this.camera.centre.x);
     if (type === 'coup') this.vues[id].encaisser(evenement);
@@ -208,6 +209,7 @@ export class Partie {
       combattants.forEach((c, i) => {
         const vue = this.vues[i];
         vue.maj(c, alpha, dt * regles.vitesse * tempo);
+        if (vue.heurt) this.reagir({ type: 'atterrissage', id: c.id, x: c.x, y: c.y, dur: true, secousse: Math.min(0.16, vue.heurt * 0.011) });
         if (!vue.pas) return;
         this.effets.pas(c, vue.pas);
         this.sons.evenement({ type: 'pas', x: c.x, echelle: vue.pas }, this.camera.centre.x);

@@ -213,6 +213,52 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
     return fichiers
 
 
+def carte(lots, taille, peindre, fichier, marge=14):
+    """Image calculée d'après la place de chaque texel sur le corps, au repos.
+    `peindre(points, nom de la pièce)` renvoie une valeur, ou trois, entre 0 et 1 par point."""
+    place = np.zeros((taille, taille, 3))
+    qui = np.full((taille, taille), -1)
+    for k, d in enumerate(lots):
+        uv = np.stack([d['uv'][:, 0], 1 - d['uv'][:, 1]], 1) * taille - 0.5
+        for a, b, c in d['i']:
+            A, B, C_ = uv[a], uv[b], uv[c]
+            det = (B[0] - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (B[1] - A[1])
+            if abs(det) < 1e-9:
+                continue
+            x0, y0 = np.maximum(np.floor(np.minimum(np.minimum(A, B), C_)).astype(int), 0)
+            x1, y1 = np.minimum(np.ceil(np.maximum(np.maximum(A, B), C_)).astype(int) + 1, taille)
+            x, y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1))
+            v = ((x - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (y - A[1])) / det
+            w = ((B[0] - A[0]) * (y - A[1]) - (x - A[0]) * (B[1] - A[1])) / det
+            # Un demi-texel de marge : aucune couture ne reste vide.
+            tol = 0.6 * max(np.linalg.norm(B - A), np.linalg.norm(C_ - B), np.linalg.norm(A - C_)) / abs(det)
+            m = (v >= -tol) & (w >= -tol) & (v + w <= 1 + tol)
+            v, w = v[m][:, None], w[m][:, None]
+            place[y[m], x[m]] = d['p'][a] * (1 - v - w) + d['p'][b] * v + d['p'][c] * w
+            qui[y[m], x[m]] = k
+    im = None
+    for k, d in enumerate(lots):
+        m = qui == k
+        if m.any():
+            val = np.asarray(peindre(place[m], d['nom']), float)
+            if im is None:
+                im = np.zeros((taille, taille, 1 if val.ndim == 1 else val.shape[1]))
+            im[m] = val.reshape(m.sum(), -1)
+    plein = qui >= 0
+    for _ in range(marge):  # prolonge les bords : la texture est lue un peu au-delà
+        somme, compte = np.zeros_like(im), np.zeros(plein.shape)
+        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            v = np.roll(plein, (dy, dx), (0, 1))
+            somme += np.roll(im, (dy, dx), (0, 1)) * v[..., None]
+            compte += v
+        neuf = ~plein & (compte > 0)
+        im[neuf] = somme[neuf] / compte[neuf][:, None]
+        plein |= neuf
+    im[~plein] = 1
+    a = np.round(np.clip(im, 0, 1) * 255).astype(np.uint8)
+    Image.fromarray(a[..., 0] if a.shape[2] == 1 else a).save(fichier)
+
+
 # ---------- export ----------
 def donnees(piece):
     """Sommets dédoublés aux coutures UV, normales, tangentes, poids."""
@@ -325,6 +371,8 @@ def exporter(chemin, j, groupes, infos, morphes=None):
         t = c('t')
         attributs['TANGENT'] = g.acces(np.concatenate([jeu(t[:, :3]), t[:, 3:]], 1), 'VEC4', 5126)
         attributs['_PEAU'] = g.acces(c('peau')[:, None], 'SCALAR', 5126)
+        if 'seuil' in lots[0]:
+            attributs['_SEUIL'] = g.acces(c('seuil')[:, None], 'SCALAR', 5126)
         idx = np.concatenate([d['i'] + b for d, b in zip(lots, base)])
         prim = dict(attributes=attributs, indices=g.acces(idx.ravel()[:, None], 'SCALAR', 5123 if base[-1] < 65536 else 5125, cible=34963), material=len(g.j['materials']))
         if morphes:

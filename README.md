@@ -64,6 +64,11 @@ Le menu pause permet de changer de combattant et affiche la **liste des coups**.
 
 Combattants en maillage à squelette, avec visage expressif et vêtements animés ; arènes en matières photographiées, avec ombres et reflets.
 
+**Les corps ont un poids.** Un coup plie le corps là où il touche. Un combattant projeté culbute, s'affale et se relève ; tombé de haut, il se reçoit un genou et une main au sol. C'est visuel : ni dégâts, ni temps perdu.
+
+**Les dégâts se voient.** La partie touchée s'abîme la première, puis tout le corps à mesure que le pourcentage monte. Une nouvelle vie efface tout.
+La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man et l'Épéiste n'ont pas encore leurs dégâts.
+
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
 Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
@@ -74,6 +79,7 @@ Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navi
 |---|---|---|
 | Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix |
 | Marcher, incliner à peine | Maj gauche + direction | Stick incliné |
+| Se retourner sur place | bref appui | petit coup de stick |
 | Sprint | deux appuis, en maintenant le second | deux impulsions, en maintenant la seconde |
 | Saut, double saut | Espace (2e bouton : N) | ✕ ou ○ |
 | Attaque normale | J | □ |
@@ -122,7 +128,7 @@ Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâ
 | Poing en l'air / au ras du sol | haut ou bas + □ |
 | Pied au ciel / balayage | haut ou bas + L1 |
 
-**Boxeur**, très rapide et puissant au sol, faible en l'air.
+**Boxeur**, robot à peau humaine, très rapide et puissant au sol, faible en l'air.
 
 - □ maintenu ou martelé : rafale de jabs. Le smash de côté s'incline vers le haut ou le bas.
 - **Super-armure** : pendant ses smash, un coup reçu fait des dégâts mais ne l'interrompt pas.
@@ -214,7 +220,8 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Dégâts, éjection, armure, jauges | `sim/combattant.js` |
 | Bot et niveaux de difficulté | `ia/bot.js`, `ia/prevision.js`, `ia/connaissances.js`, `data/bots.js` |
 | Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js`, `render/posture.js` |
-| Modèles et étoffes | `render/combattant.js`, `render/modele.js`, `render/tissu.js` |
+| Poids du corps : chocs, chutes, réceptions | `render/souplesse.js` |
+| Modèles, étoffes et dégâts visibles | `render/combattant.js`, `render/modele.js`, `render/tissu.js`, `render/blessures.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `son.js` |
 

@@ -2,22 +2,34 @@
 // Les textures et la géométrie sont partagées entre combattants ; les matières ne le sont pas (éclats).
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { Blessures, abimer } from './blessures.js';
 import { Posture } from './posture.js';
 import { adresse, chargerGlb, chargerTexture } from './ressources.js';
 
 const { clamp, damp } = THREE.MathUtils;
 const prets = new Map();
 const DUREE_FANTOME = 0.3; // secondes
+// Ce que chacun montre en s'abîmant : la couche dessinée pour le corps et pour les poils (blessures.js).
+// `dessous` : deuxième modèle, caché sous la peau et porté par le même squelette.
+const DEGATS = {
+  boxeur: { corps: 'peau', poils: 'poils', dessous: 'robot' },
+};
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.
 export async function chargerModele(id, { max = 0 } = {}) {
   if (prets.has(id) || !adresse(`modeles/${id}.glb`)) return;
   const carte = (nom, couleur) => chargerTexture(`modeles/${id}-${nom}.webp`, { couleur, max });
-  const [glb, couleur, cible, normale, orm, poils] = await Promise.all([
+  const nomDessous = DEGATS[id]?.dessous;
+  const dessous = nomDessous && Promise.all([
+    chargerGlb(`modeles/${id}-${nomDessous}.glb`), carte(`${nomDessous}-couleur`, true), carte(`${nomDessous}-normale`), carte(`${nomDessous}-orm`),
+  ]);
+  const [glb, couleur, cible, normale, orm, poils, degats, interieur] = await Promise.all([
     chargerGlb(`modeles/${id}.glb`), carte('couleur', true), carte('cible', true), carte('normale'), carte('orm'),
     adresse(`modeles/${id}-poils.webp`) && carte('poils', true),
+    adresse(`modeles/${id}-degats.webp`) && carte('degats'),
+    dessous,
   ]);
-  prets.set(id, { glb, couleur, cible, normale, orm, poils });
+  prets.set(id, { id, glb, couleur, cible, normale, orm, poils, degats, interieur });
 }
 
 export const modelePret = (id) => prets.get(id);
@@ -26,7 +38,8 @@ export const modelePret = (id) => prets.get(id);
 // L'attribut `_peau` vaut 1 sur la peau, −1 sur ce qui s'illumine avec l'énergie (gants, pointe de la lame),
 // −2 sur ce qui brille toujours (yeux du casque).
 // `flash` souligne les contours du corps : le visage et la tenue restent lisibles.
-export function preparerMatiere(materiau, uniforms) {
+// `couche` : la façon dont cette matière s'abîme (blessures.js), si elle s'abîme.
+export function preparerMatiere(materiau, uniforms, couche = null) {
   materiau.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
@@ -43,24 +56,26 @@ export function preparerMatiere(materiau, uniforms) {
         float brille = clamp(-vPeau - 1.0, 0.0, 1.0);
         totalEmissiveRadiance += energie * clamp(-vPeau, 0.0, 1.0) * (1.0 - brille) + diffuseColor.rgb * brille * 1.4;
         totalEmissiveRadiance += flash * (0.05 + pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 2.6));`);
+    if (couche) abimer(shader, couche);
   };
-  materiau.customProgramCacheKey = () => 'personnage';
+  materiau.customProgramCacheKey = () => `personnage-${couche}`;
   return materiau;
 }
 
 export class Modele {
-  constructor(charge, { cible = false } = {}) {
+  constructor(charge, { cible = false, matiere } = {}) {
     this.objet = clone(charge.glb.scene);
     this.energie = { value: new THREE.Color(0) };
     this.flash = { value: new THREE.Color(0) };
     const uniforms = { energie: this.energie, flash: this.flash };
-    const corps = new THREE.MeshStandardMaterial({
-      map: cible ? charge.cible : charge.couleur, normalMap: charge.normale,
-      roughnessMap: charge.orm, metalnessMap: charge.orm, aoMap: charge.orm, roughness: 1, metalness: 1,
-    });
-    preparerMatiere(corps, uniforms);
+    const degats = charge.degats && DEGATS[charge.id];
+    const plaies = { value: null }; // une valeur par os, partagée par toutes les matières
+    if (degats) Object.assign(uniforms, { plaies, carteDegats: { value: charge.degats } });
+    const enveloppe = (map, normalMap, orm) => new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 });
+    const corps = enveloppe(cible ? charge.cible : charge.couleur, charge.normale, charge.orm);
+    preparerMatiere(corps, uniforms, degats?.corps);
     const poils = new THREE.MeshStandardMaterial({ map: charge.poils ?? null, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
-    preparerMatiere(poils, uniforms);
+    preparerMatiere(poils, uniforms, degats?.poils);
     this.matieres = [corps, poils];
 
     const os = {};
@@ -75,6 +90,16 @@ export class Modele {
       this.mailles.push(o);
     });
     this.os = os;
+    if (degats) {
+      this.blessures = new Blessures(os, this.mailles[0].skeleton.bones.map((o) => o.name), matiere);
+      plaies.value = this.blessures.valeurs;
+    }
+    if (degats && charge.interieur) {
+      const [glb, couleur, normale, orm] = charge.interieur;
+      // À travers un trou, on aperçoit le revers de la peau : il est dessiné, mais les ombres restent celles d'un corps plein.
+      Object.assign(corps, { side: THREE.DoubleSide, shadowSide: THREE.BackSide });
+      this.dessous = this.glisser(glb, preparerMatiere(enveloppe(couleur, normale, orm), uniforms, degats.dessous));
+    }
     this.places = new Map(Object.values(os).map((o) => [o, o.position.clone()])); // articulations au repos
     this.posture = new Posture(os, charge.glb.scene.getObjectByName('bassin').userData);
     this.fantomes = Array.from({ length: 3 }, () => new Fantome(this.mailles));
@@ -84,6 +109,28 @@ export class Modele {
 
   repos(os) {
     return this.places.get(os);
+  }
+
+  // Ajoute sous la peau un modèle porté par le même squelette.
+  glisser(glb, matiere) {
+    let source;
+    glb.scene.traverse((o) => { if (o.isSkinnedMesh) source = o; });
+    const maille = new THREE.SkinnedMesh(source.geometry, matiere);
+    maille.bind(new THREE.Skeleton(source.skeleton.bones.map((o) => this.os[o.name]), source.skeleton.boneInverses), new THREE.Matrix4());
+    maille.receiveShadow = true;
+    maille.frustumCulled = false;
+    maille.renderOrder = 1; // après la peau, qui en cache l'essentiel
+    maille.visible = false;
+    this.matieres.push(matiere);
+    this.objet.add(maille);
+    return maille;
+  }
+
+  // Marques laissées par les coups. `c` : le combattant ; `h` : secondes écoulées.
+  abimer(c, h) {
+    if (!this.blessures) return;
+    this.blessures.maj(c, h);
+    if (this.dessous) this.dessous.visible = this.blessures.pire > 0.05;
   }
 
   // Suit la pose du squelette simple. `voulu` : valeurs visées, lissées ici pour les nuances d'attitude.
@@ -116,6 +163,7 @@ export class Modele {
     for (const fantome of this.fantomes) fantome.detruire();
     for (const matiere of this.matieres) matiere.dispose();
     for (const { skeleton } of this.mailles) skeleton.dispose();
+    this.dessous?.skeleton.dispose();
   }
 }
 

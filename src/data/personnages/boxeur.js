@@ -236,7 +236,7 @@ export const MOVESET_BOXEUR = {
   animations: ANIMATIONS_BOXEUR,
   effets: true, // impacts et élans détaillés
   physique: {
-    vitesseCourse: 11.5, vitesseSprint: 15.5, accelerationSol: 220, frictionSol: 110,
+    vitesseCourse: 10.4, vitesseSprint: 14, accelerationSol: 220, frictionSol: 110,
     vitesseSaut: 10.6, vitesseDoubleSaut: 9, accelerationAir: 85, frictionAir: 34, accelerationProjete: 20, frictionProjete: 6,
   },
   mecaniques: { marche: true, accroupi: true, esquives: true, rebord: true, miseAuSol: true, chuteRapide: true, petitSaut: true, regardAerien: true },

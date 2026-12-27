@@ -1,5 +1,5 @@
 // Compresse les fichiers de la forge vers src/assets.
-// usage : node emballer.mjs <boxeur|epeiste|stickman|trois|plate|duo|effets|portraits|photos> …
+// usage : node emballer.mjs <boxeur|epeiste|stickman|boxeur-robot|degats|trois|plate|duo|effets|portraits|photos> …
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, meshopt, prune } from '@gltf-transform/functions';
@@ -36,19 +36,30 @@ async function modele(nom, destination, quantizePosition) {
 }
 
 // Occlusion (rouge), rugosité (vert) et métal (bleu) réunis dans une seule image.
-async function matiere(nom, destination, quality) {
+async function matiere(nom, destination, quality, cote = 0) {
   const { data, info: { width, height } } = await sharp(source(`${nom}-ao.png`)).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
   const orm = await sharp(source(`${nom}-orm.png`)).removeAlpha().raw().toBuffer();
   for (let i = 0; i < width * height; i += 1) orm[i * 3] = data[i];
-  await webp(sharp(orm, { raw: { width, height, channels: 3 } }), destination, { quality });
+  const image = sharp(orm, { raw: { width, height, channels: 3 } });
+  await webp(cote ? image.resize(cote, cote) : image, destination, { quality });
 }
 
 async function perso(nom) {
   await modele(`${nom}.glb`, `modeles/${nom}.glb`, 14);
-  await matiere(nom, `modeles/${nom}-orm.webp`, 82);
+  if (existsSync(source(`${nom}-orm.png`))) await matiere(nom, `modeles/${nom}-orm.webp`, 82); // absent : seul le maillage a été refait
   for (const [entree, sortie, quality] of [['couleur', 'couleur', 86], ['cible', 'cible', 84], ['normal', 'normale', 88], ['poils', 'poils', 88]]) {
     const fichier = source(`${nom}-${entree}.png`);
     if (existsSync(fichier)) await webp(sharp(fichier), `modeles/${nom}-${sortie}.webp`, { quality, alphaQuality: 95 });
+  }
+}
+
+// Ce que le Boxeur cache sous sa peau : on ne le voit qu'à travers des trous, des images deux fois plus petites suffisent.
+async function robot() {
+  const nom = 'boxeur-robot';
+  await modele(`${nom}.glb`, `modeles/${nom}.glb`, 14);
+  await matiere(nom, `modeles/${nom}-orm.webp`, 84, 1024);
+  for (const [entree, sortie, quality] of [['couleur', 'couleur', 86], ['normal', 'normale', 88]]) {
+    await webp(sharp(source(`${nom}-${entree}.png`)).removeAlpha().resize(1024, 1024), `modeles/${nom}-${sortie}.webp`, { quality });
   }
 }
 
@@ -70,6 +81,11 @@ async function arene(nom) {
 const taches = {
   ...Object.fromEntries(PERSOS.map((nom) => [nom, () => perso(nom)])),
   ...Object.fromEntries(ARENES.map((nom) => [nom, () => arene(nom)])),
+  'boxeur-robot': robot,
+  // Où et dans quel ordre chaque corps s'abîme.
+  async degats() {
+    for (const nom of PERSOS) if (existsSync(source(`${nom}-degats.png`))) await webp(sharp(source(`${nom}-degats.png`)), `modeles/${nom}-degats.webp`, { quality: 92 });
+  },
   async effets() {
     await webp(sharp(source('effet-eclats.png')), 'effets/eclats.webp', { quality: 92 });
     await webp(sharp(source('effet-fumee.png')), 'effets/fumee.webp', { quality: 82, alphaQuality: 92 });

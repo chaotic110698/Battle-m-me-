@@ -5,8 +5,9 @@ export const IMAGES_PAR_SECONDE = 60;
 export const PHYSIQUE = {
   gravite: 32,
   chuteMax: 18,
-  vitesseCourse: 9,
-  vitesseSprint: 14,
+  vitesseCourse: 8.1,
+  vitesseSprint: 12.6,
+  demiTour: 7, // un coup de stick vers l'arrière plus bref que cela retourne sur place, sans avancer
   delaiDoubleImpulsion: 15, // images maximum entre les deux impulsions du sprint
   accelerationSol: 110,
   frictionSol: 80,

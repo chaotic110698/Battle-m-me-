@@ -1,0 +1,180 @@
+// Dégâts visibles : chaque coup marque la partie du corps touchée, et tout le corps s'abîme quand les dégâts montent.
+// À 0 %, il est intact. Purement visuel : la simulation n'en sait rien.
+// La carte « dégâts » d'un modèle (forge/blessures.py) dit à partir de quel niveau chaque point de sa surface est atteint.
+import * as THREE from 'three';
+
+const { damp } = THREE.MathUtils;
+const OS_MAX = 29;
+const REGLAGES = {
+  etalement: 45, // dégâts après lesquels une partie frappée est abîmée aux deux tiers
+  partout: 0.35, // part des dégâts qui se voit aussi sur le reste du corps
+  maximum: 0.9, // ce que la carte place au-dessus n'est jamais atteint
+  voisine: 0.3, // part d'un coup prise par la deuxième partie la plus proche
+};
+
+// `repere` : l'os qui situe la partie ; `avance` : distance offerte à celles qu'on frappe le plus souvent.
+const PARTIES = [
+  { repere: 'tete', avance: 0.08, os: ['tete', 'cou'] },
+  { repere: 'torse', avance: 0.12, os: ['torse', 'dos2', 'claviculeG', 'claviculeD'] },
+  { repere: 'dos1', avance: 0.06, os: ['dos1', 'bassin'] },
+  ...['G', 'D'].flatMap((c) => [
+    { repere: `avant${c}`, avance: 0, os: ['bras', 'brasV', 'avant', 'avantV', 'main'].map((n) => n + c) },
+    { repere: `tibia${c}`, avance: 0, os: ['cuisse', 'cuisseV', 'tibia', 'pied', 'orteils'].map((n) => n + c) },
+  ]),
+];
+
+// Deuxième valeur transmise au dessin, selon ce que le personnage a sous la peau.
+const SUITES = {
+  // Le métal mis à nu reste brûlant un instant.
+  metal: (partie, gain, h) => Math.min(1, Math.max(0, partie.suite - h / 1.5) + gain / 9),
+  // Le sang met quelques secondes à couler.
+  sang: (partie, gain, h) => damp(partie.suite, partie.niveau, partie.suite > partie.niveau ? 30 : 0.4, h),
+};
+
+export class Blessures {
+  // `os` : articulations du modèle, par nom ; `ordre` : leurs noms dans l'ordre du squelette.
+  constructor(os, ordre, matiere) {
+    this.suivre = SUITES[matiere] ?? (() => 0);
+    this.total = 0;
+    this.choc = null; // dernier point frappé
+    this.parties = PARTIES.map(({ repere, avance, os: noms }) => ({ lieu: os[repere], avance, indices: noms.map((n) => ordre.indexOf(n)).filter((i) => i >= 0), recu: 0, gain: 0, niveau: 0, suite: 0 }));
+    this.valeurs = Array.from({ length: OS_MAX }, () => new THREE.Vector2());
+  }
+
+  // Partie la plus abîmée, de 0 à 1.
+  get pire() {
+    return Math.max(...this.parties.map((p) => p.niveau));
+  }
+
+  // Sang qui a eu le temps de couler, de 0 à 1.
+  get ecoulement() {
+    return Math.max(...this.parties.map((p) => p.suite));
+  }
+
+  // Place, dans le monde, d'une partie abîmée : plus elle l'est, plus elle a de chances d'être choisie.
+  auHasard() {
+    let tirage = Math.random() * this.parties.reduce((t, p) => t + p.niveau ** 2, 0);
+    const choisie = this.parties.find((p) => { tirage -= p.niveau ** 2; return tirage <= 0; }) ?? this.parties[1];
+    return choisie.lieu.getWorldPosition(new THREE.Vector3());
+  }
+
+  encaisser({ x, y }) {
+    this.choc = { x, y };
+  }
+
+  // Partage de nouveaux dégâts : autour du choc s'il y en a un, sinon sur tout le corps.
+  repartir(gain) {
+    if (!this.choc) {
+      for (const p of this.parties) p.gain += gain;
+      return;
+    }
+    const lieu = new THREE.Vector3();
+    const [premiere, deuxieme] = this.parties
+      .map((p) => ({ p, d: p.lieu.getWorldPosition(lieu) && Math.hypot(lieu.x - this.choc.x, lieu.y - this.choc.y) - p.avance }))
+      .sort((a, b) => a.d - b.d);
+    premiere.p.gain += gain * (1 - REGLAGES.voisine);
+    deuxieme.p.gain += gain * REGLAGES.voisine;
+  }
+
+  maj({ regles, pourcentage, pvRestants }, h) {
+    const total = regles.mode === 'pv' ? (1 - pvRestants / regles.pv) * 160 : pourcentage;
+    const baisse = total < this.total; // nouvelle vie, ou replacé à l'entraînement
+    if (baisse) for (const p of this.parties) p.recu *= total / this.total;
+    else if (total > this.total) this.repartir(total - this.total);
+    this.total = total;
+    this.choc = null;
+    for (const p of this.parties) {
+      p.recu += p.gain;
+      const cible = REGLAGES.maximum * (1 - Math.exp(-(p.recu + total * REGLAGES.partout) / REGLAGES.etalement));
+      p.niveau = baisse ? cible : damp(p.niveau, cible, 16, h);
+      p.suite = this.suivre(p, p.gain, h);
+      p.gain = 0;
+      for (const i of p.indices) this.valeurs[i].set(p.niveau, p.suite);
+    }
+  }
+}
+
+// ---------- dessin ----------
+const SOMMETS = `
+  uniform vec2 plaies[${OS_MAX}];
+  varying vec2 vPlaie;`;
+const SELON_OS = ['x', 'y', 'z', 'w'].map((c) => `plaies[int(skinIndex.${c})] * skinWeight.${c}`).join(' + ');
+
+const OUTILS = `
+  varying vec2 vPlaie;
+  uniform sampler2D carteDegats;
+  // Déplacement dans l'image quand le regard s'enfonce de \`e\` mètres sous la surface.
+  vec2 enfoncer(float e) {
+    vec3 p = -vViewPosition;
+    vec3 px = dFdx(p), py = dFdy(p);
+    vec3 n = normalize(cross(px, py));
+    vec3 vers = normalize(p);
+    vec3 pas = (vers + n * dot(-n, vers)) * e / max(dot(-n, vers), 0.3);
+    vec3 r1 = cross(py, n), r2 = cross(n, px);
+    return clamp((dot(pas, r1) * dFdx(vMapUv) + dot(pas, r2) * dFdy(vMapUv)) / dot(px, r1), -0.02, 0.02);
+  }
+  // Incline la surface selon un relief \`h\`, en mètres.
+  vec3 incliner(vec3 n, float h) {
+    vec3 p = -vViewPosition;
+    vec3 px = dFdx(p), py = dFdy(p);
+    vec3 r1 = cross(py, n), r2 = cross(n, px);
+    float det = dot(px, r1);
+    return normalize(abs(det) * n - sign(det) * clamp(dFdx(h), -0.01, 0.01) * r1 - sign(det) * clamp(dFdy(h), -0.01, 0.01) * r2);
+  }`;
+
+// Morceaux ajoutés au dessin de la matière : \`debut\` décide si le point existe, \`matiere\` change sa couleur,
+// \`relief\` son inclinaison, \`lumiere\` ce qu'il émet.
+const COUCHES = {
+  // Peau de synthèse : elle se troue, et le bord du trou montre son épaisseur.
+  peau: {
+    tete: OUTILS,
+    debut: `
+      float ouvert = vPlaie.x - texture2D(carteDegats, vMapUv).r; // au-dessus de 0, il n'y a plus de peau
+      float tranche = 0.0;
+      vec2 pente = enfoncer(0.008), gx = dFdx(vMapUv), gy = dFdy(vMapUv);
+      if (ouvert > 0.0) {
+        for (int i = 1; i <= 4; i++) {
+          if (textureGrad(carteDegats, vMapUv + pente * float(i) * 0.25, gx, gy).r > vPlaie.x) { tranche = 1.2 - float(i) * 0.25; break; }
+        }
+        if (tranche == 0.0 || !gl_FrontFacing) discard;
+      }`,
+    matiere: `
+      float roussi = smoothstep(-0.10, -0.004, ouvert);
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.30, 0.20, 0.16), roussi * roussi);
+      roughnessFactor = mix(roughnessFactor, 0.9, roussi);
+      if (tranche > 0.0) {
+        diffuseColor.rgb = mix(vec3(0.10, 0.045, 0.035), vec3(0.72, 0.47, 0.38), tranche);
+        roughnessFactor = 0.55;
+      }
+      if (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.016, 0.012, 0.011); roughnessFactor = 1.0; }`,
+    relief: 'normal = incliner(normal, 0.006 * smoothstep(-0.07, 0.0, ouvert));',
+    lumiere: 'totalEmissiveRadiance += vec3(5.0, 1.0, 0.10) * vPlaie.y * vPlaie.y * smoothstep(-0.035, 0.0, ouvert);',
+  },
+  // Les poils partent avec la peau qui les porte : leur attribut \`_peau\` est son seuil.
+  poils: { tete: 'varying vec2 vPlaie;', debut: 'if (vPlaie.x > vPeau - 0.02) discard;' },
+  // Ce que la peau cachait : dessiné seulement là où elle s'ouvre, plus sombre sous ses bords.
+  robot: {
+    sommets: 'attribute float _seuil;\nvarying float vSeuil;',
+    corps: 'vSeuil = _seuil;',
+    tete: 'varying vec2 vPlaie;\nvarying float vSeuil;',
+    debut: 'float ouvert = vPlaie.x - vSeuil;\nif (ouvert < -0.25) discard;',
+    matiere: 'diffuseColor.rgb *= 0.22 + 0.78 * smoothstep(-0.10, 0.12, ouvert);',
+    lumiere: `
+      totalEmissiveRadiance += diffuseColor.rgb * brille * 5.0;
+      totalEmissiveRadiance += vec3(1.6, 0.22, 0.02) * vPlaie.y * vPlaie.y * (1.0 - smoothstep(0.0, 0.16, abs(ouvert)));`,
+  },
+};
+
+// Ajoute à un programme graphique déjà préparé (modele.js) ce que montre une couche du corps.
+export function abimer(shader, couche) {
+  const { sommets = '', corps = '', tete, debut, matiere = '', relief = '', lumiere = '' } = COUCHES[couche];
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', `#include <common>\n${SOMMETS}\n${sommets}`)
+    .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPlaie = ${SELON_OS};\n${corps}`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>\n${tete}`)
+    .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${debut}`)
+    .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${matiere}`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief}`)
+    .replace('#include <lights_physical_fragment>', `${lumiere}\n#include <lights_physical_fragment>`);
+}

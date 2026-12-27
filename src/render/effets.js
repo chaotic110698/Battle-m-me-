@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { AMBIANCES } from '../data/ambiances.js';
 import { CHARGE, CORPS } from '../data/config.js';
 import { zonesActives } from '../sim/combat.js';
-import { Debris, ECLAT, Nuee, teinte } from './nuee.js';
+import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
 
 const BLANC = 0xffffff;
 const OR = 0xffb52e;
@@ -24,6 +24,11 @@ const IMPACTS = {
   pointe: { etoile: 2.8, halo: 1.1, duree: 0.22, etincelles: 26, vitesse: 13, lumiere: 10, anneau: 2.4, poussiere: 2, onde: [0.42, 2.4], croix: true, couleur: 0x7fd6ff },
   meteore: { etoile: 3, halo: 1.5, duree: 0.26, etincelles: 34, vitesse: 15, lumiere: 14, anneau: 2.8, poussiere: 8, debris: 8, onde: [0.7, 3.4], croix: true, couleur: 0xff5aa6, versLeBas: true },
 };
+
+// Ce qui jaillit d'un corps blessé, selon ce qu'il a sous la peau (`matiere`, dans personnages.js).
+// Nombre de morceaux par force de coup ; il augmente avec les dégâts déjà reçus.
+const JAILLIT = { faible: 3, moyen: 6, fort: 12, ko: 20, pointe: 9, meteore: 12 };
+const SANG = 0x5c0407;
 
 export class Effets {
   constructor(scene, arene, rendu) {
@@ -44,8 +49,9 @@ export class Effets {
     this.fumee = new Nuee('fumee', 260, this.heure, this.lumieres);
     this.feu = new Nuee('feu', 24, this.heure, this.lumieres);
     this.eclats = new Nuee('eclats', 900, this.heure, {});
-    this.debris = new Debris(72, this.heure, sol.debris);
-    this.couches = [this.fumee, this.feu, this.eclats, this.debris];
+    this.debris = new Debris(170, this.heure);
+    this.taches = new Taches(110, this.heure);
+    this.couches = [this.fumee, this.feu, this.eclats, this.debris, this.taches];
     for (const couche of this.couches) scene.add(couche.maille);
     // Toujours présentes, éteintes : en ajouter en plein combat ferait recalculer toutes les matières.
     this.flashs = [0, 1].map(() => {
@@ -105,7 +111,75 @@ export class Effets {
     for (let i = 0; i < nombre * this.part; i += 1) {
       const angle = vers + alea(-1.1, 1.1);
       const v = vitesse * alea(0.4, 1.1);
-      this.debris.poser(x + alea(-0.3, 0.3), y + 0.06, alea(-0.6, 0.6), Math.cos(angle) * v, Math.abs(Math.sin(angle)) * v, alea(-2, 2.5), alea(0.05, 0.17), alea(0.7, 1.3));
+      this.debris.poser({
+        x: x + alea(-0.3, 0.3), y: y + 0.06, z: alea(-0.6, 0.6), vx: Math.cos(angle) * v, vy: Math.abs(Math.sin(angle)) * v, vz: alea(-2, 2.5),
+        taille: alea(0.05, 0.17), duree: alea(0.7, 1.3), couleur: this.sol.debris,
+      });
+    }
+  }
+
+  // Une goutte tombe et laisse une tache là où elle touche le sol.
+  goutte(x, y, z, vx, vy, vz, taille, couleur) {
+    const [gravite, frein] = [17, 0.7];
+    let t = 0;
+    let lieu;
+    do {
+      t += 1 / 30;
+      const f = (1 - Math.exp(-frein * t)) / frein;
+      lieu = [x + vx * f, y + vy * f + (gravite / frein) * (f - t), z + vz * f];
+    } while (t < 1.6 && lieu[1] > this.solSous(lieu[0], y));
+    this.debris.poser({ x, y, z, vx, vy, vz, taille, duree: t, couleur, plat: 1.1, rugosite: 0.14, gravite, frein, tournoie: 8, efface: 0.99 });
+    const dessous = this.arene.plateformes.find((p) => Math.abs(lieu[0] - p.x) < p.largeur / 2 - 0.1 && Math.abs(lieu[1] - p.y) < 0.6);
+    if (dessous && Math.abs(lieu[2]) < 1.4) this.taches.poser({ x: lieu[0], y: dessous.y + 0.012, z: lieu[2], taille: taille * alea(4.5, 8), couleur, retard: t, allonge: 1 + Math.min(0.9, Math.abs(vx) * 0.13), angle: 0, duree: alea(11, 17) });
+  }
+
+  // Ce qui s'arrache du corps sous un coup : peau et boulons, sang, ou tissu.
+  jaillir(vue, x, y, nombre, vers, vitesse = 5) {
+    const { matiere, couleurs = [] } = vue;
+    if (!matiere) return;
+    for (let i = 0; i < nombre * this.part; i += 1) {
+      const angle = vers + alea(-1.1, 1.1);
+      const v = vitesse * alea(0.35, 1.3);
+      const elan = { x: x + alea(-0.08, 0.08), y: y + alea(-0.1, 0.1), z: 0.18, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v + 1.2, vz: alea(-0.6, 1) * v * 0.35 };
+      if (matiere === 'sang') this.goutte(elan.x, elan.y, elan.z, elan.vx, elan.vy, elan.vz, alea(0.022, 0.05), SANG);
+      else if (matiere === 'metal' && i % 4 === 3) this.debris.poser({ ...elan, taille: alea(0.03, 0.055), duree: alea(0.6, 1.1), couleur: 0x9aa0ad, rugosite: 0.3 });
+      else {
+        const leger = matiere === 'tissu';
+        this.debris.poser({
+          ...elan, taille: alea(0.06, leger ? 0.17 : 0.12), duree: alea(0.8, leger ? 2 : 1.3), couleur: couleurs[i % couleurs.length], plat: 0.07,
+          rugosite: leger ? 0.95 : 0.6, gravite: leger ? 7 : 13, frein: leger ? 3.4 : 2.2, tournoie: leger ? 16 : 26,
+        });
+      }
+    }
+  }
+
+  // Coup reçu : la matière du corps vole, d'autant plus qu'il est déjà abîmé.
+  blesser({ x, y, sens, niveau, angle: vers = sens > 0 ? 0.6 : Math.PI - 0.6 }, vue) {
+    const pire = vue?.modele?.blessures?.pire ?? 0;
+    const nombre = (JAILLIT[niveau] ?? JAILLIT.moyen) * (0.3 + pire);
+    if (!vue?.matiere) return;
+    this.jaillir(vue, x, y, nombre, vers, 4 + nombre * 0.25);
+    if (vue.matiere !== 'metal' || pire < 0.12) return;
+    // Court-circuit : un éclair bleu très bref et une fumée noire.
+    this.eclat(ECLAT.felure, x, y, { taille: 0.5 + pire * 0.7, duree: 0.1, couleur: 0xa8dcff, force: 5, z: 0.6 });
+    this.etincelles(x, y, 10 + pire * 24, { vitesse: 7, couleur: 0xffc879, duree: 0.6, taille: 0.045 });
+    this.bouffees(x, y, 1 + pire * 2, { vitesse: 0.9, taille: 0.5, duree: 0.9, opacite: 0.5, couleur: 0x2a2730, monte: 1.6, ecart: 0.06, z: 0 });
+  }
+
+  // Un corps très abîmé continue de saigner, ou de faire des étincelles, entre deux coups.
+  suivreBlessures(c, vue, images) {
+    const { blessures } = vue.modele ?? {};
+    if (!blessures || !vue.matiere || c.estKO || vue.matiere === 'tissu') return;
+    const chance = vue.matiere === 'metal' ? (blessures.pire - 0.35) * 0.045 : blessures.ecoulement * 0.16;
+    for (let i = 0; i < images.length * this.part; i += 1) {
+      if (Math.random() > chance) continue;
+      const { x, y, z } = blessures.auHasard();
+      if (vue.matiere === 'sang') this.goutte(x + alea(-0.07, 0.07), y + alea(-0.12, 0.08), z + 0.12, c.vx * 0.5, Math.min(c.vy, 0) * 0.5, alea(0, 0.3), alea(0.018, 0.034), SANG);
+      else {
+        this.etincelles(x, y, 9, { vitesse: 3.4, vers: Math.PI / 2, ouverture: 3.4, couleur: 0xffc879, duree: 0.6, taille: 0.04, gravite: 12 });
+        this.eclat(ECLAT.felure, x, y, { taille: 0.34, duree: 0.07, couleur: 0xa8dcff, force: 4, z: 0.5 });
+        if (blessures.pire > 0.55) this.bouffees(x, y, 1, { vitesse: 0.5, taille: 0.42, duree: 1.1, opacite: 0.42, couleur: 0x2a2730, monte: 1.5, ecart: 0.05, z: 0 });
+      }
     }
   }
 
@@ -217,6 +291,7 @@ export class Effets {
     switch (type) {
       case 'coup':
         this.impact(evenement, eclatDe(combattants[id]?.dernierAttaquant));
+        this.blesser(evenement, vues[id]);
         break;
       case 'geste':
         if (evenement.rasant) this.secousseSol(x + evenement.sens * 0.7, y, 0.5);
@@ -376,6 +451,7 @@ export class Effets {
     const images = Array.from({ length: Math.floor(this.heure.value * 60) - avant }, (_, i) => avant + i + 1);
     combattants.forEach((c, i) => {
       if (vues[i] && c.moveset.effets) this.suivre(c, vues[i], images);
+      if (vues[i]) this.suivreBlessures(c, vues[i], images);
       this.suivreEjection(c, images);
     });
 

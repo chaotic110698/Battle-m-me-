@@ -11,7 +11,7 @@ const DUREE_ROULADE = ROULADE.preparation + ROULADE.deplacement + ROULADE.recupe
 // Mécaniques optionnelles (voir `mecaniques` dans les movesets), en images.
 const ESQUIVE = { sol: { duree: 26, fin: 18 }, air: { duree: 30, fin: 22, elan: 10, vitesse: 11 }, debut: 3 };
 const REBORD = { portee: 1, bas: 2.4, suspension: 1.9, ecart: 0.35, attente: 12, max: 300, protege: 40, montee: 14, delai: 30 };
-const TAPIS = { duree: 90, attente: 18, reception: 12 };
+const TAPIS = { duree: 90, attente: 18, reception: 12, glisse: 0.5, frein: 22 }; // on glisse un peu avant de s'immobiliser
 const CULBUTE = 11; // éjection (m/s) à partir de laquelle on culbute : toucher le sol ainsi met à terre
 const PERTE_JAUGE = 15; // dégâts encaissés qui font retomber une jauge KO pleine
 const MARTELAGE = { ecart: 8, appuis: 3 }; // □ répété : images maximum entre deux appuis, et nombre d'appuis
@@ -115,6 +115,8 @@ export class Combattant {
     this.sprint = 0; // -1 ou 1 pendant un sprint
     this.sprintLance = false; // pour ne soulever la poussière qu'une fois
     this.stickIncline = 0;
+    this.tenue = { sens: 0, images: 0 }; // depuis combien de temps le stick penche de ce côté
+    this.demiTour = false; // se retourne sur place : il ne partira que si le stick reste incliné
     this.impulsion = { sens: 0, delai: 0 };
     this.etourdissement = 0;
     this.arretImpact = 0;
@@ -193,7 +195,7 @@ export class Combattant {
   // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
   copie() {
     const c = Object.assign(Object.create(Combattant.prototype), this);
-    for (const cle of ['impulsion', 'memoire', 'martelage', 'esquive', 'roulade']) if (c[cle]) c[cle] = { ...c[cle] };
+    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade']) if (c[cle]) c[cle] = { ...c[cle] };
     if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
     if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
     c.utilises = new Set(this.utilises);
@@ -203,7 +205,9 @@ export class Combattant {
 
   // Deux impulsions rapides dans la même direction, la seconde maintenue : sprint.
   detecterSprint({ axeX }) {
-    const { impulsion } = this;
+    const { impulsion, tenue } = this;
+    tenue.images = axeX && Math.sign(axeX) === tenue.sens ? tenue.images + 1 : 0;
+    tenue.sens = Math.sign(axeX);
     if (impulsion.delai > 0) impulsion.delai -= 1;
     const incline = Math.abs(axeX) > 0.7 ? Math.sign(axeX) : Math.abs(axeX) < 0.35 ? 0 : this.stickIncline;
     this.nouvelleImpulsion = incline !== this.stickIncline ? incline : 0;
@@ -318,7 +322,7 @@ export class Combattant {
     }
     const vitesseChute = this.vy;
     deplacer(this, arene, DT, this.regles.gravite);
-    if (this.roulade && appui) this.resterSurLeSol(appui);
+    if ((this.roulade || this.aTerre > 0) && appui) this.resterSurLeSol(appui);
     if (this.sol) {
       this.sautsRestants = PHYSIQUE.nombreSauts;
       this.libre = false;
@@ -334,7 +338,8 @@ export class Combattant {
         }
         this.esquive = null;
         if (this.culbute) this.heurterLeSol(intentions, evenements);
-        evenements.push({ type: 'atterrissage', x: this.x, y: this.y, dur: this.mecaniques.miseAuSol && (vitesseChute < -15 || this.aTerre > 0) });
+        const couche = this.aTerre > 0;
+        evenements.push({ type: 'atterrissage', x: this.x, y: this.y, couche, dur: this.mecaniques.miseAuSol && (vitesseChute < -15 || couche) });
       }
     } else {
       // Quitter le sol sans sauter consomme le premier saut.
@@ -571,11 +576,12 @@ export class Combattant {
   heurterLeSol({ axeX }, evenements) {
     this.culbute = false;
     this.etourdissement = 0;
-    this.vx = 0;
     if (this.reception === 0) {
       this.aTerre = TAPIS.duree;
+      this.vx *= TAPIS.glisse;
       return;
     }
+    this.vx = 0;
     this.reception = 0;
     this.releve = 14;
     evenements.push({ type: 'esquive', id: this.id, x: this.x, y: this.y + 0.5 });
@@ -584,7 +590,7 @@ export class Combattant {
 
   auTapis(intentions, evenements) {
     this.aTerre -= 1;
-    this.vx = 0;
+    this.vx = rapprocher(this.vx, 0, TAPIS.frein * DT);
     if (this.aTerre > TAPIS.duree - TAPIS.attente) return; // le temps de toucher le sol
     const x = Math.abs(intentions.axeX) > 0.6 ? Math.sign(intentions.axeX) : 0;
     if (this.memoire.rapide > 0 && this.moveset.commandes.releve) {
@@ -781,9 +787,7 @@ export class Combattant {
       this.vx = rapprocher(this.vx, 0, physique.frictionSol * DT);
     } else {
       if (this.moveset.effets) this.signalerFreinage(axe, evenements);
-      // En l'air, on peut dériver en arrière sans se retourner : l'attaque arrière en dépend.
-      if (axe && (this.sol || !mecaniques.regardAerien)) this.sens = Math.sign(axe);
-      const vitesse = this.sprint ? physique.vitesseSprint : physique.vitesseCourse;
+      const vitesse = this.seRetourner(axe) ? 0 : this.sprint ? physique.vitesseSprint : physique.vitesseCourse;
       if (this.sprint && this.sol && !this.sprintLance) {
         this.sprintLance = true;
         evenements.push({ type: 'sprint', x: this.x, y: this.y, sens: this.sprint, lignes: Boolean(this.moveset.effets) });
@@ -825,6 +829,20 @@ export class Combattant {
       this.sol = null;
       this.vy = -2;
     }
+  }
+
+  // Se tourne du côté du stick. Au sol, un petit coup vers l'arrière ne fait que retourner : on ne part
+  // qu'en le maintenant. Renvoie vrai tant que ce demi-tour retient sur place.
+  seRetourner(axe) {
+    const cote = Math.sign(axe);
+    // En l'air, on peut dériver en arrière sans se retourner : l'attaque arrière en dépend.
+    if (cote && (this.sol || !this.mecaniques.regardAerien)) {
+      if (cote !== this.sens) this.demiTour = Boolean(this.sol);
+      this.sens = cote;
+    }
+    // Déjà emporté de ce côté (retombée en arrière), ou stick tenu depuis assez longtemps : rien ne retient.
+    if (!cote || !this.sol || this.tenue.images >= this.physique.demiTour || this.vx * cote > 1) this.demiTour = false;
+    return this.demiTour;
   }
 
   // Demi-tour ou arrêt en pleine course : les semelles soulèvent de la poussière.
