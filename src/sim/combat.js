@@ -36,7 +36,7 @@ export function resoudreCoups(combattants, evenements) {
   }
 
   for (const { attaquant, cible, zone, attaque, sens } of coups) {
-    const force = cible.subirCoup(attaque, sens);
+    const force = cible.subirCoup(attaque, sens, attaquant.id);
     attaquant.arretImpact = attaque.arretImpact;
     cible.arretImpact = attaque.arretImpact;
     evenements.push({

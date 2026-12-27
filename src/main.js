@@ -1,103 +1,100 @@
+// Point d'entrée : relie les menus, le combat en cours et les commandes.
 import * as THREE from 'three';
+import '@fontsource/press-start-2p';
+import '@fontsource/chakra-petch/500.css';
+import '@fontsource/chakra-petch/700.css';
 import './style.css';
-import { IMAGES_PAR_SECONDE, TOUCHES } from './data/config.js';
-import { ARENE } from './data/arena.js';
-import { ANIMATIONS } from './data/animations.js';
-import { MOVESET_BASE } from './data/movesets/base.js';
-import { Monde } from './sim/monde.js';
-import { verifierMoveset } from './sim/moveset.js';
+import { chargerReglages } from './reglages.js';
 import { Clavier } from './input/clavier.js';
 import { Manette } from './input/manette.js';
-import { CommandesJoueur } from './input/commandes.js';
-import { creerDecor } from './render/arene.js';
-import { CameraJeu } from './render/camera.js';
-import { Effets } from './render/effets.js';
-import { StickmanVue } from './render/stickman.js';
-import { Hud } from './ui/hud.js';
+import { Navigation } from './ui/navigation.js';
+import { Menus } from './ui/menus.js';
+import { Partie } from './partie.js';
 
-const moveset = verifierMoveset(MOVESET_BASE, ANIMATIONS);
-
-// Pour un 2e joueur : lui donner des `commandes` à la place de `null`.
+const reglages = chargerReglages();
 const clavier = new Clavier();
-const manette = new Manette(0);
-const PARTICIPANTS = [
-  {
-    nom: 'Joueur 1',
-    commandes: new CommandesJoueur(clavier, TOUCHES.joueur1, manette),
-    apparence: { couleur: 0xff8a3d, accent: 0x2de2e6 },
-  },
-  {
-    nom: 'Mannequin',
-    commandes: null,
-    apparence: { couleur: 0xc9b89a, accent: 0xd94f4f, cible: true },
-  },
-];
-const INDEX_MANNEQUIN = 1;
-
-const monde = new Monde(ARENE, PARTICIPANTS.map(({ nom }) => ({ nom, moveset })));
+const manette = new Manette(reglages, 0);
 
 const rendu = new THREE.WebGLRenderer({ antialias: true });
 rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 rendu.shadowMap.enabled = true;
 document.querySelector('#jeu').append(rendu.domElement);
-
-const scene = new THREE.Scene();
-creerDecor(scene, ARENE);
-const camera = new CameraJeu();
-const effets = new Effets(scene);
-const vues = PARTICIPANTS.map(({ apparence }) => new StickmanVue(apparence));
-vues.forEach((vue) => scene.add(vue.objet));
-const hud = new Hud(document.querySelector('#hud'), monde.combattants, TOUCHES);
-
-function redimensionner() {
-  rendu.setSize(window.innerWidth, window.innerHeight);
-  camera.redimensionner(window.innerWidth, window.innerHeight);
-}
+const redimensionner = () => rendu.setSize(window.innerWidth, window.innerHeight);
 window.addEventListener('resize', redimensionner);
 redimensionner();
 
-const PAS = 1 / IMAGES_PAR_SECONDE;
-let accumulateur = 0;
-let precedent = performance.now();
+const hud = document.querySelector('#hud');
+let partie = null;
+let enPause = false;
+let dernier = null; // { arene, regles } pour « Recommencer »
 
-function uneImage() {
-  if (clavier.appuyee(TOUCHES.generales.reinitialiser) || manette.appuis.has('reinitialiser')) {
-    monde.combattants[INDEX_MANNEQUIN].reinitialiser();
-  }
-  if (clavier.appuyee(TOUCHES.generales.zones)) effets.zonesVisibles = !effets.zonesVisibles;
+const jeu = {
+  lancer(arene, regles) {
+    partie?.detruire();
+    dernier = { arene, regles };
+    enPause = false;
+    menus.fermer();
+    partie = new Partie({
+      arene, regles, reglages, clavier, manette, hud,
+      surPause: mettreEnPause,
+      surFin: () => menus.resultats(partie.monde),
+    });
+  },
+  reprendre() {
+    enPause = false;
+    menus.fermer();
+    partie.hud.afficherAide();
+    partie.vider();
+  },
+  replacer() {
+    partie.replacerMannequin();
+    jeu.reprendre();
+  },
+  rejouer() {
+    jeu.lancer(dernier.arene, dernier.regles);
+  },
+  quitter() {
+    partie.detruire();
+    partie = null;
+    enPause = false;
+    hud.innerHTML = '';
+    rendu.clear();
+    menus.menu('principal');
+  },
+};
 
-  const evenements = monde.avancer(PARTICIPANTS.map((p) => p.commandes?.intentions()));
-  clavier.vider();
-  manette.vider();
-
-  for (const evenement of evenements) {
-    effets.reagir(evenement);
-    if (evenement.type === 'coup') {
-      vues[evenement.id].flash();
-      camera.secouer(evenement.secousse);
-    } else if (evenement.type === 'ko') {
-      camera.secouer(0.6);
-    }
-  }
+function mettreEnPause() {
+  if (!partie || partie.monde.resultat) return;
+  enPause = true;
+  menus.pause(partie.entrainement);
 }
 
-rendu.setAnimationLoop((maintenant) => {
-  const dt = Math.min((maintenant - precedent) / 1000, 0.1);
-  precedent = maintenant;
-  accumulateur += Math.max(dt, 0);
-  manette.lire();
-  while (accumulateur >= PAS) {
-    uneImage();
-    accumulateur -= PAS;
-  }
+const navigation = new Navigation({
+  surRetour: () => menus.retour(),
+  surPause: () => {
+    if (!partie || partie.monde.resultat) return;
+    if (enPause) jeu.reprendre();
+    else mettreEnPause();
+  },
+});
+const menus = new Menus({ racine: document.querySelector('#menus'), navigation, reglages, jeu });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && !enPause) mettreEnPause();
+});
+menus.accueil();
 
-  const alpha = accumulateur / PAS;
-  monde.combattants.forEach((c, i) => vues[i].maj(c, alpha));
-  effets.maj(dt, monde.combattants);
-  camera.maj(monde.combattants, ARENE.limites, dt);
-  hud.maj(monde.combattants, manette.nom);
-  rendu.render(scene, camera.camera);
+let precedent = performance.now();
+rendu.setAnimationLoop((maintenant) => {
+  const dt = Math.min(Math.max((maintenant - precedent) / 1000, 0), 0.1);
+  precedent = maintenant;
+  manette.lire();
+  navigation.maj(maintenant);
+  if (partie) partie.maj(enPause ? 0 : dt, rendu);
+  if (!partie || enPause) {
+    clavier.vider();
+    manette.vider();
+  }
 });
 
 // Accès pour le débogage en développement.
-if (import.meta.env.DEV) window.__jeu = { monde };
+if (import.meta.env.DEV) window.__jeu = { get monde() { return partie?.monde; } };

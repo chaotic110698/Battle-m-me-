@@ -52,6 +52,7 @@ export const MANETTE = {
   rapide: [2], // X
   puissante: [1, 3], // B, Y
   reinitialiser: [8], // Select / View
+  // Menus et pause : boutons fixes, voir src/ui/navigation.js.
   gauche: [14],
   droite: [15],
   bas: [13],

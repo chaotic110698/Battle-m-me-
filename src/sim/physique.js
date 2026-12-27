@@ -4,8 +4,8 @@ import { PHYSIQUE, CORPS } from '../data/config.js';
 const EPSILON = 1e-6;
 const DEBORD_SOLIDE = 0.2; // on tient encore un peu au-delà du bord de la plateforme principale
 
-export function deplacer(c, arene, dt) {
-  c.vy = Math.max(c.vy - PHYSIQUE.gravite * dt, c.etourdissement > 0 ? -Infinity : -PHYSIQUE.chuteMax);
+export function deplacer(c, arene, dt, gravite = 1) {
+  c.vy = Math.max(c.vy - PHYSIQUE.gravite * gravite * dt, c.etourdissement > 0 ? -Infinity : -PHYSIQUE.chuteMax);
   c.x += c.vx * dt;
   c.y += c.vy * dt;
   c.sol = null;

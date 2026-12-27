@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 export function creerDecor(scene, arene) {
-  scene.background = new THREE.Color(0x1b2140);
-  scene.fog = new THREE.Fog(0x1b2140, 40, 90);
+  scene.background = new THREE.Color(arene.ciel);
+  scene.fog = new THREE.Fog(arene.ciel, 40, 90);
 
   scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x3a2d4a, 1.6));
   const soleil = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -13,7 +13,7 @@ export function creerDecor(scene, arene) {
   scene.add(soleil);
 
   const pierre = new THREE.MeshStandardMaterial({ color: 0x4a5175, roughness: 0.9 });
-  const dessus = new THREE.MeshStandardMaterial({ color: 0x6fd6b0, roughness: 0.6 });
+  const dessus = new THREE.MeshStandardMaterial({ color: arene.sol, roughness: 0.6 });
   const bois = new THREE.MeshStandardMaterial({ color: 0xf2c46d, roughness: 0.7 });
 
   const bloc = (l, h, p, materiau, x, y) => {

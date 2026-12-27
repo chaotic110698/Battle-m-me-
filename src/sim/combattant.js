@@ -2,6 +2,7 @@
 import { PHYSIQUE, CORPS, COMBAT, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { dureeTotale } from './moveset.js';
 import { deplacer } from './physique.js';
+import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
 const DT = 1 / IMAGES_PAR_SECONDE;
 
@@ -10,19 +11,33 @@ function rapprocher(valeur, cible, pas) {
 }
 
 export class Combattant {
-  constructor({ id, nom, moveset, emplacement }) {
+  constructor({ id, nom, moveset, emplacement, regles = REGLES_ENTRAINEMENT }) {
     this.id = id;
     this.nom = nom;
     this.moveset = moveset;
     this.emplacement = emplacement;
+    this.regles = regles;
+    this.vies = regles.mode === 'vies' ? regles.vies : 1;
+    this.kos = 0;
+    this.chutes = 0;
     this.reinitialiser();
   }
 
   reinitialiser() {
-    this.pourcentage = 0;
+    this.remettreSante();
     this.imagesKO = 0;
     this.invincibilite = 0;
     this.placer(this.emplacement.depart);
+  }
+
+  remettreSante() {
+    this.pourcentage = this.regles.degatsDepart;
+    this.pvRestants = this.regles.pv;
+    this.dernierAttaquant = null;
+  }
+
+  get elimine() {
+    return this.vies <= 0;
   }
 
   placer({ x, y, sens }) {
@@ -44,7 +59,7 @@ export class Combattant {
   }
 
   get estKO() {
-    return this.imagesKO > 0;
+    return this.imagesKO > 0 || this.elimine;
   }
 
   get attaqueEnCours() {
@@ -61,9 +76,10 @@ export class Combattant {
     this.xPrecedent = this.x;
     this.yPrecedent = this.y;
 
+    if (this.elimine) return;
     if (this.imagesKO > 0) {
       this.imagesKO -= 1;
-      if (this.imagesKO === 0) this.reapparaitre(evenements);
+      if (this.imagesKO === 0 && !this.elimine) this.reapparaitre(evenements);
       return;
     }
 
@@ -85,7 +101,7 @@ export class Combattant {
     }
 
     const etaitEnLAir = !this.sol;
-    deplacer(this, arene, DT);
+    deplacer(this, arene, DT, this.regles.gravite);
     if (this.sol) {
       this.sautsRestants = PHYSIQUE.nombreSauts;
       if (etaitEnLAir) evenements.push({ type: 'atterrissage', x: this.x, y: this.y });
@@ -143,10 +159,14 @@ export class Combattant {
     }
   }
 
-  subirCoup(attaque, sensAttaquant) {
+  subirCoup(attaque, sensAttaquant, attaquant = null) {
     this.pourcentage = Math.min(this.pourcentage + attaque.degats, COMBAT.pourcentageMax);
+    this.pvRestants = Math.max(this.pvRestants - attaque.degats, 0);
+    this.dernierAttaquant = attaquant;
     const { angle, base, croissance } = attaque.ejection;
-    const force = base + croissance * this.pourcentage;
+    // En mode PV, l'éjection reste faible : on gagne en vidant la jauge.
+    const cumul = this.regles.mode === 'pv' ? 0 : this.pourcentage;
+    const force = (base + croissance * cumul) * this.regles.ratio;
     const radians = (angle * Math.PI) / 180;
     this.vx = Math.cos(radians) * force * sensAttaquant;
     this.vy = Math.sin(radians) * force;
@@ -172,7 +192,7 @@ export class Combattant {
   }
 
   reapparaitre(evenements) {
-    this.pourcentage = 0;
+    this.remettreSante();
     this.placer(this.emplacement.reapparition);
     this.invincibilite = COMBAT.imagesInvincibilite;
     evenements.push({ type: 'reapparition', id: this.id, x: this.x, y: this.y + CORPS.hauteur / 2 });

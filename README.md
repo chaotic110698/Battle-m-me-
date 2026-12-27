@@ -29,7 +29,23 @@ Dans le dépôt : **Settings → Pages → Build and deployment → Source : Git
 Chaque push teste, construit et publie ensuite le jeu (`.github/workflows/pages.yml`).
 Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources sans les construire.
 
-## Commandes
+## Menus
+
+Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) ou à la manette
+(stick ou croix, A pour valider, B pour revenir). Un cadre jaune marqué « J1 » montre la sélection.
+
+| Jouable | Détail |
+|---|---|
+| Combat → Mêlée | vies, chrono ou points de vie, force d'éjection réglable |
+| Combat → Mêlée spéciale | en plus : gravité, vitesse du jeu, dégâts de départ |
+| Combat → Mort subite | une vie, départ à 300 % |
+| Jeux et bonus → Entraînement | sans limite, avec les zones de frappe (H) |
+| Réglages | boutons et touches personnalisables, stick, aide, secousse de caméra |
+
+Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant le mannequin, immobile.
+Il y a trois arènes. Les réglages sont conservés dans le navigateur.
+
+## Commandes par défaut
 
 | Action | Clavier (AZERTY) | Manette (type Xbox) |
 |---|---|---|
@@ -38,10 +54,11 @@ Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources san
 | Descendre d'une plateforme | S | Stick ou croix vers le bas |
 | Coup rapide | J | X |
 | Coup puissant | K | B ou Y |
-| Remettre le mannequin à zéro | R | Select / View |
-| Afficher les zones de frappe | H | — |
+| Replacer le mannequin | R | Select / View |
+| Zones de frappe (entraînement) | H | — |
+| Pause | Échap | Start |
 
-Les touches sont repérées par leur position (`event.code`) : sur un clavier QWERTY, elles deviennent A / D / W / S.
+Elles se changent dans **Réglages**. Les touches sont repérées par leur position (`event.code`).
 La manette n'est détectée par le navigateur qu'après un premier appui sur un bouton.
 
 ## Définir vos attaques
@@ -66,7 +83,7 @@ L'étourdissement est proportionnel à cette force. Une attaque touche chaque ci
 
 - **Modifier une attaque** : changez ses valeurs, puis appuyez sur H en jeu pour voir sa zone.
 - **Nouvelle animation** : ajoutez une entrée de type `attaque` (poses `preparation`, `active`, `recuperation`) dans `src/data/animations.js`.
-- **Bouton supplémentaire** : pour l'instant, deux emplacements existent (`rapide`, `puissante`). Un troisième demande d'ajouter l'action dans `config.js`, `intentions.js`, `commandes.js`, `manette.js` et `combattant.js`.
+- **Bouton supplémentaire** : pour l'instant, deux emplacements existent (`rapide`, `puissante`). Un troisième demande d'ajouter l'action dans `config.js`, `reglages.js`, `intentions.js`, `commandes.js` et `combattant.js`.
 
 Une donnée manquante dans un moveset arrête le jeu avec un message dans la console du navigateur.
 
@@ -77,12 +94,14 @@ et le coup rapide à partir d'environ 155 % (pourcentage avant le coup).
 
 ```
 src/
-  data/     arène, réglages de physique, touches, animations, movesets
+  data/     arènes, règles, menus, physique, animations, movesets
   sim/      physique, états et combat — sans aucune dépendance à Three.js
   input/    clavier et manette, traduits en « intentions »
   render/   arène, stickman, caméra, effets
-  ui/       pourcentages et aide à l'écran
-  main.js   boucle de jeu (simulation à 60 images par seconde)
+  ui/       menus, curseur et navigation, informations en combat
+  partie.js un combat : simulation à 60 images par seconde et affichage
+  reglages.js préférences sauvegardées
+  main.js   relie menus, combat et commandes
 ```
 
 ### Remplacer les stickmen par des modèles 3D
@@ -94,9 +113,9 @@ puis utilisez-la dans `main.js`. Le combattant fournit notamment `x`, `y`, `sens
 
 ### Ajouter un 2e joueur (non développé)
 
-1. Ajouter `TOUCHES.joueur2` dans `config.js`.
-2. Dans `main.js`, remplacer `commandes: null` du mannequin par des `CommandesJoueur`
-   avec ces touches et `new Manette(1)`, et appeler sa lecture et son vidage comme pour la première.
-3. Ajouter son emplacement de réapparition dans `arena.js` (le mannequin réapparaît au sol, un joueur plutôt en hauteur).
+1. Ajouter les touches et boutons du 2e joueur dans `reglages.js`.
+2. Dans `partie.js`, remplacer le `null` de `this.commandes` par des `CommandesJoueur`
+   avec ces réglages et une `new Manette(reglages, 1)`, lue et vidée comme la première.
+3. Ajouter son emplacement de réapparition dans `arena.js`.
 
 Les coups entre joueurs fonctionnent déjà : la simulation traite une liste de combattants.
