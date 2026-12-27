@@ -50,6 +50,13 @@ export class CommandesJoueur {
       resultat[action] = clavier.appuyee(touches[action]) || manette.appuis.has(action);
     }
     resultat.saut ||= clavier.appuyee(touches.saut2) || manette.appuis.has('saut2');
+    const tenu = (action) => clavier.tenue(touches[action]) || manette.enfoncees.has(action);
+    resultat.speciale = clavier.appuyee(touches.speciale) || manette.appuis.has('speciale');
+    resultat.specialeTenu = tenu('speciale');
+    resultat.rapideTenu = tenu('rapide');
+    resultat.sautTenu = tenu('saut') || tenu('saut2');
+    const visee = (clavier.tenue(touches.smashHaut) ? 1 : 0) - (clavier.tenue(touches.smashBas) ? 1 : 0);
+    resultat.viseeY = visee || manette.stickDroit.y || resultat.axeY;
     // Option « sauter vers le haut » au clavier (la manette la gère elle-même).
     if (this.reglages.sautStick && clavier.appuyee(touches.haut)) resultat.saut = true;
     resultat.bouclier = clavier.tenue(touches.bouclier) || manette.enfoncees.has('bouclier');

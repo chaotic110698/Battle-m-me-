@@ -1,6 +1,7 @@
-// Vérifie un moveset au démarrage pour signaler clairement une donnée oubliée ou mal écrite.
-const CHAMPS_DUREE = ['duree.preparation', 'duree.active', 'duree.recuperation', 'zone.x', 'zone.y', 'zone.rayon'];
-const CHAMPS_COUP = [...CHAMPS_DUREE, 'degats', 'ejection.angle', 'ejection.base', 'ejection.croissance', 'arretImpact', 'secousse'];
+// Lecture et vérification des movesets : une donnée oubliée ou mal écrite est signalée au démarrage.
+const CHAMPS_DUREE = ['duree.preparation', 'duree.active', 'duree.recuperation'];
+const CHAMPS_ZONE = ['zone.x', 'zone.y', 'zone.rayon'];
+const CHAMPS_COUP = ['degats', 'ejection.angle', 'ejection.base', 'ejection.croissance', 'arretImpact', 'secousse'];
 
 function verifier(id, attaque, champs, animations) {
   if (!attaque) throw new Error(`Attaque « ${id} » introuvable.`);
@@ -13,18 +14,32 @@ function verifier(id, attaque, champs, animations) {
   }
 }
 
+// Une suite est un nom de coup, ou un nom par direction { neutre, haut, bas }.
+export const suiteDe = (coup, direction = 'neutre') => (typeof coup.suite === 'string' ? coup.suite : coup.suite?.[direction]);
+
 export function verifierMoveset(moveset, animations) {
   const { coups, commandes, saisie, projections } = moveset;
   for (const [id, attaque] of Object.entries(coups)) {
-    verifier(id, attaque, CHAMPS_COUP, animations);
-    if (attaque.suite && !coups[attaque.suite]) throw new Error(`Attaque « ${id} » : suite « ${attaque.suite} » introuvable.`);
+    verifier(id, attaque, [...CHAMPS_DUREE, ...CHAMPS_COUP], animations);
+    const frappes = attaque.frappes ?? [attaque];
+    for (const frappe of frappes) {
+      // Chaque frappe a sa zone : un cercle, ou la lame d'une épée.
+      if (!frappe.lame && !attaque.sansZone) verifier(id, { ...attaque, ...frappe }, CHAMPS_ZONE);
+    }
+    // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
+    if (attaque.charge && attaque.trajet?.debut < attaque.duree.preparation) throw new Error(`Attaque « ${id} » : l'élan commence pendant la charge.`);
+    const suites = typeof attaque.suite === 'object' ? ['neutre', 'haut', 'bas'].map((d) => attaque.suite[d]) : [attaque.suite];
+    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte];
+    for (const suivant of suivants) {
+      if (suivant && !coups[suivant]) throw new Error(`Attaque « ${id} » : suite « ${suivant} » introuvable.`);
+    }
   }
   const references = [commandes.sol, commandes.air].flatMap((t) => Object.values(t).flatMap(Object.values))
-    .concat(Object.values(commandes.smash));
+    .concat(Object.values(commandes.smash), Object.values(commandes.speciale ?? {}), [commandes.course, commandes.releve].filter(Boolean));
   for (const id of references) if (!coups[id]) throw new Error(`Commande : attaque « ${id} » introuvable.`);
-  verifier('saisie', saisie, CHAMPS_DUREE, animations);
+  verifier('saisie', saisie, [...CHAMPS_DUREE, ...CHAMPS_ZONE], animations);
   verifier('coup en saisie', moveset.coupSaisie, ['degats', 'delai']);
-  for (const nom of ['avant', 'arriere', 'haut', 'bas']) verifier(`projection ${nom}`, projections[nom], CHAMPS_COUP, animations);
+  for (const nom of ['avant', 'arriere', 'haut', 'bas']) verifier(`projection ${nom}`, projections[nom], [...CHAMPS_DUREE, ...CHAMPS_COUP], animations);
   return moveset;
 }
 
@@ -38,4 +53,55 @@ export function phaseAttaque(attaque, image) {
   if (image < preparation) return 'preparation';
   if (image < preparation + active) return 'active';
   return 'recuperation';
+}
+
+// Les frappes d'un coup, chacune avec ses images [début, fin[ comptées depuis le début de la phase active.
+export function frappesDe(attaque) {
+  return attaque.frappes ?? [{ images: [0, attaque.duree.active], lame: attaque.lame }];
+}
+
+// La frappe en cours : ses données, son numéro, et la part du geste parcourue pendant cette image.
+export function frappeEnCours({ coup: attaque, image, tour = 0 }) {
+  if (attaque.sansZone || phaseAttaque(attaque, image) !== 'active') return null;
+  const t = image - attaque.duree.preparation;
+  const { active } = attaque.duree;
+  if (attaque.frappes) {
+    const i = attaque.frappes.findIndex(({ images: [debut, fin] }) => t >= debut && t < fin);
+    if (i < 0) return null;
+    const [debut, fin] = attaque.frappes[i].images;
+    // `unique` : toutes les frappes comptent comme un seul coup.
+    return { detail: { ...attaque, ...attaque.frappes[i] }, numero: attaque.unique ? 0 : i, de: (t - debut) / (fin - debut), a: (t - debut + 1) / (fin - debut) };
+  }
+  let detail = attaque;
+  let numero = 0;
+  if (attaque.rehit) {
+    const i = Math.floor(t / attaque.rehit);
+    numero = i + 100 * tour;
+    if (attaque.dernier && i === Math.ceil(active / attaque.rehit) - 1) detail = { ...attaque, aspire: null, ...attaque.dernier };
+  }
+  return { detail, numero, de: t / active, a: (t + 1) / active };
+}
+
+// La frappe se donne-t-elle en se retournant ? Le corps pivote un peu avant.
+export function dosTourne(attaque, image) {
+  const frappes = frappesDe(attaque);
+  const { preparation, active, recuperation } = attaque.duree;
+  const dosDe = (f) => Boolean(f.dos ?? attaque.dos);
+  const t = image - preparation;
+  if (t < 0) return dosDe(frappes[0]) && image > preparation * 0.4;
+  // Après une volte, le combattant s'est vraiment retourné.
+  if (t >= active) return dosDe(frappes.at(-1)) && !attaque.retournement && t < active + recuperation / 2;
+  return dosDe(frappes.find(({ images }) => t < images[1]) ?? frappes.at(-1));
+}
+
+// Où est le corps pendant un coup : { avance, stature }, ou null en garde.
+// `part` vaut 1 pendant la frappe, puis revient à 0 avec le retour en garde.
+export function postureDe(attaque, image) {
+  const { preparation, active, recuperation } = attaque.duree;
+  const t = image - preparation;
+  const part = t < 0 ? 0 : t < active ? 1 : 1 - (t - active) / (recuperation * 0.6);
+  if (part <= 0) return null;
+  const frappes = frappesDe(attaque);
+  const { avance = 0, stature } = { ...attaque, ...(frappes.find(({ images }) => t < images[1]) ?? frappes.at(-1)) };
+  return { avance: avance * part * (dosTourne(attaque, image) ? -1 : 1), stature, part };
 }

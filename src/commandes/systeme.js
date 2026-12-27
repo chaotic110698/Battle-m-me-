@@ -39,7 +39,7 @@ export class SystemeCommandes {
       const evenement = {
         ...c,
         nom: fiche.nom,
-        animation: fiche.etat === 'ABSENT' ? 'NOT_IMPLEMENTED' : fiche.etat === 'PARTIEL' ? 'PARTIAL' : 'AVAILABLE',
+        animation: this.capacites?.includes(c.id) ? 'AVAILABLE' : fiche.etat === 'ABSENT' ? 'NOT_IMPLEMENTED' : fiche.etat === 'PARTIEL' ? 'PARTIAL' : 'AVAILABLE',
         image: this.entrees.image,
         ecart: this.entrees.ecartAppuis,
       };
@@ -66,6 +66,7 @@ export class SystemeCommandes {
       if (c.id === 'FORWARD_ROLL' || c.id === 'BACKWARD_ROLL') {
         intentions.esquive = (c.id === 'FORWARD_ROLL' ? 1 : -1) * this.contexte.orientation;
       }
+      if (c.id === 'AUTO_SHORT_HOP' || c.id === 'SHORT_HOP_ATTACK') intentions.petitSaut = true;
       if (/_THROW$/.test(c.id)) {
         const avant = this.contexte.orientation > 0 ? 'droite' : 'gauche';
         const arriere = this.contexte.orientation > 0 ? 'gauche' : 'droite';

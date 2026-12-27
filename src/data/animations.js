@@ -3,6 +3,7 @@
 // epauleG/D, hancheG/D : positif = vers l'avant
 // coudeG/D, genouG/D   : positif = plié          bassin : décalage vertical en mètres
 // torsion : épaules tournées (positif = côté D en avant)
+// poignet : angle d'une arme par rapport à l'avant-bras (0 = dans le prolongement)
 // membre : extrémité qui laisse une traînée (gantG, gantD, botteG, botteD)
 // avance : bassin porté vers l'avant (m)         bascule : tout le corps penche (salto)
 // Une animation d'attaque peut aussi faire `tour` (toupie) ou `salto` degrés en frappant.
@@ -84,6 +85,46 @@ export const ANIMATIONS = {
       { buste: 22, tete: 20, epauleG: 5, epauleD: -5, hancheG: 10, genouG: 30, hancheD: -10, genouD: 30, bassin: -0.08 },
       { buste: -12, tete: -15, epauleG: -15, epauleD: 15, hancheG: 10, genouG: 30, hancheD: -10, genouD: 30, bassin: -0.08 },
     ],
+  },
+
+  // Mécaniques facultatives : accroupi, esquives, rebord, mise au sol, chute libre.
+  // hauteur : décale tout le corps verticalement, sans plier les jambes.
+  accroupi: {
+    type: 'pose',
+    pose: { buste: 26, tete: -8, epauleG: 45, coudeG: 80, epauleD: 30, coudeD: 90, hancheG: 82, genouG: 124, hancheD: 4, genouD: 116, bassin: -0.44 },
+  },
+  esquive: {
+    type: 'pose',
+    pose: { buste: -30, tete: 16, torsion: -30, avance: -0.2, epauleG: 60, coudeG: 90, epauleD: 40, coudeD: 100, hancheG: 26, genouG: 50, hancheD: -20, genouD: 52, bassin: -0.16 },
+  },
+  esquiveAir: {
+    type: 'pose',
+    pose: { buste: 28, tete: 20, epauleG: 80, coudeG: 125, epauleD: 70, coudeD: 128, hancheG: 85, genouG: 120, hancheD: 60, genouD: 110 },
+  },
+  rebord: {
+    type: 'pose',
+    pose: { buste: 4, tete: -22, epauleG: 172, coudeG: 6, epauleD: 166, coudeD: 10, hancheG: 12, genouG: 34, hancheD: -4, genouD: 22 },
+  },
+  monteeRebord: {
+    type: 'pose',
+    pose: { buste: 34, tete: -20, epauleG: 60, coudeG: 50, epauleD: 50, coudeD: 60, hancheG: 96, genouG: 118, hancheD: 10, genouD: 60 },
+  },
+  // Projeté violemment : le corps bascule et bat des bras jusqu'à ce qu'il se reprenne.
+  culbute: {
+    type: 'cycle',
+    periode: 34,
+    poses: [
+      { bascule: -58, buste: -16, tete: -8, epauleG: 158, coudeG: 24, epauleD: 48, coudeD: 60, hancheG: 66, genouG: 40, hancheD: 4, genouD: 84 },
+      { bascule: -100, buste: -4, tete: 10, epauleG: 84, coudeG: 66, epauleD: 146, coudeD: 20, hancheG: 14, genouG: 88, hancheD: 60, genouD: 36 },
+    ],
+  },
+  aterre: {
+    type: 'pose',
+    pose: { bascule: -90, hauteur: -0.66, tete: 14, epauleG: -40, coudeG: 20, epauleD: 60, coudeD: 20, hancheG: 24, genouG: 46, hancheD: 4, genouD: 12 },
+  },
+  chuteLibre: {
+    type: 'pose',
+    pose: { buste: -8, tete: 16, epauleG: 130, coudeG: 24, epauleD: -120, coudeD: 24, hancheG: 24, genouG: 40, hancheD: 2, genouD: 52 },
   },
 
   // Animations d'attaque : une pose par phase.

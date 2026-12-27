@@ -1,7 +1,7 @@
 # Battle Même — prototype
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Faites monter le pourcentage du mannequin pour l'éjecter hors de l'arène.
+Trois combattants : Stick Man, le Boxeur et l'Épéiste. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 
 ## Lancer le jeu
 
@@ -20,7 +20,7 @@ Ouvrir `index.html` directement depuis le disque ne fonctionne pas.
 | Commande | Rôle |
 |---|---|
 | `npm run dev` | jeu en développement, rechargé à chaque modification |
-| `npm test` | tests de la physique et du combat |
+| `npm test` | tests de la physique, du combat, des commandes et des personnages |
 | `npm run build` puis `npm run preview` | version à mettre en ligne (dossier `dist/`) |
 
 ## Mettre en ligne (GitHub Pages)
@@ -39,11 +39,15 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Combat → Mêlée | vies, chrono ou points de vie, force d'éjection réglable |
 | Combat → Mêlée spéciale | en plus : gravité, vitesse du jeu, dégâts de départ |
 | Combat → Mort subite | une vie, départ à 300 % |
-| Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable |
-| Réglages | boutons et touches personnalisables, stick, aide, secousse de caméra |
+| Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable, Smash Final à volonté |
+| Réglages | boutons et touches personnalisables, stick, aide, sons, secousse de caméra |
 
-Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant le mannequin, immobile hors entraînement.
+Les autres modes sont affichés « Bientôt ». L'adversaire est pour l'instant un mannequin, immobile hors entraînement.
 Il y a trois arènes. Les réglages sont conservés dans le navigateur.
+
+**Choix du combattant** : après l'arène, une main se déplace au stick, à la souris, au doigt ou au clavier.
+Posez votre jeton sur un personnage (✕), reprenez-le avec ○. Pour changer l'adversaire, choisissez son cadre.
+Le menu pause permet de changer de combattant et affiche la **liste des coups**.
 
 ## Commandes par défaut
 
@@ -53,9 +57,9 @@ Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 | Marcher, incliner à peine | Maj gauche + direction | Stick incliné |
 | Sprint | deux appuis, en maintenant le second | deux impulsions, en maintenant la seconde |
 | Saut, double saut | Espace (2e bouton : N) | ✕ ou ○ |
-| Attaque normale (poings) | J | □ |
-| Attaque spéciale (reconnue, sans effet pour l'instant) | U | △ |
-| Coup de pied | K | L1 |
+| Attaque normale | J | □ |
+| Attaque spéciale (Boxeur et Épéiste) | U | △ |
+| Coup de pied (Stick Man), coup appuyé (les autres) | K | L1 |
 | Bouclier | L | L2 ou R2 |
 | Roulade d'esquive | L + Q ou D | L2 / R2 + stick ← → |
 | Saisir | I | R1 |
@@ -72,17 +76,21 @@ Tout se change dans **Réglages** (le stick droit et la pause sont fixes). La ma
 
 ## Reconnaissance des commandes
 
-Le jeu reconnaît 70 commandes, même sans animation : liste et état dans [`docs/COMMANDES.md`](docs/COMMANDES.md).
+Le jeu reconnaît 70 commandes, même sans animation : liste et état pour chaque personnage dans [`docs/COMMANDES.md`](docs/COMMANDES.md).
 
 - `src/commandes/entrees.js` (**InputManager**) : appuis, relâchements, durées, gestes des sticks.
 - `src/commandes/etats.js` (**CharacterStateManager**) : les 16 états du personnage.
 - `src/commandes/reconnaissance.js` (**MovementRecognizer**) : contexte, priorités, mémoire.
 - `src/commandes/parametres.js` : seuils et fenêtres. Ce sont des valeurs de départ, pas celles de SSBU.
 
-Pour brancher une future mécanique : `systeme.surCommande('UP_SPECIAL', (evenement) => { … })`.
+Pour brancher une future mécanique : `systeme.surCommande('PARRY', (evenement) => { … })`.
 Le mode debug (F2 ou Réglages → Jeu et debug) affiche en direct ce que le jeu comprend.
 
-## Combat
+## Personnages
+
+Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâts : pause, puis « Liste des coups ».
+
+**Stick Man**, polyvalent. □ enchaîne les poings, L1 les pieds.
 
 | Coup | Commande |
 |---|---|
@@ -90,18 +98,39 @@ Le mode debug (F2 ou Réglages → Jeu et debug) affiche en direct ce que le jeu
 | Pied droit, pied gauche, coup de pied retourné | L1 trois fois |
 | Poing en l'air / au ras du sol | haut ou bas + □ |
 | Pied au ciel / balayage | haut ou bas + L1 |
+
+**Boxeur**, très rapide et puissant au sol, faible en l'air.
+
+- □ maintenu ou martelé : rafale de jabs. Le smash de côté s'incline vers le haut ou le bas.
+- **Super-armure** : pendant ses smash, un coup reçu fait des dégâts mais ne l'interrompt pas.
+- △ direct chargé, → △ crochet bondissant, ↑ △ uppercut ascendant, ↓ △ esquive et contre.
+- **Jauge KO** : elle se remplit en frappant et en encaissant. Pleine, △ devient un uppercut qui traverse le bouclier. Trop encaisser en la gardant la fait retomber.
+
+**Épéiste** (nom provisoire), longue portée et précision.
+
+- **Pointe** : le bout de la lame frappe bien plus fort que la lame, et la poignée un peu moins.
+- △ perce-bouclier (chargé, il brise un bouclier entier), ↑ △ envolée tranchante, ↓ △ parade et riposte.
+- → △ **danse des lames** : jusqu'à quatre pas en rappuyant sur △, avec ↑ ou ↓ pour varier chaque pas.
+- ↓ □ en l'air, pointe juste sous les pieds : l'adversaire est rabattu vers le bas.
+
+**Smash Final** (Boxeur et Épéiste) : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
+
+**Déplacements avancés** (Boxeur et Épéiste) : marche, accroupi, petit saut (appui bref), chute rapide (↓ en retombant), esquive sur place (bouclier + ↓), esquive aérienne, rebord, chute au sol et relevé, réception au bouclier.
+
+## Règles du combat
+
+| Action | Commande |
+|---|---|
 | Attaques aériennes | en l'air : □ ou L1, avec ou sans direction |
-| Smash pied (chargeable) | stick droit à gauche ou à droite, maintenu |
-| Smash uppercut (chargeable) | stick droit en haut, maintenu |
-| Smash balayette (chargeable) | stick droit en bas, maintenu |
+| Smash (chargeable) | stick droit, maintenu |
 | Projections | R1, puis stick droit dans la direction voulue |
-| Coup de poing en saisie | □ pendant que vous tenez l'adversaire |
+| Coup en saisie | □ pendant que vous tenez l'adversaire |
 | Se dégager | stick à gauche puis à droite, rapidement |
 
 - **Smash** : la charge ajoute jusqu'à 40 % de dégâts et de force, et part seule après 1,5 s. En l'air, le stick droit donne l'attaque aérienne de cette direction.
 - **Bouclier** : il arrête 3 coups en ne laissant passer que 10 % des dégâts, puis se brise (3 s sans défense). Il récupère un coup toutes les 5 s.
 - **Roulade** : 30 images au sol, 1,4 m, intouchable pendant 12 images. Vers l'avant, on finit dos à la direction prise ; vers l'arrière, l'orientation est conservée. Elle s'arrête au bord des plateformes. Réglages : `ROULADE` dans `src/data/config.js`.
-- **Saisie** : elle traverse le bouclier. La victime se libère au bout de 2,5 s, plus tôt si elle se débat (chaque changement de côté compte). Chaque coup en saisie inflige 1,5 %.
+- **Saisie** : elle traverse le bouclier. La victime se libère au bout de 2,5 s, plus tôt si elle se débat (chaque changement de côté compte). Chaque coup en saisie inflige environ 1,5 %.
 
 À l'entraînement, le menu pause permet de choisir le mannequin : immobile, bouclier levé, riposte ou saisie. Il se débat quand vous le tenez, sauf sur « immobile ».
 
@@ -122,28 +151,46 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
 - Les poses sont dans `src/data/animations.js`. En entraînement, H affiche les zones de frappe.
+- Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé…) sont décrits en tête du fichier.
+  Une donnée oubliée ou incohérente est signalée au lancement du combat.
+
+### Ajouter un personnage
+
+1. Un moveset dans `src/data/personnages/` : ses coups, ses commandes, sa physique et ses `mecaniques`.
+   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame.
+2. Une apparence dans `src/render/costumes.js`.
+3. Une fiche dans `src/data/personnages.js` : il apparaît alors dans l'écran de choix, la liste des coups et les tests.
 
 ## Organisation
 
 ```
 src/
   commandes/ reconnaissance des 70 commandes
-  data/     arènes, règles, menus, physique, animations, movesets
-  sim/      physique, états et combat — sans aucune dépendance à Three.js
-  input/    clavier et manette, traduits en « intentions »
-  render/   arène, stickman, caméra, effets
-  ui/       menus, curseur et navigation, informations en combat
-  partie.js un combat : simulation à 60 images par seconde et affichage
+  data/      arènes, règles, menus, physique, animations, movesets, personnages
+  sim/       physique, états et combat — sans aucune dépendance à Three.js
+  input/     clavier, manette et manette virtuelle, traduits en « intentions »
+  render/    arène, combattants, costumes, caméra, effets
+  ui/        menus, curseur et navigation, informations en combat
+  partie.js  un combat : simulation à 60 images par seconde et affichage
+  son.js     sons synthétisés, aucun fichier audio
   reglages.js préférences sauvegardées
-  main.js   relie menus, combat et commandes
+  main.js    relie menus, combat et commandes
 ```
 
-### Remplacer les stickmen par des modèles 3D
+| Rôle | Où |
+|---|---|
+| Entrées, états, reconnaissance | `commandes/entrees.js`, `commandes/etats.js`, `commandes/reconnaissance.js` |
+| Movesets et enchaînements | `data/movesets/`, `data/personnages/`, `sim/moveset.js` |
+| Zones de frappe et zones vulnérables | `sim/combat.js`, `sim/lame.js` (épée et pointe) |
+| Dégâts, éjection, armure, jauges | `sim/combattant.js` |
+| Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js` |
+| Effets et sons | `render/effets.js`, `render/sillage.js`, `son.js` |
 
-La simulation ignore l'apparence. Écrivez une classe avec la même interface que `StickmanVue`
-(`src/render/stickman.js`) : `objet` (un `Object3D`), `maj(combattant, alpha, dt)` et `flash()`,
-puis utilisez-la dans `main.js`. Le combattant fournit notamment `x`, `y`, `sens`, `etat`,
-`imageEtat` et `action`.
+### Remplacer un combattant par un modèle 3D
+
+La simulation ignore l'apparence. Écrivez une classe avec la même interface que `CombattantVue`
+(`src/render/combattant.js`) : `objet` (un `Object3D`), `maj(combattant, alpha, dt)`, `encaisser(evenement)` et `flash()`,
+puis utilisez-la dans `partie.js`. Le combattant fournit notamment `x`, `y`, `sens`, `etat`, `imageEtat` et `action`.
 
 ### Ajouter un 2e joueur (non développé)
 

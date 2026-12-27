@@ -80,7 +80,7 @@ export class MovementRecognizer {
     if (e.estAppuye('speciale')) {
       const d = g.direction;
       let id = 'NEUTRAL_SPECIAL';
-      if (ctx.smashFinal) id = 'FINAL_SMASH';
+      if (ctx.smashFinal && !d) id = 'FINAL_SMASH';
       else if (d === 'haut') id = 'UP_SPECIAL';
       else if (d === 'bas') id = 'DOWN_SPECIAL';
       else if (d) id = 'SIDE_SPECIAL';

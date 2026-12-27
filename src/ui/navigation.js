@@ -1,6 +1,7 @@
 // Navigation des menus à la manette, au clavier et à la souris, avec un curseur bien visible.
 // Les éléments atteignables ont la classe `nav`. Ceux qui ont une valeur à faire défiler
 // reçoivent `element.changer(±1)`.
+// Un écran de classe `libre` remplace le cadre par une main que l'on promène partout.
 import { manettes } from '../input/manette.js';
 
 const DIRECTIONS = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] };
@@ -11,6 +12,8 @@ const TOUCHES = {
 };
 const DELAI_REPETITION = 380;
 const RYTHME_REPETITION = 130;
+const VITESSE_MAIN = 0.8; // largeurs d'écran par seconde, stick à fond
+const REPOS_STICK = 0.18;
 
 // Indice du rectangle le plus proche dans la direction voulue ; boucle au bout.
 export function voisin(rects, depart, direction) {
@@ -44,14 +47,24 @@ export class Navigation {
     this.capture = null; // attribution d'une touche ou d'un bouton en cours
     this.maintenu = new Map();
     this.curseur = document.querySelector('#curseur');
+    this.main = document.querySelector('#main-curseur');
+    this.libre = false;
+    this.position = { x: 0, y: 0 }; // bout du doigt de la main
+    this.precedent = 0;
+    this.doigt = false;
 
     window.addEventListener('keydown', (e) => this.touche(e), true);
+    // Un doigt déclenche aussi des évènements de souris : on retient ce qui a vraiment touché l'écran.
+    window.addEventListener('pointerdown', (e) => { this.doigt = e.pointerType === 'touch'; }, true);
+    window.addEventListener('pointermove', (e) => { this.doigt = e.pointerType === 'touch'; }, true);
     window.addEventListener('mousemove', (e) => {
-      this.mode('souris');
+      this.mode(this.doigt ? 'tactile' : 'souris');
+      this.position = { x: e.clientX, y: e.clientY };
       const cible = e.target.closest?.('.nav');
       if (cible && this.racine?.contains(cible)) this.choisir(cible);
+      else if (this.libre) this.choisir(null);
     });
-    window.addEventListener('mousedown', () => this.mode('souris'));
+    window.addEventListener('mousedown', () => this.mode(this.doigt ? 'tactile' : 'souris'));
     window.addEventListener('gamepadconnected', () => this.mode('manette'));
   }
 
@@ -60,13 +73,30 @@ export class Navigation {
   }
 
   elements() {
-    return this.racine ? [...this.racine.querySelectorAll('.nav')] : [];
+    return this.racine ? [...this.racine.querySelectorAll('.nav:not([hidden])')] : [];
   }
 
   ouvrir(racine, prefere) {
     this.racine = racine;
     this.capture = null;
     this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
+    this.libre = Boolean(racine?.classList.contains('libre'));
+    document.body.classList.toggle('main-libre', this.libre);
+    this.main.hidden = !this.libre;
+    if (this.libre && document.body.dataset.entree !== 'souris') this.viser(this.element);
+  }
+
+  // Ce que la main transporte : un jeton, ou rien.
+  porter(texte, classe) {
+    const jeton = this.main.querySelector('.jeton');
+    jeton.hidden = !texte;
+    jeton.textContent = texte ?? '';
+    jeton.className = `jeton jeton-${classe}`;
+  }
+
+  viser(element) {
+    const r = element.getBoundingClientRect();
+    this.position = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
   choisir(element) {
@@ -77,11 +107,19 @@ export class Navigation {
   }
 
   agir(commande) {
-    if (commande === 'pause') return this.surPause();
+    if (commande === 'pause') {
+      const depart = this.racine?.querySelector('[data-depart]:not([hidden])');
+      return depart ? depart.click() : this.surPause();
+    }
     if (!this.racine) return;
     if (commande === 'retour') return this.surRetour();
     const liste = this.elements();
-    if (!liste.includes(this.element)) return this.choisir(liste[0]);
+    if (!liste.includes(this.element)) {
+      if (this.libre && commande === 'valider') return;
+      this.choisir(liste[0]);
+      if (this.libre) this.viser(this.element);
+      return;
+    }
     if (commande === 'valider') return this.element.click();
     if (this.element.changer && (commande === 'gauche' || commande === 'droite')) {
       return this.element.changer(commande === 'droite' ? 1 : -1);
@@ -89,6 +127,7 @@ export class Navigation {
     const rects = liste.map((e) => e.getBoundingClientRect());
     this.choisir(liste[voisin(rects, liste.indexOf(this.element), commande)]);
     this.element.scrollIntoView({ block: 'nearest' });
+    if (this.libre) this.viser(this.element);
   }
 
   touche(e) {
@@ -148,18 +187,44 @@ export class Navigation {
     } else {
       this.lireManettes(pads, maintenant);
     }
+    if (this.libre) this.promener(pads, Math.min((maintenant - this.precedent) / 1000, 0.05));
+    this.precedent = maintenant;
     this.placerCurseur();
+  }
+
+  // Écran libre : le stick ou la croix déplace la main, qui désigne ce qu'elle survole.
+  promener(pads, dt) {
+    let [dx, dy] = [0, 0];
+    for (const p of pads) {
+      const b = (i) => (p.buttons[i]?.pressed ? 1 : 0);
+      const [x = 0, y = 0] = p.axes;
+      const force = Math.hypot(x, y);
+      if (force > REPOS_STICK) {
+        dx += (x / force) * Math.min(1, (force - REPOS_STICK) / (1 - REPOS_STICK));
+        dy += (y / force) * Math.min(1, (force - REPOS_STICK) / (1 - REPOS_STICK));
+      }
+      dx += b(15) - b(14);
+      dy += b(13) - b(12);
+    }
+    if (!dx && !dy) return;
+    this.mode('manette');
+    const vitesse = window.innerWidth * VITESSE_MAIN * dt;
+    this.position.x = Math.min(Math.max(this.position.x + dx * vitesse, 4), window.innerWidth - 4);
+    this.position.y = Math.min(Math.max(this.position.y + dy * vitesse, 4), window.innerHeight - 4);
+    const cible = document.elementFromPoint(this.position.x, this.position.y)?.closest('.nav');
+    this.choisir(cible && this.racine.contains(cible) ? cible : null);
   }
 
   lireManettes(pads, maintenant) {
     const actives = new Set();
     for (const p of pads) {
       const b = (i) => p.buttons[i]?.pressed;
-      const [x = 0, y = 0] = p.axes;
-      if (b(12) || y < -0.55) actives.add('haut');
-      if (b(13) || y > 0.55) actives.add('bas');
-      if (b(14) || x < -0.55) actives.add('gauche');
-      if (b(15) || x > 0.55) actives.add('droite');
+      const [x = 0, y = 0] = this.libre ? [] : p.axes;
+      const croix = (i) => !this.libre && b(i);
+      if (croix(12) || y < -0.55) actives.add('haut');
+      if (croix(13) || y > 0.55) actives.add('bas');
+      if (croix(14) || x < -0.55) actives.add('gauche');
+      if (croix(15) || x > 0.55) actives.add('droite');
       if (b(0)) actives.add('valider');
       if (b(1)) actives.add('retour');
       if (b(9)) actives.add('pause');
@@ -180,7 +245,8 @@ export class Navigation {
   }
 
   placerCurseur() {
-    const visible = this.element?.isConnected && this.racine;
+    if (this.libre) this.main.style.transform = `translate(${this.position.x}px, ${this.position.y}px)`;
+    const visible = this.element?.isConnected && this.racine && !this.libre;
     this.curseur.hidden = !visible;
     if (!visible) return;
     const r = this.element.getBoundingClientRect();

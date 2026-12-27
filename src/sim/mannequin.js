@@ -12,6 +12,11 @@ export function intentionsMannequin(comportement, mannequin, joueur, image) {
   const intentions = intentionsVides();
   const ecart = joueur.x - mannequin.x;
   const vers = 0.01 * (Math.sign(ecart) || 1); // se tourner sans avancer
+  // Accroché au rebord, il remonte toujours : sinon il finirait par tomber.
+  if (mannequin.rebord) {
+    intentions.axeY = 1;
+    return intentions;
+  }
   if (comportement === 'immobile') return intentions;
   // Saisi, il se débat (sauf quand il est réglé sur « immobile »).
   if (mannequin.tenuPar !== null) {

@@ -21,6 +21,10 @@ function etatDe(c, entrees) {
   if (c.etourdi > 0 || c.estKO) return 'RECOVERY';
   if (c.roulade) return 'DODGING';
   if (c.tient !== null) return 'GRABBING';
+  if (c.rebord) return 'LEDGE_HANG';
+  if (c.aTerre) return 'KNOCKDOWN';
+  if (c.esquive) return 'DODGING';
+  if (c.libre) return 'RECOVERY';
   if (c.action) return 'ATTACKING';
   if (c.enGarde) return 'SHIELDING';
   if (!c.sol) return c.vy > 0 ? 'JUMPING' : 'FALLING';
@@ -47,7 +51,7 @@ export class CharacterStateManager {
         && arene.plateformes.some((p) => Math.abs(c.x - p.x) <= p.largeur / 2 && c.y >= p.y && c.y + (c.vy * entrees.parametres.fenetreTech) / 60 <= p.y),
       impactImminent: adversaires.some((a) => a.action && a.action.image < a.attaqueEnCours.duree.preparation && Math.abs(a.x - c.x) < 2),
       rebordAtteignable: !c.sol && c.vy < 0 && ecartBord > 0 && ecartBord < 0.8 && Math.abs(c.y - principale.y) < 1.2,
-      smashFinal: false,
+      smashFinal: Boolean(c.smashFinal),
     };
   }
 }

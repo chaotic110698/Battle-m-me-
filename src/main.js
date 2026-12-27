@@ -11,12 +11,14 @@ import { ManetteVirtuelle } from './input/virtuelle.js';
 import { Navigation } from './ui/navigation.js';
 import { Menus } from './ui/menus.js';
 import { Partie } from './partie.js';
+import { Sons } from './son.js';
 import { COMPORTEMENTS } from './sim/mannequin.js';
 
 const reglages = chargerReglages();
 const clavier = new Clavier();
 const virtuelle = new ManetteVirtuelle();
 const manette = new Manette(reglages, 0, virtuelle);
+const sons = new Sons(reglages);
 
 const rendu = new THREE.WebGLRenderer({ antialias: true });
 rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -29,16 +31,16 @@ redimensionner();
 const hud = document.querySelector('#hud');
 let partie = null;
 let enPause = false;
-let dernier = null; // { arene, regles } pour « Recommencer »
+let dernier = null; // { arene, regles, choix } pour « Recommencer »
 
 const jeu = {
-  lancer(arene, regles) {
+  lancer(arene, regles, choix) {
     partie?.detruire();
-    dernier = { arene, regles };
+    dernier = { arene, regles, choix };
     enPause = false;
     menus.fermer();
     partie = new Partie({
-      arene, regles, reglages, clavier, manette, hud,
+      arene, regles, choix, reglages, clavier, manette, hud, sons,
       surPause: mettreEnPause,
       surFin: () => menus.resultats(partie.monde),
     });
@@ -60,23 +62,42 @@ const jeu = {
     partie.comportement = suivant.id;
     return suivant.nom;
   },
+  jaugeKO() {
+    partie.monde.combattants[0].remplirJauge();
+    jeu.reprendre();
+  },
+  smashFinal() {
+    partie.monde.combattants[0].donnerSmashFinal();
+    jeu.reprendre();
+  },
   rejouer() {
-    jeu.lancer(dernier.arene, dernier.regles);
+    jeu.lancer(dernier.arene, dernier.regles, dernier.choix);
+  },
+  changer() {
+    fermerPartie();
+    menus.personnages(dernier.arene, dernier.regles, () => menus.menu('principal'));
   },
   quitter() {
-    partie.detruire();
-    partie = null;
-    enPause = false;
-    hud.innerHTML = '';
-    rendu.clear();
+    fermerPartie();
     menus.menu('principal');
   },
+  son(nom) {
+    sons.jouer(nom);
+  },
 };
+
+function fermerPartie() {
+  partie.detruire();
+  partie = null;
+  enPause = false;
+  hud.innerHTML = '';
+  rendu.clear();
+}
 
 function mettreEnPause() {
   if (!partie || partie.monde.resultat) return;
   enPause = true;
-  menus.pause(partie.entrainement);
+  menus.pause(partie);
 }
 
 const navigation = new Navigation({

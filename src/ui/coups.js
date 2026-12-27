@@ -1,0 +1,86 @@
+// Liste des coups d'un personnage, tirée de ses données : elle est toujours à jour.
+import { nomBouton } from './libelles.js';
+
+const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
+
+function degatsDe(coup) {
+  if (coup.contre) return 'contre';
+  if (coup.boucle) return `${nombre(coup.degats)} par coup`;
+  if (coup.rehit) {
+    const total = Math.ceil(coup.duree.active / coup.rehit);
+    return coup.dernier ? `${total - 1} × ${nombre(coup.degats)} + ${nombre(coup.dernier.degats)}` : `${total} × ${nombre(coup.degats)}`;
+  }
+  const un = ({ degats, pointe }) => (pointe ? `${nombre(degats)} (pointe ${nombre(pointe.degats)})` : nombre(degats));
+  if (!coup.frappes) return un(coup);
+  if (coup.unique) return coup.frappes.map(un).join(' puis ');
+  return coup.frappes.length > 3 ? `${coup.frappes.length} coups, ${nombre(coup.frappes.reduce((s, f) => s + f.degats, 0))} en tout` : coup.frappes.map(un).join(' + ');
+}
+
+// Renvoie des sections { titre, lignes: [{ commande, nom, degats }] }.
+export function listeDesCoups({ moveset }, manette) {
+  const { coups, commandes: { sol, air, smash, course, speciale, releve }, saisie, coupSaisie, projections } = moveset;
+  const [normal, second, special, prise] = ['rapide', 'puissante', 'speciale', 'saisie'].map((a) => nomBouton(manette[a][0]));
+  const ligne = (commande, coup) => ({ commande, nom: coup.nom, degats: degatsDe(coup) });
+  // Un enchaînement tient sur une ligne : noms et dégâts à la suite.
+  const chaine = (bouton, id) => {
+    const suite = [];
+    for (let c = coups[id]; c && !suite.includes(c); c = coups[typeof c.suite === 'string' ? c.suite : c.suite?.neutre]) suite.push(c);
+    return { commande: Array(suite.length).fill(bouton).join(' '), nom: suite.map((c) => c.nom).join(', '), degats: suite.map(degatsDe).join(' + ') };
+  };
+
+  const auSol = [chaine(normal, sol.rapide.neutre)];
+  const { maintien } = coups[sol.rapide.neutre];
+  if (maintien) auSol.push(ligne(`${normal} maintenu ou martelé`, coups[maintien]));
+  if (sol.rapide.avant) auSol.push(ligne(`← → léger + ${normal}`, coups[sol.rapide.avant]));
+  auSol.push(ligne(`↑ léger + ${normal}`, coups[sol.rapide.haut]), ligne(`↓ léger + ${normal}`, coups[sol.rapide.bas]));
+  if (course) auSol.push(ligne(`${normal} en courant`, coups[course]));
+  if (!sol.rapide.avant) {
+    auSol.push(chaine(second, sol.puissante.neutre), ligne(`↑ + ${second}`, coups[sol.puissante.haut]), ligne(`↓ + ${second}`, coups[sol.puissante.bas]));
+  }
+
+  const FLECHES = { neutre: '', avant: 'avant + ', arriere: 'arrière + ', haut: '↑ + ', bas: '↓ + ' };
+  const enLAir = [];
+  for (const [bouton, table] of [[normal, air.rapide], [second, air.puissante]]) {
+    if (bouton === second && table === air.rapide) continue;
+    const vus = new Set();
+    for (const [direction, id] of Object.entries(table)) {
+      if (vus.has(id)) continue;
+      vus.add(id);
+      enLAir.push(ligne(`${FLECHES[direction]}${bouton}`, coups[id]));
+    }
+  }
+
+  const cotes = [['cote', '← →'], ['coteHaut', '← → vers le haut'], ['coteBas', '← → vers le bas'], ['haut', '↑'], ['bas', '↓']];
+  const sections = [
+    { titre: 'Au sol', lignes: auSol },
+    { titre: 'En l’air', lignes: enLAir },
+    { titre: 'Smash, au stick droit (maintenir pour charger)', lignes: cotes.filter(([cle]) => smash[cle]).map(([cle, commande]) => ligne(commande, coups[smash[cle]])) },
+  ];
+  if (speciale) {
+    const lignes = [
+      ligne(`${special}${coups[speciale.neutre].charge ? ' (maintenir pour charger)' : ''}`, coups[speciale.neutre]),
+      ligne(`← → + ${special}`, coups[speciale.cote]),
+      ligne(`↑ + ${special}`, coups[speciale.haut]),
+      ligne(`↓ + ${special}`, coups[speciale.bas]),
+    ];
+    const pas = coups[speciale.cote];
+    if (typeof pas.suite === 'object') lignes[1].nom += ` : encore ${special} jusqu’à 4 fois, avec ↑ ou ↓ pour varier`;
+    if (speciale.ko) lignes.push(ligne(`${special}, jauge KO pleine`, coups[speciale.ko]), ligne(`${special} en l’air, jauge KO pleine`, coups[speciale.koAir]));
+    if (speciale.final) {
+      const final = coups[speciale.final];
+      const dernier = coups[coups[final.declenche].enchaine ?? final.declenche];
+      lignes.push({ commande: `${special}, Smash Final prêt`, nom: final.nom, degats: `${nombre(final.degats)} + suite, dernier coup ${nombre(dernier.degats)}` });
+    }
+    sections.push({ titre: 'Attaques spéciales', lignes });
+  }
+  sections.push({
+    titre: 'Prises',
+    lignes: [
+      { commande: prise, nom: saisie.nom, degats: '' },
+      { commande: `${normal} en tenant`, nom: coupSaisie.nom, degats: nombre(coupSaisie.degats) },
+      ...[['avant', 'stick droit avant'], ['arriere', 'stick droit arrière'], ['haut', 'stick droit ↑'], ['bas', 'stick droit ↓']].map(([cle, commande]) => ligne(commande, projections[cle])),
+    ],
+  });
+  if (releve) sections[0].lignes.push(ligne(`${normal} à terre ou au rebord`, coups[releve]));
+  return sections;
+}

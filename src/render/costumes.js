@@ -1,0 +1,293 @@
+// Corps et tenues. Tous les personnages partagent le même squelette ; seule l'apparence change.
+// Pour un nouveau style : une fonction qui habille le squelette, ajoutée à COSTUMES.
+import * as THREE from 'three';
+import { OS } from '../data/squelette.js';
+import { EPEE } from '../sim/lame.js';
+import { Etoffe } from './ruban.js';
+
+const COTES = [['G', -1], ['D', 1]];
+
+// Trois teintes franches, façon dessin animé.
+function degradeToon() {
+  const texture = new THREE.DataTexture(new Uint8Array([110, 185, 255]), 3, 1, THREE.RedFormat);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Contour sombre : la même forme, retournée et gonflée le long de ses normales.
+function materiauContour() {
+  const materiau = new THREE.MeshBasicMaterial({ color: 0x1a1030, side: THREE.BackSide });
+  materiau.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += normalize(normal) * 0.026;');
+  };
+  return materiau;
+}
+
+function outillage() {
+  const gradientMap = degradeToon();
+  const contour = materiauContour();
+  const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap });
+  const forme = (geometrie, materiau, parent, x = 0, y = 0, z = 0, avecContour = true) => {
+    const maille = new THREE.Mesh(geometrie, materiau);
+    maille.position.set(x, y, z);
+    maille.castShadow = true;
+    if (avecContour) maille.add(new THREE.Mesh(geometrie, contour));
+    parent.add(maille);
+    return maille;
+  };
+  const bille = (rayon, materiau, parent, x, y, z) => forme(new THREE.SphereGeometry(rayon, 20, 16), materiau, parent, x, y, z);
+  const tube = (haut, bas, longueur, materiau, parent, x = 0, y = 0, z = 0, ouvert = false) => (
+    forme(new THREE.CylinderGeometry(haut, bas, longueur, 18, 1, ouvert), materiau, parent, x, y, z)
+  );
+  const groupe = (parent, x = 0, y = 0, z = 0) => {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    parent.add(g);
+    return g;
+  };
+  return { toon, forme, bille, tube, groupe };
+}
+
+function squelette(racine, { groupe }) {
+  const s = { pivot: groupe(racine, 0, OS.bassin, 0), extremites: {} }; // pivot : centre du corps, pour les roulades
+  s.bassin = groupe(s.pivot);
+  s.buste = groupe(s.bassin);
+  s.torse = groupe(s.buste, 0, OS.dos, 0); // dos en deux parties, pour qu'il se courbe
+  s.tete = groupe(s.torse, 0, 0.4, 0);
+  s.meche = groupe(s.tete, -0.02, 0.47, 0);
+  for (const [cote, z] of COTES) {
+    s[`epaule${cote}`] = groupe(s.torse, 0, OS.epaule, z * OS.largeur);
+    s[`coude${cote}`] = groupe(s[`epaule${cote}`], 0, -OS.bras, 0);
+    s.extremites[`gant${cote}`] = groupe(s[`coude${cote}`], 0, -OS.avantBras, 0);
+    s[`hanche${cote}`] = groupe(s.bassin, 0, -0.02, z * 0.1);
+    s[`genou${cote}`] = groupe(s[`hanche${cote}`], 0, -OS.cuisse, 0);
+    s.extremites[`botte${cote}`] = groupe(s[`genou${cote}`], 0, -OS.tibia, 0);
+  }
+  return s;
+}
+
+// Membre en deux segments qui s'affinent, avec une articulation ronde.
+function habiller({ forme, bille }, haut, bas, longueurs, [r1, r2, r3], matiereHaut, matiereBas = matiereHaut) {
+  bille(r1, matiereHaut, haut);
+  forme(new THREE.CylinderGeometry(r1, r2, longueurs[0], 14, 1, true), matiereHaut, haut, 0, -longueurs[0] / 2, 0);
+  bille(r2, matiereBas, bas);
+  forme(new THREE.CylinderGeometry(r2, r3, longueurs[1], 14, 1, true), matiereBas, bas, 0, -longueurs[1] / 2, 0);
+}
+const BRAS = [OS.bras, OS.avantBras];
+const JAMBE = [OS.cuisse, OS.tibia];
+
+const tour = (points) => new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 24);
+const PROFIL_TORSE = [[0.001, -0.05], [0.12, -0.02], [0.155, 0.1], [0.19, 0.22], [0.17, 0.3], [0.09, 0.35], [0.001, 0.36]];
+
+function regard(s, { bille, groupe }, blanc, noir) {
+  s.yeux = [-0.1, 0.1].map((z) => {
+    const oeil = groupe(s.tete, 0.235, 0.24, z);
+    bille(0.065, blanc, oeil).scale.set(0.6, 1.25, 1);
+    bille(0.033, noir, oeil, 0.035, 0, 0);
+    return oeil;
+  });
+}
+
+// Cible peinte sur le torse de l'adversaire d'entraînement.
+function cibleTorse(s, { forme }, detail, blanc) {
+  for (const [rayon, z, materiau] of [[0.15, 0.2, detail], [0.095, 0.205, blanc], [0.042, 0.21, detail]]) {
+    forme(new THREE.CircleGeometry(rayon, 24), materiau, s.torse, 0.02, 0.14, z, false);
+  }
+}
+
+// ---------- Stick Man ----------
+function stickman(s, o, { couleur, accent, cible }) {
+  const { toon, forme, bille } = o;
+  const [corps, detail, blanc, noir] = [couleur, accent, 0xffffff, 0x1a1030].map(toon);
+  s.lumineux = [corps, detail];
+  bille(0.14, detail, s.bassin).scale.set(0.95, 0.8, 1.05);
+  forme(new THREE.CylinderGeometry(0.13, 0.11, 0.27, 16), corps, s.buste, 0, 0.14, 0);
+  forme(tour(PROFIL_TORSE), corps, s.torse).scale.set(0.82, 1, 1.05);
+  forme(new THREE.CylinderGeometry(0.055, 0.065, 0.12, 10), corps, s.torse, 0, 0.38, 0);
+
+  bille(0.27, corps, s.tete, 0, 0.23, 0);
+  regard(s, o, blanc, noir);
+  const bandeau = forme(new THREE.TorusGeometry(0.262, 0.035, 8, 32), detail, s.tete, -0.005, 0.355, 0);
+  bandeau.rotation.x = Math.PI / 2;
+  bandeau.scale.setScalar(0.93);
+  forme(new THREE.ConeGeometry(0.07, 0.22, 10), corps, s.meche, 0, 0.08, 0);
+  if (cible) cibleTorse(s, o, detail, blanc);
+
+  for (const [cote] of COTES) {
+    const { [`gant${cote}`]: main, [`botte${cote}`]: pied } = s.extremites;
+    habiller(o, s[`epaule${cote}`], s[`coude${cote}`], BRAS, [0.075, 0.058, 0.048], corps);
+    bille(0.115, detail, main, 0, -0.02, 0).scale.set(1.05, 1.1, 0.9);
+    bille(0.045, detail, main, 0.085, 0.015, 0);
+    forme(new THREE.CylinderGeometry(0.075, 0.062, 0.07, 12), blanc, main, 0, 0.075, 0);
+    habiller(o, s[`hanche${cote}`], s[`genou${cote}`], JAMBE, [0.095, 0.072, 0.058], corps);
+    const chaussure = forme(new THREE.CapsuleGeometry(0.082, 0.14, 6, 14), detail, pied, 0.065, 0.015, 0);
+    chaussure.rotation.z = Math.PI / 2;
+    chaussure.scale.set(0.9, 1, 1.05);
+    forme(new THREE.CylinderGeometry(0.078, 0.078, 0.06, 12), blanc, pied, 0, 0.085, 0);
+  }
+
+  // Écharpe (sauf le mannequin).
+  s.etoffes = [];
+  if (cible) return;
+  forme(new THREE.TorusGeometry(0.095, 0.045, 8, 20), detail, s.torse, 0, 0.36, 0).rotation.x = Math.PI / 2;
+  s.etoffes.push(new Etoffe({ parent: s.torse, ancre: [-0.11, 0.36, 0], couleur: accent }));
+}
+
+// ---------- Boxeur ----------
+function boxeur(s, o, { couleur, accent, gants, cible }) {
+  const { toon, forme, bille, tube } = o;
+  const [peau, short, gant, blanc, noir, or] = [couleur, accent, gants, 0xffffff, 0x1a1030, 0xffd34d].map(toon);
+  s.lumineux = [peau, short, gant];
+  s.gants = gant; // brillent quand la jauge KO est pleine
+
+  // Short à bande blanche et ceinture de champion.
+  tube(0.165, 0.185, 0.18, short, s.bassin, 0, -0.01, 0);
+  tube(0.168, 0.168, 0.075, blanc, s.bassin, 0, 0.095, 0);
+  const plaque = tube(0.085, 0.085, 0.04, or, s.bassin, 0.165, 0.095, 0);
+  plaque.rotation.z = Math.PI / 2;
+
+  tube(0.15, 0.128, 0.27, peau, s.buste, 0, 0.14, 0);
+  forme(tour([[0.001, -0.05], [0.135, -0.02], [0.18, 0.09], [0.225, 0.22], [0.195, 0.31], [0.095, 0.36], [0.001, 0.37]]), peau, s.torse).scale.set(0.84, 1, 1.06);
+  for (const z of [-0.09, 0.09]) bille(0.1, peau, s.torse, 0.105, 0.17, z).scale.set(0.6, 0.72, 0.95);
+  tube(0.075, 0.09, 0.13, peau, s.torse, 0, 0.38, 0);
+  if (cible) cibleTorse(s, o, gant, blanc);
+
+  // Visage carré, crête et pansement sur le nez.
+  bille(0.255, peau, s.tete, 0, 0.23, 0).scale.set(1, 1, 0.96);
+  bille(0.15, peau, s.tete, 0.09, 0.1, 0).scale.set(1, 0.75, 1.1);
+  regard(s, o, blanc, noir);
+  bille(0.045, peau, s.tete, 0.262, 0.165, 0);
+  forme(new THREE.BoxGeometry(0.02, 0.035, 0.13), blanc, s.tete, 0.292, 0.185, 0, false);
+  for (const [cote, z] of COTES) {
+    const sourcil = forme(new THREE.BoxGeometry(0.035, 0.038, 0.13), noir, s.tete, 0.232, 0.345, z * 0.1, false);
+    sourcil.rotation.x = -z * 0.32;
+    bille(0.055, peau, s.tete, -0.02, 0.22, z * 0.245).scale.set(0.8, 1.2, 0.6);
+    s[`sourcil${cote}`] = sourcil;
+  }
+  const crete = forme(new THREE.TorusGeometry(0.262, 0.055, 8, 20, Math.PI * 0.72), gant, s.tete, 0, 0.23, 0);
+  crete.rotation.z = Math.PI * 0.27;
+  crete.scale.z = 1.15;
+  for (const angle of [55, 80, 105, 130, 155]) {
+    const pointe = forme(new THREE.ConeGeometry(0.055, 0.13, 8), gant, s.tete, Math.cos((angle * Math.PI) / 180) * 0.35, 0.23 + Math.sin((angle * Math.PI) / 180) * 0.35, 0);
+    pointe.rotation.z = ((angle - 90) * Math.PI) / 180;
+  }
+
+  for (const [cote, z] of COTES) {
+    const { [`gant${cote}`]: main, [`botte${cote}`]: pied } = s.extremites;
+    habiller(o, s[`epaule${cote}`], s[`coude${cote}`], BRAS, [0.105, 0.078, 0.06], peau);
+    bille(0.088, peau, s[`epaule${cote}`], 0.02, -0.17, 0).scale.set(1, 1.3, 1); // biceps
+    // Gros gants, avec pouce et bande de serrage.
+    bille(0.165, gant, main, 0.012, -0.055, 0).scale.set(1.08, 1.06, 0.95);
+    bille(0.066, gant, main, 0.13, 0.03, -z * 0.03).scale.set(1, 1.35, 1);
+    tube(0.092, 0.105, 0.09, blanc, main, 0, 0.095, 0);
+
+    habiller(o, s[`hanche${cote}`], s[`genou${cote}`], JAMBE, [0.115, 0.085, 0.062], peau);
+    tube(0.135, 0.158, 0.23, short, s[`hanche${cote}`], 0, -0.1, 0);
+    forme(new THREE.BoxGeometry(0.06, 0.22, 0.016), blanc, s[`hanche${cote}`], 0, -0.1, z * 0.15, false);
+    // Bottines montantes.
+    tube(0.092, 0.08, 0.2, blanc, s[`genou${cote}`], 0, -0.28, 0);
+    tube(0.098, 0.098, 0.045, short, s[`genou${cote}`], 0, -0.19, 0);
+    const semelle = forme(new THREE.CapsuleGeometry(0.082, 0.13, 6, 14), short, pied, 0.065, 0.012, 0);
+    semelle.rotation.z = Math.PI / 2;
+    semelle.scale.set(0.88, 1, 1.05);
+  }
+  s.etoffes = [];
+}
+
+// ---------- Épéiste ----------
+function epeiste(s, o, { couleur, accent, cape, cible }) {
+  const { toon, forme, bille, tube, groupe } = o;
+  const [peau, tunique, etoffe, cheveux, cuir, culotte, or, blanc, noir, acier, bout] = [
+    couleur, accent, cape, 0xe3e6f4, 0x74492f, 0x413a68, 0xe8be55, 0xffffff, 0x1a1030, 0xdbe6f2, 0x7fe9ff,
+  ].map(toon);
+  s.lumineux = [peau, tunique, etoffe, culotte, cuir];
+  s.pointe = bout;
+
+  // Tunique à basques, ceinture et jabot.
+  bille(0.14, culotte, s.bassin).scale.set(0.95, 0.8, 1.05);
+  const basques = toon(accent);
+  basques.side = THREE.DoubleSide;
+  tube(0.142, 0.215, 0.2, basques, s.bassin, 0, -0.03, 0, true);
+  s.lumineux.push(basques);
+  tube(0.146, 0.146, 0.055, cuir, s.bassin, 0, 0.08, 0);
+  forme(new THREE.BoxGeometry(0.03, 0.075, 0.09), or, s.bassin, 0.145, 0.08, 0);
+  tube(0.128, 0.118, 0.27, tunique, s.buste, 0, 0.14, 0);
+  forme(tour(PROFIL_TORSE), tunique, s.torse).scale.set(0.84, 1, 1.05);
+  for (const y of [0.05, 0.13, 0.21]) bille(0.02, or, s.torse, 0.15 + y * 0.08, y, 0);
+  forme(new THREE.TorusGeometry(0.085, 0.04, 8, 20), blanc, s.torse, 0, 0.35, 0).rotation.x = Math.PI / 2;
+  bille(0.055, blanc, s.torse, 0.12, 0.3, 0).scale.set(0.7, 1.25, 1.1);
+  if (cible) cibleTorse(s, o, etoffe, blanc);
+
+  // Cheveux argentés, chapeau à plume.
+  bille(0.25, peau, s.tete, 0, 0.23, 0);
+  bille(0.262, cheveux, s.tete, -0.09, 0.25, 0).scale.set(0.92, 1, 1.02);
+  for (const z of [-1, 1]) {
+    const favori = forme(new THREE.ConeGeometry(0.05, 0.2, 8), cheveux, s.tete, 0.035, 0.13, z * 0.225);
+    favori.rotation.set(z * 0.14, 0, Math.PI + 0.1);
+  }
+  regard(s, o, blanc, noir);
+  const chapeau = groupe(s.tete, -0.02, 0.39, 0);
+  chapeau.rotation.set(0.1, 0, 0.13);
+  tube(0.375, 0.39, 0.035, culotte, chapeau);
+  tube(0.165, 0.225, 0.19, culotte, chapeau, 0, 0.1, 0);
+  tube(0.228, 0.234, 0.05, etoffe, chapeau, 0, 0.04, 0);
+  bille(0.04, or, chapeau, 0.09, 0.05, 0.2);
+  // La plume se balance avec le mouvement.
+  chapeau.add(s.meche);
+  s.meche.position.set(0.05, 0.05, 0.19);
+  const plume = groupe(s.meche);
+  plume.rotation.z = 0.95;
+  bille(0.075, blanc, plume, 0, 0.17, 0).scale.set(0.8, 2.3, 0.4);
+  bille(0.055, blanc, plume, 0.035, 0.36, 0).scale.set(1, 1.4, 0.45);
+  s.souplesse = 0.45;
+
+  for (const [cote, z] of COTES) {
+    const { [`gant${cote}`]: main, [`botte${cote}`]: pied } = s.extremites;
+    habiller(o, s[`epaule${cote}`], s[`coude${cote}`], BRAS, [0.076, 0.058, 0.05], tunique, blanc);
+    bille(0.105, tunique, s[`epaule${cote}`], 0, -0.03, 0).scale.set(1, 1.05, 0.95);
+    tube(0.078, 0.084, 0.03, or, s[`epaule${cote}`], 0, -0.12, 0);
+    tube(0.068, 0.092, 0.1, cuir, main, 0, 0.09, 0).rotation.x = Math.PI; // gant à revers
+    bille(0.078, cuir, main, 0, 0, 0);
+    bille(0.034, cuir, main, 0.055, 0.02, -z * 0.02);
+
+    habiller(o, s[`hanche${cote}`], s[`genou${cote}`], JAMBE, [0.092, 0.07, 0.055], culotte);
+    tube(0.088, 0.072, 0.27, cuir, s[`genou${cote}`], 0, -0.24, 0);
+    tube(0.115, 0.094, 0.075, cuir, s[`genou${cote}`], 0, -0.1, 0);
+    const botte = forme(new THREE.CapsuleGeometry(0.075, 0.14, 6, 14), cuir, pied, 0.068, 0.01, 0);
+    botte.rotation.z = Math.PI / 2;
+    botte.scale.set(0.88, 1, 1);
+  }
+
+  // Épée : dans la main droite, la lame prolonge l'avant-bras. Mêmes dimensions que les zones de frappe.
+  s.poignet = groupe(s.extremites.gantD);
+  const debut = EPEE.prise - OS.bras - OS.avantBras;
+  const corps = EPEE.longueur - EPEE.pointe;
+  tube(0.022, 0.024, 0.2, cuir, s.poignet, 0, 0.02, 0);
+  bille(0.042, or, s.poignet, 0, 0.13, 0);
+  const garde = tube(0.02, 0.02, 0.3, or, s.poignet, 0, -debut, 0);
+  garde.rotation.z = Math.PI / 2;
+  for (const x of [-0.15, 0.15]) bille(0.032, or, s.poignet, x, -debut, 0);
+  const arceau = forme(new THREE.TorusGeometry(0.105, 0.014, 6, 16, Math.PI), or, s.poignet, 0, 0.022, 0);
+  arceau.rotation.z = -Math.PI / 2;
+  const lame = forme(new THREE.CylinderGeometry(0.05, 0.05, corps, 4), acier, s.poignet, 0, -debut - corps / 2, 0);
+  lame.scale.set(1, 1, 0.4);
+  const pointe = forme(new THREE.ConeGeometry(0.05, EPEE.pointe, 4), bout, s.poignet, 0, -debut - corps - EPEE.pointe / 2, 0);
+  pointe.rotation.x = Math.PI;
+  pointe.scale.set(1, 1, 0.4);
+
+  const largeurCape = (t) => 0.2 + 0.28 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5);
+  s.etoffes = [
+    new Etoffe({ parent: s.torse, ancre: [-0.14, 0.3, 0], couleur: cape, maillons: 9, pas: 0.1, largeur: largeurCape, brise: 5, poids: 13, profondeur: -0.12 }),
+    new Etoffe({ parent: s.tete, ancre: [-0.27, 0.2, 0], couleur: 0xe3e6f4, maillons: 7, pas: 0.078, largeur: (t) => 0.15 * (1 - t * 0.75), brise: 6, poids: 12 }),
+  ];
+}
+
+const COSTUMES = { stickman, boxeur, epeiste };
+
+// Construit le corps complet sous `racine` et renvoie ses articulations.
+export function construireCorps(racine, apparence) {
+  const outils = outillage();
+  const s = squelette(racine, outils);
+  COSTUMES[apparence.style ?? 'stickman'](s, outils, apparence);
+  return s;
+}

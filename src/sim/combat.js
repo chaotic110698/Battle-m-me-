@@ -1,59 +1,170 @@
 // Détection et résolution des coups, saisies et projections.
 import { CORPS, CHARGE, SAISIE } from '../data/config.js';
-import { phaseAttaque } from './moveset.js';
+import { frappeEnCours } from './moveset.js';
+import { zonesLame, distanceAuCorps } from './lame.js';
 
+// Zones qui frappent à cette image : des cercles, ou des segments (x, y) → (x2, y2) pour une lame.
+// La première de la liste qui touche une cible l'emporte.
 export function zonesActives(combattant) {
-  const attaque = combattant.attaqueEnCours;
-  if (!attaque || phaseAttaque(attaque, combattant.action.image) !== 'active') return [];
-  const { x, y, rayon } = attaque.zone;
-  const cotes = attaque.miroir ? [1, -1] : [1];
-  return cotes.map((c) => ({ x: combattant.x + x * c * combattant.sens, y: combattant.y + y, rayon }));
+  const frappe = combattant.action && frappeEnCours(combattant.action);
+  if (!frappe) return [];
+  const { detail, numero } = frappe;
+  const regard = combattant.sens * (detail.dos ? -1 : 1);
+  const cercle = ({ x, y, rayon }, donnees, cote = 1) => ({
+    x: combattant.x + x * cote * regard,
+    y: combattant.y + y,
+    rayon,
+    numero,
+    detail: donnees,
+    // Un coup dans le dos (zone derrière soi) envoie vers l'arrière.
+    sens: detail.miroir || x < 0 ? 0 : regard,
+  });
+  if (detail.lame) {
+    // `corps` : cercles d'appoint autour du personnage, en général moins puissants que la lame.
+    const appoint = (detail.corps ?? []).map((zone) => cercle(zone, { ...detail, degats: detail.degats * (zone.facteur ?? 0.7) }));
+    return [...zonesLame(combattant, frappe), ...appoint];
+  }
+  let { zone } = detail;
+  if (detail.zoneFin) {
+    // La zone suit le poing pendant le geste.
+    const t = detail.duree.active > 1 ? (combattant.action.image - detail.duree.preparation) / (detail.duree.active - 1) : 1;
+    zone = Object.fromEntries(['x', 'y', 'rayon'].map((k) => [k, zone[k] + (detail.zoneFin[k] - zone[k]) * t]));
+  }
+  return detail.miroir ? [cercle(zone, detail), cercle(zone, detail, -1)] : [cercle(zone, detail)];
 }
 
-// Cercle contre capsule verticale.
+// Cercle ou segment épais contre capsule verticale.
 export function touche(zone, cible) {
   const basY = cible.y + CORPS.rayon;
-  const hautY = cible.y + CORPS.hauteur - CORPS.rayon;
+  const hautY = cible.y + Math.max((cible.hauteur ?? CORPS.hauteur) - CORPS.rayon, CORPS.rayon);
+  const portee = zone.rayon + CORPS.rayon;
+  const x = cible.x + (cible.decalage ?? 0);
+  if (zone.x2 !== undefined) return distanceAuCorps(zone, x, basY, hautY) <= portee;
   const procheY = Math.min(Math.max(zone.y, basY), hautY);
-  return Math.hypot(zone.x - cible.x, zone.y - procheY) <= zone.rayon + CORPS.rayon;
+  return Math.hypot(zone.x - x, zone.y - procheY) <= portee;
 }
 
 function releverContacts(combattants) {
   const contacts = [];
   for (const attaquant of combattants) {
     if (attaquant.estKO) continue;
-    for (const zone of zonesActives(attaquant)) {
+    const zones = zonesActives(attaquant);
+    for (const zone of zones) {
       for (const cible of combattants) {
         if (cible === attaquant || cible.estKO || cible.invincibilite > 0 || cible.intangible || cible.tenuPar !== null) continue;
-        if (attaquant.action.touches.has(cible.id) || !touche(zone, cible)) continue;
-        attaquant.action.touches.add(cible.id);
-        const attaque = attaquant.attaqueEnCours;
-        // Un coup dans le dos (zone derrière soi) envoie vers l'arrière.
-        const sens = attaque.miroir || attaque.zone.x < 0 ? Math.sign(cible.x - attaquant.x) || attaquant.sens : attaquant.sens;
-        const puissance = 1 + (CHARGE.bonus * attaquant.action.charge) / CHARGE.max;
-        contacts.push({ attaquant, cible, zone, attaque, sens, puissance, saisie: attaquant.action.saisie });
+        const cle = `${cible.id}:${zone.numero}`;
+        if (attaquant.action.touches.has(cle) || !touche(zone, cible)) continue;
+        attaquant.action.touches.add(cle);
+        const { action } = attaquant;
+        const attaque = zone.detail;
+        const sens = zone.sens || Math.sign(cible.x - attaquant.x) || attaquant.sens;
+        const bonus = attaque.bonusCharge ?? CHARGE.bonus;
+        const puissance = (action.puissance ?? 1) * (1 + (bonus * action.charge) / CHARGE.max);
+        // Une lame balaie plusieurs positions par image : l'impact se dessine sur la dernière, celle qu'on voit.
+        const vue = zone.x2 === undefined ? zone : zones.findLast((z) => z.detail.partie === attaque.partie && touche(z, cible));
+        contacts.push({ attaquant, cible, zone: vue, attaque, sens, puissance, action, saisie: action.saisie });
       }
     }
   }
   return contacts;
 }
 
-function frapper({ attaquant, cible, zone, attaque, sens, puissance }, combattants, evenements) {
-  const position = { id: cible.id, x: (zone.x + cible.x) / 2, y: zone.y, sens };
+const niveauDe = (attaque) => attaque.niveau ?? (attaque.degats >= 13 ? 'fort' : attaque.degats >= 6 ? 'moyen' : 'faible');
+
+// Où dessiner l'impact : au bout de la zone, du côté de la cible.
+function pointImpact(zone, cible) {
+  if (zone.x2 === undefined) return { x: (zone.x + cible.x) / 2, y: zone.y };
+  const t = zone.x2 === zone.x ? 1 : Math.min(1, Math.max(0, (cible.x - zone.x) / (zone.x2 - zone.x)));
+  const y = zone.y + (zone.y2 - zone.y) * t;
+  return { x: zone.x + (zone.x2 - zone.x) * t, y: Math.min(Math.max(y, cible.y + 0.2), cible.y + CORPS.hauteur) };
+}
+
+function contrer({ attaquant, cible, attaque, puissance }, position, evenements) {
+  const { contre } = cible.action.coup;
+  const riposte = cible.moveset.coups[contre.riposte];
+  const degats = attaque.degats * puissance * contre.facteur;
+  cible.sens = Math.sign(attaquant.x - cible.x) || cible.sens;
+  // La riposte grandit avec la force du coup contré, sans dépasser 2,5 fois sa valeur.
+  cible.lancer(riposte, { puissance: Math.min(2.5, Math.max(1, degats / riposte.degats)) });
+  attaquant.arretImpact = 10;
+  cible.arretImpact = 6;
+  evenements.push({ type: 'contre', ...position, y: cible.y + 1.3, secousse: 0.15, ralenti: 24 });
+}
+
+function frapper(contact, combattants, evenements) {
+  const { attaquant, cible, zone, attaque, sens, puissance, action } = contact;
+  const position = { id: cible.id, ...pointImpact(zone, cible), sens };
+  const degats = attaque.degats * puissance;
+
+  const fenetre = cible.action?.coup.contre;
+  if (fenetre && cible.action.image >= fenetre.debut && cible.action.image < fenetre.fin && !attaque.briseGarde && !attaque.fige) {
+    contrer(contact, position, evenements);
+    return;
+  }
+
   attaquant.arretImpact = attaque.arretImpact;
   cible.arretImpact = attaque.arretImpact;
+  attaquant.gagnerJauge(degats, false);
+
+  // Attaque ultime en cours : la cible reste immobile, seuls les dégâts comptent.
+  if (attaque.fige) {
+    cible.encaisserEnSaisie(degats, attaquant.id);
+    cible.figer(14);
+    evenements.push({ type: 'coup', ...position, y: cible.y + 0.5 + ((zone.numero * 7) % 10) / 9, force: 4, niveau: 'moyen', secousse: attaque.secousse });
+    return;
+  }
+
   // Être frappé fait lâcher prise.
-  if (cible.tient !== null) cible.relacher(combattants[cible.tient]);
+  if (cible.tient !== null && !cible.enArmure) cible.relacher(combattants[cible.tient]);
 
   // Les angles « arrière » (> 90°) sont déjà tournés vers l'arrière : on part du sens du porteur.
   const direction = attaque.ejection.angle > 90 ? attaquant.sens : sens;
-  if (cible.enGarde) {
-    const brise = cible.bloquer(attaque, sens, attaquant.id, puissance);
-    evenements.push({ type: brise ? 'brisure' : 'bouclier', ...position, secousse: brise ? 0.4 : 0.05 });
+  if (cible.enGarde && !attaque.briseGarde) {
+    // Les coups multiples d'une même attaque n'usent le bouclier qu'une fois.
+    const deja = action.usure?.has(cible.id);
+    (action.usure ??= new Set()).add(cible.id);
+    let points = attaque.degatsBouclier ?? 1;
+    if (attaque.chargeBouclier && action.charge >= CHARGE.max / 2) points += attaque.chargeBouclier;
+    const brise = cible.bloquer(attaque, sens, attaquant.id, puissance, deja ? 0 : points);
+    const perce = !brise && points > 1;
+    evenements.push({ type: brise ? 'brisure' : 'bouclier', ...position, perce, secousse: brise ? 0.4 : perce ? 0.15 : 0.05 });
     return;
   }
+
+  // L'élan de l'attaque ultime a touché : la séquence commence.
+  if (attaque.declenche && !cible.enArmure && attaquant.action === action) {
+    const suite = attaquant.moveset.coups[attaque.declenche];
+    cible.encaisserEnSaisie(degats, attaquant.id);
+    cible.figer(suite.duree.preparation + 20);
+    cible.x = cible.xPrecedent = attaquant.x + attaquant.sens * (attaque.distanceUltime ?? 1.1);
+    cible.sens = -attaquant.sens;
+    attaquant.vx = 0;
+    attaquant.vy = 0;
+    attaquant.lancer(suite);
+    evenements.push({ type: 'ultime', id: attaquant.id, x: attaquant.x, y: attaquant.y + 1.2, sens: attaquant.sens, secousse: 0.3, ralenti: 20 });
+    return;
+  }
+
   const force = cible.subirCoup(attaque, direction, attaquant.id, puissance);
-  evenements.push({ type: 'coup', ...position, force, secousse: attaque.secousse * puissance });
+  if (!force) {
+    evenements.push({ type: 'armure', ...position, secousse: 0.05 });
+    return;
+  }
+  if (attaque.aspire) {
+    // Coup intermédiaire : la cible reste à portée de la suite.
+    cible.vx = attaquant.vx + (attaquant.x + attaquant.sens * attaque.aspire.x - cible.x) * 8;
+    cible.vy = attaquant.vy + (attaquant.y + attaque.aspire.y - cible.y) * 8;
+  }
+  const niveau = niveauDe(attaque);
+  evenements.push({
+    type: 'coup', ...position, force, niveau, partie: attaque.partie, couleur: attaque.couleur ?? attaque.lame?.couleur, critique: attaque.critique,
+    angle: Math.atan2(cible.vy, cible.vx), // direction de l'éjection
+    echelle: 1 + (0.45 * action.charge) / CHARGE.max, // un coup chargé éclate plus fort
+    // Les personnages sans effets propres gardent l'impact d'origine.
+    simple: !attaquant.moveset.effets,
+    secousse: attaque.secousse * puissance,
+    ralenti: attaque.ralenti ?? 0,
+  });
 }
 
 function gererSaisies(combattants, evenements) {
@@ -70,11 +181,14 @@ function gererSaisies(combattants, evenements) {
 
     porteur.imagesSaisie -= victime.secousses * SAISIE.parSecousse;
     victime.secousses = 0;
+    const simple = !porteur.moveset.effets;
 
     if (porteur.coupDonne) {
       porteur.coupDonne = false;
-      victime.encaisserEnSaisie(porteur.moveset.coupSaisie.degats, porteur.id);
-      evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1.2, sens: porteur.sens, force: 2, secousse: 0.05 });
+      const { degats } = porteur.moveset.coupSaisie;
+      victime.encaisserEnSaisie(degats, porteur.id);
+      porteur.gagnerJauge(degats, false);
+      evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1.2, sens: porteur.sens, force: 2, niveau: 'faible', simple, secousse: 0.05 });
     }
 
     const visee = porteur.projection;
@@ -84,13 +198,18 @@ function gererSaisies(combattants, evenements) {
       const nom = cote ? (sensVise === porteur.sens ? 'avant' : 'arriere') : visee;
       const projection = porteur.moveset.projections[nom];
       porteur.relacher(victime);
+      porteur.gagnerJauge(projection.degats, false);
       if (cote) porteur.sens = sensVise;
       porteur.lancer(projection);
-      porteur.action.touches.add(victime.id);
+      porteur.action.touches.add(`${victime.id}:0`);
       victime.sol = null;
       const sens = cote ? sensVise : porteur.sens;
       const force = victime.subirCoup(projection, sens, porteur.id);
-      evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1, sens, force, secousse: projection.secousse });
+      evenements.push({
+        type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1, sens, force, niveau: 'moyen', simple, secousse: projection.secousse,
+        // Plaquage : un peu de poussière au sol.
+        plaquage: nom === 'bas' && !simple,
+      });
     } else if (porteur.arretImpact === 0 && (porteur.imagesSaisie -= 1) <= 0) {
       porteur.relacher(victime);
       victime.vx = porteur.sens * 4;

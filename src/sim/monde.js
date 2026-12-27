@@ -23,6 +23,9 @@ export class Monde {
     if (this.resultat) return evenements;
     this.combattants.forEach((c, i) => c.avancer(intentions[i] ?? intentionsVides(), this.arene, evenements));
     resoudreCoups(this.combattants, evenements);
+    for (const c of this.combattants) {
+      for (const type of c.signaux.splice(0)) evenements.push({ type, id: c.id, x: c.x, y: c.y + 1 });
+    }
 
     const { gauche, droite, bas, haut } = this.arene.limites;
     for (const c of this.combattants) {

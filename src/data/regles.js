@@ -7,11 +7,12 @@ export const REGLES_ENTRAINEMENT = {
   pv: 150,
   ratio: 1, // multiplie la force d'éjection
   degatsDepart: 0,
+  jaugeFinale: false, // une jauge donne accès au Smash Final
   gravite: 1,
   vitesse: 1,
 };
 
-export const REGLES_PAR_DEFAUT = { ...REGLES_ENTRAINEMENT, mode: 'vies' };
+export const REGLES_PAR_DEFAUT = { ...REGLES_ENTRAINEMENT, mode: 'vies', jaugeFinale: true };
 
 const secondes = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const ouiNon = (v) => (v ? 'Oui' : 'Non');
@@ -24,6 +25,7 @@ export const OPTIONS_REGLES = [
   { cle: 'pv', nom: 'Points de vie', valeurs: [50, 100, 150, 200, 300], si: (r) => r.mode === 'pv' },
   { cle: 'limiteTemps', nom: 'Limite de temps', valeurs: [false, true], texte: ouiNon, si: (r) => r.mode !== 'temps' },
   { cle: 'duree', nom: 'Durée', valeurs: [60, 120, 180, 300, 420], texte: secondes, si: (r) => r.mode === 'temps' || r.limiteTemps },
+  { cle: 'jaugeFinale', nom: 'Jauge de Smash Final', valeurs: [true, false], texte: ouiNon },
   { cle: 'ratio', nom: 'Force d’éjection', valeurs: [0.5, 0.8, 1, 1.2, 1.5, 2], texte: fois },
 ];
 

@@ -1,5 +1,7 @@
-// Caméra de profil qui cadre tous les combattants, avec secousse.
+// Caméra de profil qui cadre tous les combattants, avec secousse et plan rapproché.
 import * as THREE from 'three';
+
+const ECART_GROS = 5; // au-delà, plus de plan rapproché
 
 export class CameraJeu {
   constructor() {
@@ -18,19 +20,28 @@ export class CameraJeu {
     this.camera.updateProjectionMatrix();
   }
 
-  maj(combattants, limites, dt) {
+  // `gros` : combattants à filmer de près, pendant une attaque ultime par exemple.
+  maj(combattants, limites, dt, gros = null) {
     const visibles = combattants.filter((c) => !c.estKO);
     const xs = visibles.map((c) => THREE.MathUtils.clamp(c.x, limites.gauche, limites.droite));
     const ys = visibles.map((c) => THREE.MathUtils.clamp(c.y, limites.bas, limites.haut));
     // Plan large : toute la plateforme principale reste dans le champ.
-    const minX = Math.min(-9, ...xs.map((x) => x - 4.5));
-    const maxX = Math.max(9, ...xs.map((x) => x + 4.5));
-    const minY = Math.min(-3, ...ys.map((y) => y - 3));
-    const maxY = Math.max(8, ...ys.map((y) => y + 4));
+    let minX = Math.min(-9, ...xs.map((x) => x - 4.5));
+    let maxX = Math.max(9, ...xs.map((x) => x + 4.5));
+    let minY = Math.min(-3, ...ys.map((y) => y - 3));
+    let maxY = Math.max(8, ...ys.map((y) => y + 4));
+    // La cible s'envole : on reprend du recul plutôt que de filmer le vide entre les deux.
+    if (gros && Math.hypot(Math.max(...gros.map((c) => c.x)) - Math.min(...gros.map((c) => c.x)), Math.max(...gros.map((c) => c.y)) - Math.min(...gros.map((c) => c.y))) > ECART_GROS) gros = null;
+    if (gros) {
+      minX = Math.min(...gros.map((c) => c.x)) - 2.6;
+      maxX = Math.max(...gros.map((c) => c.x)) + 2.6;
+      minY = Math.min(...gros.map((c) => c.y)) - 0.7;
+      maxY = Math.max(...gros.map((c) => c.y)) + 3.9;
+    }
 
     const tangente = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const voulue = Math.max((maxY - minY) / 2 / tangente, (maxX - minX) / 2 / (tangente * this.camera.aspect));
-    const lissage = 1 - Math.exp(-dt * 5);
+    const lissage = 1 - Math.exp(-dt * (gros ? 9 : 5));
     this.centre.x += ((minX + maxX) / 2 - this.centre.x) * lissage;
     this.centre.y += ((minY + maxY) / 2 - this.centre.y) * lissage;
     this.distance += (voulue - this.distance) * lissage;
@@ -38,7 +49,9 @@ export class CameraJeu {
     const sx = (Math.random() - 0.5) * this.amplitude;
     const sy = (Math.random() - 0.5) * this.amplitude;
     this.amplitude *= Math.exp(-dt * 12);
-    this.camera.position.set(this.centre.x + sx, this.centre.y + 1.5 + sy, this.distance);
+    // La caméra se rapproche aussi du niveau des personnages dans un plan serré.
+    const plongee = 1.5 * Math.min(1, this.distance / 15);
+    this.camera.position.set(this.centre.x + sx, this.centre.y + plongee + sy, this.distance);
     this.camera.lookAt(this.centre.x + sx, this.centre.y + sy, 0);
   }
 }

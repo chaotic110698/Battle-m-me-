@@ -1,39 +1,42 @@
-// Un combat en cours : simulation, scène 3D et informations à l'écran.
+// Un combat en cours : simulation, scène 3D, sons et informations à l'écran.
 import * as THREE from 'three';
 import { IMAGES_PAR_SECONDE, TOUCHES } from './data/config.js';
-import { MOVESET_BASE } from './data/movesets/base.js';
 import { ANIMATIONS } from './data/animations.js';
+import { personnage } from './data/personnages.js';
 import { Monde } from './sim/monde.js';
 import { verifierMoveset } from './sim/moveset.js';
 import { CommandesJoueur } from './input/commandes.js';
 import { creerDecor } from './render/arene.js';
 import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
-import { StickmanVue } from './render/stickman.js';
+import { CombattantVue } from './render/combattant.js';
 import { Hud } from './ui/hud.js';
 import { PanneauDebug } from './ui/debug.js';
 import { SystemeCommandes } from './commandes/systeme.js';
+import { capacitesDe } from './commandes/capacites.js';
 import { PARAMETRES } from './commandes/parametres.js';
 import { intentionsMannequin } from './sim/mannequin.js';
 
-const moveset = verifierMoveset(MOVESET_BASE, ANIMATIONS);
 const PAS = 1 / IMAGES_PAR_SECONDE;
 const DUREE_DECOMPTE = 150; // images avant « C'est parti ! »
 const DUREE_FIN = 90; // images entre le dernier coup et l'écran des résultats
-
-const APPARENCES = [
-  { couleur: 0xff8a3d, accent: 0x2de2e6 },
-  { couleur: 0xc9b89a, accent: 0xd94f4f, cible: true },
-];
+const RALENTI = 0.28; // vitesse du jeu pendant un ralenti
 
 export class Partie {
-  constructor({ arene, regles, reglages, clavier, manette, hud, surPause, surFin }) {
+  // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js.
+  constructor({ arene, regles, choix, reglages, clavier, manette, hud, sons, surPause, surFin }) {
     this.arene = arene;
     this.reglages = reglages;
     this.clavier = clavier;
     this.manette = manette;
+    this.sons = sons;
     this.surFin = surFin;
-    this.monde = new Monde(arene, [{ nom: 'Joueur 1', moveset }, { nom: 'Mannequin', moveset }], regles);
+    this.fiches = [personnage(choix.joueur), personnage(choix.adversaire)];
+    for (const { moveset } of this.fiches) verifierMoveset(moveset, moveset.animations ?? ANIMATIONS);
+    this.monde = new Monde(arene, [
+      { nom: 'Joueur 1', moveset: this.fiches[0].moveset },
+      { nom: 'Mannequin', moveset: this.fiches[1].moveset },
+    ], regles);
     // Pour un 2e joueur : lui donner des commandes à la place de `null`.
     this.commandes = [new CommandesJoueur(clavier, reglages, manette), null];
     this.entrainement = this.monde.regles.mode === 'entrainement';
@@ -42,20 +45,23 @@ export class Partie {
     this.decor = creerDecor(this.scene, arene);
     this.camera = new CameraJeu();
     this.effets = new Effets(this.scene);
-    this.vues = APPARENCES.map((a) => new StickmanVue(a));
+    this.vues = [this.fiches[0].apparence, this.fiches[1].apparenceCible].map((a) => new CombattantVue(a));
     this.vues.forEach((vue) => this.scene.add(vue.objet));
-    this.hud = new Hud(hud, this.monde, reglages, surPause);
+    this.hud = new Hud(hud, this.monde, this.fiches, reglages, surPause);
 
     // Reconnaissance des commandes du joueur 1.
     this.systeme = new SystemeCommandes(PARAMETRES, (e) => {
       if (reglages.debug) console.debug(`[commande] ${e.id} · ${e.entree} · ${e.animation} · ${e.statut}`);
     });
+    this.systeme.capacites = capacitesDe(this.fiches[0].moveset);
     this.debug = new PanneauDebug(hud);
     this.appliquerReglages();
 
     this.accumulateur = 0;
     this.comportement = 'immobile';
     this.image = 0;
+    this.ralenti = 0; // images affichées restantes au ralenti
+    this.gros = false; // plan rapproché pendant ce ralenti
     this.decompte = this.entrainement ? 0 : DUREE_DECOMPTE;
     this.apresFin = 0;
     this.vider();
@@ -109,32 +115,53 @@ export class Partie {
     if (this.entrainement) intentions[1] = intentionsMannequin(this.comportement, mannequin, joueur, this.image);
     const evenements = monde.avancer(intentions);
     this.vider();
-    for (const evenement of evenements) {
-      this.effets.reagir(evenement);
-      if (evenement.type === 'coup' || evenement.type === 'bouclier' || evenement.type === 'brisure') {
-        if (evenement.type === 'coup') this.vues[evenement.id].flash();
-        this.camera.secouer(evenement.secousse * this.reglages.secousse);
-      } else if (evenement.type === 'ko') {
-        this.camera.secouer(0.6 * this.reglages.secousse);
-      }
+    for (const evenement of evenements) this.reagir(evenement);
+  }
+
+  reagir(evenement) {
+    const { type, id, niveau, secousse = 0, ralenti = 0 } = evenement;
+    this.effets.reagir(evenement, this.vues);
+    this.sons.evenement(evenement);
+    if (type === 'coup') this.vues[id].encaisser(evenement);
+    if (type === 'armureActive') this.vues[id].flash(4);
+    this.camera.secouer((type === 'ko' ? 0.6 : secousse) * this.reglages.secousse);
+    if (ralenti > 0) {
+      this.ralenti = Math.max(this.ralenti, ralenti);
+      this.gros = type === 'coup';
     }
+    if (type === 'coup' && niveau === 'ko') this.hud.eclair('or');
+    if (type === 'contre') this.hud.eclair('bleu');
+    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom);
+  }
+
+  // Vitesse du jeu à cet instant : ralentie après un coup décisif, puis retour en douceur.
+  tempo(dt) {
+    if (this.ralenti <= 0) return 1;
+    const reste = this.ralenti;
+    this.ralenti -= dt * IMAGES_PAR_SECONDE;
+    return reste > 12 ? RALENTI : 1 - (1 - RALENTI) * (reste / 12);
   }
 
   // `dt` en secondes réelles ; 0 quand le jeu est en pause.
   maj(dt, rendu) {
+    const { combattants, regles } = this.monde;
+    const tempo = dt > 0 ? this.tempo(dt) : 1;
     this.camera.redimensionner(window.innerWidth, window.innerHeight);
-    this.accumulateur += dt * this.monde.regles.vitesse;
+    this.accumulateur += dt * regles.vitesse * tempo;
     while (this.accumulateur >= PAS) {
       this.uneImage();
       this.accumulateur -= PAS;
     }
     const alpha = this.accumulateur / PAS;
+    const cinema = combattants.some((c) => c.action?.coup.cinema);
     if (dt > 0) {
-      this.monde.combattants.forEach((c, i) => this.vues[i].maj(c, alpha, dt * this.monde.regles.vitesse));
-      this.effets.maj(dt, this.monde.combattants);
-      this.decor.maj(dt);
-      this.camera.maj(this.monde.combattants, this.arene.limites, dt);
+      combattants.forEach((c, i) => this.vues[i].maj(c, alpha, dt * regles.vitesse * tempo));
+      this.effets.maj(dt * tempo, combattants, this.vues);
+      this.decor.maj(dt * tempo);
+      const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
+      this.camera.maj(combattants, this.arene.limites, dt, gros?.length ? gros : null);
     }
+    this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce);
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
     rendu.render(this.scene, this.camera.camera);

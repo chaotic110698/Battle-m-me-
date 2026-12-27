@@ -99,6 +99,67 @@ h1 span + span { color: var(--cyan); }
 .panneau th, .panneau td { padding: 5px 12px; }
 .panneau th { color: var(--doux); }
 
+/* ---------- choix du combattant ---------- */
+.personnages { gap: 12px; overflow: hidden; }
+.roster { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; }
+.case {
+  position: relative; width: clamp(110px, 15vw, 168px); padding: 0 0 8px; display: flex; flex-direction: column; align-items: center; gap: 6px; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--teinte) 85%, white), color-mix(in srgb, var(--teinte) 60%, #0b0820) 75%);
+  border-color: color-mix(in srgb, var(--teinte) 70%, white); transition: transform 0.12s;
+}
+.case img { width: 100%; aspect-ratio: 1.15; object-fit: cover; object-position: 50% 30%; background: linear-gradient(transparent 60%, rgba(8, 6, 24, 0.55)); }
+.case strong { font: 400 11px/1.4 var(--pixel); text-shadow: 2px 2px 0 #0b0820; }
+.case.choisi {
+  background: radial-gradient(circle at 50% 35%, white, var(--teinte) 80%); border-color: var(--jaune); transform: scale(1.07) translateY(-2px);
+  box-shadow: 0 0 22px 4px var(--jaune); z-index: 1;
+}
+.jeton {
+  display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; vertical-align: middle;
+  font: 400 11px var(--pixel); font-style: normal; color: #1a0f33; background: var(--jaune); border: 3px solid #1a0f33; box-shadow: inset 0 0 0 2px #fff8, 0 3px 0 #000a;
+}
+.jeton-adversaire { background: #ff9ccb; }
+.case .jetons { position: absolute; top: 6px; right: 6px; display: flex; flex-direction: column; gap: 4px; }
+.case .jeton { animation: poser 0.22s cubic-bezier(0.2, 2, 0.5, 1); }
+@keyframes poser { from { transform: scale(2.2) translateY(-18px); opacity: 0; } }
+.place-depart { width: 100%; height: 62px; flex: none; display: flex; align-items: center; justify-content: center; }
+.depart {
+  width: 120%; margin: 0 -10%; height: 58px; flex: none; display: flex; align-items: center; justify-content: center; gap: 22px; border-radius: 0; border-width: 4px 0;
+  color: #1a0f33; border-color: #1a0f33; background: linear-gradient(90deg, var(--rose), var(--jaune) 25% 75%, var(--rose)); animation: bandeau 0.25s ease-out;
+}
+.depart span { font: 400 clamp(14px, 2.6vw, 24px) var(--pixel); }
+.depart small { font-weight: 700; }
+.depart.choisi { background: linear-gradient(90deg, #ff7ab8, #fff3a0 25% 75%, #ff7ab8); }
+@keyframes bandeau { from { transform: scaleY(0); } }
+.camps { flex: 1; min-height: 0; max-height: 400px; width: min(960px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.camp {
+  position: relative; overflow: hidden; padding: 14px 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left;
+  border-color: color-mix(in srgb, var(--teinte) 75%, white); background: linear-gradient(110deg, color-mix(in srgb, var(--teinte) 75%, #0b0820), #120c30 85%);
+}
+.camp.choisi { background: linear-gradient(110deg, var(--teinte), #1d1550 85%); border-color: var(--jaune); }
+.camp img { position: absolute; right: -4%; bottom: -10%; height: 118%; pointer-events: none; transition: opacity 0.15s; }
+.camp-adversaire { align-items: flex-end; text-align: right; }
+.camp-adversaire img { right: auto; left: -4%; transform: scaleX(-1); }
+.camp > span { font-weight: 700; }
+.camp strong { font: 400 clamp(14px, 2vw, 22px)/1.4 var(--pixel); text-shadow: 3px 3px 0 #0b0820; z-index: 1; }
+.camp small { max-width: 52%; z-index: 1; font-size: 15px; }
+.camp.vide img { opacity: 0.22; filter: grayscale(1); }
+.camp.choisi-maintenant img { animation: entree 0.3s ease-out; }
+@keyframes entree { from { translate: -60px 0; opacity: 0; } }
+/* La main : le bout du doigt est au point visé. */
+body.main-libre, body.main-libre * { cursor: none; }
+#main-curseur { position: fixed; top: 0; left: 0; z-index: 6; pointer-events: none; }
+#main-curseur svg { display: block; margin: -3px 0 0 -14px; filter: drop-shadow(3px 4px 0 rgba(0, 0, 0, 0.45)); }
+#main-curseur .jeton { position: absolute; left: 6px; top: -34px; }
+
+/* ---------- liste des coups ---------- */
+.coups { gap: 12px; }
+.bloc { width: min(760px, 100%); padding: 12px 18px; }
+.bloc h3 { font-size: 16px; color: var(--jaune); margin-bottom: 6px; }
+.bloc table { width: 100%; border-collapse: collapse; }
+.bloc td { padding: 4px 8px 4px 0; border-top: 1px solid #ffffff1c; vertical-align: top; }
+.bloc td:first-child { width: 34%; font-weight: 700; color: var(--cyan); }
+.bloc td:last-child { width: 26%; text-align: right; color: var(--doux); }
+
 /* ---------- curseur ---------- */
 #curseur {
   position: fixed; top: 0; left: 0; z-index: 5; pointer-events: none;
@@ -139,12 +200,42 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .annonce { position: absolute; top: 32%; left: 0; right: 0; text-align: center; font: 400 clamp(40px, 9vw, 90px) var(--pixel); color: var(--jaune); text-shadow: 6px 6px 0 var(--rose); }
 .scores { position: absolute; bottom: 14px; left: 0; right: 0; display: flex; justify-content: center; gap: 24px; }
 .scores .carte { min-width: 160px; padding: 4px 14px; text-align: center; background: rgba(12, 10, 34, 0.8); border-radius: 12px; border-bottom: 4px solid #ff8a3d; }
-.scores .carte-1 { border-bottom-color: #c9b89a; }
 .carte .nom { display: block; font-size: 13px; color: var(--doux); }
 .carte strong { display: block; font: 400 26px/1.6 var(--pixel); }
 .carte .garde { display: block; min-height: 20px; color: var(--cyan); font-size: 14px; }
 .carte .detail { display: block; color: var(--rose); font-weight: 700; }
 .carte .detail:empty { display: none; }
+
+/* Portrait et jauges */
+.scores .carte { position: relative; padding-left: 74px; border-bottom-color: var(--teinte, #ff8a3d); }
+.carte img { position: absolute; left: 4px; bottom: 0; width: 66px; height: 66px; object-fit: cover; }
+.jauge { position: relative; display: block; height: 15px; margin: 3px 0; overflow: hidden; border-radius: 8px; border: 2px solid #3a2f6e; background: #120c2c; }
+.jauge i { position: absolute; inset: 0; transform: scaleX(var(--part, 0)); transform-origin: left; transition: transform 0.2s; background: linear-gradient(90deg, #6b3a08, #ff9d2e); }
+.jauge b { position: relative; display: block; font: 400 8px/11px var(--pixel); color: #7a70b8; text-align: center; }
+.jauge-finale { height: 11px; }
+.jauge-finale i { background: linear-gradient(90deg, #5a2a9a, #ff5fd0); }
+.jauge-finale b { font-size: 6px; line-height: 7px; }
+.jauge.presque { animation: batement 0.45s ease-in-out infinite alternate; }
+.jauge.presque b { color: #ffe9b8; }
+.jauge.pleine { border-color: #fff3b0; animation: batement 0.3s ease-in-out infinite alternate; }
+.jauge.pleine i { background: linear-gradient(90deg, #ffb400, #fff1a0, #ffb400); }
+.jauge-finale.pleine i { background: linear-gradient(90deg, #ff5fd0, #ffe14d, #2de2e6); }
+.jauge.pleine b { color: #1a0f33; }
+@keyframes batement { from { box-shadow: 0 0 2px #ffb400; } to { box-shadow: 0 0 14px 3px #ffc21c; } }
+
+/* Moments forts */
+.eclair { position: absolute; inset: 0; opacity: 0; }
+.eclair.or { background: radial-gradient(circle, #fffbe0, #ffc21c99); animation: eclair 0.4s ease-out; }
+.eclair.bleu { background: radial-gradient(circle, #ffffffd0, #5fb4ff80); animation: eclair 0.25s ease-out; }
+@keyframes eclair { from { opacity: 0.85; } to { opacity: 0; } }
+.titre-coup { position: absolute; top: 17%; left: 0; right: 0; text-align: center; opacity: 0; font: 400 clamp(18px, 4vw, 44px) var(--pixel); color: #fff; text-shadow: 4px 4px 0 var(--rose), 0 0 24px var(--jaune); }
+.titre-coup.visible { animation: titre 1.5s ease-out; }
+@keyframes titre { 0% { opacity: 0; transform: translateX(-50%) skewX(-20deg); } 15%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateX(20%); } }
+.ecran-cinema { position: absolute; inset: 0; opacity: 0; transition: opacity 0.2s; background: radial-gradient(ellipse at center, transparent 30%, rgba(6, 3, 22, 0.78)); }
+.ecran-cinema::before, .ecran-cinema::after { content: ''; position: absolute; left: 0; right: 0; height: 8%; background: #05030f; }
+.ecran-cinema::before { top: 0; }
+.ecran-cinema::after { bottom: 0; }
+.ecran-cinema.actif { opacity: 1; }
 
 @media (max-width: 760px) { .grille { grid-template-columns: repeat(2, 1fr); } .aide { font-size: 10px; } }
 
@@ -202,6 +293,27 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .carte strong { font-size: 14px; }
   .carte .garde, .carte .detail { min-height: 0; font-size: 11px; }
   .carte .detail:empty { display: none; }
+  .scores .carte { padding-left: 34px; }
+  .carte img { left: 2px; width: 30px; height: 30px; }
+  /* Avec la manette virtuelle, les compteurs passent en haut : les pouces cachent le bas. */
+  body.avec-virtuelle .scores { bottom: auto; top: max(5px, env(safe-area-inset-top)); }
+  body.avec-virtuelle .chrono { top: 44px; }
+  .jauge, .jauge-finale { width: 58px; height: 12px; margin: 0; }
+  .jauge b, .jauge-finale b { font-size: 6px; line-height: 8px; }
+  .jauge-finale { width: 40px; }
+  .jauge-finale b { font-size: 0; }
+
+  .personnages { gap: 5px; }
+  .roster { gap: 10px; }
+  .case { width: 104px; padding-bottom: 5px; gap: 3px; }
+  .case strong { font-size: 9px; }
+  .place-depart { height: 36px; }
+  .depart { height: 34px; border-width: 3px 0; }
+  .camps { max-height: none; gap: 12px; }
+  .camp { padding: 6px 12px; gap: 3px; }
+  .camp small { font-size: 12px; }
+  .jeton { width: 26px; height: 26px; font-size: 9px; border-width: 2px; }
+  .bloc { padding: 6px 12px; font-size: 13px; }
 
   .ecran { gap: 8px; padding: 8px 12px 40px; }
   .ecran h2 { font-size: 15px; }
@@ -219,4 +331,8 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .ligne { padding: 5px 12px; }
   .panneau { gap: 6px; padding: 12px 20px; }
   .panneau .nav, .panneau .ligne { padding: 6px; }
+  /* La pause tient sur deux colonnes. */
+  .panneau { display: grid; grid-template-columns: 1fr 1fr; min-width: min(560px, 100%); }
+  .panneau h2, .panneau .gros, .panneau table { grid-column: 1 / -1; }
 }
+@media (max-height: 520px) and (max-width: 800px) { body.avec-virtuelle .carte .nom { display: none; } }

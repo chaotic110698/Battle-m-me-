@@ -3,14 +3,20 @@ import { MENUS } from '../data/modes.js';
 import { ARENES } from '../data/arena.js';
 import { OPTIONS_REGLES, OPTIONS_SPECIALES, REGLES_ENTRAINEMENT } from '../data/regles.js';
 import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribuer, reglagesParDefaut, sauverReglages } from '../reglages.js';
+import { PERSONNAGES, personnage } from '../data/personnages.js';
+import { portrait } from '../render/portraits.js';
+import { listeDesCoups } from './coups.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
+
+const CAMPS = { joueur: { nom: 'Joueur 1', jeton: 'J1' }, adversaire: { nom: 'Mannequin', jeton: 'M' } };
+const DELAI_DEPART = 350; // ms : un double-clic sur un personnage ne lance pas le combat
 
 export class Menus {
   constructor({ racine, navigation, reglages, jeu }) {
     this.racine = racine;
     this.navigation = navigation;
     this.reglages = reglages;
-    this.jeu = jeu; // { lancer, reprendre, quitter, rejouer, replacer }
+    this.jeu = jeu; // voir src/main.js
     this.retour = () => {};
   }
 
@@ -115,8 +121,88 @@ export class Menus {
     this.clic('.carte-arene', (bouton) => {
       this.reglages.arene = bouton.dataset.id;
       sauverReglages(this.reglages);
-      this.jeu.lancer(ARENES.find((a) => a.id === bouton.dataset.id), regles);
+      const arene = ARENES.find((a) => a.id === bouton.dataset.id);
+      this.personnages(arene, regles, () => this.arenes(regles, retour));
     });
+  }
+
+  // Choix des combattants : un curseur libre porte un jeton, que l'on pose sur un personnage.
+  personnages(arene, regles, retour) {
+    const choix = { ...this.reglages.personnages };
+    let tenu = 'joueur'; // jeton porté par le curseur ; null quand tout est posé
+    let poseA = 0;
+
+    this.afficher('ecran personnages libre', `${this.entete('Choix du combattant')}
+      <div class="roster">${PERSONNAGES.map((p) => `<button class="nav case" type="button" data-id="${p.id}" style="--teinte:${p.teinte}">
+        <img src="${portrait(p.id).tete}" alt="" draggable="false"><strong>${echapper(p.nom)}</strong><span class="jetons"></span></button>`).join('')}</div>
+      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre !</span><small>Options, ou choisissez ce bandeau</small></button></div>
+      <div class="camps">${Object.entries(CAMPS).map(([camp, { nom, jeton }]) => `<button class="nav camp camp-${camp}" type="button" data-camp="${camp}">
+        <img alt="" draggable="false"><span><em class="jeton jeton-${camp}">${jeton}</em> ${nom}</span><strong></strong><small></small></button>`).join('')}</div>
+      <footer><span><kbd>✕</kbd> poser le jeton</span><span><kbd>○</kbd> le reprendre</span><span>Pour changer l’adversaire, choisissez son cadre</span></footer>`,
+    () => {
+      // ○ reprend d'abord le jeton, puis quitte l'écran.
+      if (tenu === 'joueur') retour();
+      else {
+        tenu = tenu === null ? 'joueur' : null;
+        maj();
+      }
+    }, `[data-id="${choix.joueur}"]`);
+
+    const lancer = () => {
+      this.reglages.personnages = choix;
+      sauverReglages(this.reglages);
+      this.jeu.lancer(arene, regles, choix);
+    };
+    const maj = () => {
+      for (const [camp, { jeton }] of Object.entries(CAMPS)) {
+        const pose = tenu !== camp;
+        const cadre = this.racine.querySelector(`.camp-${camp}`);
+        const fiche = personnage(choix[camp]);
+        cadre.classList.toggle('vide', !pose);
+        cadre.style.setProperty('--teinte', pose ? fiche.teinte : '#5a5190');
+        cadre.querySelector('img').src = portrait(fiche.id, camp === 'adversaire').corps;
+        cadre.querySelector('strong').textContent = pose ? fiche.nom : 'À vous de choisir';
+        cadre.querySelector('small').textContent = pose ? fiche.devise : '';
+        for (const c of this.racine.querySelectorAll('.case')) {
+          c.querySelector(`.jeton-${camp}`)?.remove();
+          if (pose && c.dataset.id === choix[camp]) c.querySelector('.jetons').insertAdjacentHTML('beforeend', `<em class="jeton jeton-${camp}">${jeton}</em>`);
+        }
+      }
+      this.racine.querySelector('.depart').hidden = tenu !== null;
+      this.navigation.porter(tenu && CAMPS[tenu].jeton, tenu);
+    };
+    this.clic('.case', (c) => {
+      // Rappuyer sur son personnage une fois tout prêt : on y va.
+      if (tenu === null && c.dataset.id === choix.joueur) {
+        if (performance.now() - poseA > DELAI_DEPART) lancer();
+        return;
+      }
+      choix[tenu ?? 'joueur'] = c.dataset.id;
+      const camp = tenu ?? 'joueur';
+      tenu = null;
+      poseA = performance.now();
+      maj();
+      const cadre = this.racine.querySelector(`.camp-${camp}`);
+      cadre.classList.remove('choisi-maintenant');
+      void cadre.offsetWidth;
+      cadre.classList.add('choisi-maintenant');
+      this.jeu.son('pret');
+    });
+    this.clic('.camp', (c) => {
+      tenu = c.dataset.camp;
+      this.jeu.son('valide');
+      maj();
+    });
+    this.clic('.depart', lancer);
+    maj();
+  }
+
+  coups(fiche, retour) {
+    const sections = listeDesCoups(fiche, this.reglages.manette);
+    this.afficher('ecran reglage coups', `${this.entete(`Coups · ${echapper(fiche.nom)}`)}
+      ${sections.map(({ titre, lignes }) => `<section class="nav bloc"><h3>${titre}</h3><table>${lignes.map((l) => `<tr>
+        <td>${echapper(l.commande)}</td><td>${echapper(l.nom)}</td><td>${echapper(l.degats)}</td></tr>`).join('')}</table></section>`).join('')}
+      <p class="info">Dégâts en %. ${fiche.moveset.arme ? '« Pointe » : la valeur quand seul le bout de l’épée touche.' : ''}</p>${this.pied()}`, retour, '.bloc');
   }
 
   commandes(onglet, retour, prefere) {
@@ -127,6 +213,7 @@ export class Menus {
     if (onglet === 'affichage') {
       contenu = `<div class="liste">
         ${this.ligneChoix('aide', 'Aide des commandes en combat', r.aide ? 'Oui' : 'Non')}
+        ${this.ligneChoix('sons', 'Sons', ['Coupés', 'Faibles', 'Normaux'][[0, 0.5, 1].indexOf(r.sons)] ?? 'Normaux')}
         ${this.ligneChoix('secousse', 'Secousse de caméra', ['Aucune', 'Légère', 'Normale'][[0, 0.5, 1].indexOf(r.secousse)] ?? 'Normale')}
         ${this.ligneChoix('debug', 'Mode debug des commandes (F2)', r.debug ? 'Oui' : 'Non')}
         ${this.ligneChoix('techniquesAvancees', 'Techniques avancées', r.techniquesAvancees ? 'Oui' : 'Non')}
@@ -153,7 +240,7 @@ export class Menus {
     this.clic('.onglet', (b) => rouvrir(undefined, b.dataset.onglet));
     this.clic('.defaut', () => {
       const d = reglagesParDefaut();
-      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'manetteVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
+      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'manetteVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'sons', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
       for (const cle of cles) r[cle] = d[cle];
       sauverReglages(r);
       rouvrir('.defaut');
@@ -166,6 +253,7 @@ export class Menus {
     });
     cycle('manetteVirtuelle', [false, true]);
     cycle('aide', [true, false]);
+    cycle('sons', [0, 0.5, 1]);
     cycle('secousse', [0, 0.5, 1]);
     cycle('debug', [false, true]);
     cycle('techniquesAvancees', [true, false]);
@@ -187,23 +275,33 @@ export class Menus {
     });
   }
 
-  pause(entrainement, prefere) {
+  // `partie` : { entrainement, fiches }.
+  pause(partie, prefere) {
+    const { entrainement, fiches: [fiche] } = partie;
+    const { jauge, commandes } = fiche.moveset;
+    const bouton = (action, texte, classe = '') => `<button class="nav${classe}" type="button" data-a="${action}">${texte}</button>`;
     this.afficher('ecran voile', `<div class="panneau"><h2>Pause</h2>
-      <button class="nav gros" type="button" data-a="reprendre">▶ Reprendre</button>
-      ${entrainement ? `<button class="nav" type="button" data-a="replacer">Replacer le mannequin</button>
+      ${bouton('reprendre', '▶ Reprendre', ' gros')}
+      ${entrainement ? `${bouton('replacer', 'Replacer le mannequin')}
         ${this.ligneChoix('comportement', 'Mannequin', this.jeu.comportement())}` : ''}
-      <button class="nav" type="button" data-a="commandes">Commandes et réglages</button>
-      <button class="nav" type="button" data-a="rejouer">Recommencer</button>
-      <button class="nav" type="button" data-a="quitter">Quitter le combat</button></div>`,
+      ${entrainement && jauge ? bouton('jaugeKO', 'Remplir la jauge KO') : ''}
+      ${entrainement && commandes.speciale?.final ? bouton('smashFinal', 'Donner le Smash Final') : ''}
+      ${bouton('coups', 'Liste des coups')}
+      ${bouton('commandes', 'Commandes et réglages')}
+      ${bouton('changer', 'Changer de combattant')}
+      ${bouton('rejouer', 'Recommencer')}
+      ${bouton('quitter', 'Quitter le combat')}</div>`,
     () => this.jeu.reprendre(), prefere);
     if (entrainement) {
       this.choix('comportement', (sens) => {
         this.jeu.comportement(sens);
-        this.pause(entrainement, '[data-cle="comportement"]');
+        this.pause(partie, '[data-cle="comportement"]');
       });
     }
     this.clic('[data-a]', (b) => {
-      if (b.dataset.a === 'commandes') this.commandes('manette', () => this.pause(entrainement, '[data-a="commandes"]'));
+      const ici = () => this.pause(partie, `[data-a="${b.dataset.a}"]`);
+      if (b.dataset.a === 'commandes') this.commandes('manette', ici);
+      else if (b.dataset.a === 'coups') this.coups(fiche, ici);
       else this.jeu[b.dataset.a]();
     });
   }
@@ -218,6 +316,7 @@ export class Menus {
       <h2>${gagnant === null ? 'Égalité !' : `${echapper(monde.combattants[gagnant].nom)} gagne !`}</h2>
       <table><tr><th>Rang</th><th>Combattant</th><th>K.O.</th><th>Chutes</th></tr>${lignes}</table>
       <button class="nav gros" type="button" data-a="rejouer">↻ Revanche</button>
+      <button class="nav" type="button" data-a="changer">Changer de combattant</button>
       <button class="nav" type="button" data-a="quitter">Menu principal</button></div>`,
     () => this.jeu.quitter());
     this.clic('[data-a]', (b) => this.jeu[b.dataset.a]());

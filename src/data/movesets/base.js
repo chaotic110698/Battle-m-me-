@@ -10,8 +10,32 @@
 // elan        : petit pas en avant (m/s) au moment de frapper, au sol.
 // charge      : coup smash, se charge tant que la direction est maintenue.
 // animation   : nom d'une animation de src/data/animations.js.
+//
+// Champs facultatifs, utilisés par les autres personnages (src/data/personnages/) :
+// frappes     : plusieurs frappes dans un même coup, chacune avec ses `images` [début, fin[ comptées
+//               depuis le début de la phase active, et ses propres dégâts, zone, éjection.
+//               `unique` : elles comptent comme un seul coup. `dos` : donnée en se retournant.
+// rehit       : frappe de nouveau toutes les N images ; `dernier` remplace la dernière frappe ;
+//               `aspire` garde la cible à portée entre deux frappes.
+// zoneFin     : la zone glisse de `zone` à `zoneFin` pendant le coup.
+// avance, stature : de combien le corps se penche en avant, et sa taille ; la zone vulnérable les suit.
+// etourdissement : durée minimale, en images, pendant laquelle la cible ne peut pas agir.
+// armure, intangible : [début, fin[ images où l'on n'est pas interrompu, ou pas touché.
+// contre      : { debut, fin, riposte, facteur }.
+// trajet      : { debut, duree, vx, vy, vyFin } déplacement imposé.
+// boucle      : { max, sortie } recommence tant que □ est tenu ou martelé.
+// maintien, martele : coup lancé si □ reste tenu, ou s'il est appuyé très vite plusieurs fois.
+// suite       : peut dépendre de la direction { neutre, haut, bas } ; fenetreSuite : [début, fin[.
+// chargeTouche: 'speciale' si la charge se fait avec △ ; bonusCharge : puissance ajoutée au maximum.
+// uneFois     : une seule fois par saut. chuteLibre : plus d'action jusqu'au sol ensuite.
+// suspend     : vitesse verticale minimale en l'air. persiste : l'atterrissage n'interrompt pas.
+// degatsBouclier, chargeBouclier : points de bouclier retirés. briseGarde : passe à travers.
+// declenche, fige, enchaine, ultime : étapes d'une attaque ultime.
+// Effets visuels : niveau ('faible', 'moyen', 'fort', 'ko'), couleur, ascendant (particules qui montent),
+//               rasant (poussière au sol), vrille (anneaux autour du corps), concentration (éclat à la
+//               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre).
 
-const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
+export const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
   nom,
   animation,
   duree: { preparation, active, recuperation },
