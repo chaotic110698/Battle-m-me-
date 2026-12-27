@@ -2,7 +2,8 @@
 // interface : `objet` (Object3D), `maj(combattant, alpha, dt)` et `flash()`.
 import * as THREE from 'three';
 import { ANIMATIONS } from '../data/animations.js';
-import { ARTICULATIONS, Ressort, poseDe } from './mouvement.js';
+import { ARTICULATIONS, Ressort, poseDe, portion, groupement } from './mouvement.js';
+import { ROULADE } from '../data/config.js';
 import { Ruban } from './ruban.js';
 
 const DEG = Math.PI / 180;
@@ -189,7 +190,7 @@ export class StickmanVue {
     const attaque = c.etat === 'attaque' && c.attaqueEnCours;
     const image = c.action?.image ?? 0;
     const frappe = attaque && image >= attaque.duree.preparation && image < attaque.duree.preparation + attaque.duree.active;
-    const raideur = attaque ? 42 : c.etat === 'touche' ? 38 : c.etat === 'course' || c.etat === 'sprint' ? 34 : 22;
+    const raideur = attaque || c.etat === 'roulade' ? 45 : c.etat === 'touche' ? 38 : c.etat === 'course' || c.etat === 'sprint' ? 34 : 22;
 
     this.ressorts ??= Object.fromEntries(ARTICULATIONS.map((cle) => [cle, new Ressort(voulue[cle] ?? 0)]));
     const p = {};
@@ -222,10 +223,31 @@ export class StickmanVue {
       const t = Math.min(1, image / (attaque.duree.preparation + attaque.duree.active));
       return degres * t * t * (3 - 2 * t) * DEG;
     };
-    const face = this.orientation.suivre(c.sens > 0 ? FACE_DROITE : FACE_GAUCHE, attaque ? 45 : 26, h, 0.9);
+    const faceDe = (sens) => (sens > 0 ? FACE_DROITE : FACE_GAUCHE);
+    let face;
+    let roue = 0;
+    const roulade = c.etat === 'roulade' && c.roulade;
+    if (roulade) {
+      const { image: n, direction, sensDepart } = roulade;
+      const fin = ROULADE.preparation + ROULADE.deplacement;
+      // Un tour complet dans le sens du déplacement (salto arrière si l'on recule)…
+      roue = portion(n, ROULADE.preparation - 1, fin - 4) * Math.PI * 2 * (direction === sensDepart ? 1 : -1);
+      // … puis, pour une roulade avant, on pivote face à la caméra en se relevant.
+      const tourne = portion(n, fin - 6, fin + 2);
+      face = this.orientation.fixer(faceDe(sensDepart) + (faceDe(-direction) - faceDe(sensDepart)) * tourne, h);
+      this.orientation.vitesse = 0;
+    } else {
+      face = this.orientation.suivre(faceDe(c.sens), attaque ? 45 : 26, h, 0.9);
+    }
+    // Le corps roule autour de son centre, au ras du sol.
+    const boule = groupement(c);
+    this.pivot.position.y = HAUTEUR_BASSIN - boule * 0.34;
+    // Le centre de la boule est devant et au-dessus du bassin.
+    this.bassin.position.x -= boule * 0.22;
+    this.bassin.position.y -= boule * 0.12;
     this.rotation.rotation.y = face + total('tour');
     const salto = this.salto * this.salto * (3 - 2 * this.salto) * Math.PI * 2;
-    this.pivot.rotation.z = -p.bascule * DEG - total('salto') - salto;
+    this.pivot.rotation.z = -p.bascule * DEG - total('salto') - salto - roue;
 
     this.bulle.visible = c.etat === 'garde';
     if (this.bulle.visible) {
@@ -244,7 +266,8 @@ export class StickmanVue {
     const enCharge = charge > 0 && c.action.image < c.attaqueEnCours.duree.preparation;
     if (enCharge) this.objet.position.x += Math.sin(charge * 2.4) * 0.04;
     const lueur = enCharge && charge % 10 < 5 ? 0.25 + charge / 200 : 0;
-    const intensite = Math.max(this.flashRestant > 0 ? this.flashRestant / 8 : 0, lueur);
+    // Légère lueur tant que les coups passent à travers.
+    const intensite = Math.max(this.flashRestant > 0 ? this.flashRestant / 8 : 0, lueur, c.intangible ? 0.3 : 0);
     for (const materiau of [this.corps, this.detail]) materiau.emissive.setScalar(intensite);
     if (this.flashRestant > 0) this.flashRestant -= 0.5;
   }

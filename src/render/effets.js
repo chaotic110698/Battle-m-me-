@@ -38,13 +38,13 @@ export class Effets {
   }
 
   // Bouffées de poussière soulevées derrière le coureur.
-  poussiere(x, y, sens) {
+  poussiere(x, y, sens, echelle = 1) {
     for (let i = 0; i < 14; i += 1) {
       const t = i / 14;
       this.ajouter(this.nuage, i % 3 ? 0xe8d8b8 : 0xbfa985, x - sens * (0.1 + t * 0.9), y + 0.1 + Math.random() * 0.25,
         (Math.random() - 0.5) * 1.2, {
           duree: 0.35 + Math.random() * 0.35,
-          taille: 0.2 + Math.random() * 0.28,
+          taille: (0.2 + Math.random() * 0.28) * echelle,
           grossit: 0.6,
           opacite: 0.85,
           vx: -sens * (1 + Math.random() * 3.5),
@@ -64,6 +64,8 @@ export class Effets {
         evenement.sens > 0 ? 0.6 : Math.PI - 0.6, 2);
     } else if (type === 'sprint') {
       this.poussiere(x, y, evenement.sens);
+    } else if (type === 'roulade') {
+      this.poussiere(x, y, evenement.sens, 0.55);
     } else if (type === 'bouclier') {
       this.ajouter(this.anneau, 0x3cc8ff, x, y, 0.9, { duree: 0.25, taille: 0.4, grossit: 5 });
       this.gerbe(x, y, 6, 0x8ff0ff, 6);

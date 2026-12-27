@@ -1,6 +1,7 @@
 // Calcul des poses et lissage. Purement visuel : la physique n'en dépend pas.
 import { ANIMATIONS } from '../data/animations.js';
 import { phaseAttaque } from '../sim/moveset.js';
+import { ROULADE } from '../data/config.js';
 
 export const ARTICULATIONS = ['buste', 'torsion', 'tete', 'epauleG', 'coudeG', 'epauleD', 'coudeD', 'hancheG', 'genouG', 'hancheD', 'genouD', 'bassin', 'avance', 'bascule'];
 
@@ -29,7 +30,32 @@ export function poseCycle(animation, image) {
   return pose;
 }
 
+// Avancement (0 à 1) d'une portion de la roulade, adouci.
+export function portion(image, debut, fin) {
+  const t = Math.min(1, Math.max(0, (image - debut) / (fin - debut)));
+  return t * t * (3 - 2 * t);
+}
+
+// À quel point le corps est groupé en boule pendant la roulade.
+export function groupement(combattant) {
+  if (combattant.etat !== 'roulade' || !combattant.roulade) return 0;
+  const { image } = combattant.roulade;
+  const fin = ROULADE.preparation + ROULADE.deplacement;
+  return portion(image, 1, ROULADE.preparation + 3) * (1 - portion(image, fin - 6, fin + 1));
+}
+
+function poseRoulade(combattant) {
+  const { image } = combattant.roulade;
+  const elan = ANIMATIONS.rouladeElan.pose;
+  const fin = ROULADE.preparation + ROULADE.deplacement;
+  // Debout → flexion → boule → flexion → debout.
+  const debut = interpoler(ANIMATIONS.repos.poses[0], elan, portion(image, 0, ROULADE.preparation));
+  const boule = interpoler(debut, ANIMATIONS.rouladeBoule.pose, groupement(combattant));
+  return image < fin ? boule : interpoler(boule, ANIMATIONS.repos.poses[0], portion(image, fin + 2, fin + ROULADE.recuperation));
+}
+
 export function poseDe(combattant) {
+  if (combattant.etat === 'roulade' && combattant.roulade) return poseRoulade(combattant);
   if (combattant.etat !== 'attaque' || !combattant.action) {
     const animation = ANIMATIONS[combattant.etat] ?? ANIMATIONS.repos;
     return animation.type === 'cycle' ? poseCycle(animation, combattant.imageEtat) : interpoler(animation.pose, {}, 0);

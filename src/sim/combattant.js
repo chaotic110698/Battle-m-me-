@@ -1,10 +1,22 @@
 // Logique d'un combattant. Aucune dépendance à Three.js : le rendu ne fait que lire cet état.
-import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CHARGE, IMAGES_PAR_SECONDE } from '../data/config.js';
+import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CHARGE, ROULADE, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { dureeTotale } from './moveset.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
 const DT = 1 / IMAGES_PAR_SECONDE;
+
+const DUREE_ROULADE = ROULADE.preparation + ROULADE.deplacement + ROULADE.recuperation;
+
+// Part de la distance parcourue à chaque image : départ vif, élan conservé, puis léger freinage.
+const PROFIL_ROULADE = (() => {
+  const poids = Array.from({ length: ROULADE.deplacement }, (_, i) => {
+    const t = i / (ROULADE.deplacement - 1);
+    return t < 0.6 ? 1 : 1 - ((t - 0.6) / 0.4) * 0.65;
+  });
+  const total = poids.reduce((a, b) => a + b);
+  return poids.map((p) => p / total);
+})();
 
 function rapprocher(valeur, cible, pas) {
   return valeur < cible ? Math.min(valeur + pas, cible) : Math.max(valeur - pas, cible);
@@ -60,6 +72,8 @@ export class Combattant {
     this.imagesSaisie = 0;
     this.projection = null; // direction demandée pendant une saisie
     this.descenteEnAttente = 0;
+    this.roulade = null; // { image, direction, sensDepart }
+    this.nouvelleImpulsion = 0; // direction tout juste inclinée
     this.sprint = 0; // -1 ou 1 pendant un sprint
     this.sprintLance = false; // pour ne soulever la poussière qu'une fois
     this.stickIncline = 0;
@@ -76,6 +90,12 @@ export class Combattant {
     return this.imagesKO > 0 || this.elimine;
   }
 
+  get intangible() {
+    if (!this.roulade) return false;
+    const { debut, duree } = ROULADE.intangible;
+    return this.roulade.image >= debut && this.roulade.image < debut + duree;
+  }
+
   get attaqueEnCours() {
     return this.action?.coup ?? null;
   }
@@ -85,7 +105,8 @@ export class Combattant {
     const { impulsion } = this;
     if (impulsion.delai > 0) impulsion.delai -= 1;
     const incline = Math.abs(axeX) > 0.7 ? Math.sign(axeX) : Math.abs(axeX) < 0.35 ? 0 : this.stickIncline;
-    if (incline && incline !== this.stickIncline) {
+    this.nouvelleImpulsion = incline !== this.stickIncline ? incline : 0;
+    if (this.nouvelleImpulsion) {
       if (impulsion.sens === incline && impulsion.delai > 0) this.sprint = incline;
       impulsion.sens = incline;
       impulsion.delai = PHYSIQUE.delaiDoubleImpulsion;
@@ -148,12 +169,16 @@ export class Combattant {
     } else if (this.tient !== null) {
       this.vx = 0;
       if (intentions.smashAppui) this.projection = intentions.smashAppui;
+    } else if (this.roulade) {
+      this.rouler();
     } else {
       this.piloter(intentions, evenements);
     }
 
     const etaitEnLAir = !this.sol;
+    const appui = this.sol;
     deplacer(this, arene, DT, this.regles.gravite);
+    if (this.roulade && appui) this.resterSurLeSol(appui);
     if (this.sol) {
       this.sautsRestants = PHYSIQUE.nombreSauts;
       if (etaitEnLAir) {
@@ -209,6 +234,38 @@ export class Combattant {
     if (action.image >= dureeTotale(coup)) this.action = null;
   }
 
+  commencerRoulade(direction, evenements) {
+    this.roulade = { image: 0, direction, sensDepart: this.sens };
+    this.enGarde = false;
+    this.sprint = 0;
+    this.descenteEnAttente = 0;
+    this.vx = 0;
+    evenements.push({ type: 'roulade', x: this.x, y: this.y, sens: direction });
+  }
+
+  // Le déplacement est automatique : aucune commande n'est lue jusqu'à la fin.
+  rouler() {
+    const { roulade } = this;
+    roulade.image += 1;
+    const i = roulade.image - ROULADE.preparation;
+    this.vx = i >= 0 && i < ROULADE.deplacement ? (PROFIL_ROULADE[i] * ROULADE.distance * roulade.direction) / DT : 0;
+    // Roulade avant : on finit dos à la direction prise. Roulade arrière : orientation inchangée.
+    if (i === ROULADE.deplacement) this.sens = -roulade.direction;
+    if (roulade.image >= DUREE_ROULADE) this.roulade = null;
+  }
+
+  // La roulade s'arrête au bord de la plateforme.
+  resterSurLeSol(plateforme) {
+    const demi = plateforme.largeur / 2;
+    const borne = Math.min(Math.max(this.x, plateforme.x - demi), plateforme.x + demi);
+    if (borne === this.x) return;
+    this.x = borne;
+    this.y = plateforme.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.sol = plateforme;
+  }
+
   // Choisit l'attaque à lancer selon le bouton et la direction.
   demarrerAttaque(intentions) {
     const { commandes, coups, saisie } = this.moveset;
@@ -251,6 +308,10 @@ export class Combattant {
     }
 
     this.enGarde = Boolean(intentions.bouclier && this.sol && this.bouclier > 0);
+    if (this.enGarde && this.nouvelleImpulsion) {
+      this.commencerRoulade(this.nouvelleImpulsion, evenements);
+      return;
+    }
     if (this.enGarde) {
       this.vx = rapprocher(this.vx, 0, PHYSIQUE.frictionSol * DT);
     } else {
@@ -322,6 +383,7 @@ export class Combattant {
     this.sens = -sensAttaquant;
     this.sol = null;
     this.action = null;
+    this.roulade = null;
     this.enGarde = false;
     this.etourdi = 0;
     this.etourdissement = Math.round(force * COMBAT.imagesEtourdissementParForce);
@@ -337,6 +399,7 @@ export class Combattant {
     this.imagesSaisie = SAISIE.duree;
     victime.tenuPar = this.id;
     victime.action = null;
+    victime.roulade = null;
     victime.enGarde = false;
     victime.etourdi = 0;
     victime.etourdissement = 0;
@@ -361,6 +424,7 @@ export class Combattant {
     this.arretImpact = 0;
     this.etourdi = 0;
     this.enGarde = false;
+    this.roulade = null;
     this.etat = 'ko';
   }
 
@@ -377,6 +441,7 @@ export class Combattant {
     if (this.etourdissement > 0) etat = 'touche';
     else if (this.etourdi > 0) etat = 'etourdi';
     else if (this.tient !== null) etat = 'porte';
+    else if (this.roulade) etat = 'roulade';
     else if (this.enGarde) etat = 'garde';
     else if (this.action) etat = 'attaque';
     else if (!this.sol) etat = this.vy > 0 ? 'saut' : 'chute';

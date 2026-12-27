@@ -55,6 +55,15 @@ export const ANIMATIONS = {
     type: 'pose',
     pose: { buste: 12, tete: 10, epauleG: 70, coudeG: 110, epauleD: 60, coudeD: 120, hancheG: 30, genouG: 40, hancheD: -20, genouD: 35, bassin: -0.1 },
   },
+  // Roulade : flexion vers l'avant, puis corps groupé en boule.
+  rouladeElan: {
+    type: 'pose',
+    pose: { buste: 38, tete: 10, epauleG: 45, coudeG: 80, epauleD: 30, coudeD: 90, hancheG: 55, genouG: 85, hancheD: -5, genouD: 75, bassin: -0.26 },
+  },
+  rouladeBoule: {
+    type: 'pose',
+    pose: { buste: 75, tete: 35, epauleG: 75, coudeG: 105, epauleD: 65, coudeD: 115, hancheG: 115, genouG: 140, hancheD: 100, genouD: 135 },
+  },
   porte: {
     type: 'pose',
     pose: { buste: 8, epauleG: 80, coudeG: 25, epauleD: 95, coudeD: 15, hancheG: 25, genouG: 25, hancheD: -25, genouD: 15 },

@@ -27,6 +27,15 @@ export const BOUCLIER = {
   recul: 3,
 };
 
+// Roulade d'esquive : bouclier maintenu + une direction. Durées en images.
+export const ROULADE = {
+  preparation: 3,
+  deplacement: 17,
+  recuperation: 10,
+  intangible: { debut: 4, duree: 12 }, // les coups passent à travers pendant ces images
+  distance: 1.4, // mètres, soit deux largeurs de corps
+};
+
 export const SAISIE = { duree: 150 }; // images avant que la victime se libère
 export const CHARGE = { max: 90, bonus: 0.4 }; // charge complète : +40 % de dégâts et de force
 

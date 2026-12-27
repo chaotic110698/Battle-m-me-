@@ -6,7 +6,7 @@ import { verifierMoveset } from '../src/sim/moveset.js';
 import { ARENE } from '../src/data/arena.js';
 import { ANIMATIONS } from '../src/data/animations.js';
 import { MOVESET_BASE } from '../src/data/movesets/base.js';
-import { BOUCLIER, COMBAT, PHYSIQUE } from '../src/data/config.js';
+import { BOUCLIER, COMBAT, PHYSIQUE, ROULADE } from '../src/data/config.js';
 
 const nouveauMonde = () => new Monde(ARENE, [
   { nom: 'J1', moveset: MOVESET_BASE },
@@ -241,4 +241,87 @@ test('deux impulsions trop espacées ne font pas sprinter', () => {
   attendre(monde, 30);
   attendre(monde, 20, appui({ axeX: 1 }));
   assert.equal(j.etat, 'course');
+});
+
+const DUREE = ROULADE.preparation + ROULADE.deplacement + ROULADE.recuperation;
+// Lève le bouclier, puis incline vers `direction`.
+function rouler(monde, direction, extra = {}) {
+  attendre(monde, 3, appui({ bouclier: true }));
+  return monde.avancer(appui({ bouclier: true, axeX: direction, ...extra }));
+}
+
+test('roulade avant : on avance, on finit dos tourné, sans pouvoir attaquer', () => {
+  for (const direction of [1, -1]) {
+    const monde = nouveauMonde();
+    const [j] = monde.combattants;
+    j.placer({ x: 0, y: 0, sens: direction });
+    rouler(monde, direction);
+    assert.equal(j.etat, 'roulade');
+    assert.equal(j.enGarde, false);
+    let precedent = j.x;
+    for (let n = 1; n < DUREE; n += 1) {
+      monde.avancer(appui({ axeX: -direction, rapide: n === 5, saut: n === 6 }));
+      assert.ok(Math.abs(j.x - precedent) < 0.15, 'déplacement continu, pas de téléportation');
+      assert.equal(j.action, null);
+      assert.equal(j.y, 0);
+      precedent = j.x;
+    }
+    monde.avancer();
+    assert.ok(Math.abs(j.x - direction * ROULADE.distance) < 0.01);
+    assert.equal(j.sens, -direction);
+    assert.equal(j.roulade, null);
+  }
+});
+
+test('roulade arrière : on recule en gardant son orientation', () => {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  j.placer({ x: 0, y: 0, sens: 1 });
+  rouler(monde, -1);
+  attendre(monde, DUREE);
+  assert.ok(j.x < -1);
+  assert.equal(j.sens, 1);
+});
+
+test('intangible un court moment seulement', () => {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  j.placer({ x: 0, y: 0, sens: 1 });
+  rouler(monde, 1);
+  let images = 0;
+  for (let n = 0; n < DUREE; n += 1) {
+    monde.avancer();
+    if (j.intangible) images += 1;
+  }
+  assert.equal(images, ROULADE.intangible.duree);
+});
+
+test('un coup traverse un combattant intangible', () => {
+  const monde = nouveauMonde();
+  const [j, m] = approcher(monde, 1.2);
+  const garde = { ...intentionsVides(), bouclier: true };
+  attendre(monde, 3, [undefined, garde]);
+  monde.avancer(appui({ rapide: true }));
+  const coups = [...monde.avancer([undefined, { ...garde, axeX: 0 }])];
+  m.roulade = { image: ROULADE.intangible.debut, direction: 1, sensDepart: -1 };
+  coups.push(...attendre(monde, 6));
+  assert.equal(coups.filter((e) => e.type === 'coup' || e.type === 'bouclier').length, 0);
+  assert.equal(m.pourcentage, 0);
+});
+
+test('la roulade s’arrête au bord de la plateforme', () => {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  j.placer({ x: 7.6, y: 0, sens: 1 });
+  rouler(monde, 1);
+  attendre(monde, DUREE);
+  assert.ok(j.x <= 8 && j.y === 0 && j.sol);
+});
+
+test('sans bouclier, incliner le stick fait courir, pas rouler', () => {
+  const monde = nouveauMonde();
+  const [j] = monde.combattants;
+  attendre(monde, 2);
+  attendre(monde, 5, appui({ axeX: 1 }));
+  assert.equal(j.roulade, null);
 });

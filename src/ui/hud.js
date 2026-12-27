@@ -37,6 +37,7 @@ export class Hud {
     // Les quatre directions de smash tiennent sur une ligne.
     const fleches = ['smashGauche', 'smashHaut', 'smashBas', 'smashDroite'].map(clavier).join(' ');
     lignes.push(`<tr><td>Smash, projection</td><td>${fleches}</td><td>Stick droit</td></tr>`);
+    lignes.push(`<tr><td>Roulade</td><td>${clavier('bouclier')} + direction</td><td>${manette('bouclier')} + direction</td></tr>`);
     if (this.entrainement) lignes.push('<tr><td>Zones de frappe</td><td><kbd>H</kbd></td><td></td></tr>');
     aide.innerHTML = `<table><tr><th></th><th>Clavier</th><th>Manette</th></tr>${lignes.join('')}</table>`;
   }

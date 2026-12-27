@@ -24,7 +24,7 @@ function releverContacts(combattants) {
     if (attaquant.estKO) continue;
     for (const zone of zonesActives(attaquant)) {
       for (const cible of combattants) {
-        if (cible === attaquant || cible.estKO || cible.invincibilite > 0 || cible.tenuPar !== null) continue;
+        if (cible === attaquant || cible.estKO || cible.invincibilite > 0 || cible.intangible || cible.tenuPar !== null) continue;
         if (attaquant.action.touches.has(cible.id) || !touche(zone, cible)) continue;
         attaquant.action.touches.add(cible.id);
         const attaque = attaquant.attaqueEnCours;
