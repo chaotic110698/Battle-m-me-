@@ -4,7 +4,7 @@ import '@fontsource/press-start-2p';
 import '@fontsource/chakra-petch/500.css';
 import '@fontsource/chakra-petch/700.css';
 import './style.css';
-import { chargerReglages } from './reglages.js';
+import { chargerReglages, sauverReglages } from './reglages.js';
 import { Clavier } from './input/clavier.js';
 import { Manette } from './input/manette.js';
 import { Navigation } from './ui/navigation.js';
@@ -45,6 +45,7 @@ const jeu = {
     enPause = false;
     menus.fermer();
     partie.hud.afficherAide();
+    partie.appliquerReglages();
     partie.vider();
   },
   replacer() {
@@ -87,6 +88,12 @@ const navigation = new Navigation({
 const menus = new Menus({ racine: document.querySelector('#menus'), navigation, reglages, jeu });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && !enPause) mettreEnPause();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.code !== 'F2' || e.repeat) return;
+  e.preventDefault();
+  reglages.debug = !reglages.debug;
+  sauverReglages(reglages);
 });
 menus.accueil();
 

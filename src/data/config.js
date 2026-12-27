@@ -64,6 +64,9 @@ export const TOUCHES = {
     saut: ['Space'],
     rapide: ['KeyJ'],
     puissante: ['KeyK'],
+    speciale: ['KeyU'],
+    saut2: ['KeyN'],
+    marcher: ['ShiftLeft'], // incline le « stick » à moitié
     bouclier: ['KeyL'],
     saisie: ['KeyI'],
     // Les flèches remplacent le joystick droit (smash et projections).
@@ -83,10 +86,12 @@ export const TOUCHES = {
 // Le joystick droit (axes 2 et 3) sert aux smash et aux projections.
 export const MANETTE = {
   saut: [0], // Croix
-  rapide: [2], // Carré
-  puissante: [1, 3], // Rond, Triangle
+  saut2: [1], // Rond
+  rapide: [2], // Carré : attaque normale
+  speciale: [3], // Triangle : attaque spéciale
+  puissante: [4], // L1 : coups de pied
   saisie: [5], // R1
-  bouclier: [7], // R2
+  bouclier: [6, 7], // L2, R2
   reinitialiser: [8], // Create
   // Menus et pause : boutons fixes, voir src/ui/navigation.js.
   haut: [12],

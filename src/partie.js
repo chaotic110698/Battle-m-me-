@@ -11,6 +11,9 @@ import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
 import { StickmanVue } from './render/stickman.js';
 import { Hud } from './ui/hud.js';
+import { PanneauDebug } from './ui/debug.js';
+import { SystemeCommandes } from './commandes/systeme.js';
+import { PARAMETRES } from './commandes/parametres.js';
 import { intentionsMannequin } from './sim/mannequin.js';
 
 const moveset = verifierMoveset(MOVESET_BASE, ANIMATIONS);
@@ -43,12 +46,24 @@ export class Partie {
     this.vues.forEach((vue) => this.scene.add(vue.objet));
     this.hud = new Hud(hud, this.monde, reglages, surPause);
 
+    // Reconnaissance des commandes du joueur 1.
+    this.systeme = new SystemeCommandes(PARAMETRES, (e) => {
+      if (reglages.debug) console.debug(`[commande] ${e.id} · ${e.entree} · ${e.animation} · ${e.statut}`);
+    });
+    this.debug = new PanneauDebug(hud);
+    this.appliquerReglages();
+
     this.accumulateur = 0;
     this.comportement = 'immobile';
     this.image = 0;
     this.decompte = this.entrainement ? 0 : DUREE_DECOMPTE;
     this.apresFin = 0;
     this.vider();
+  }
+
+  appliquerReglages() {
+    const { zoneMorte, seuilDash, buffer, techniquesAvancees } = this.reglages;
+    Object.assign(this.systeme.parametres, { zoneMorte, seuilDash, buffer, techniquesAvancees });
   }
 
   vider() {
@@ -89,6 +104,8 @@ export class Partie {
     this.image += 1;
     const [joueur, mannequin] = monde.combattants;
     const intentions = this.commandes.map((c) => c?.intentions());
+    const reconnues = this.systeme.analyser(this.commandes[0].brut(), joueur, this.arene, [mannequin]);
+    this.systeme.appliquer(reconnues, intentions[0]);
     if (this.entrainement) intentions[1] = intentionsMannequin(this.comportement, mannequin, joueur, this.image);
     const evenements = monde.avancer(intentions);
     this.vider();
@@ -119,6 +136,7 @@ export class Partie {
       this.camera.maj(this.monde.combattants, this.arene.limites, dt);
     }
     this.hud.maj(this.monde, this.annonce);
+    this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
     rendu.render(this.scene, this.camera.camera);
   }
 

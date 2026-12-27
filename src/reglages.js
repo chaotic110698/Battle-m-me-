@@ -10,10 +10,13 @@ export const ACTIONS = [
   { id: 'haut', nom: 'Viser en haut' },
   { id: 'bas', nom: 'Viser en bas, descendre' },
   { id: 'saut', nom: 'Sauter' },
-  { id: 'rapide', nom: 'Coup rapide (poings)' },
-  { id: 'puissante', nom: 'Coup puissant (pieds)' },
+  { id: 'saut2', nom: 'Sauter (2e bouton)' },
+  { id: 'rapide', nom: 'Attaque normale (poings)' },
+  { id: 'speciale', nom: 'Attaque spéciale' },
+  { id: 'puissante', nom: 'Coup de pied' },
   { id: 'bouclier', nom: 'Bouclier' },
   { id: 'saisie', nom: 'Saisir' },
+  { id: 'marcher', nom: 'Marcher, incliner à peine', clavierSeul: true },
   { id: 'smashGauche', nom: 'Smash à gauche', clavierSeul: true },
   { id: 'smashDroite', nom: 'Smash à droite', clavierSeul: true },
   { id: 'smashHaut', nom: 'Smash en haut', clavierSeul: true },
@@ -35,6 +38,10 @@ export function reglagesParDefaut() {
     manette: Object.fromEntries(ACTIONS_MANETTE.map(({ id }) => [id, [...MANETTE[id]]])),
     zoneMorte: MANETTE.zoneMorte,
     sautStick: false,
+    debug: false,
+    techniquesAvancees: true,
+    seuilDash: 0.8,
+    buffer: 6,
     aide: true,
     secousse: 1,
     regles: { ...REGLES_PAR_DEFAUT },
@@ -56,7 +63,15 @@ function fusionner(defaut, lu) {
 export function chargerReglages(stockage = globalThis.localStorage) {
   try {
     const lu = JSON.parse(stockage.getItem(CLE));
+    // Nouvelle disposition PS5 : les boutons d'une ancienne version entreraient en conflit.
+    if (lu?.manette && !lu.manette.speciale) delete lu.manette;
     const reglages = fusionner(reglagesParDefaut(), lu);
+    // Une nouvelle touche par défaut ne doit pas voler une touche déjà choisie.
+    for (const action of ['speciale', 'saut2', 'marcher']) {
+      if (!lu?.clavier || lu.clavier[action]) continue;
+      const prises = Object.values(lu.clavier).flat();
+      reglages.clavier[action] = reglages.clavier[action].filter((c) => !prises.includes(c));
+    }
     // Réglages d'avant « viser en haut » : Z servait à sauter, il faut le libérer.
     if (lu?.clavier && !lu.clavier.haut) {
       const saut = reglages.clavier.saut.filter((c) => !reglages.clavier.haut.includes(c));

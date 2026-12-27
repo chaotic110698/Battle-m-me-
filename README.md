@@ -50,33 +50,43 @@ Il y a trois arènes. Les réglages sont conservés dans le navigateur.
 | Action | Clavier (AZERTY) | Manette PS5 |
 |---|---|---|
 | Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix |
-| Sprint | deux appuis sur Q ou D, en maintenant le second | deux impulsions du stick, en maintenant la seconde |
-| Saut, double saut | Espace | ✕ |
-| Descendre d'une plateforme | S | Bas |
-| Coup rapide (poings) | J | □ |
-| Coup puissant (pieds) | K | ○ ou △ |
-| Bouclier | L | R2 |
-| Roulade d'esquive | L + Q ou D | R2 + stick à gauche ou à droite |
+| Marcher, incliner à peine | Maj gauche + direction | Stick incliné |
+| Sprint | deux appuis, en maintenant le second | deux impulsions, en maintenant la seconde |
+| Saut, double saut | Espace (2e bouton : N) | ✕ ou ○ |
+| Attaque normale (poings) | J | □ |
+| Attaque spéciale (reconnue, sans effet pour l'instant) | U | △ |
+| Coup de pied | K | L1 |
+| Bouclier | L | L2 ou R2 |
+| Roulade d'esquive | L + Q ou D | L2 / R2 + stick ← → |
 | Saisir | I | R1 |
-| Smash, projection | Flèches | Stick droit |
+| Smash, projection | Flèches | Stick droit (ou stick gauche vif + □) |
 | Replacer le mannequin | R | Create |
-| Zones de frappe (entraînement) | H | — |
+| Zones de frappe / mode debug | H / F2 | — |
 | Pause | Échap | Options |
 
-Sur téléphone en paysage, l'affichage est compact, mais il n'y a pas encore de boutons tactiles pour combattre : il faut une manette.
+Tout se change dans **Réglages** (le stick droit et la pause sont fixes). La manette n'est détectée qu'après un premier appui sur un bouton.
 
-Tout se change dans **Réglages** (le stick droit et la pause sont fixes). Les touches sont repérées par leur position (`event.code`).
-La manette n'est détectée par le navigateur qu'après un premier appui sur un bouton.
+## Reconnaissance des commandes
+
+Le jeu reconnaît 70 commandes, même sans animation : liste et état dans [`docs/COMMANDES.md`](docs/COMMANDES.md).
+
+- `src/commandes/entrees.js` (**InputManager**) : appuis, relâchements, durées, gestes des sticks.
+- `src/commandes/etats.js` (**CharacterStateManager**) : les 16 états du personnage.
+- `src/commandes/reconnaissance.js` (**MovementRecognizer**) : contexte, priorités, mémoire.
+- `src/commandes/parametres.js` : seuils et fenêtres. Ce sont des valeurs de départ, pas celles de SSBU.
+
+Pour brancher une future mécanique : `systeme.surCommande('UP_SPECIAL', (evenement) => { … })`.
+Le mode debug (F2 ou Réglages → Jeu et debug) affiche en direct ce que le jeu comprend.
 
 ## Combat
 
 | Coup | Commande |
 |---|---|
 | Direct droit, direct gauche, uppercut | □ trois fois |
-| Pied droit, pied gauche, coup de pied retourné | ○ trois fois |
+| Pied droit, pied gauche, coup de pied retourné | L1 trois fois |
 | Poing en l'air / au ras du sol | haut ou bas + □ |
-| Pied au ciel / balayage | haut ou bas + ○ |
-| Attaques aériennes | en l'air : □ ou ○, avec ou sans direction |
+| Pied au ciel / balayage | haut ou bas + L1 |
+| Attaques aériennes | en l'air : □ ou L1, avec ou sans direction |
 | Smash pied (chargeable) | stick droit à gauche ou à droite, maintenu |
 | Smash uppercut (chargeable) | stick droit en haut, maintenu |
 | Smash balayette (chargeable) | stick droit en bas, maintenu |
@@ -113,6 +123,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 
 ```
 src/
+  commandes/ reconnaissance des 70 commandes
   data/     arènes, règles, menus, physique, animations, movesets
   sim/      physique, états et combat — sans aucune dépendance à Three.js
   input/    clavier et manette, traduits en « intentions »

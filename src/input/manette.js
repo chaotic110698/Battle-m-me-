@@ -14,6 +14,8 @@ export class Manette {
     this.axeX = 0;
     this.axeY = 0;
     this.smash = null; // direction du joystick droit
+    this.stickGauche = { x: 0, y: 0 }; // valeurs brutes, y vers le haut
+    this.stickDroit = { x: 0, y: 0 };
     this.smashAppui = null;
     this.enfoncees = new Set();
     this.appuis = new Set();
@@ -28,6 +30,8 @@ export class Manette {
     this.axeX = 0;
     this.axeY = 0;
     let smash = null;
+    this.stickGauche = { x: 0, y: 0 };
+    this.stickDroit = { x: 0, y: 0 };
 
     if (manette) {
       const presse = (indices) => indices.some((i) => manette.buttons[i]?.pressed);
@@ -35,6 +39,8 @@ export class Manette {
         if (presse(boutons[id])) actives.add(id);
       }
       const [x = 0, y = 0, dx = 0, dy = 0] = manette.axes;
+      this.stickGauche = { x, y: -y };
+      this.stickDroit = { x: dx, y: -dy };
       if (Math.abs(y) > zoneMorte) this.axeY = -y;
       if (Math.hypot(dx, dy) > MANETTE.seuilSmash) {
         if (Math.abs(dx) > Math.abs(dy)) smash = dx > 0 ? 'droite' : 'gauche';

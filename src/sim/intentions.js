@@ -12,5 +12,7 @@ export function intentionsVides() {
     bouclier: false, // maintenu
     smashAppui: null, // 'gauche', 'droite', 'haut' ou 'bas' à l'image de l'appui
     smashTenu: null, // la même direction tant qu'elle est maintenue
+    esquive: 0, // -1 ou 1 : roulade demandée
+    projection: null, // direction d'une projection pendant une saisie
   };
 }

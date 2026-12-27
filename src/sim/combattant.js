@@ -174,7 +174,8 @@ export class Combattant {
       this.vx = rapprocher(this.vx, 0, PHYSIQUE.frictionSol * DT);
     } else if (this.tient !== null) {
       this.vx = 0;
-      if (intentions.smashAppui) this.projection = intentions.smashAppui;
+      const visee = intentions.projection ?? intentions.smashAppui;
+      if (visee) this.projection = visee;
       else this.frapperEnSaisie();
     } else if (this.roulade) {
       this.rouler();
@@ -319,7 +320,7 @@ export class Combattant {
     const bouton = ['puissante', 'rapide'].find((id) => this.memoire[id] > 0);
     if (!bouton) return;
     const { axeX, axeY } = intentions;
-    const vertical = Math.abs(axeY) > 0.5 && Math.abs(axeY) >= Math.abs(axeX);
+    const vertical = Math.abs(axeY) > 0.3 && Math.abs(axeY) >= Math.abs(axeX);
     let direction = vertical ? (axeY > 0 ? 'haut' : 'bas') : 'neutre';
     if (!this.sol && !vertical && Math.abs(axeX) > 0.3) direction = Math.sign(axeX) === this.sens ? 'avant' : 'arriere';
     this.lancer(coups[commandes[this.sol ? 'sol' : 'air'][bouton][direction]], { bouton });
@@ -337,8 +338,9 @@ export class Combattant {
     }
 
     this.enGarde = Boolean(intentions.bouclier && this.sol && this.bouclier > 0);
-    if (this.enGarde && this.nouvelleImpulsion) {
-      this.commencerRoulade(this.nouvelleImpulsion, evenements);
+    const esquive = intentions.esquive || this.nouvelleImpulsion;
+    if (this.enGarde && esquive) {
+      this.commencerRoulade(esquive, evenements);
       return;
     }
     if (this.enGarde) {

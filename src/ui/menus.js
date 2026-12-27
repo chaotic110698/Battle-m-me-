@@ -122,12 +122,16 @@ export class Menus {
   commandes(onglet, retour, prefere) {
     const r = this.reglages;
     const rouvrir = (focus, o = onglet) => this.commandes(o, retour, focus);
-    const onglets = [['manette', 'Manette'], ['clavier', 'Clavier'], ['affichage', 'Affichage']];
+    const onglets = [['manette', 'Manette'], ['clavier', 'Clavier'], ['affichage', 'Jeu et debug']];
     let contenu;
     if (onglet === 'affichage') {
       contenu = `<div class="liste">
         ${this.ligneChoix('aide', 'Aide des commandes en combat', r.aide ? 'Oui' : 'Non')}
         ${this.ligneChoix('secousse', 'Secousse de caméra', ['Aucune', 'Légère', 'Normale'][[0, 0.5, 1].indexOf(r.secousse)] ?? 'Normale')}
+        ${this.ligneChoix('debug', 'Mode debug des commandes (F2)', r.debug ? 'Oui' : 'Non')}
+        ${this.ligneChoix('techniquesAvancees', 'Techniques avancées', r.techniquesAvancees ? 'Oui' : 'Non')}
+        ${this.ligneChoix('seuilDash', 'Inclinaison pour un dash', `${Math.round(r.seuilDash * 100)} %`)}
+        ${this.ligneChoix('buffer', 'Mémoire des commandes', `${r.buffer} images`)}
       </div>`;
     } else {
       const nom = onglet === 'clavier' ? nomTouche : nomBouton;
@@ -149,7 +153,7 @@ export class Menus {
     this.clic('.onglet', (b) => rouvrir(undefined, b.dataset.onglet));
     this.clic('.defaut', () => {
       const d = reglagesParDefaut();
-      const cles = { manette: ['manette', 'sautStick', 'zoneMorte'], clavier: ['clavier'], affichage: ['aide', 'secousse'] }[onglet];
+      const cles = { manette: ['manette', 'sautStick', 'zoneMorte'], clavier: ['clavier'], affichage: ['aide', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
       for (const cle of cles) r[cle] = d[cle];
       sauverReglages(r);
       rouvrir('.defaut');
@@ -162,6 +166,10 @@ export class Menus {
     });
     cycle('aide', [true, false]);
     cycle('secousse', [0, 0.5, 1]);
+    cycle('debug', [false, true]);
+    cycle('techniquesAvancees', [true, false]);
+    cycle('seuilDash', [0.6, 0.7, 0.8, 0.9]);
+    cycle('buffer', [3, 6, 9, 12]);
     cycle('sautStick', [false, true]);
     cycle('zoneMorte', [0.1, 0.18, 0.25, 0.35, 0.45]);
     this.clic('.attribution', (bouton) => {
