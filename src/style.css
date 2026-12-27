@@ -342,10 +342,11 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .chrono { top: 4px; }
   .ecran { padding-bottom: 38px; }
   .ecran footer { padding: 12px 10px max(4px, env(safe-area-inset-bottom)); gap: 18px; font-size: 11px; }
-  .accueil { padding-bottom: 14px; }
+  .accueil { padding-bottom: 12px; gap: 13px; }
   .retour { padding: 4px 16px; font-size: 13px; }
   .gros { padding: 11px 34px; }
-  .menu .grille { width: 54vw; }
+  .menu .grille { width: 47vw; }
+  .regles .liste { width: 50vw; }
   .carte-menu { padding: 4px 22px; column-gap: 10px; }
   .carte-menu em { font-size: 7px; padding: 4px 5px; }
   .onglet { padding: 6px 20px; font-size: 13px; }

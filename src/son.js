@@ -1,58 +1,180 @@
 // Sons synthétisés avec WebAudio : aucun fichier à charger.
-// Pour ajouter un son : une entrée dans SONS, faite de tons et de bruits.
+// Un son superpose des couches (claquement, corps, matière…) : une entrée dans SONS. Chaque lecture varie un peu.
+import { AMBIANCES } from './data/ambiances.js';
+
 const NIVEAUX = ['faible', 'moyen', 'fort', 'ko', 'pointe', 'meteore'];
 const alea = (min, max) => min + Math.random() * (max - min);
+const borner = (v, min, max) => Math.min(max, Math.max(min, v));
 
-// t : ton { type, de, a, duree, gain, retard } — b : bruit filtré { filtre, de, a, q, duree, gain, retard }
+// Partiels [rapport, force] : ces rapports inharmoniques font tout le timbre d'une lame ou d'une cloche.
+const ACIER = [[1, 1], [2.76, 0.62], [5.4, 0.4], [8.93, 0.18]];
+const CLOCHE = [[0.5, 0.35], [1, 1], [1.19, 0.5], [1.5, 0.3], [2, 0.6], [2.74, 0.32], [4.1, 0.16]];
+
+// Couches : `t` ton { type, de, a }, `b` bruit filtré { filtre, de, a, q }, `s` souffle d'un geste { de, sommet, a },
+// `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids.
 const SONS = {
-  faible: ({ t, b }) => { b({ de: 2600, a: 500, duree: 0.06, gain: 0.5 }); t({ de: 210, a: 90, duree: 0.07, gain: 0.5 }); },
-  moyen: ({ t, b }) => { b({ de: 2400, a: 300, duree: 0.1, gain: 0.7 }); t({ de: 170, a: 58, duree: 0.13, gain: 0.8 }); },
-  fort: ({ t, b }) => { b({ de: 3200, a: 180, duree: 0.2, gain: 0.95 }); t({ de: 130, a: 38, duree: 0.3, gain: 1 }); t({ type: 'square', de: 90, a: 45, duree: 0.09, gain: 0.25 }); },
+  // ---------- impacts ----------
+  faible: ({ t, b }) => {
+    b({ filtre: 'bandpass', q: 0.8, de: 2500, a: 1200, duree: 0.05, gain: 0.75 });
+    b({ de: 1100, a: 260, duree: 0.09, gain: 0.6 });
+    t({ de: 200, a: 85, duree: 0.11, gain: 0.45, grain: 1.6 });
+  },
+  moyen: ({ t, b }) => {
+    b({ filtre: 'highpass', de: 2400, a: 1500, duree: 0.03, gain: 0.5 });
+    b({ filtre: 'bandpass', q: 0.8, de: 1700, a: 700, duree: 0.1, gain: 0.95 });
+    b({ de: 1500, a: 200, duree: 0.17, gain: 0.7, grain: 1.4 });
+    t({ de: 175, a: 58, duree: 0.2, gain: 0.6, grain: 2 });
+  },
+  fort: ({ t, b }) => {
+    b({ filtre: 'highpass', de: 1900, a: 1200, duree: 0.045, gain: 0.8 });
+    b({ filtre: 'bandpass', q: 0.8, de: 1500, a: 420, duree: 0.16, gain: 1 });
+    b({ de: 3000, a: 130, duree: 0.36, gain: 0.75, grain: 2.4 });
+    t({ de: 150, a: 40, duree: 0.38, gain: 0.7, grain: 3 });
+    t({ de: 62, a: 31, duree: 0.55, gain: 0.8 });
+  },
   ko: ({ t, b }) => {
-    b({ de: 5000, a: 90, duree: 0.6, gain: 1 });
-    t({ de: 110, a: 26, duree: 0.9, gain: 1.2 });
-    t({ type: 'square', de: 160, a: 40, duree: 0.2, gain: 0.35 });
-    for (const f of [523, 784, 1175]) t({ type: 'triangle', de: f, a: f * 0.99, duree: 0.9, gain: 0.14, retard: 0.05 });
+    b({ filtre: 'highpass', de: 1500, a: 900, duree: 0.07, gain: 1 });
+    b({ de: 7000, a: 90, duree: 1, gain: 0.8, grain: 3 });
+    t({ de: 140, a: 27, duree: 0.8, gain: 0.8, grain: 3.6 });
+    t({ de: 52, a: 23, duree: 1.7, gain: 1 });
+    b({ filtre: 'bandpass', q: 1.1, de: 420, a: 80, duree: 1.9, gain: 0.55, retard: 0.05 });
   },
-  // Bout de l'épée : tintement métallique et cristallin.
-  pointe: ({ t, b }) => {
-    b({ filtre: 'highpass', de: 5200, a: 3000, duree: 0.05, gain: 0.5 });
-    t({ de: 150, a: 52, duree: 0.14, gain: 0.7 });
-    [[2350, 0.34], [3524, 0.26], [4980, 0.2], [6650, 0.12]].forEach(([f, duree], i) => t({ de: f * alea(0.99, 1.01), a: f * 0.995, duree, gain: 0.2 - i * 0.035, retard: i * 0.006 }));
+  // Taille de l'épée : la lame fend le tissu avant que le corps ne sonne.
+  coupe: ({ t, b, m }) => {
+    b({ filtre: 'bandpass', q: 1.1, de: 5200, a: 1500, duree: 0.11, gain: 0.9 });
+    b({ de: 1300, a: 260, duree: 0.13, gain: 0.7 });
+    t({ de: 165, a: 68, duree: 0.14, gain: 0.4, grain: 1.6 });
+    m({ f: alea(1750, 1950), duree: 0.22, gain: 0.07 });
   },
-  meteore: ({ t, b }) => { SONS.fort({ t, b }); t({ type: 'sawtooth', de: 900, a: 90, duree: 0.35, gain: 0.22 }); },
-  geste: ({ b, force }) => b({ filtre: 'bandpass', q: 1.2, de: 420, a: 1300, duree: 0.11, gain: 0.12 + force * 0.02 }),
-  lame: ({ b, force }) => b({ filtre: 'bandpass', q: 2.2, de: 1500, a: 4200, duree: 0.13, gain: 0.12 + force * 0.022 }),
-  elan: ({ b }) => b({ filtre: 'bandpass', q: 0.8, de: 900, a: 220, duree: 0.24, gain: 0.4 }),
-  saut: ({ t }) => t({ de: 230, a: 400, duree: 0.08, gain: 0.16 }),
-  doubleSaut: ({ t }) => t({ de: 340, a: 620, duree: 0.1, gain: 0.17 }),
-  reception: ({ b }) => b({ de: 420, a: 140, duree: 0.06, gain: 0.3 }),
-  receptionDure: ({ t, b }) => { b({ de: 800, a: 110, duree: 0.16, gain: 0.6 }); t({ de: 95, a: 42, duree: 0.14, gain: 0.6 }); },
-  roulade: ({ b }) => b({ filtre: 'bandpass', q: 0.7, de: 500, a: 260, duree: 0.2, gain: 0.25 }),
-  esquive: ({ b }) => b({ filtre: 'bandpass', q: 1.5, de: 900, a: 2600, duree: 0.12, gain: 0.25 }),
-  bouclier: ({ t, b }) => { t({ type: 'triangle', de: 660, a: 430, duree: 0.13, gain: 0.35 }); b({ filtre: 'bandpass', q: 3, de: 1900, a: 1200, duree: 0.07, gain: 0.4 }); },
-  perce: ({ t, b }) => { SONS.bouclier({ t, b }); for (let i = 0; i < 5; i += 1) b({ filtre: 'highpass', de: 3500, a: 5200, duree: 0.03, gain: 0.45, retard: i * alea(0.02, 0.045) }); },
-  brisure: ({ t, b }) => { b({ filtre: 'highpass', de: 2400, a: 5200, duree: 0.45, gain: 0.7 }); for (let i = 0; i < 9; i += 1) { const f = alea(1400, 5200); t({ de: f, a: f * 0.8, duree: alea(0.1, 0.35), gain: 0.12, retard: i * 0.03 }); } },
-  contre: ({ t, b }) => { b({ filtre: 'highpass', de: 3000, a: 7000, duree: 0.12, gain: 0.4 }); t({ type: 'triangle', de: 620, a: 1480, duree: 0.24, gain: 0.35 }); t({ de: 1480, a: 1470, duree: 0.55, gain: 0.2, retard: 0.08 }); },
-  contreActif: ({ t }) => t({ de: 1700, a: 2100, duree: 0.09, gain: 0.12 }),
-  armure: ({ t, b }) => { b({ de: 900, a: 200, duree: 0.09, gain: 0.6 }); t({ type: 'square', de: 210, a: 170, duree: 0.09, gain: 0.16 }); },
-  concentration: ({ t, b }) => { t({ type: 'triangle', de: 180, a: 720, duree: 0.28, gain: 0.3 }); b({ filtre: 'bandpass', q: 1.4, de: 600, a: 3200, duree: 0.28, gain: 0.35 }); },
-  saisie: ({ t, b }) => { b({ de: 1500, a: 300, duree: 0.06, gain: 0.45 }); t({ type: 'square', de: 150, a: 110, duree: 0.06, gain: 0.16 }); },
-  // Jauge KO pleine : trois coups de cloche de ring.
-  jaugePleine: ({ t }) => { for (const i of [0, 1, 2]) for (const [f, gain] of [[1244, 0.32], [1865, 0.16], [2960, 0.08]]) t({ type: 'triangle', de: f, a: f, duree: 0.55, gain, retard: i * 0.17 }); },
-  smashFinal: ({ t }) => [523, 659, 784, 1047, 1319].forEach((f, i) => t({ type: 'square', de: f, a: f, duree: 0.2, gain: 0.13, retard: i * 0.07 })),
-  ultime: ({ t, b }) => { t({ type: 'sawtooth', de: 90, a: 1100, duree: 0.45, gain: 0.3 }); b({ filtre: 'bandpass', q: 0.8, de: 300, a: 5000, duree: 0.45, gain: 0.6 }); },
-  ejection: ({ t, b }) => { b({ de: 5000, a: 100, duree: 0.9, gain: 0.8 }); t({ type: 'sawtooth', de: 620, a: 50, duree: 0.7, gain: 0.25 }); },
-  curseur: ({ t }) => t({ type: 'square', de: 880, a: 880, duree: 0.03, gain: 0.07 }),
-  retour: ({ t }) => { t({ type: 'square', de: 523, a: 523, duree: 0.05, gain: 0.1 }); t({ type: 'square', de: 349, a: 349, duree: 0.1, gain: 0.1, retard: 0.05 }); },
-  valide: ({ t }) => { t({ type: 'square', de: 523, a: 523, duree: 0.07, gain: 0.14 }); t({ type: 'square', de: 1047, a: 1047, duree: 0.14, gain: 0.14, retard: 0.07 }); },
-  pret: ({ t }) => [392, 523, 659, 784].forEach((f, i) => t({ type: 'square', de: f, a: f, duree: 0.16, gain: 0.13, retard: i * 0.06 })),
+  coupeForte: (c) => {
+    SONS.fort(c);
+    c.b({ filtre: 'bandpass', q: 1.1, de: 6500, a: 1300, duree: 0.2, gain: 0.8 });
+    c.m({ f: 1500, duree: 0.6, gain: 0.09 });
+  },
+  // Bout de la lame : tintement clair, corps sec.
+  pointe: ({ t, b, m }) => {
+    b({ filtre: 'highpass', de: 5200, a: 3000, duree: 0.06, gain: 0.75 });
+    b({ de: 2600, a: 180, duree: 0.24, gain: 0.6, grain: 2 });
+    t({ de: 160, a: 46, duree: 0.28, gain: 0.6, grain: 2.4 });
+    m({ f: 2350, duree: 0.95, gain: 0.2 });
+    m({ f: 2362, duree: 0.8, gain: 0.12 });
+  },
+  meteore: (c) => {
+    SONS.fort(c);
+    c.t({ type: 'sawtooth', de: 1100, a: 80, duree: 0.6, gain: 0.16 });
+    c.b({ filtre: 'bandpass', q: 2, de: 4200, a: 300, duree: 0.55, gain: 0.45 });
+  },
+  entaille: ({ b, m }) => { m({ f: 1480, duree: 2, gain: 0.16, retard: 0.03 }); b({ filtre: 'highpass', de: 7500, a: 2400, duree: 0.7, gain: 0.35 }); },
+  armure: ({ t, b, m }) => { b({ de: 1400, a: 220, duree: 0.13, gain: 0.7 }); t({ de: 190, a: 110, duree: 0.13, gain: 0.4, grain: 2 }); m({ f: 410, duree: 0.35, gain: 0.16 }); },
+  bouclier: ({ t, b }) => {
+    t({ type: 'triangle', de: 560, a: 300, duree: 0.28, gain: 0.34 });
+    t({ de: 843, a: 450, duree: 0.2, gain: 0.12 });
+    b({ filtre: 'bandpass', q: 3, de: 1900, a: 900, duree: 0.13, gain: 0.9 });
+    t({ de: 130, a: 62, duree: 0.15, gain: 0.45, grain: 1.6 });
+  },
+  perce: (c) => { SONS.bouclier(c); for (let i = 0; i < 7; i += 1) c.b({ filtre: 'highpass', de: 3500, a: 6000, duree: 0.05, gain: alea(0.25, 0.6), retard: i * alea(0.015, 0.045) }); },
+  brisure: ({ t, b, m }) => {
+    b({ filtre: 'highpass', de: 2200, a: 6000, duree: 0.7, gain: 0.8 });
+    b({ de: 2400, a: 90, duree: 0.6, gain: 0.7, grain: 2.4 });
+    t({ de: 120, a: 30, duree: 0.7, gain: 0.8, grain: 2.4 });
+    t({ type: 'triangle', de: 900, a: 140, duree: 0.6, gain: 0.2 });
+    for (let i = 0; i < 9; i += 1) m({ f: alea(1900, 5200), duree: alea(0.15, 0.5), gain: 0.07, retard: 0.02 + i * alea(0.02, 0.05) });
+  },
+  contre: ({ t, b, m }) => {
+    b({ filtre: 'highpass', de: 3200, a: 8000, duree: 0.2, gain: 0.6 });
+    t({ de: 105, a: 38, duree: 0.6, gain: 0.8, grain: 2 });
+    m({ f: 1320, duree: 1.7, gain: 0.2 });
+    m({ f: 1327, duree: 1.5, gain: 0.14 });
+    t({ type: 'triangle', de: 330, a: 990, duree: 0.4, gain: 0.14 });
+  },
+  contreActif: ({ s, m }) => { s({ de: 1500, sommet: 5200, a: 3000, duree: 0.16, gain: 0.25 }); m({ f: 2640, duree: 0.4, gain: 0.06 }); },
+  saisie: ({ t, b }) => { b({ filtre: 'bandpass', q: 0.7, de: 1500, a: 500, duree: 0.09, gain: 0.8 }); b({ filtre: 'bandpass', q: 1.5, de: 900, a: 1500, duree: 0.12, gain: 0.3, retard: 0.03 }); t({ de: 150, a: 80, duree: 0.09, gain: 0.35 }); },
+  // ---------- gestes ----------
+  geste: ({ s, force }) => s({ de: 260, sommet: 700 + force * 28, a: 240, duree: 0.17 + force * 0.004, gain: 0.3 + force * 0.022, q: 1.1 }),
+  lame: ({ s, force }) => {
+    s({ de: 700, sommet: 2600 + force * 60, a: 800, duree: 0.19 + force * 0.004, gain: 0.26 + force * 0.018, q: 1.5 });
+    s({ de: 3400, sommet: 6800, a: 3600, duree: 0.2, gain: 0.07 + force * 0.006, q: 7 });
+  },
+  elan: ({ t, s }) => { s({ de: 200, sommet: 1300, a: 180, duree: 0.42, gain: 0.75, q: 0.8 }); t({ de: 120, a: 48, duree: 0.26, gain: 0.3, grain: 1.6 }); },
+  concentration: ({ t, b, s }) => {
+    s({ de: 220, sommet: 3400, a: 1600, duree: 0.42, gain: 0.6, q: 1.2 });
+    t({ de: 82, a: 330, duree: 0.42, gain: 0.3, attaque: 0.22, grain: 2.4 });
+    b({ filtre: 'bandpass', q: 1, de: 900, a: 300, duree: 0.25, gain: 0.5, retard: 0.24 });
+  },
+  // ---------- déplacements ----------
+  pas: ({ t, b, matiere }) => {
+    if (matiere === 'neige') { b({ filtre: 'bandpass', q: 0.9, de: 2600, a: 1300, duree: 0.13, gain: 0.32, attaque: 0.02 }); t({ de: 150, a: 105, duree: 0.09, gain: 0.16 }); } else { b({ filtre: 'bandpass', q: 1, de: 2100, a: 1100, duree: 0.035, gain: 0.3 }); b({ de: 700, a: 200, duree: 0.07, gain: 0.3 }); }
+  },
+  saut: ({ b, s }) => { b({ de: 800, a: 220, duree: 0.08, gain: 0.35 }); s({ de: 260, sommet: 800, a: 300, duree: 0.2, gain: 0.26, q: 0.9 }); },
+  doubleSaut: ({ b, s }) => { s({ de: 420, sommet: 1700, a: 500, duree: 0.24, gain: 0.4, q: 0.9 }); b({ de: 1100, a: 180, duree: 0.16, gain: 0.35 }); },
+  reception: ({ t, b }) => { b({ de: 900, a: 160, duree: 0.12, gain: 0.55 }); t({ de: 115, a: 55, duree: 0.11, gain: 0.35 }); },
+  receptionDure: ({ t, b }) => {
+    b({ de: 2200, a: 110, duree: 0.36, gain: 0.75, grain: 2 });
+    t({ de: 105, a: 36, duree: 0.36, gain: 0.7, grain: 2.4 });
+    for (let i = 0; i < 6; i += 1) b({ filtre: 'bandpass', q: 3, de: alea(900, 3200), a: 700, duree: 0.05, gain: alea(0.1, 0.32), retard: 0.06 + i * alea(0.025, 0.06) });
+  },
+  sprint: ({ b, s }) => { b({ de: 900, a: 200, duree: 0.12, gain: 0.45 }); s({ de: 200, sommet: 900, a: 220, duree: 0.32, gain: 0.34, q: 0.8 }); },
+  freinage: ({ b }) => { b({ filtre: 'bandpass', q: 1.4, de: 1700, a: 800, duree: 0.28, gain: 0.4, attaque: 0.03 }); },
+  roulade: ({ b, s }) => { b({ de: 600, a: 200, duree: 0.34, gain: 0.45, attaque: 0.05 }); s({ de: 300, sommet: 1000, a: 260, duree: 0.34, gain: 0.26, q: 0.8 }); },
+  esquive: ({ s }) => { s({ de: 500, sommet: 2600, a: 700, duree: 0.24, gain: 0.42, q: 1.2 }); },
+  rebord: ({ t, b }) => { b({ de: 1500, a: 280, duree: 0.09, gain: 0.6 }); t({ de: 150, a: 85, duree: 0.09, gain: 0.3 }); for (let i = 0; i < 4; i += 1) b({ filtre: 'bandpass', q: 4, de: alea(1500, 3500), a: 1200, duree: 0.03, gain: 0.25, retard: 0.05 + i * alea(0.03, 0.06) }); },
+  // ---------- moments forts ----------
+  // Trois coups de cloche de ring.
+  jaugePleine: ({ b, m }) => { for (const i of [0, 1, 2]) { m({ f: 1090, timbre: CLOCHE, duree: 1.3, gain: 0.2, retard: i * 0.17 }); b({ filtre: 'bandpass', q: 2, de: 3000, a: 1500, duree: 0.02, gain: 0.4, retard: i * 0.17 }); } },
+  smashFinal: ({ t, s }) => {
+    [294, 440, 587, 880, 1175].forEach((f, i) => { t({ type: 'triangle', de: f, a: f, duree: 1.3, gain: 0.13, retard: i * 0.06, attaque: 0.02 }); t({ de: f * 2.003, a: f * 2, duree: 0.9, gain: 0.05, retard: i * 0.06 }); });
+    s({ de: 800, sommet: 6000, a: 3000, duree: 0.7, gain: 0.2, q: 1.2 });
+  },
+  ultime: ({ t, b, s }) => {
+    s({ de: 160, sommet: 5200, a: 2600, duree: 0.5, gain: 0.8, q: 0.8 });
+    t({ de: 55, a: 420, duree: 0.45, gain: 0.35, attaque: 0.3, grain: 3 });
+    b({ de: 5200, a: 90, duree: 1, gain: 0.75, retard: 0.3, grain: 3 });
+    t({ de: 110, a: 26, duree: 1.1, gain: 0.9, retard: 0.3, grain: 2.6 });
+  },
+  ejection: ({ t, b, s }) => {
+    b({ filtre: 'highpass', de: 2600, a: 900, duree: 0.12, gain: 0.9 });
+    b({ de: 8000, a: 80, duree: 1.5, gain: 0.85, grain: 3.4 });
+    t({ de: 170, a: 25, duree: 1.2, gain: 0.95, grain: 3 });
+    s({ de: 3800, sommet: 1500, a: 220, duree: 0.9, gain: 0.6, q: 1.6 });
+    b({ de: 1800, a: 70, duree: 1.3, gain: 0.4, retard: 0.26, grain: 2 });
+  },
+  reapparition: ({ t, s }) => { [440, 659, 880].forEach((f, i) => t({ type: 'triangle', de: f, a: f, duree: 1.1, gain: 0.09, attaque: 0.12, retard: i * 0.07 })); s({ de: 600, sommet: 4200, a: 1500, duree: 0.6, gain: 0.16, q: 1.4 }); },
+  // Gros tambour du décompte, coup d'envoi, puis gong de fin.
+  compte: ({ t, b }) => { t({ de: 135, a: 58, duree: 0.5, gain: 0.75, grain: 2 }); b({ de: 1500, a: 180, duree: 0.13, gain: 0.5 }); },
+  depart: ({ t, b, m }) => { t({ de: 150, a: 40, duree: 0.9, gain: 0.9, grain: 2.6 }); b({ de: 4200, a: 160, duree: 0.5, gain: 0.6, grain: 2 }); m({ f: 620, timbre: CLOCHE, duree: 1.6, gain: 0.1 }); b({ filtre: 'highpass', de: 5500, a: 4500, duree: 1.1, gain: 0.22 }); },
+  fin: ({ t, b, m }) => { m({ f: 118, timbre: CLOCHE, duree: 3.2, gain: 0.42, attaque: 0.02 }); m({ f: 171, timbre: CLOCHE, duree: 2.4, gain: 0.2, attaque: 0.03 }); t({ de: 90, a: 38, duree: 0.9, gain: 0.8, grain: 2 }); b({ de: 1800, a: 120, duree: 0.4, gain: 0.4 }); },
+  // Victoire : tambours, puis une quinte ouverte de cuivres.
+  victoire: ({ t, b }) => {
+    for (const [retard, gain] of [[0, 0.5], [0.16, 0.55], [0.32, 0.9]]) { t({ de: 140, a: 52, duree: 0.55, gain, retard, grain: 2 }); b({ de: 1700, a: 170, duree: 0.16, gain: gain * 0.6, retard }); }
+    for (const f of [73.4, 146.8, 220, 293.7, 440]) for (const ecart of [0.996, 1.004]) t({ type: 'sawtooth', de: f * ecart, a: f * ecart, duree: 2.6, gain: 0.085, retard: 0.32, attaque: 0.09, voile: [500, 2400, 260] });
+  },
+  // ---------- menus ----------
+  curseur: ({ t, b }) => { b({ filtre: 'bandpass', q: 3, de: 2600, a: 2000, duree: 0.03, gain: 0.3 }); t({ de: 640, a: 520, duree: 0.045, gain: 0.07 }); },
+  retour: ({ t, s }) => { s({ de: 2200, sommet: 1100, a: 320, duree: 0.2, gain: 0.3, q: 1.2 }); t({ de: 120, a: 62, duree: 0.13, gain: 0.35 }); },
+  valide: ({ t, b, s, m }) => { t({ de: 130, a: 56, duree: 0.22, gain: 0.55, grain: 1.6 }); b({ de: 2000, a: 400, duree: 0.06, gain: 0.4 }); s({ de: 700, sommet: 3600, a: 1400, duree: 0.22, gain: 0.2, q: 1.1 }); m({ f: 1760, duree: 0.5, gain: 0.035 }); },
+  pret: ({ t, b, s, m }) => { s({ de: 250, sommet: 4200, a: 1200, duree: 0.4, gain: 0.5, q: 0.9 }); t({ de: 135, a: 36, duree: 0.9, gain: 0.85, retard: 0.14, grain: 2.6 }); b({ de: 3600, a: 130, duree: 0.5, gain: 0.55, retard: 0.14, grain: 2 }); m({ f: 880, duree: 1.3, gain: 0.07, retard: 0.14 }); },
 };
+
+// Table de mixage : [volume, part renvoyée par le lieu]. Volumes réglés à la mesure, du pas discret à l'éjection.
+const MIXAGE = {
+  faible: [2.7, 0.05], moyen: [1.78, 0.14], fort: [1.27, 0.3], ko: [1.15, 0.75], coupe: [3, 0.14], coupeForte: [1.35, 0.3], pointe: [2.06, 0.32],
+  meteore: [1.4, 0.35], entaille: [1.78, 0.8], armure: [2.54, 0.14], bouclier: [2.07, 0.14], perce: [2.57, 0.2], brisure: [1.1, 0.5],
+  contre: [1.27, 0.6], contreActif: [1.26, 0.2], saisie: [2.34, 0.1], geste: [0.39, 0.05], lame: [0.51, 0.07], elan: [0.45, 0.14],
+  concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
+  sprint: [0.41, 0.08], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
+  smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
+  fin: [0.93, 0.8], victoire: [0.68, 0.6], curseur: [4.7, 0], retour: [1.06, 0.1], valide: [1.55, 0.15], pret: [0.63, 0.45],
+};
+const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
 // Quel son pour quel évènement du combat.
 export function sonDe(e) {
   switch (e.type) {
-    case 'coup': return NIVEAUX.includes(e.niveau) ? e.niveau : 'moyen';
+    case 'coup': {
+      const niveau = NIVEAUX.includes(e.niveau) ? e.niveau : 'moyen';
+      if (e.partie && niveau === 'fort') return 'coupeForte';
+      return e.partie && (niveau === 'faible' || niveau === 'moyen') ? 'coupe' : niveau;
+    }
     case 'geste': return e.lame ? 'lame' : 'geste';
     case 'bouclier': return e.perce ? 'perce' : 'bouclier';
     case 'atterrissage': return e.dur ? 'receptionDure' : 'reception';
@@ -66,79 +188,241 @@ export class Sons {
     this.reglages = reglages;
     this.contexte = null;
     this.derniers = new Map(); // évite d'empiler deux fois le même son
+    this.lieu = null; // { id, presence } : l'arène dont on entend l'air
     // Le navigateur n'autorise le son qu'après une action de l'utilisateur.
     const ouvrir = () => this.ouvrir();
     for (const type of ['pointerdown', 'keydown', 'touchend']) globalThis.window?.addEventListener(type, ouvrir, { passive: true });
+    globalThis.document?.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.contexte?.suspend().catch(() => {});
+      else this.ouvrir();
+    });
   }
 
   ouvrir() {
     const Contexte = globalThis.AudioContext ?? globalThis.webkitAudioContext;
-    if (!Contexte || !this.reglages.sons) return;
-    if (!this.contexte) {
-      this.contexte = new Contexte();
-      const compresseur = this.contexte.createDynamicsCompressor();
-      this.sortie = this.contexte.createGain();
-      this.sortie.connect(compresseur).connect(this.contexte.destination);
-      const { sampleRate } = this.contexte;
-      this.bruit = this.contexte.createBuffer(1, sampleRate, sampleRate);
-      const donnees = this.bruit.getChannelData(0);
-      for (let i = 0; i < donnees.length; i += 1) donnees[i] = Math.random() * 2 - 1;
+    if (!Contexte || !this.reglages.sons || globalThis.document?.hidden) return;
+    if (!this.contexte) this.brancher(new Contexte());
+    if (this.contexte.state !== 'running') this.contexte.resume().catch(() => {});
+  }
+
+  // Table de mixage : tout passe par `sortie` ; `salle` y ajoute l'écho du lieu.
+  brancher(contexte) {
+    this.contexte = contexte;
+    const compresseur = contexte.createDynamicsCompressor();
+    Object.entries({ threshold: -12, knee: 8, ratio: 6, attack: 0.002, release: 0.16 }).forEach(([cle, valeur]) => { compresseur[cle].value = valeur; });
+    this.sortie = contexte.createGain();
+    this.sortie.gain.value = 0.5 * this.reglages.sons;
+    this.sortie.connect(compresseur).connect(contexte.destination);
+    this.salle = contexte.createConvolver();
+    this.salle.connect(this.sortie);
+    this.bruit = this.tampon(2, () => Math.random() * 2 - 1);
+    this.sature = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 4));
+    this.installer();
+  }
+
+  tampon(duree, valeur, voies = 1) {
+    const { sampleRate } = this.contexte;
+    const tampon = this.contexte.createBuffer(voies, Math.ceil(sampleRate * duree), sampleRate);
+    for (let v = 0; v < voies; v += 1) {
+      const donnees = tampon.getChannelData(v);
+      for (let i = 0; i < donnees.length; i += 1) donnees[i] = valeur(i / sampleRate, v);
     }
-    if (this.contexte.state === 'suspended') this.contexte.resume().catch(() => {});
+    return tampon;
   }
 
-  // Relie `noeud` à la sortie, avec une attaque brève puis une extinction.
-  enveloppe(source, noeud, { gain, duree, retard = 0 }) {
-    const debut = this.contexte.currentTime + retard;
-    const volume = this.contexte.createGain();
-    volume.gain.setValueAtTime(0.0001, debut);
-    volume.gain.exponentialRampToValueAtTime(gain, debut + 0.004);
-    volume.gain.exponentialRampToValueAtTime(0.0001, debut + duree);
-    noeud.connect(volume).connect(this.sortie);
+  // ---------- le lieu ----------
+  // `presence` : force des bruits de fond, plus discrets derrière les menus.
+  placer(id, presence = 1) {
+    if (this.lieu?.id === id && this.lieu?.presence === presence) return;
+    this.lieu = id && { id, presence };
+    if (this.contexte) this.installer();
+  }
+
+  installer() {
+    const ancien = this.air;
+    const { contexte } = this;
+    const maintenant = contexte.currentTime;
+    if (ancien) {
+      ancien.volume.gain.setTargetAtTime(0, maintenant, 0.25);
+      for (const source of ancien.sources) source.stop(maintenant + 1.5);
+      this.air = null;
+    }
+    const { echo = [1.2, 0.3], bruits = {} } = AMBIANCES[this.lieu?.id]?.son ?? {};
+    // Réponse du lieu : quelques parois proches, puis une nuée d'échos qui s'éteint et s'assombrit.
+    const [duree, clarte] = echo;
+    const doux = [0, 0];
+    this.salle.buffer = this.tampon(duree, (t, v) => {
+      doux[v] += (Math.random() * 2 - 1 - doux[v]) * (0.04 + clarte * Math.exp((-3.5 * t) / duree));
+      return doux[v] * Math.exp((-6.9 * t) / duree) * Math.min(1, t / 0.018);
+    }, 2);
+    if (!this.lieu) return;
+
+    const volume = contexte.createGain();
+    volume.gain.value = 0;
+    volume.gain.setTargetAtTime(this.lieu.presence, maintenant, 0.8);
+    volume.connect(this.sortie);
+    const sources = [];
+    const demarrer = (source, ...position) => { source.start(maintenant, ...position); sources.push(source); return source; };
+    const boucle = (tampon) => { const source = contexte.createBufferSource(); source.buffer = tampon; source.loop = true; return demarrer(source, Math.random() * tampon.duration); };
+    const onduler = (parametre, frequence, ampleur) => {
+      const onde = contexte.createOscillator();
+      onde.frequency.value = frequence;
+      const force = contexte.createGain();
+      force.gain.value = ampleur;
+      onde.connect(force).connect(parametre);
+      demarrer(onde);
+    };
+    // Une nappe de bruit filtré dont la force et la couleur ondulent sans jamais se répéter.
+    const nappe = (gain, pan, { type = 'bandpass', frequence, q = 0.7, rythme, ecart = 0.35 }) => {
+      const filtre = contexte.createBiquadFilter();
+      Object.assign(filtre, { type });
+      filtre.frequency.value = frequence;
+      filtre.Q.value = q;
+      const force = contexte.createGain();
+      force.gain.value = gain;
+      onduler(filtre.frequency, rythme * 0.61, frequence * ecart);
+      onduler(force.gain, rythme, gain * 0.42);
+      onduler(force.gain, rythme * 0.37, gain * 0.4);
+      boucle(this.bruit).connect(filtre).connect(force).connect(this.panoramique(pan)).connect(volume);
+    };
+    const { vent = 0, eau = 0, feu = 0 } = bruits;
+    if (vent) for (const pan of [-0.7, 0.7]) nappe(vent * 0.075, pan, { frequence: 430 + pan * 60, rythme: 0.13 + pan * 0.03 });
+    if (eau) for (const pan of [-0.6, 0.6]) nappe(eau * 0.05, pan, { type: 'lowpass', frequence: 620, rythme: 0.31 + pan * 0.07, ecart: 0.25 });
+    if (feu) {
+      // Crépitements : de minuscules éclats de bruit au hasard sur un ronflement.
+      let eclat = 0;
+      const crepite = this.tampon(5, () => { if (Math.random() < 9 / contexte.sampleRate) eclat = Math.random() ** 3; eclat *= 0.9955; return (Math.random() * 2 - 1) * eclat; });
+      const force = contexte.createGain();
+      force.gain.value = feu * 0.1;
+      boucle(crepite).connect(force).connect(volume);
+      nappe(feu * 0.05, 0, { type: 'lowpass', frequence: 240, rythme: 1.7 });
+    }
+    this.air = { volume, sources };
+  }
+
+  panoramique(pan) {
+    if (!this.contexte.createStereoPanner) return this.contexte.createGain();
+    const noeud = this.contexte.createStereoPanner();
+    noeud.pan.value = pan;
+    return noeud;
+  }
+
+  // ---------- les couches d'un son ----------
+  // Relie `noeud` à la voie : attaque, extinction, puis saturation si on la demande.
+  enveloppe(source, noeud, { gain, duree, retard = 0, attaque = 0.002, grain = 0 }, voie, compense = 1) {
+    const { contexte } = this;
+    const debut = contexte.currentTime + retard;
+    const sommet = compense * (grain ? grain / 4 : gain);
+    const volume = contexte.createGain();
+    volume.gain.setValueAtTime(0, debut);
+    volume.gain.linearRampToValueAtTime(sommet, debut + attaque);
+    volume.gain.exponentialRampToValueAtTime(sommet * 0.001, debut + Math.max(duree, attaque + 0.02));
+    noeud.connect(volume);
+    let fin = volume;
+    if (grain) {
+      const sature = contexte.createWaveShaper();
+      sature.curve = this.sature;
+      const niveau = contexte.createGain();
+      niveau.gain.value = gain;
+      fin = volume.connect(sature).connect(niveau);
+    }
+    fin.connect(voie);
     source.start(debut);
-    source.stop(debut + duree + 0.02);
+    source.stop(debut + duree + 0.03);
   }
 
-  glisser(frequence, { de, a, duree, retard = 0 }) {
+  glisser(parametre, etapes, duree, retard = 0) {
     const debut = this.contexte.currentTime + retard;
-    frequence.setValueAtTime(de, debut);
-    frequence.exponentialRampToValueAtTime(a, debut + duree);
+    etapes.forEach((valeur, i) => {
+      if (i === 0) parametre.setValueAtTime(valeur, debut);
+      else parametre.exponentialRampToValueAtTime(valeur, debut + (duree * i) / (etapes.length - 1));
+    });
   }
 
-  ton(options) {
-    const oscillateur = this.contexte.createOscillator();
-    oscillateur.type = options.type ?? 'sine';
-    this.glisser(oscillateur.frequency, options);
-    this.enveloppe(oscillateur, oscillateur, options);
-  }
-
-  souffle(options) {
-    const source = this.contexte.createBufferSource();
-    source.buffer = this.bruit;
-    source.loop = true;
+  filtre(type, q, etapes, duree, retard) {
     const filtre = this.contexte.createBiquadFilter();
-    filtre.type = options.filtre ?? 'lowpass';
-    filtre.Q.value = options.q ?? 0.7;
-    this.glisser(filtre.frequency, options);
-    source.connect(filtre);
-    this.enveloppe(source, filtre, options);
+    filtre.type = type;
+    filtre.Q.value = q;
+    this.glisser(filtre.frequency, etapes, duree, retard);
+    return filtre;
   }
 
-  jouer(nom, force = 1) {
-    if (!nom || !this.reglages.sons || !this.contexte || this.contexte.state !== 'running') return;
+  couches(voie, hauteur) {
+    const ton = ({ type = 'sine', de, a, voile, ...o }) => {
+      const oscillateur = this.contexte.createOscillator();
+      oscillateur.type = type;
+      this.glisser(oscillateur.frequency, [de * hauteur, a * hauteur], o.duree, o.retard);
+      this.enveloppe(oscillateur, voile ? oscillateur.connect(this.filtre('lowpass', 0.7, voile, o.duree, o.retard)) : oscillateur, o, voie);
+    };
+    const bruit = ({ filtre = 'lowpass', q = 0.7, de, sommet, a, ...o }) => {
+      const source = this.contexte.createBufferSource();
+      source.buffer = this.bruit;
+      source.loop = true;
+      source.loopStart = Math.random();
+      const etapes = (sommet ? [de, sommet, a] : [de, a]).map((f) => f * hauteur);
+      // Un filtre étroit ne laisse presque rien passer : on compense, pour que `gain` dise la même chose partout.
+      const milieu = Math.sqrt(etapes[0] * etapes[1]);
+      const passe = { lowpass: milieu, bandpass: milieu / q, highpass: 24000 - milieu }[filtre];
+      this.enveloppe(source, source.connect(this.filtre(filtre, q, etapes, o.duree, o.retard)), o, voie, 0.62 * Math.sqrt(24000 / passe));
+    };
+    return {
+      t: ton,
+      b: bruit,
+      s: (o) => bruit({ filtre: 'bandpass', ...o, attaque: o.duree * 0.42 }),
+      m: ({ f, timbre = ACIER, duree, gain, ...o }) => timbre.forEach(([rapport, force], i) => ton({ de: f * rapport, a: f * rapport * 0.998, duree: duree / (1 + i * 0.45), gain: gain * force, ...o })),
+    };
+  }
+
+  // `pan` : de -1 (gauche) à 1 ; `poids` : 1 pour un coup normal, davantage s'il est chargé.
+  composer(nom, { force = 1, pan = 0, poids = 1 } = {}) {
+    const { contexte } = this;
+    const voie = contexte.createGain();
+    const [volume, echo] = MIXAGE[nom];
+    voie.gain.value = volume * Math.min(1.35, poids);
+    const place = this.panoramique(pan);
+    voie.connect(place).connect(this.sortie);
+    if (echo) {
+      const envoi = contexte.createGain();
+      envoi.gain.value = echo;
+      place.connect(envoi).connect(this.salle);
+    }
+    const hauteur = MENUS.has(nom) ? 1 : alea(0.94, 1.06) / borner(Math.sqrt(poids), 0.85, 1.2);
+    SONS[nom]({ ...this.couches(voie, hauteur), force: Math.min(force, 20), matiere: AMBIANCES[this.lieu?.id]?.son.sol });
+  }
+
+  jouer(nom, options) {
+    if (!nom || !this.reglages.sons || this.contexte?.state !== 'running') return;
     const maintenant = this.contexte.currentTime;
     if (maintenant - (this.derniers.get(nom) ?? -1) < 0.035) return;
     this.derniers.set(nom, maintenant);
-    this.sortie.gain.value = 0.42 * this.reglages.sons;
     try {
-      SONS[nom]({ t: (o) => this.ton(o), b: (o) => this.souffle(o), force: Math.min(force, 20) });
+      this.composer(nom, options);
     } catch (erreur) {
       // Un son raté ne doit jamais arrêter le combat.
       console.warn(`Son « ${nom} » impossible à jouer.`, erreur);
     }
   }
 
-  evenement(e) {
-    this.jouer(sonDe(e), e.force);
+  // `centre` : abscisse visée par la caméra, pour placer le son entre les deux oreilles.
+  evenement(e, centre = 0) {
+    const pan = borner(((e.x ?? centre) - centre) / 14, -0.75, 0.75);
+    this.jouer(sonDe(e), { force: e.force, pan, poids: e.echelle });
+    if (e.critique) this.jouer('entaille', { pan });
+    if (e.plaquage) this.jouer('receptionDure', { pan });
+    // Le monde retient son souffle après un coup décisif.
+    if (this.air && e.ralenti > 0) {
+      const { gain } = this.air.volume;
+      const maintenant = this.contexte.currentTime;
+      gain.cancelScheduledValues(maintenant);
+      gain.setTargetAtTime(0, maintenant, 0.03);
+      gain.setTargetAtTime(this.lieu.presence, maintenant + 0.7, 0.5);
+    }
+  }
+
+  // À chaque image : suit le volume choisi dans les réglages.
+  maj() {
+    if (!this.contexte || this.volume === this.reglages.sons) return;
+    this.volume = this.reglages.sons;
+    this.sortie.gain.setTargetAtTime(0.5 * this.volume, this.contexte.currentTime, 0.04);
   }
 }

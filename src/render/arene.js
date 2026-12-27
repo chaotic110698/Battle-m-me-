@@ -29,7 +29,8 @@ export async function chargerArene(id, { max = 0 } = {}) {
 const DECODER = 'vec3 decoder(vec3 e) { e = min(e, vec3(0.985)); return e / (1.0 - e); }';
 
 // Portion de sphère centrée sur la place de la caméra. `flux` : ce qui bouge (nuages, ciel, eau).
-function panorama(texture, rayon, { flux = null, transparent = false } = {}) {
+// `decoupe` : image à trous, posée sur le lointain.
+function panorama(texture, rayon, { flux = null, decoupe = false } = {}) {
   const [nx, ny] = [72, 28];
   const positions = [];
   const uvs = [];
@@ -55,7 +56,7 @@ function panorama(texture, rayon, { flux = null, transparent = false } = {}) {
   for (const t of [texture, flux]) if (t) t.wrapS = THREE.MirroredRepeatWrapping;
   const materiau = new THREE.ShaderMaterial({
     uniforms: { carte: { value: texture }, flux: { value: flux }, temps: { value: 0 }, flou: { value: 0 }, eclat: { value: 1 } },
-    defines: { ...(flux && { FLUX: '' }), ...(transparent && { DECOUPE: '' }) },
+    defines: { ...(flux && { FLUX: '' }), ...(decoupe && { DECOUPE: '' }) },
     vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
       uniform sampler2D carte; uniform sampler2D flux; uniform float temps; uniform float flou; uniform float eclat;
@@ -79,7 +80,9 @@ function panorama(texture, rayon, { flux = null, transparent = false } = {}) {
           #endif
         #endif
       }`,
-    transparent, depthWrite: false, depthTest: false,
+    depthWrite: false, depthTest: false,
+    // Mélange sans se déclarer « transparent » : sinon Three.js dessinerait l'image après le terrain, donc devant.
+    ...(decoupe && { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor }),
   });
   const maille = new THREE.Mesh(geometrie, materiau);
   maille.frustumCulled = false;
@@ -188,7 +191,7 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
   const teinteLueur = new THREE.Color(ambiance.lueur.couleur).multiplyScalar(ambiance.lueur.force);
   if (charge?.socle) {
     fonds.push(garder(panorama(charge.fond, 160, { flux: charge.flux })));
-    if (charge.loin) fonds.push(garder(panorama(charge.loin, 70, { transparent: true })));
+    if (charge.loin) fonds.push(garder(panorama(charge.loin, 70, { decoupe: true })));
     fonds.forEach((f, i) => {
       f.renderOrder = -20 + i;
       f.material.uniforms.eclat.value = ambiance.fond;

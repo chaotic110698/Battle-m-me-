@@ -97,12 +97,14 @@ const DESSINS = {
     }
     void main() {
       vec4 s = texture2D(carte, caseDe(vImage, vec2(4.0, 2.0)));
-      vec3 l = s.rgb * 1.5;
+      // Bords fondus et relief adouci : sans cela, une petite bouffée ressemble à un caillou.
+      float densite = s.a * (1.0 - 0.8 * smoothstep(0.1, 0.5, length(vCoin)));
+      vec3 l = mix(vec3(dot(s.rgb, vec3(0.333))), s.rgb, 0.6) * 1.5;
       vec3 vers = lieuEclair - vLieu;
       float loin = dot(vers, vers);
       vec3 c = vTeinte.rgb * (soleil * recue(l, versSoleil) + ambiance * (0.45 + 0.55 * dot(l, vec3(0.333))) + eclair * recue(l, vers / sqrt(loin + 0.01)) / (loin + 0.6));
       // Elle se déchire en vieillissant plutôt que de pâlir d'un bloc.
-      float a = smoothstep(vVie * 0.6, vVie * 0.6 + 0.45, s.a) * vTeinte.a * smoothstep(0.0, 0.07, vVie) * (1.0 - vVie * vVie);
+      float a = smoothstep(vVie * 0.45, vVie * 0.45 + 0.8, densite) * vTeinte.a * smoothstep(0.0, 0.07, vVie) * (1.0 - vVie * vVie);
       gl_FragColor = vec4(c * a, a);
     }`,
   // Boule de feu : seize images fondues entre elles.

@@ -60,6 +60,7 @@ export class Posture {
     this.repos = Object.fromEntries(Object.entries(os).map(([nom, o]) => [nom, o.position.clone()]));
     this.q = Object.fromEntries(Object.keys(os).map((nom) => [nom, quat()])); // orientation dans le repère du corps
     this.inverse = new THREE.Matrix4();
+    this.altitudes = { G: 0, D: 0 }; // hauteur de chaque pied au-dessus du sol
     const place = (nom) => {
       const p = vec();
       for (let o = os[nom]; o?.isBone; o = o.parent) p.add(o.position);
@@ -246,6 +247,7 @@ export class Posture {
     but.y = lerp(but.y, chevilleJeu.y, frappe);
     const altitude = etat.auSol ? Math.max(0, but.y - m.cheville) : 1;
     if (etat.auSol) but.y = m.cheville + altitude;
+    this.altitudes[c] = altitude;
 
     guide.set(1, 0.12, m.cote * lerp(0.26, 0.1, etat.course)).applyQuaternion(pivot);
     plier(hanche, but, m.lCuisse, m.lTibia, guide, genou);

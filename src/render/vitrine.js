@@ -6,7 +6,7 @@ import { creerDecor } from './arene.js';
 import { CombattantVue } from './combattant.js';
 import { liberer } from './rendu.js';
 
-// Selon l'écran : hauteur visée, recul, et décalage du groupe vers la droite (part de la largeur).
+// Selon l'écran : hauteur visée, recul, et décalage du groupe vers la droite (part de la largeur en 16/9).
 const CADRES = {
   accueil: { vise: 0.98, recul: 5.6, cote: 0 },
   menu: { vise: 1.12, recul: 5.3, cote: 0.19 },
@@ -77,7 +77,9 @@ export class Vitrine {
     camera.position.set(Math.sin(angle) * recul, 1.2 + 0.1 * Math.sin(this.temps * 0.23), Math.cos(angle) * recul);
     camera.lookAt(0, plan.vise, 0);
     const large = 1000 * camera.aspect;
-    camera.setViewOffset(large, 1000, -large * plan.cote, 0, large, 1000);
+    // Écran large : plus de place à droite de la liste.
+    const cote = plan.cote * Math.min(1.3, camera.aspect / 1.78);
+    camera.setViewOffset(large, 1000, -large * cote, 0, large, 1000);
   }
 
   maj(dt) {

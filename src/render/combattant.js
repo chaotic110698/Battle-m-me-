@@ -1,5 +1,6 @@
 // Vue 3D d'un combattant. Interface : `objets` (à placer dans la scène), `maj(combattant, alpha, dt)`, `flash()`,
-// `encaisser(evenement)`, `encaisserBouclier()`, `laisserFantome(couleur)`, `eclat` (couleur de son énergie) et `foyer()`.
+// `encaisser(evenement)`, `encaisserBouclier()`, `laisserFantome(couleur)`, `eclat` (couleur de son énergie), `foyer()`
+// et `pas` (force du pas posé à cette image, 0 sinon).
 // La pose du jeu est appliquée à un squelette simple ; le modèle réaliste le suit (modele.js, posture.js).
 import * as THREE from 'three';
 import { ANIMATIONS } from '../data/animations.js';
@@ -26,6 +27,7 @@ const OR = new THREE.Color(0xffa928);
 const BLANC = new THREE.Color(1, 0.96, 0.9);
 const BLEU = new THREE.Color(0x4aa8ff);
 const SOUFFLE = new THREE.Color(0xdfe9ff);
+const PAS = { marche: 0.55, course: 0.8, sprint: 1.1 };
 const NIVEAUX_BOUCLIER = [0xff3a4a, 0xffb52e, 0x2fb8ff].map((c) => new THREE.Color(c));
 
 export class CombattantVue {
@@ -80,6 +82,8 @@ export class CombattantVue {
     this.ampleur = 0.26; // largeur de la traînée
     this.tremblement = 0;
     this.saisi = false; // vient d'encaisser un coup
+    this.pas = 0;
+    this.pieds = { G: { haut: 0, avant: 0 }, D: { haut: 0, avant: 0 } }; // hauteur atteinte depuis le dernier appui, puis à l'image d'avant
     this.imagePosee = null; // dernière image d'attaque dessinée
   }
 
@@ -124,6 +128,7 @@ export class CombattantVue {
       c.yPrecedent + (c.y - c.yPrecedent) * alpha,
       c.profondeur ?? 0,
     );
+    this.pas = 0;
     const attaque = c.etat === 'attaque' ? c.attaqueEnCours : null;
     const image = attaque && c.action.image;
     // Pendant l'arrêt à l'impact, le corps se fige avec le jeu : bras tendu pour celui qui frappe,
@@ -266,6 +271,16 @@ export class CombattantVue {
       membre: animation?.membre,
       frappe: frappe ? 1 : 0,
     }, h);
+    for (const [cote, altitude] of Object.entries(this.modele.posture.altitudes)) {
+      // Le pied se pose quand il touche le sol ou, sur la pointe, quand il cesse de descendre.
+      const pied = this.pieds[cote];
+      pied.haut = Math.max(pied.haut, altitude);
+      if (pied.haut - altitude > 0.045 && (altitude < 0.03 || (altitude > pied.avant && altitude < 0.13))) {
+        this.pas = PAS[c.etat] ?? 0;
+        pied.haut = altitude;
+      }
+      pied.avant = altitude;
+    }
     const blesse = ['touche', 'etourdi', 'tenu', 'culbute', 'aterre'].includes(c.etat);
     const force = Boolean(attaque) && (frappe || (c.action.charge ?? 0) > 0);
     this.modele.grimacer({ cligne: this.temps % 3.4 < 0.12 ? 1 : 0, douleur: blesse ? 1 : 0, effort: force ? 1 : c.etat === 'porte' ? 0.6 : 0 }, h);

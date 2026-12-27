@@ -59,7 +59,9 @@ async function animerMenus() {
   await charger(arene, PERSONNAGES.map((p) => p.id));
   if (partie || chargement.actif) return;
   await vitrine.ouvrir(arene, joueur);
-  if (vitrine.active) montrerScene(true);
+  if (!vitrine.active) return;
+  montrerScene(true);
+  sons.placer(arene.id, 0.45);
 }
 
 const jeu = {
@@ -178,6 +180,7 @@ rendu.setAnimationLoop((maintenant) => {
   manette.lire();
   navigation.maj(maintenant);
   chargement.maj();
+  sons.maj();
   if (partie) partie.maj(enPause ? 0 : dt, rendu);
   else if (vitrine.active) vitrine.maj(dt);
   if (!partie || enPause) {

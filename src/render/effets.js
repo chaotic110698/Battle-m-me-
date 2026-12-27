@@ -18,8 +18,8 @@ const alea = (min, max) => min + Math.random() * (max - min);
 const IMPACTS = {
   faible: { etoile: 0.9, halo: 0.7, duree: 0.12, etincelles: 9, vitesse: 7, lumiere: 3, poussiere: 1 },
   moyen: { etoile: 1.5, halo: 1, duree: 0.15, etincelles: 18, vitesse: 10, lumiere: 6, anneau: 1.6, poussiere: 3, onde: [0.22, 1.5] },
-  fort: { etoile: 2.5, halo: 1.3, duree: 0.18, etincelles: 38, vitesse: 14, lumiere: 13, anneau: 3, poussiere: 6, debris: 6, onde: [0.6, 3.2] },
-  ko: { etoile: 4.6, halo: 2.6, duree: 0.3, etincelles: 90, vitesse: 19, lumiere: 34, anneau: 5.4, poussiere: 12, debris: 16, feu: 2.4, onde: [1, 6.5], choc: 0.8 },
+  fort: { etoile: 2.2, halo: 1.15, duree: 0.17, etincelles: 38, vitesse: 14, lumiere: 13, anneau: 3, poussiere: 6, debris: 6, onde: [0.6, 3.2] },
+  ko: { etoile: 3.5, halo: 1.6, duree: 0.24, etincelles: 90, vitesse: 19, lumiere: 20, anneau: 5.4, poussiere: 12, debris: 16, feu: 2.4, onde: [1, 6.5], choc: 0.8 },
   // Bout de l'épée : éclat fin et froid.
   pointe: { etoile: 2.8, halo: 1.1, duree: 0.22, etincelles: 26, vitesse: 13, lumiere: 10, anneau: 2.4, poussiere: 2, onde: [0.42, 2.4], croix: true, couleur: 0x7fd6ff },
   meteore: { etoile: 3, halo: 1.5, duree: 0.26, etincelles: 34, vitesse: 15, lumiere: 14, anneau: 2.8, poussiere: 8, debris: 8, onde: [0.7, 3.4], croix: true, couleur: 0xff5aa6, versLeBas: true },
@@ -112,14 +112,20 @@ export class Effets {
   // ---------- compositions ----------
   // Choc au ras du sol : souffle de poussière des deux côtés, éclats de pierre si c'est violent.
   secousseSol(x, y, echelle = 1, violent = false) {
-    for (const sens of [-1, 1]) this.bouffees(x + sens * 0.15, y + 0.12, 5 * echelle, { vitesse: 4.6 * echelle, vers: sens > 0 ? 0.12 : Math.PI - 0.12, ouverture: 0.5, taille: 0.62 * echelle, duree: 0.7, opacite: 0.55, monte: 0.25 });
+    for (const sens of [-1, 1]) this.bouffees(x + sens * 0.15, y + 0.12, 5 * echelle, { vitesse: 5.2 * echelle, vers: sens > 0 ? 0.2 : Math.PI - 0.2, ouverture: 0.6, taille: 0.95 * echelle, duree: 0.75, opacite: 0.95, monte: 0.45 });
     this.eclat(ECLAT.souffle, x, y + 0.05, { angle: 0, plat: 0.13, taille: 0.6 * echelle, grossit: 9 * echelle, duree: 0.24, couleur: this.sol.poussiere, force: 0.7, z: 0 });
     if (violent) this.gravats(x, y, 9 * echelle, 5.5);
   }
 
+  // Un pied qui se pose en pleine course.
+  pas({ x, y, sens }, force) {
+    if (force < 0.7) return;
+    this.bouffees(x - sens * 0.15, y + 0.08, 2 * force, { vitesse: 1.8, vers: sens > 0 ? Math.PI - 0.5 : 0.5, ouverture: 0.8, taille: 0.55, duree: 0.5, opacite: 0.7, monte: 0.5 });
+  }
+
   // Poussière soulevée derrière celui qui démarre.
   poussiere(x, y, sens, echelle = 1) {
-    this.bouffees(x - sens * 0.3, y + 0.12, 7 * echelle, { vitesse: 3.4, vers: sens > 0 ? Math.PI - 0.28 : 0.28, ouverture: 0.6, taille: 0.6 * echelle, duree: 0.7, opacite: 0.55, monte: 0.35, ecart: 0.35 });
+    this.bouffees(x - sens * 0.3, y + 0.15, 11 * echelle, { vitesse: 4.2, vers: sens > 0 ? Math.PI - 0.38 : 0.38, ouverture: 0.75, taille: 1.05 * echelle, duree: 0.8, opacite: 0.95, monte: 0.6, ecart: 0.35 });
   }
 
   impact(e, couleurAttaquant) {
@@ -256,11 +262,11 @@ export class Effets {
         this.bouffees(x, y, 3, { vers: -Math.PI / 2, ouverture: 1.6, vitesse: 3, taille: 0.45, duree: 0.4, opacite: 0.35, couleur: BLANC });
         break;
       case 'saut':
-        this.bouffees(x, y + 0.08, 3, { vitesse: 1.8, ouverture: 3, taille: 0.42, duree: 0.45, opacite: 0.35 });
+        this.bouffees(x, y + 0.08, 5, { vitesse: 2.6, ouverture: 3, taille: 0.7, duree: 0.5, opacite: 0.8 });
         break;
       case 'atterrissage':
         if (evenement.dur) this.secousseSol(x, y, 1, true);
-        else this.bouffees(x, y + 0.08, 5, { vitesse: 2.4, ouverture: 3, taille: 0.45, duree: 0.5, opacite: 0.42 });
+        else this.bouffees(x, y + 0.08, 8, { vitesse: 3.2, ouverture: 3, taille: 0.75, duree: 0.55, opacite: 0.85 });
         break;
       case 'elan':
         this.lignes(x, y, evenement.haut ? -Math.PI / 2 : evenement.sens > 0 ? Math.PI : 0, 9, propre);
@@ -286,19 +292,19 @@ export class Effets {
         this.eclat(ECLAT.croix, x + 0.3, y + 1.2, { angle: 0, taille: 1.6, duree: 0.3, couleur: 0xbfe4ff, force: 6 });
         break;
       case 'contre':
-        this.eclat(ECLAT.croix, x, y, { angle: 0.4, taille: 5, grossit: 8, duree: 0.42, couleur: 0x9fd8ff, force: 9 });
-        this.eclat(ECLAT.halo, x, y, { taille: 5, grossit: 4, duree: 0.4, couleur: 0x6fb8ff, force: 3 });
+        this.eclat(ECLAT.croix, x, y, { angle: 0.4, taille: 4.4, grossit: 7, duree: 0.4, couleur: 0x9fd8ff, force: 6 });
+        this.eclat(ECLAT.halo, x, y, { taille: 2.6, grossit: 3, duree: 0.32, couleur: 0x6fb8ff, force: 1.1 });
         this.eclat(ECLAT.anneau, x, y, { taille: 0.6, grossit: 16, duree: 0.4, couleur: 0x9fd8ff, force: 2.4 });
         this.etincelles(x, y, 46, { couleur: 0xbfe6ff, vitesse: 15, braise: false, duree: 0.55 });
-        this.eclairer(x, y, 0x7fc4ff, 24, 0.5);
+        this.eclairer(x, y, 0x7fc4ff, 13, 0.45);
         this.rendu.onde(x, y, 0.8, 5, 0.45);
         break;
       case 'ultime':
-        this.eclat(ECLAT.gerbe, x, y, { taille: 6, grossit: 18, duree: 0.42, couleur: propre, force: 8 });
-        this.eclat(ECLAT.halo, x, y, { taille: 9, grossit: 6, duree: 0.6, couleur: propre, force: 3.4 });
+        this.eclat(ECLAT.gerbe, x, y, { taille: 4.6, grossit: 16, duree: 0.34, couleur: propre, force: 3.6, z: -0.5 });
+        this.eclat(ECLAT.halo, x, y, { taille: 5, grossit: 7, duree: 0.45, couleur: propre, force: 0.9, z: -0.5 });
         this.eclat(ECLAT.souffle, x, y, { taille: 1, grossit: 20, duree: 0.5, couleur: propre, force: 1.8 });
         this.etincelles(x, y, 80, { couleur: propre, vitesse: 20, duree: 0.7 });
-        this.eclairer(x, y, propre, 36, 0.7);
+        this.eclairer(x, y, propre, 20, 0.6);
         this.rendu.onde(x, y, 1, 7, 0.55);
         this.rendu.choc(x, y, 0.7);
         break;
@@ -359,7 +365,7 @@ export class Effets {
     for (const image of images) {
       const ecart = ((image % 3) - 1) * 0.35;
       this.eclat(ECLAT.trait, c.x - Math.sin(angle) * ecart, c.y + 0.9 + Math.cos(angle) * ecart, { angle, taille: Math.min(3.4, vitesse * 0.13), plat: 0.05, duree: 0.28, force: 0.8, z: -0.3 });
-      if (vitesse > 15 && image % 2 === 0) this.bouffees(c.x, c.y + 0.8, 1, { vitesse: 0.6, taille: 0.75, duree: 0.7, opacite: 0.4, couleur: BLANC, monte: 0.2, z: -0.4 });
+      if (vitesse > 15) this.bouffees(c.x, c.y + 0.8, 1, { vitesse: 0.8, taille: 1.35, duree: 0.6, opacite: 0.42, couleur: BLANC, monte: 0.2, z: -0.4 });
     }
   }
 
