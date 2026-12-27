@@ -302,6 +302,17 @@ def surface(f, mini, maxi, pas, nom):
     return maillage(nom, sommets, np.full(len(faces), 4), faces.ravel())
 
 
+def retirer_faces(ob, lesquelles):
+    """Supprime les faces marquées, et les points qu'elles laissent seuls."""
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[bm.faces[i] for i in np.flatnonzero(lesquelles)], context='FACES')
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
 def remailler(ob, faces, nom):
     """Version légère et régulière d'un objet détaillé."""
     o = copie(ob, nom)

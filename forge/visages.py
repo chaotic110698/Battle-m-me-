@@ -29,24 +29,27 @@ BOXEUR = dict(
     sourcils='eyebrows_eyebrow001',
 )
 
+# D'après le portrait de d'Artagnan par Dumas (« Les Trois Mousquetaires », chapitre premier) : visage long et brun,
+# pommettes saillantes, mâchoires fortes, œil ouvert et intelligent, nez crochu mais finement dessiné.
 EPEISTE = dict(
     macro=dict(muscle=0.62, poids=0.32, taille=0.545, proportions=1.0, caucasian=0.85, asian=0.15, age=0.5, genre=0.9),
     details={
         **deux('armslegs', ('upperarm-scale-vert-incr', 0.3), ('lowerarm-scale-vert-incr', 0.3)),
         'torso/torso-vshape-incr': 0.25,
-        'head/head-oval': 0.35, 'head/head-invertedtriangular': 0.2, 'head/head-fat-decr': 0.3, 'head/head-scale-vert-incr': 0.1,
-        'chin/chin-width-decr': 0.25, 'chin/chin-height-incr': 0.15, 'chin/chin-prominent-incr': 0.2, 'chin/chin-bones-incr': 0.2,
-        'eyebrows/eyebrows-angle-up': 0.25, 'eyebrows/eyebrows-trans-up': 0.1,
-        **deux('eyes', ('eye-scale-incr', 0.12), ('eye-corner2-up', 0.35), ('eye-height2-incr', 0.1)),
-        **deux('cheek', ('cheek-bones-incr', 0.6), ('cheek-volume-decr', 0.45), ('cheek-inner-decr', 0.35)),
-        'nose/nose-point-width-decr': 0.3, 'nose/nose-width2-decr': 0.35, 'nose/nose-width1-decr': 0.2, 'nose/nose-hump-incr': 0.2, 'nose/nose-scale-vert-incr': 0.1, 'nose/nose-point-up': 0.12, 'nose/nose-flaring-decr': 0.3,
-        'mouth/mouth-upperlip-volume-incr': 0.15, 'mouth/mouth-lowerlip-volume-incr': 0.2, 'mouth/mouth-scale-horiz-decr': 0.12, 'mouth/mouth-cupidsbow-incr': 0.3,
+        'head/head-rectangular': 0.35, 'head/head-fat-decr': 0.35, 'head/head-scale-vert-incr': 0.15,
+        'forehead/forehead-scale-vert-incr': 0.15, 'neck/neck-scale-horiz-incr': 0.2,
+        'chin/chin-width-incr': 0.3, 'chin/chin-height-incr': 0.25, 'chin/chin-prominent-incr': 0.4, 'chin/chin-bones-incr': 0.7, 'chin/chin-cleft-incr': 0.2,
+        'eyebrows/eyebrows-trans-forward': 0.45, 'eyebrows/eyebrows-angle-up': 0.1, 'eyebrows/eyebrows-trans-down': 0.12,
+        **deux('eyes', ('eye-height2-decr', 0.1), ('eye-push1-in', 0.15), ('eye-bag-incr', 0.12)),
+        **deux('cheek', ('cheek-bones-incr', 0.75), ('cheek-volume-decr', 0.5), ('cheek-inner-decr', 0.35)),
+        'nose/nose-hump-incr': 0.60, 'nose/nose-width1-decr': 0.2, 'nose/nose-width2-decr': 0.15, 'nose/nose-scale-vert-incr': 0.2, 'nose/nose-scale-depth-incr': 0.15, 'nose/nose-point-down': 0.15,
+        'mouth/mouth-scale-horiz-incr': 0.05, 'mouth/mouth-cupidsbow-incr': 0.15,
         **deux('ears', ('ear-wing-decr', 0.4), ('ear-scale-decr', 0.15)),
-        'expression/units/caucasian/eyebrows-left-down': 0.15, 'expression/units/caucasian/eyebrows-right-down': 0.1, 'expression/units/caucasian/mouth-corner-puller': 0.12,
+        'expression/units/caucasian/eyebrows-left-down': 0.2, 'expression/units/caucasian/eyebrows-right-down': 0.1, 'expression/units/caucasian/mouth-corner-puller': 0.15,
     },
-    peau=('skin_young_caucasian_male_bare.jpg', 'skin_young_caucasian_male2_bare.jpg', 0.35),
-    yeux='eyes_ice.png',
-    sourcils='eyebrows_eyebrow004',
+    peau=('skin_young_caucasian_male_bare.jpg', 'skin_middleage_caucasian_male_bare.jpg', 0.45),
+    yeux='eyes_brown.png',
+    sourcils='eyebrows_eyebrow001',
 )
 
 STICKMAN = dict(

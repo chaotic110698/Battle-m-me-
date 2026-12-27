@@ -59,6 +59,21 @@ const SONS = {
     m({ f: 2350, duree: 0.95, gain: 0.2 });
     m({ f: 2362, duree: 0.8, gain: 0.12 });
   },
+  // Ce que le coup abîme : l'étoffe craque fil après fil, la tôle du robot plie et sonne.
+  dechire: ({ b }) => {
+    b({ filtre: 'bandpass', q: 1.3, de: 1500, a: 4600, duree: 0.2, gain: 0.32, attaque: 0.03 });
+    let retard = 0;
+    for (let i = 0; i < 13; i += 1) {
+      b({ filtre: 'bandpass', q: 2.2, de: 1700 + i * 190, a: 2600 + i * 230, duree: 0.022, gain: alea(0.3, 0.75), retard });
+      retard += alea(0.009, 0.021);
+    }
+  },
+  tole: ({ t, b, m }) => {
+    m({ f: alea(520, 610), duree: 0.42, gain: 0.2 });
+    m({ f: alea(1130, 1290), duree: 0.26, gain: 0.11, retard: 0.012 });
+    b({ filtre: 'bandpass', q: 5, de: 2100, a: 760, duree: 0.13, gain: 0.55 });
+    t({ de: 210, a: 120, duree: 0.09, gain: 0.3, grain: 2 });
+  },
   meteore: (c) => {
     SONS.fort(c);
     c.t({ type: 'sawtooth', de: 1100, a: 80, duree: 0.6, gain: 0.16 });
@@ -158,7 +173,7 @@ const SONS = {
 // Table de mixage : [volume, part renvoyée par le lieu]. Volumes réglés à la mesure, du pas discret à l'éjection.
 const MIXAGE = {
   faible: [2.7, 0.05], moyen: [1.78, 0.14], fort: [1.27, 0.3], ko: [1.15, 0.75], coupe: [3, 0.14], coupeForte: [1.35, 0.3], pointe: [2.06, 0.32],
-  meteore: [1.4, 0.35], entaille: [1.78, 0.8], armure: [2.54, 0.14], bouclier: [2.07, 0.14], perce: [2.57, 0.2], brisure: [1.1, 0.5],
+  meteore: [1.4, 0.35], dechire: [1.6, 0.12], tole: [2.9, 0.2], entaille: [1.78, 0.8], armure: [2.54, 0.14], bouclier: [2.07, 0.14], perce: [2.57, 0.2], brisure: [1.1, 0.5],
   contre: [1.27, 0.6], contreActif: [1.26, 0.2], saisie: [2.34, 0.1], geste: [0.39, 0.05], lame: [0.51, 0.07], elan: [0.45, 0.14],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
@@ -404,9 +419,11 @@ export class Sons {
   }
 
   // `centre` : abscisse visée par la caméra, pour placer le son entre les deux oreilles.
-  evenement(e, centre = 0) {
+  // `matiere` : ce que ce coup arrache au corps, s'il l'abîme.
+  evenement(e, centre = 0, matiere = null) {
     const pan = borner(((e.x ?? centre) - centre) / 14, -0.75, 0.75);
     this.jouer(sonDe(e), { force: e.force, pan, poids: e.echelle });
+    if (matiere) this.jouer({ tissu: 'dechire', metal: 'tole' }[matiere], { pan });
     if (e.critique) this.jouer('entaille', { pan });
     if (e.plaquage) this.jouer('receptionDure', { pan });
     // Le monde retient son souffle après un coup décisif.

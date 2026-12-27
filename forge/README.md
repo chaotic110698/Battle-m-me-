@@ -31,7 +31,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Quoi | Commandes |
 |---|---|
 | Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`) |
-| Les plaies de Stick Man, sans refaire ses textures | `python stickman.py export`, puis `node jeu/emballer.mjs degats` |
+| Les plaies de Stick Man ou les déchirures de l'Épéiste, sans refaire leurs textures | `python stickman.py export` (ou `epeiste.py export`), puis `node jeu/emballer.mjs stickman degats` (ou `epeiste degats`) |
 | Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
@@ -40,7 +40,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 
 - `apercu`, ajouté à la fin, donne une image rapide au lieu du calcul complet : commencez toujours par là.
 - `loin` (la colonnade du fond) n'existe que pour `trois`. `python polir.py trois` nettoie son ciel après `fond`.
-- `emballer.mjs portraits` attend les portraits des trois personnages.
+- `emballer.mjs portraits` remplace seulement les portraits recalculés.
 - `photographe.cjs` a besoin du jeu ouvert (`npm run dev` dans un autre terminal) et de [Playwright](https://playwright.dev/).
 
 ## Où changer quoi

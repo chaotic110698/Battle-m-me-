@@ -3,6 +3,7 @@ import sys
 import time
 
 from fabrique import *
+from mathutils.kdtree import KDTree
 from PIL import Image, ImageDraw, ImageFont
 import muscles
 import poils
@@ -17,7 +18,9 @@ TAILLE = 1024 if 'petit' in sys.argv else 2048
 
 def detailler(C, visible, nom, niveaux=3, force=1.0, sec=1.0, ecart=0.0, lissage=0, decor=None, tendu=None, coque=None):
     """Peau ou vêtement moulant : version légère et version détaillée, avec le relief des muscles.
-    `decor(points, poids, normales)` renvoie {attribut: valeurs} et, sous la clé 'relief', une hauteur en mètres."""
+    `decor(points, poids, normales)` renvoie {attribut: valeurs} et, sous la clé 'relief', une hauteur en mètres.
+    `ecart` : distance au corps, fixe ou calculée d'après les points."""
+    loin = ecart if callable(ecart) else lambda q: np.full(len(q), ecart)
     leger, ids = C.region(visible, nom + '-leger')
     W = C.poids[ids]
     v = C.v[ids]
@@ -33,7 +36,7 @@ def detailler(C, visible, nom, niveaux=3, force=1.0, sec=1.0, ecart=0.0, lissage
     detail = copie(leger, nom + '-detail')
     n = normales_ob(leger)
     nu = lambda q, m: 1 - coque(q, m)[0] if coque else 1
-    deplacer(leger, v + n * (muscles.relief(C, v, n, W, force, sec) * nu(v, n) + ecart)[:, None])
+    deplacer(leger, v + n * (muscles.relief(C, v, n, W, force, sec) * nu(v, n) + loin(v))[:, None])
     for k in range(len(OS)):
         tenues.attribut(detail, 'w%d' % k, W[:, k])
     subdiviser(detail, niveaux if TAILLE > 1024 else niveaux - 1)
@@ -43,7 +46,7 @@ def detailler(C, visible, nom, niveaux=3, force=1.0, sec=1.0, ecart=0.0, lissage
     d = decor(v, w, n) if decor else {}
     creux = np.clip(-h / 0.004, 0, 1)
     h = h + d.pop('relief', 0)
-    deplacer(detail, v + n * (h + ecart)[:, None])
+    deplacer(detail, v + n * (h + loin(v))[:, None])
     for nom_, val in {'creux': creux, 'vx': v[:, 0], 'vy': v[:, 1], 'vz': v[:, 2], **d}.items():
         tenues.attribut(detail, nom_, val)
     return leger, detail, W, ids
@@ -121,9 +124,14 @@ EXPRESSIONS = {
 }
 
 
-def expressions_visage(C, ids, accessoires):
-    """Déformations du visage pour la peau et ce qui y est accroché (sourcils, cils)."""
+def expressions_visage(C, ids, accessoires, colles=()):
+    """Déformations du visage pour la peau et ce qui y est accroché (sourcils, cils).
+    `colles` : pièces qui suivent le point de peau le plus proche (moustache, barbe)."""
     F = C.fiche
+    arbre = KDTree(13380)
+    for i, q in enumerate(C.v[:13380]):
+        arbre.insert(q, i)
+    arbre.balance()
     neutre = vers_blender(C.brut) - [0, 0, C.sol]
     def une(details):
         f_ = dict(F['details'])
@@ -136,6 +144,8 @@ def expressions_visage(C, ids, accessoires):
         def f(d):
             if d['nom'] == 'peau':
                 return delta[ids[d['ids']]]
+            if d['nom'] in colles:
+                return delta[[arbre.find(q)[1] for q in d['p']]]
             if d['nom'] in accessoires:
                 paquet = 'proxies/' + accessoires[d['nom']] + '.pack'
                 return (vers_blender(humain.ajuster(brut, paquet)[2]) - vers_blender(humain.ajuster(C.brut, paquet)[2]))[d['ids']]

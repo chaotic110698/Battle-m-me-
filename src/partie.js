@@ -171,7 +171,9 @@ export class Partie {
     const { type, id, niveau, secousse = 0, ralenti = 0 } = evenement;
     if (evenement.couche) return; // le choc s'entend quand le corps touche vraiment le sol (voir maj)
     this.effets.reagir(evenement, this.vues, this.monde.combattants);
-    this.sons.evenement(evenement, this.camera.centre.x);
+    const { matiere, modele } = this.vues[id] ?? {};
+    const arrache = type === 'coup' && niveau !== 'faible' && modele?.blessures?.pire > 0.18;
+    this.sons.evenement(evenement, this.camera.centre.x, arrache ? matiere : null);
     if (type === 'coup') this.vues[id].encaisser(evenement);
     if (type === 'armureActive') this.vues[id].flash(4);
     this.camera.secouer((type === 'ko' ? 0.6 : secousse) * this.reglages.secousse, evenement);

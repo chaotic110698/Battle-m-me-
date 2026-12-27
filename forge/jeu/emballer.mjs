@@ -100,7 +100,8 @@ const taches = {
   async portraits() {
     for (const nom of PERSOS.flatMap((p) => [p, `${p}-cible`])) {
       for (const [cadre, cote] of [['corps', 1200], ['tete', 320]]) {
-        await webp(sharp(source(`portrait-${nom}-${cadre}.png`)).resize({ height: cote }), `portraits/${nom}-${cadre}.webp`, { quality: 86, alphaQuality: 92 });
+        const fichier = source(`portrait-${nom}-${cadre}.png`);
+        if (existsSync(fichier)) await webp(sharp(fichier).resize({ height: cote }), `portraits/${nom}-${cadre}.webp`, { quality: 86, alphaQuality: 92 });
       }
     }
   },

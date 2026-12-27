@@ -2,13 +2,14 @@
 // x vers l'avant, y vers le haut, z vers la droite du personnage ; `os` : articulation qui les porte.
 // `attache` : ligne tenue par le corps, en arc (degrés, 0 = plein dos) ou entre deux points.
 // `teinte` et `doublure` : nom d'une couleur de l'apparence (personnages.js) ou valeur fixe.
+// `usure` : déchirures et taches que les dégâts font apparaître (carteUsure, tissu.js).
 export const ETOFFES = {
   epeiste: {
     nappes: [
       {
-        os: 'torse', arc: { centre: [0, 1.482, 0], rayons: [0.112, 0.17], ouverture: 98, monte: 0.022 },
-        colonnes: 9, rangs: 11, longueur: 0.98, bas: 0.92, teinte: 'cape', doublure: 0x701c30, galon: 0xd9ab4a,
-        air: 3.4, vent: 2.4, poids: 1.15,
+        os: 'torse', arc: { centre: [0, 1.482, 0], rayons: [0.112, 0.17], ouverture: 84, monte: 0.022 },
+        colonnes: 9, rangs: 11, longueur: 0.98, bas: 0.92, teinte: 'cape', doublure: 0x8f1c2b, galon: 0xd9ab4a,
+        air: 3.4, vent: 2.4, poids: 1.15, usure: { graine: 77, accrocs: 7, trous: 7, franges: 0.5 },
       },
     ],
     bourrelets: [{ os: 'torse', arc: { centre: [0, 1.488, 0], rayons: [0.110, 0.168], ouverture: 98, monte: 0.024 }, rayon: 0.021, teinte: 'cape', broches: 0xd9ab4a }],
@@ -17,8 +18,8 @@ export const ETOFFES = {
   stickman: {
     sansCible: true, // le mannequin d'entraînement n'a pas d'écharpe
     nappes: [
-      { os: 'torse', de: [-0.075, 1.475, -0.075], a: [-0.082, 1.468, 0.035], colonnes: 4, rangs: 10, longueur: 0.66, bas: 0.17, teinte: 'accent', bandes: 0xffffff, air: 6, vent: 4.2, poids: 0.75 },
-      { os: 'torse', de: [-0.080, 1.470, -0.020], a: [-0.066, 1.475, 0.080], colonnes: 4, rangs: 8, longueur: 0.47, bas: 0.16, teinte: 'accent', bandes: 0xffffff, air: 6, vent: 3.4, poids: 0.85 },
+      { os: 'torse', de: [-0.075, 1.475, -0.075], a: [-0.082, 1.468, 0.035], colonnes: 4, rangs: 10, longueur: 0.66, bas: 0.17, teinte: 'accent', bandes: 0xffffff, air: 6, vent: 4.2, poids: 0.75, usure: { graine: 5, accrocs: 2, trous: 2, franges: 0.62, taches: 7 } },
+      { os: 'torse', de: [-0.080, 1.470, -0.020], a: [-0.066, 1.475, 0.080], colonnes: 4, rangs: 8, longueur: 0.47, bas: 0.16, teinte: 'accent', bandes: 0xffffff, air: 6, vent: 3.4, poids: 0.85, usure: { graine: 19, accrocs: 2, trous: 2, franges: 0.56, taches: 6 } },
       { os: 'tete', de: [-0.126, 1.745, -0.012], a: [-0.126, 1.720, 0.006], colonnes: 2, rangs: 7, longueur: 0.33, bas: 0.052, teinte: 'accent', air: 6, vent: 4.6, poids: 0.7 },
       { os: 'tete', de: [-0.126, 1.738, 0.004], a: [-0.126, 1.715, 0.016], colonnes: 2, rangs: 6, longueur: 0.25, bas: 0.048, teinte: 'accent', air: 6, vent: 3.8, poids: 0.8 },
     ],
@@ -40,6 +41,7 @@ const jambes = (r1, r2) => ['G', 'D'].flatMap((c) => {
 });
 const buste = (r) => [-1, 1].map((z) => [['dos1', [-0.005, 1.0, z * 0.075]], ['torse', [0.0, 1.41, z * 0.085]], r]);
 export const VOLUMES = {
-  habit: [...buste(0.112), [['bassin', [0, 0.95, 0]], ['bassin', [0, 0.70, 0]], 0.185], ...jambes(0.112, 0.085)],
+  // Le chapeau aussi : la cape ne passe pas par-dessus.
+  habit: [...buste(0.112), [['tete', [0, 1.76, 0]], ['tete', [0, 1.79, 0]], 0.20], [['bassin', [0, 0.95, 0]], ['bassin', [0, 0.70, 0]], 0.185], ...jambes(0.112, 0.085)],
   maillot: [...buste(0.098), [['bassin', [0, 0.95, 0]], ['bassin', [0, 0.72, 0]], 0.155], [['tete', [0.03, 1.62, 0]], ['tete', [0.05, 1.68, 0]], 0.135], ...jambes(0.095, 0.075)],
 };

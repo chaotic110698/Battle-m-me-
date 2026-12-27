@@ -9,7 +9,7 @@ import { reglagesParDefaut, chargerReglages, sauverReglages } from '../src/regla
 import { verifierMoveset, dureeTotale } from '../src/sim/moveset.js';
 import { zonesActives } from '../src/sim/combat.js';
 import { listeDesCoups } from '../src/ui/coups.js';
-import { sonDe } from '../src/son.js';
+import { Sons, sonDe } from '../src/son.js';
 import { PHYSIQUE } from '../src/data/config.js';
 import { banc, BORD } from './banc.js';
 
@@ -353,6 +353,20 @@ test('le choix des personnages est mémorisé, une valeur inconnue ne bloque rie
   sauverReglages(reglages, stockage);
   assert.deepEqual(chargerReglages(stockage).personnages, { joueur: 'epeiste', adversaire: 'boxeur' });
   assert.equal(personnage(chargerReglages({ getItem: () => '{"personnages":{"joueur":"disparu"}}' }).personnages.joueur).id, 'stickman');
+});
+
+test('un coup qui abîme s\'entend : l\'étoffe craque, la tôle plie', () => {
+  const entendus = (matiere) => {
+    const sons = new Sons({ sons: 1 });
+    const noms = [];
+    sons.jouer = (nom) => { if (nom) noms.push(nom); };
+    sons.evenement({ type: 'coup', niveau: 'moyen', x: 0 }, 0, matiere);
+    return noms;
+  };
+  assert.deepEqual(entendus('tissu'), ['moyen', 'dechire']);
+  assert.deepEqual(entendus('metal'), ['moyen', 'tole']);
+  assert.deepEqual(entendus('sang'), ['moyen']);
+  assert.deepEqual(entendus(null), ['moyen']);
 });
 
 test('chaque évènement sonore a son bruit', () => {

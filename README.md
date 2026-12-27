@@ -67,7 +67,7 @@ Combattants en maillage à squelette, avec visage expressif et vêtements animé
 **Les corps ont un poids.** Un coup plie le corps là où il touche. Un combattant projeté culbute, s'affale et se relève ; tombé de haut, il se reçoit un genou et une main au sol. C'est visuel : ni dégâts, ni temps perdu.
 
 **Les dégâts se voient.** La partie touchée s'abîme la première, puis tout le corps à mesure que le pourcentage monte. Une nouvelle vie efface tout.
-La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste n'a pas encore ses dégâts.
+La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste, un mousquetaire à la d'Artagnan, voit sa tenue se déchirer : casaque, manches, culotte, plumes et cape.
 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
@@ -135,7 +135,7 @@ Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâ
 - △ direct chargé, → △ crochet bondissant, ↑ △ uppercut ascendant, ↓ △ esquive et contre.
 - **Jauge KO** : elle se remplit en frappant et en encaissant. Pleine, △ devient un uppercut qui traverse le bouclier. Trop encaisser en la gardant la fait retomber.
 
-**Épéiste** (nom provisoire), longue portée et précision.
+**Épéiste** (nom provisoire), mousquetaire du roi ; ses adversaires portent le rouge des gardes du Cardinal. Longue portée et précision.
 
 - **Pointe** : le bout de la lame frappe bien plus fort que la lame, et la poignée un peu moins.
 - △ perce-bouclier (chargé, il brise un bouclier entier), ↑ △ envolée tranchante, ↓ △ parade et riposte.

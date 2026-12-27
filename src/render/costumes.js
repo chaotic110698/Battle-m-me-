@@ -196,15 +196,15 @@ function boxeur(s, o, { couleur, accent, gants, cible }) {
 }
 
 // ---------- Épéiste ----------
-function epeiste(s, o, { couleur, accent, cape, cible }) {
+function epeiste(s, o, { couleur, accent, cape }) {
   const { toon, forme, bille, tube, groupe } = o;
   const [peau, tunique, etoffe, cheveux, cuir, culotte, or, blanc, noir, acier, bout] = [
-    couleur, accent, cape, 0xe3e6f4, 0x74492f, 0x413a68, 0xe8be55, 0xffffff, 0x1a1030, 0xdbe6f2, 0x7fe9ff,
+    couleur, accent, cape, 0x4a2f1e, 0x74492f, 0x3a2b24, 0xe8be55, 0xffffff, 0x1a1030, 0xdbe6f2, 0x7fe9ff,
   ].map(toon);
   s.lumineux = [peau, tunique, etoffe, culotte, cuir];
   s.pointe = bout;
 
-  // Tunique à basques, ceinture et jabot.
+  // Casaque à basques frappée d'une croix, ceinture et col rabattu.
   bille(0.14, culotte, s.bassin).scale.set(0.95, 0.8, 1.05);
   const basques = toon(accent);
   basques.side = THREE.DoubleSide;
@@ -214,12 +214,13 @@ function epeiste(s, o, { couleur, accent, cape, cible }) {
   forme(new THREE.BoxGeometry(0.03, 0.075, 0.09), or, s.bassin, 0.145, 0.08, 0);
   tube(0.128, 0.118, 0.27, tunique, s.buste, 0, 0.14, 0);
   forme(tour(PROFIL_TORSE), tunique, s.torse).scale.set(0.84, 1, 1.05);
-  for (const y of [0.05, 0.13, 0.21]) bille(0.02, or, s.torse, 0.15 + y * 0.08, y, 0);
-  forme(new THREE.TorusGeometry(0.085, 0.04, 8, 20), blanc, s.torse, 0, 0.35, 0).rotation.x = Math.PI / 2;
-  bille(0.055, blanc, s.torse, 0.12, 0.3, 0).scale.set(0.7, 1.25, 1.1);
-  if (cible) cibleTorse(s, o, etoffe, blanc);
+  for (const x of [-0.168, 0.168]) {
+    forme(new THREE.BoxGeometry(0.02, 0.24, 0.04), blanc, s.torse, x, 0.13, 0, false);
+    forme(new THREE.BoxGeometry(0.02, 0.04, 0.2), blanc, s.torse, x, 0.16, 0, false);
+  }
+  tube(0.075, 0.165, 0.06, blanc, s.torse, 0, 0.35, 0);
 
-  // Cheveux argentés, chapeau à plume.
+  // Cheveux longs, moustache, chapeau à plume.
   bille(0.25, peau, s.tete, 0, 0.23, 0);
   bille(0.262, cheveux, s.tete, -0.09, 0.25, 0).scale.set(0.92, 1, 1.02);
   for (const z of [-1, 1]) {
@@ -227,6 +228,8 @@ function epeiste(s, o, { couleur, accent, cape, cible }) {
     favori.rotation.set(z * 0.14, 0, Math.PI + 0.1);
   }
   regard(s, o, blanc, noir);
+  for (const z of [-1, 1]) bille(0.05, cheveux, s.tete, 0.245, 0.135, z * 0.05).scale.set(0.35, 0.32, 1.1);
+  forme(new THREE.ConeGeometry(0.035, 0.1, 8), cheveux, s.tete, 0.215, 0.005, 0).rotation.z = Math.PI;
   const chapeau = groupe(s.tete, -0.02, 0.39, 0);
   chapeau.rotation.set(0.1, 0, 0.13);
   tube(0.375, 0.39, 0.035, culotte, chapeau);
@@ -279,7 +282,7 @@ function epeiste(s, o, { couleur, accent, cape, cible }) {
   const largeurCape = (t) => 0.2 + 0.28 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5);
   s.etoffes = [
     new Etoffe({ parent: s.torse, ancre: [-0.14, 0.3, 0], couleur: cape, maillons: 9, pas: 0.1, largeur: largeurCape, brise: 5, poids: 13, profondeur: -0.12 }),
-    new Etoffe({ parent: s.tete, ancre: [-0.27, 0.2, 0], couleur: 0xe3e6f4, maillons: 7, pas: 0.078, largeur: (t) => 0.15 * (1 - t * 0.75), brise: 6, poids: 12 }),
+    new Etoffe({ parent: s.tete, ancre: [-0.27, 0.2, 0], couleur: 0x4a2f1e, maillons: 4, pas: 0.07, largeur: (t) => 0.15 * (1 - t * 0.75), brise: 6, poids: 12 }),
   ];
 }
 

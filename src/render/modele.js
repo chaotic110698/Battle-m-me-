@@ -14,6 +14,7 @@ const DUREE_FANTOME = 0.3; // secondes
 const DEGATS = {
   boxeur: { corps: 'peau', poils: 'poils', dessous: 'robot' },
   stickman: { corps: 'chair' },
+  epeiste: { corps: 'etoffe', poils: 'poils' },
 };
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.

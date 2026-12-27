@@ -286,7 +286,7 @@ def donnees(piece):
     v = points(piece.leger)
     ids = sommet[premier]
     return dict(p=v[ids], n=n[premier], t=np.concatenate([tm, s[premier][:, None]], 1), uv=uv[premier], w=piece.poids[ids], ids=ids,
-                i=inverse[tri].reshape(-1, 3), peau=np.full(len(ids), piece.peau, np.float32))
+                i=inverse[tri].reshape(-1, 3), peau=np.broadcast_to(np.asarray(piece.peau, np.float32), (len(v),))[ids])
 
 
 def jeu(v):

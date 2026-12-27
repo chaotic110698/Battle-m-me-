@@ -46,6 +46,11 @@ export class Blessures {
     return Math.max(...this.parties.map((p) => p.niveau));
   }
 
+  // Ce que subissent les étoffes attachées aux épaules.
+  get buste() {
+    return this.parties[1];
+  }
+
   // Sang qui a eu le temps de couler, de 0 à 1.
   get ecoulement() {
     return Math.max(...this.parties.map((p) => p.suite));
@@ -182,6 +187,49 @@ const COUCHES = {
       metalnessFactor *= 1.0 - max(sang, chair);`,
     relief: `
       float ici = hauteur(plaie);
+      normal = incliner(normal, vec2(
+        hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
+        hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici));`,
+  },
+  // Étoffe : elle se déchire sur ce qu'elle cachait, s'effiloche au bord, et la poussière s'y dépose.
+  // Carte : niveau où elle s'ouvre (rouge), ce qu'on voit dessous (vert, voir DESSOUS dans forge/blessures.py), niveau de la poussière (bleu).
+  etoffe: {
+    tete: `${OUTILS}
+  float hauteur(vec3 plaie) {
+    float ouvert = vPlaie.x - plaie.r;
+    float fin = step(0.7, plaie.g); // cuir et visage : la marque reste en surface
+    return mix(0.0034, 0.0008, fin) * smoothstep(-0.09, 0.0, ouvert) - mix(0.0105, 0.0016, fin) * smoothstep(0.0, 0.10, ouvert);
+  }`,
+    debut: `
+      vec3 plaie = texture2D(carteDegats, vMapUv).rgb;
+      float ouvert = vPlaie.x - plaie.r;
+      float net = 0.010 + fwidth(ouvert);
+      if (ouvert > 0.0 && plaie.g < 0.1) discard;
+      float dedans = smoothstep(0.0, net, ouvert);
+      float use = smoothstep(0.0, 0.35, vPlaie.x - plaie.b);`,
+    matiere: `
+      float cuir = step(0.9, plaie.g), griffe = step(0.7, plaie.g) * (1.0 - cuir);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.13, 0.095), use * 0.42);
+      roughnessFactor = mix(roughnessFactor, 0.95, use * 0.6);
+      // Bord effiloché : les fils cassés accrochent la lumière.
+      float frange = smoothstep(-0.055, 0.0, ouvert) * (1.0 - griffe);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.035, frange * 0.7);
+      // Dessous : du lin froissé, puis la peau éraflée quand la chemise cède à son tour.
+      float froisse = 0.5 + 0.5 * sin(vMapUv.x * 520.0 + 2.6 * sin(vMapUv.y * 210.0) + 1.7 * sin(vMapUv.x * 130.0 + vMapUv.y * 90.0));
+      vec3 lin = vec3(0.66, 0.63, 0.57) * (0.70 + 0.30 * froisse);
+      float perce = plaie.g < 0.3 ? 9.0 : plaie.g < 0.5 ? 0.30 : -1.0; // profondeur où l'on arrive à la peau
+      float peau = smoothstep(perce, perce + net, ouvert);
+      float erafle = smoothstep(max(perce, 0.0) + 0.16, max(perce, 0.0) + 0.24, ouvert);
+      vec3 chair = mix(vec3(0.52, 0.29, 0.20), vec3(0.23, 0.012, 0.010), erafle * 0.9);
+      vec3 fond = mix(lin, chair, peau) * mix(0.26, 1.0, smoothstep(0.0, 0.15, ouvert));
+      fond = mix(fond, vec3(0.26, 0.018, 0.014), griffe);
+      fond = mix(fond, diffuseColor.rgb * 0.55 + vec3(0.13, 0.085, 0.05), cuir);
+      diffuseColor.rgb = mix(diffuseColor.rgb, fond, dedans);
+      roughnessFactor = mix(roughnessFactor, mix(0.88, 0.42, max(griffe, peau * erafle)), dedans);
+      metalnessFactor *= 1.0 - max(dedans, use * 0.5);`,
+    relief: `
+      float ici = hauteur(plaie);
+      normal = normalize(mix(normal, nonPerturbedNormal, dedans * (1.0 - cuir))); // la broderie est partie avec l'étoffe
       normal = incliner(normal, vec2(
         hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
         hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici));`,

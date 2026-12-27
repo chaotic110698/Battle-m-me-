@@ -28,6 +28,16 @@ test('chaque personnage a son modèle, ses textures et ses portraits', () => {
   }
 });
 
+test('chaque personnage a sa façon de s\'abîmer, dans ses deux tenues', () => {
+  for (const { apparence, apparenceCible } of PERSONNAGES) {
+    present(`modeles/${apparence.style}-degats.webp`);
+    assert.equal(apparenceCible.matiere, apparence.matiere);
+    assert.ok(['metal', 'sang', 'tissu'].includes(apparence.matiere), apparence.style);
+    // Ce qui s'arrache a la couleur de la tenue portée.
+    if (apparence.matiere !== 'sang') for (const { lambeaux } of [apparence, apparenceCible]) assert.ok(lambeaux.length >= 2, apparence.style);
+  }
+});
+
 test('chaque modèle a le squelette commun et les expressions du visage', () => {
   for (const { apparence, moveset } of PERSONNAGES) {
     const modele = lireGlb(`modeles/${apparence.style}.glb`);

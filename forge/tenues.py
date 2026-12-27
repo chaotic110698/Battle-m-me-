@@ -183,7 +183,8 @@ def doublure(ob, hauteur, epaisseur=0.005):
 
 
 def anneau(C, z0, z1, marge, nom, pas=48, epaisseur=0.004, noms=('bassin', 'dos1', 'dos2')):
-    """Bande horizontale serrée autour du buste."""
+    """Bande horizontale serrée autour du buste. `marge` : distance au corps, fixe ou selon la hauteur."""
+    loin = marge if callable(marge) else lambda z: marge
     lignes = []
     for z in np.linspace(z0, z1, 5):
         cercle = []
@@ -191,7 +192,7 @@ def anneau(C, z0, z1, marge, nom, pas=48, epaisseur=0.004, noms=('bassin', 'dos1
             d = Vector((math.cos(a), math.sin(a), 0))
             centre = Vector((0, 0.0, z))
             lieu = C.arbre.ray_cast(centre + d * 0.32, -d, 0.4)[0]
-            cercle.append(np.array(lieu if lieu else centre + d * 0.13) + np.array(d) * marge)
+            cercle.append(np.array(lieu if lieu else centre + d * 0.13) + np.array(d) * loin(z))
         lignes.append(cercle)
     v = np.array(lignes)
     for _ in range(6):
@@ -351,7 +352,8 @@ def rayon_autour(C, a, b, avant, t, ang, marge, faux=0.05):
 
 
 def sangle(C, centre, normale, largeur, marge, nom, pas=72, rangs=5, epaisseur=0.004):
-    """Lanière plate serrée autour du buste, dans un plan incliné."""
+    """Lanière plate serrée autour du buste, dans un plan incliné. `marge` : distance au corps, fixe ou selon le lieu."""
+    loin = marge if callable(marge) else lambda q: marge
     n = np.asarray(normale, float)
     n /= np.linalg.norm(n)
     e1 = np.cross(n, (0, 0, 1))
@@ -364,7 +366,8 @@ def sangle(C, centre, normale, largeur, marge, nom, pas=72, rangs=5, epaisseur=0
             dir_ = e1 * math.cos(a) + e2 * math.sin(a)
             o = np.asarray(centre, float) + n * d
             lieu = C.arbre.ray_cast(Vector(o + dir_ * 0.42), Vector(-dir_), 0.5)[0]
-            cercle.append((np.array(lieu) if lieu else o + dir_ * 0.14) + dir_ * marge)
+            p = np.array(lieu) if lieu else o + dir_ * 0.14
+            cercle.append(p + dir_ * loin(p))
         lignes.append(cercle)
     v = np.array(lignes)
     for _ in range(30):
@@ -376,8 +379,9 @@ def sangle(C, centre, normale, largeur, marge, nom, pas=72, rangs=5, epaisseur=0
                 if lieu is None:
                     continue
                 h = (Vector(v[i, k]) - lieu).dot(nn)
-                if h < marge * 0.95:
-                    v[i, k] += np.array(nn) * (marge * 0.95 - h) * 0.7
+                voulu = loin(v[i, k]) * 0.95
+                if h < voulu:
+                    v[i, k] += np.array(nn) * (voulu - h) * 0.7
     c = np.asarray(centre, float)
     rentre = lambda l, s: l + (c - l) / np.linalg.norm(c - l, axis=1, keepdims=True) * epaisseur * 1.6 + n * s
     v = np.concatenate([rentre(v[0], 0.0006)[None], v, rentre(v[-1], -0.0006)[None]])
@@ -457,6 +461,45 @@ def basques(C, haut, bas, evase, nom='basques', nu=26, nv=132, fente=0.03):
     deplacer(leger, np.array([apres[k.find(q)[1]] for q in avant_leger]))
     c0 = (0, centre[1], haut + 0.3)
     return orienter_dehors(ob, c0), orienter_dehors(leger, c0)
+
+
+def col_rabattu(C, nu, nv, nom, ecart=0.0270, fente=0.12):
+    """Grand col de dentelle posé à plat sur les épaules, fendu devant et festonné."""
+    base = C.j['cou'] * [0, 1, 0] + [0, 0.004, 0]
+    lignes = []
+    for q in np.linspace(fente, 2 * np.pi - fente, nv):
+        dehors = np.array([math.sin(q), -math.cos(q), 0.0])
+        devant = min(q - fente, 2 * np.pi - fente - q)
+        longueur = 0.098 + 0.050 * math.exp(-(devant / 0.42) ** 2) - 0.030 * math.exp(-((devant - 1.45) / 0.5) ** 2) + 0.005 * abs(math.sin(q * 12))
+        lieu = C.arbre.ray_cast(Vector(base + [0, 0, 1.512] + dehors * 0.4), Vector(-dehors), 0.5)
+        p, n = np.array(lieu[0]), np.array(lieu[1])
+        va = dehors + [0, 0, -0.5]
+        trait = [p + n * 0.007 + [0, 0, 0.014], p + n * 0.012]
+        pas = longueur / (nu - 2)
+        for k in range(nu - 2):
+            va = va - n * (n @ va)
+            va /= np.linalg.norm(va)
+            touche = C.arbre.ray_cast(Vector(p + va * pas + n * 0.05), Vector(-n), 0.1)
+            if touche[0] is None:
+                p = p + va * pas
+            else:
+                p, m = np.array(touche[0]), np.array(touche[1])
+                n = n * 0.55 + m * 0.45
+                n /= np.linalg.norm(n)
+            trait.append(p + n * np.interp((k + 1) * pas, [0.004, 0.016], [0.018, ecart]))
+        lignes.append(trait)
+    v = np.array(lignes).transpose(1, 0, 2)
+    for _ in range(5):  # l'étoffe tend les creux ; ni le tour de cou ni la fente ne bougent
+        d = v.copy()
+        d[2:, 1:-1] = v[2:, 1:-1] * 0.4 + 0.3 * (v[2:, 2:] + v[2:, :-2])
+        v = d
+    faces = [[i * nv + k, i * nv + k + 1, (i + 1) * nv + k + 1, (i + 1) * nv + k] for i in range(nu - 1) for k in range(nv - 1)]
+    ob = maillage(nom, v.reshape(-1, 3), np.full(len(faces), 4), np.array(faces).ravel())
+    u = np.repeat(np.linspace(0, 1, nu), nv)
+    w = np.tile(np.linspace(0, 1, nv), nu)
+    attribut(ob, 'long', u)
+    attribut(ob, 'tour', w)
+    return orienter_dehors(ob, base + [0, 0, 1.30])
 
 
 INCLINAISON = 35  # degrés entre l'axe de la main et la lame

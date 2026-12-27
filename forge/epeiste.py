@@ -2,7 +2,9 @@ import os
 import sys
 os.environ['ARME'] = '1'
 from atelier_perso import *
+from PIL import ImageFilter
 from tenues import attribut, lire_attribut, grille
+import blessures
 import peaux
 import visages
 
@@ -20,6 +22,46 @@ n_doux = lambda *a: marche(*a)
 pieces, infos = [], dict(semelle=0.013, mains={})
 seul = lambda ob, **p: melanger_poids(**{k: np.full(len(ob.data.vertices), x) for k, x in p.items()})
 
+def croix(taille=1024):
+    """Croix fleurdelisée d'argent à flammes d'or, brodée sur la casaque. Image deux fois plus fine, puis réduite."""
+    k = taille * 2
+    masque = Image.new('L', (k, k), 0)
+    d = ImageDraw.Draw(masque)
+    o = k * 0.5
+    def pt(x, y, a):
+        c, s = math.cos(a), math.sin(a)
+        return (o + (x * c - y * s) * k, o + (x * s + y * c) * k)
+    def feuille(x0, y0, x1, y1, large, a):
+        """Pétale pointu de (x0, y0) à (x1, y1)."""
+        t = np.linspace(0, 1, 24)
+        dx, dy = x1 - x0, y1 - y0
+        l = math.hypot(dx, dy)
+        e = large * np.sin(np.pi * t ** 0.8) ** 0.9
+        for sg in (1, -1):
+            d.polygon([pt(x0 + dx * q - dy / l * w * sg, y0 + dy * q + dx / l * w * sg, a) for q, w in zip(t, e)] + [pt(x0, y0, a)], fill=255)
+    for a in (0, math.pi / 2, math.pi, -math.pi / 2):
+        long_ = 0.455
+        d.polygon([pt(x, y, a) for x, y in ((-0.026, 0), (-0.040, 0.25), (-0.020, 0.31), (0.020, 0.31), (0.040, 0.25), (0.026, 0))], fill=255)
+        feuille(0, 0.27, 0, long_, 0.040, a)
+        for sg in (1, -1):
+            feuille(0.012 * sg, 0.285, 0.105 * sg, 0.375, 0.026, a)
+            feuille(0.102 * sg, 0.372, 0.128 * sg, 0.322, 0.017, a)
+        d.polygon([pt(x, y, a) for x, y in ((-0.062, 0.292), (0.062, 0.292), (0.062, 0.318), (-0.062, 0.318))], fill=255)
+    or_ = masque.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MaxFilter(7))
+    d = ImageDraw.Draw(or_)
+    for quart in range(4):  # flammes entre les branches
+        for biais, long_ in ((-0.30, 0.155), (0, 0.215), (0.30, 0.155)):
+            a = math.pi / 4 + quart * math.pi / 2 + biais
+            t = np.linspace(0, 1, 30)
+            axe = 0.016 * np.sin(t * 9) * t
+            e = 0.017 * (1 - t) ** 0.7
+            bords_ = [pt(x + w, 0.04 + q * long_, a) for q, x, w in zip(t, axe, e)] + [pt(x - w, 0.04 + q * long_, a) for q, x, w in zip(t[::-1], axe[::-1], e[::-1])]
+            d.polygon(bords_, fill=255)
+    a_, b_ = (np.asarray(im.resize((taille, taille), Image.LANCZOS)).astype(float)[..., None] / 255 for im in (masque, or_))
+    rgb = np.array([214, 158, 62.0]) * (1 - a_) + np.array([236, 236, 232.0]) * a_
+    return Image.fromarray(np.concatenate([rgb, np.maximum(a_, b_) * 255], 2).astype(np.uint8), 'RGBA')
+croix().save(SORTIE + 'motif-croix.png')
+
 def buste_seul(w):
     """Le cuir du baudrier ne suit pas les bras : seulement le dos et le bassin."""
     w = w.copy()
@@ -31,10 +73,14 @@ def buste_seul(w):
 # ---------- tête et cou ----------
 def decor_peau(v, w, n):
     tete = w[:, INDICE['tete']] + w[:, INDICE['cou']]
-    ax = np.abs(v[:, 0])
-    levres = tete * np.exp(-((ax / 0.022) ** 4 + ((v[:, 2] - 1.609) / 0.0085) ** 4)) * marche(-0.130, -0.145, v[:, 1])
-    joues = tete * np.exp(-(((ax - 0.045) / 0.022) ** 2 + ((v[:, 2] - 1.632) / 0.020) ** 2)) * marche(-0.09, -0.12, v[:, 1])
-    return dict(levres=levres, joues=joues)
+    ax, y, z = np.abs(v[:, 0]), v[:, 1], v[:, 2]
+    levres = tete * np.exp(-((ax / 0.024) ** 4 + ((z - 1.5965) / 0.0085) ** 4)) * marche(-0.130, -0.145, y)
+    joues = tete * np.exp(-(((ax - 0.045) / 0.022) ** 2 + ((z - 1.622) / 0.020) ** 2)) * marche(-0.09, -0.12, y)
+    # Racines de la moustache et de la royale ; ombre d'une barbe rasée sur la mâchoire.
+    moustache = np.exp(-((z - 1.6105 + 0.10 * ax) / 0.0062) ** 4) * marche(0.046, 0.034, ax)
+    royale = np.exp(-(ax / np.interp(z, [1.535, 1.560, 1.575, 1.586], [0.013, 0.015, 0.0065, 0.008])) ** 4) * marche(1.590, 1.586, z) * marche(1.530, 1.545, z)
+    rasee = marche(1.640, 1.600, z - np.maximum(0, -0.085 - y) * 0.9 + 0.02) * marche(-0.02, -0.06, y) * marche(1.515, 1.545, z)
+    return dict(levres=levres, joues=joues, poil=tete * np.maximum(moustache, royale) * marche(-0.115, -0.135, y), rasee=tete * rasee)
 leger, detail, W, ids = detailler(C, (de('tete', 'cou') > 0.35) & (cz_ > 1.468), 'peau', 3, 0.3, 0.4, 0, 0, decor_peau)
 pieces.append(Piece('peau', detail, leger, W, densite=lambda p: densite_peau(p, j), peau=1, uv_source=True, saillie=0.005))
 _, t_, p_ = C.accessoire('eyes_low-poly')
@@ -42,27 +88,33 @@ yeux = maillage('yeux', p_, t_['faceSizes'], t_['faceVerts'], t_['uvs'], t_['fac
 pieces.append(Piece('yeux', copie(yeux, 'yeux-detail'), yeux, seul(yeux, tete=1), 1.6, peau=0.35, uv_source=True, saillie=0.002))
 dit('tête', len(leger.data.polygons))
 
-# ---------- tunique ----------
+# ---------- casaque de mousquetaire ----------
 def t_bras(v, c):
     return repere_membre(v, j['bras' + c], j['avant' + c], j['main' + c] - j['avant' + c])
 tb = np.minimum(np.where(cx > 0, t_bras(C.centres, 'G')[0], 9), np.where(cx < 0, t_bras(C.centres, 'D')[0], 9))
 sur_bras = de(*paire('bras', 'brasV')) > 0.5
 buste = (de('bassin', 'dos1', 'dos2', 'torse', 'cou', *paire('clavicule', 'bras', 'brasV')) > 0.6) & (cz_ > 1.015) & (cz_ < 1.497) & ~(sur_bras & (tb > 0.20))
-def decor_tunique(v, w, n):
+def ampleur(v):
+    """La casaque flotte sur la poitrine et serre à la ceinture."""
+    return np.interp(v[:, 2], [1.02, 1.08, 1.20, 1.42, 1.49], [0.0095, 0.0105, 0.0165, 0.0165, 0.0110])
+def decor_casaque(v, w, n):
     ax, z = np.abs(v[:, 0]), v[:, 2]
-    avant = marche(0.0, 0.4, -n[:, 1])
-    galon = np.where(avant > 0.2, np.abs(ax - 0.021) - 0.0042, 0.2)
-    princesse = np.abs(ax - np.interp(z, [1.02, 1.12, 1.30, 1.46], [0.070, 0.072, 0.098, 0.115])) - 0.0030
-    galon = np.minimum(galon, np.where(np.abs(n[:, 1]) > 0.3, princesse, 0.2))
-    bouton = np.full(len(v), 0.2)
-    for z0 in np.arange(1.115, 1.46, 0.043):
-        bouton = np.minimum(bouton, np.where(avant > 0.3, np.hypot(v[:, 0], z - z0) - 0.0088, 0.2))
-    h = 0.0011 * marche(0.0008, -0.0012, galon) + 0.0046 * np.sqrt(np.clip(-bouton / 0.0088, 0, 1)) - 0.0022 * np.exp(-(v[:, 0] / 0.0016) ** 2) * avant
-    tension = np.sin(z * 210 + 30 * ax + 2 * np.sin(v[:, 0] * 40)) * 0.0011 * marche(1.17, 1.07, z)
-    return dict(tour=np.arctan2(v[:, 0], -(v[:, 1] - 0.01)) * 0.150, galon=galon, bouton=bouton, relief=h + tension + plis_articulations(C, v, w, 0.5))
-leger, detail, W, _ = detailler(C, buste, 'tunique', 3, 0.42, 0.05, 0.0105, 34, decor_tunique)
-pieces.append(Piece('tunique', detail, leger, lisser_poids(leger, W, 3), 0.95, uv_source=True, saillie=0.007))
-dit('tunique', len(leger.data.polygons))
+    # Un pan devant, un pan derrière ; sur le flanc, entre les deux, on voit le pourpoint.
+    large = np.interp(z, [1.02, 1.12, 1.24, 1.36, 1.42], [0.096, 0.100, 0.122, 0.150, 0.30])
+    pan = ax - large
+    tour = np.arctan2(v[:, 0], -(v[:, 1] - 0.01)) * 0.150
+    dessus = marche(0.0012, -0.0012, pan)
+    # Plis serrés par la ceinture, qui s'ouvrent en montant ; sur la poitrine, le drap ondule à peine.
+    plis = np.sin(tour * 150 + 2.2 * np.sin(z * 16) + 1.5 * np.sin(tour * 40)) * 0.6 + np.sin(tour * 92 + 1.7 * np.sin(z * 23 + 2)) * 0.4
+    tire = np.sin((v[:, 0] * np.sign(v[:, 0] + 1e-9) * 0.55 + z) * 88 + 3 * np.sin(v[:, 0] * 21 + 1.2)) * marche(1.16, 1.30, z) * marche(0.02, 0.10, ax)
+    creuse = 0.0046 * plis * marche(1.36, 1.07, z) + 0.0018 * tire
+    h = dessus * (0.0024 + creuse) + 0.0008 * marche(0.0008, -0.0012, np.abs(pan + 0.0085) - 0.0050)
+    matelasse = np.minimum(np.abs(np.sin(z * 190 + tour * 60)), np.abs(np.sin(z * 190 - tour * 60)))
+    h -= (1 - dessus) * 0.0010 * marche(0.25, 0.0, matelasse)
+    return dict(tour=tour, pan=pan, matelasse=matelasse, plis=dessus * creuse / 0.0046, dehors=np.sign(-n[:, 1]) * marche(0.15, 0.45, np.abs(n[:, 1])), relief=h + plis_articulations(C, v, w, 0.5))
+leger, detail, W, _ = detailler(C, buste, 'casaque', 3, 0.10, 0.0, ampleur, 60, decor_casaque)
+pieces.append(Piece('casaque', detail, leger, lisser_poids(leger, W, 3), 0.95, uv_source=True, saillie=0.007))
+dit('casaque', len(leger.data.polygons))
 
 TAILLE_Z = 1.052
 cache = SORTIE + 'epeiste-basques.npz'
@@ -84,26 +136,34 @@ pieces.append(Piece('doublure', copie(db, 'doublure-detail'), db, tenues.poids_c
 dit('basques', len(bas_l.data.polygons), len(db.data.polygons))
 
 # ---------- manches ----------
-for c in 'GD':
+LONG_M = 0.72  # longueur des mancherons, en part du bras
+for c, s_ in (('G', 1), ('D', -1)):
     a, b, m_ = j['bras' + c], j['avant' + c], j['main' + c]
-    def bouffante(u, v):
-        t = -0.13 + 0.58 * u
-        centre, d, r, _ = tenues.rayon_autour(C, a, b, m_ - b, t, v, 0)
-        r = np.minimum(r, 0.075)
-        s = np.sin(np.pi * np.clip(u, 0, 1)) ** 0.75
-        entre = np.interp(u, [0, 0.07, 0.16, 0.93, 1], [-0.012, 0.008, 0.013, 0.013, 0.007])
-        return centre + d * (r + entre + 0.032 * s + 0.0042 * s * np.cos(v * 2 * np.pi * 13))[:, None]
-    d_l, l_l = grille(bouffante, 46, 182, 'bouffante' + c), grille(bouffante, 10, 30, 'bouffante-leger' + c)
-    v_ = points(d_l)
-    attribut(d_l, 'fente', np.tile(np.cos(np.linspace(0, 1, 182, endpoint=False) * 2 * np.pi * 13), 46))
-    attribut(d_l, 'long', np.repeat(np.linspace(0, 1, 46), 182))
-    attribut(d_l, 'tour', np.tile(np.linspace(0, 1, 182, endpoint=False) * 0.034 * 13, 46))
+    axe_ = (b - a) / np.linalg.norm(b - a)
+    av_ = (m_ - b) - axe_ * ((m_ - b) @ axe_)
+    av_ /= np.linalg.norm(av_)
+    dehors_ = math.atan2(np.array([0.75 * s_, 0, 0.66]) @ np.cross(axe_, av_), np.array([0.75 * s_, 0, 0.66]) @ av_) / (2 * np.pi)
+    def mancheron(u, v):
+        centre, d, r, _ = tenues.rayon_autour(C, a, b, m_ - b, -0.13 + LONG_M * u, v, 0)
+        r = np.minimum(r, 0.074)
+        plis = np.cos(v * 2 * np.pi * 7 + 1.3 * np.sin(v * 4 * np.pi + s_)) + 0.4 * np.cos(v * 2 * np.pi * 12)
+        return centre + d * (r + np.interp(u, [0, 0.07, 0.22, 0.6, 1], [-0.012, 0.010, 0.019, 0.026, 0.040]) + 0.0052 * marche(0.1, 1.0, u) * plis)[:, None]
+    d_l, l_l = grille(mancheron, 46, 182, 'mancheron' + c), grille(mancheron, 9, 32, 'mancheron-leger' + c)
+    ang = (np.tile(np.linspace(0, 1, 182, endpoint=False), 46) - dehors_ + 0.5) % 1 - 0.5
+    long_ = np.repeat(np.linspace(0, 1, 46), 182) * LONG_M * np.linalg.norm(b - a)
+    attribut(d_l, 'tour', ang * 2 * np.pi * 0.085)
+    attribut(d_l, 'long', long_)
+    attribut(d_l, 'bord', LONG_M * np.linalg.norm(b - a) - long_)
     for o in (d_l, l_l):
         tenues.orienter_dehors(o, a + (b - a) * 0.15)
-    wl = C.poids_proches(points(l_l))
-    t = np.clip((points(l_l) - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
-    wl = wl * 0.4 + melanger_poids(**{'clavicule' + c: 0.35 * (1 - t), 'bras' + c: 0.65 * np.ones(len(t)), 'brasV' + c: 0.5 * t}) * 0.6
-    pieces.append(Piece('bouffante' + c, d_l, l_l, lisser_poids(l_l, wl, 4), 0.75, saillie=0.010))
+    def suivre(p):
+        w_ = C.poids_proches(p)
+        t = np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+        return w_ * 0.4 + melanger_poids(**{'clavicule' + c: 0.35 * (1 - t), 'bras' + c: 0.65 * np.ones(len(t)), 'brasV' + c: 0.5 * t}) * 0.6
+    w_m = lisser_poids(l_l, suivre(points(l_l)), 4)
+    pieces.append(Piece('mancheron' + c, d_l, l_l, w_m, 0.75, saillie=0.010))
+    dm = tenues.envers(l_l, 0.004, 'doublure-m' + c)
+    pieces.append(Piece('doublurem' + c, copie(dm, 'doublurem-detail' + c), dm, tenues.poids_comme(l_l, w_m, points(dm)), 0.3, saillie=0.002))
 
 bout = np.zeros(len(C.centres), bool)
 for c, s_ in (('G', 1), ('D', -1)):
@@ -118,7 +178,11 @@ def decor_lin(v, w, n):
             q = np.radians(ang)
             h += p_ * (0.0034 * np.sin(t * 21 + 2.2 * np.sin(q + s) + np.sin(2 * q)) + 0.0021 * np.sin(t * 46 + 3 * np.sin(q * 1 + 1.3) + 2 * s))
     return dict(relief=h + plis_articulations(C, v, w, 1.2))
-leger, detail, W, _ = detailler(C, manche, 'lin', 3, 0.25, 0.0, 0.0125, 14, decor_lin)
+def ample(v):
+    """Manche large, qui se resserre pour entrer dans le gant."""
+    t = np.maximum(*(np.where(v[:, 0] * s > 0, repere_membre(v, j['avant' + c], j['main' + c], j['bras' + c] - j['avant' + c])[0], 0) for c, s in (('G', 1), ('D', -1))))
+    return np.interp(t, [0.36, 0.54], [0.0150, 0.0030])
+leger, detail, W, _ = detailler(C, manche, 'lin', 3, 0.15, 0.0, ample, 20, decor_lin)
 pieces.append(Piece('lin', detail, leger, W, 0.8, uv_source=True, saillie=0.010))
 dit('manches', len(leger.data.polygons))
 
@@ -170,11 +234,11 @@ for c in 'GD':
 dit('gants', len(gl.data.polygons))
 
 # ---------- ceinture, baudrier, col ----------
-taille2 = seul
-ceinture = tenues.anneau(C, 1.022, 1.080, 0.0225, 'ceinture')
+ceinture = tenues.anneau(C, 1.022, 1.080, lambda z: np.interp(z, [1.022, 1.051, 1.080], [0.0330, 0.0262, 0.0225]), 'ceinture')
 pieces.append(Piece('ceinture', subdiviser(copie(ceinture, 'ceinture-detail'), 2), ceinture, seul(ceinture, bassin=0.5, dos1=0.5), 0.9, saillie=0.004))
 A, B = np.array([-0.125, -0.02, 1.49]), np.array([0.178, -0.02, 1.012])
-baudrier = tenues.sangle(C, (A + B) / 2, np.cross(B - A, (0, 1, 0)), 0.044, 0.0205, 'baudrier')
+# Sur l'épaule, la lanière passe sous le col.
+baudrier = tenues.sangle(C, (A + B) / 2, np.cross(B - A, (0, 1, 0)), 0.052, lambda q: np.interp(q[2], [1.36, 1.43], [0.0265, 0.0190]), 'baudrier')
 pieces.append(Piece('baudrier', subdiviser(copie(baudrier, 'baudrier-detail'), 2), baudrier, buste_seul(lisser_poids(baudrier, C.poids_proches(points(baudrier)), 6)), 0.7, saillie=0.005))
 def boucle(centre, normale_x, l, h, e, nom, angle=0.0):
     """Boucle rectangulaire dorée posée devant, avec son ardillon."""
@@ -196,30 +260,8 @@ milieu_b = pb[np.argmin(np.abs(pb[:, 0] - 0.045) + (pb[:, 1] > -0.05) * 9 + np.a
 bd, bl = boucle(milieu_b + [0, -0.002, 0], 0, 0.028, 0.026, 0.0042, 'boucleB', math.atan2(B[2] - A[2], B[0] - A[0]))
 pieces.append(Piece('boucleB', bd, bl, C.poids_proches(points(bl)), 1.2, saillie=0.005))
 
-cou = (j['cou'] + j['tete']) / 2
-def fraise(u, v):
-    q = v * 2 * np.pi
-    s = np.where(u < 0.5, u * 2, 2 - u * 2)
-    dessus = np.where(u < 0.5, 1, -1) * 0.0022
-    r = 0.060 + 0.052 * s
-    onde = np.sin(q * 17) * s
-    recul = 0.030 * (np.cos(q) * 0.5 + 0.5)  # plus basse devant
-    x, y = np.sin(q) * r * 1.02, -np.cos(q) * r * 1.0
-    return np.stack([x, j['cou'][1] - 0.012 + y, 1.506 + 0.012 * s + 0.011 * onde - recul * 1.0 + dessus + 0.012 * (1 - s)], 1)
-fd, fl = grille(fraise, 28, 340, 'fraise'), grille(fraise, 5, 68, 'fraise-leger')
-pieces.append(Piece('fraise', fd, fl, seul(fl, torse=0.75, cou=0.25), 0.8, saillie=0.008))
-def jabot(u, v):
-    x = (v - 0.5) * (0.050 + 0.030 * u)
-    z = 1.482 - 0.125 * u
-    y = np.empty(len(u))
-    for i in range(len(u)):
-        lieu = C.arbre.ray_cast(Vector((x[i], -0.5, z[i])), Vector((0, 1, 0)))[0]
-        y[i] = (lieu.y if lieu else -0.1)
-    return np.stack([x, y - 0.021 - 0.007 * np.sin(v * np.pi * 7) * (0.35 + u) - 0.010 * np.sin(np.pi * v), z - 0.010 * np.abs(np.sin(v * np.pi * 3.5)) * u], 1)
-jd, jl = grille(jabot, 40, 90, 'jabot', False), grille(jabot, 6, 22, 'jabot-leger', False)
-for o in (jd, jl):
-    tenues.orienter_dehors(o, (0, 0.2, 1.42))
-pieces.append(Piece('jabot', jd, jl, seul(jl, torse=1), 0.8, saillie=0.006))
+cd, cl = tenues.col_rabattu(C, 34, 300, 'col'), tenues.col_rabattu(C, 10, 66, 'col-leger')
+pieces.append(Piece('col', cd, cl, lisser_poids(cl, C.poids_proches(points(cl)), 10), 1.1, saillie=0.008))
 dit('ceintures et col')
 
 # ---------- chapeau ----------
@@ -236,10 +278,10 @@ def profil_chapeau(u, v, dessous=0.0):
     r = np.where(bord_, 0, np.interp(k, [0, 0.38, 0.52, 0.62, 1.0], [0.0, 0.066, 0.079, 0.084, 0.0965]))
     z = np.where(bord_, 0, np.interp(k, [0, 0.38, 0.52, 0.62, 1.0], [0.110, 0.118, 0.112, 0.098, 0.0]))
     z = z - np.where(bord_, 0, 0.016 * np.exp(-((dx * r) / 0.022) ** 2) * (1 - k) ** 0.5)
-    ample = 0.090 + 0.008 * np.cos(q * 2) + 0.034 * (0.5 - 0.5 * np.cos(q)) - 0.014 * (0.5 + 0.5 * np.cos(q))
+    ample = 0.118 + 0.010 * np.cos(q * 2) + 0.030 * (0.5 - 0.5 * np.cos(q)) - 0.012 * (0.5 + 0.5 * np.cos(q))
     # Bord gauche relevé et épinglé, l'autre ondule.
-    leve = 0.100 * np.exp(-(((q - np.pi * 0.52 + np.pi) % (2 * np.pi) - np.pi) / 0.72) ** 2) - 0.014 * np.cos(q) + 0.007 * np.sin(q * 3 + 1)
-    serre = 1 - 0.42 * np.exp(-(((q - np.pi * 0.52 + np.pi) % (2 * np.pi) - np.pi) / 0.72) ** 2)
+    leve = 0.112 * np.exp(-(((q - np.pi * 0.52 + np.pi) % (2 * np.pi) - np.pi) / 0.72) ** 2) + 0.034 * np.exp(-(((q - np.pi * 1.5 + np.pi) % (2 * np.pi) - np.pi) / 0.80) ** 2) - 0.014 * np.cos(q) + 0.007 * np.sin(q * 3 + 1)
+    serre = 1 - 0.46 * np.exp(-(((q - np.pi * 0.52 + np.pi) % (2 * np.pi) - np.pi) / 0.72) ** 2)
     r = np.where(bord_, 0.0965 + ample * s * serre, r)
     z = np.where(bord_, leve * s ** 1.5, z)
     ex, ey = 1.0, 1.17
@@ -346,19 +388,6 @@ def dore(m, c, r, metal, h, masque, torsade=None):
     return c, r * un + masque * 0.32, masque * 0.92 if metal is None else metal * un + masque * 0.92, h + masque * (0.5 if torsade is None else torsade)
 
 
-def damas(m, tour, haut_=None):
-    """Brocart ton sur ton : losanges et fleurons, dans le sens du tissu."""
-    haut_ = m.z if haut_ is None else haut_
-    a, b = (tour / 0.034 + haut_ / 0.047), (tour / 0.034 - haut_ / 0.047)
-    fa, fb = (a.frac() - 0.5).abs(), (b.frac() - 0.5).abs()
-    filet = fa.max(fb).seuil(0.455, 0.475)
-    ca, cb = a.frac() - 0.5, b.frac() - 0.5
-    rond = (ca * ca + cb * cb).puis(0.5)
-    fleuron = rond.seuil(0.275, 0.25) * (ca * cb).abs().seuil(0.0125, 0.0090)
-    coeur = rond.seuil(0.085, 0.065)
-    return filet.max(fleuron * (m.v(1) - coeur * 0.9))
-
-
 def matieres(P):
     out = {}
     m = Matiere('peau')
@@ -367,6 +396,8 @@ def matieres(P):
     c = m.mel(c, m.fois(c, (1.0, 0.70, 0.66)), m.attr('joues') * 0.45)
     c = m.mel(c, m.fois(c, (0.92, 0.55, 0.55)), m.attr('levres') * 0.45)
     c = m.mel(c, m.fois(c, (0.75, 0.55, 0.50)), m.attr('creux') * 0.35)
+    c = m.mel(c, m.fois(c, (0.66, 0.62, 0.62)), m.attr('rasee') * (m.bruit(900, 2) * 0.5 + 0.12))
+    c = m.mel(c, (0.030, 0.018, 0.011), m.attr('poil') * (m.bruit(700, 3, 0.7, vec=m.vec(m.x * 1.0, m.y * 1.0, m.z * 0.35)).seuil(0.34, 0.62) * 0.35 + 0.62))
     pores = m.bruit(760, 2, 0.6) * 0.55 + m.cellules(460) * 0.45
     out['peau'] = m.finir(c, m.bruit(30, 4) * 0.12 + 0.42 - m.attr('levres') * 0.10, 0, pores * 0.26 + m.bruit(130, 3) * 0.2, 0.0010, sss=0.12)
 
@@ -374,50 +405,68 @@ def matieres(P):
     tex, _ = m.image(F['yeux'], uv='source')
     out['yeux'] = m.finir(m.nuance(tex, 0.86), 0.07)
 
-    def velours(m, haut_=None):
-        d = damas(m, m.attr('tour'), haut_)
-        c = m.nuance(P['tunique'], m.bruit(16, 5, 0.6) * 0.45 + 0.70)
-        c = m.mel(c, m.fois(c, (1.60, 1.38, 1.20)), d * 0.75)
-        return c, m.v(0.78) - d * 0.30, m.v(0), d * 0.35 + m.bruit(520, 2) * 0.12 + m.bruit(44, 4) * 0.4
+    def drap(m, plis=None):
+        """Laine foulée : un fond profond, un peu passé sur les plis, sombre dans les creux."""
+        use = m.bruit(16, 5, 0.6)
+        c = m.nuance(P['casaque'], use * 0.40 + 0.72 + ((plis * 0.16) if plis is not None else 0))
+        fil = (m.x * 1900 + m.z * 1900).sin() * 0.5 + (m.x * 1900 - m.z * 1900).sin() * 0.5
+        return c, m.v(0.86) - use * 0.08, m.v(0), fil * 0.05 + m.bruit(420, 2) * 0.10 + m.bruit(40, 4) * 0.4
 
-    m = Matiere('tunique')
-    c, r, me, h = velours(m)
-    cible_ = P['cible']
-    if cible_:
-        c = cible_peinte(m, c, m.attr('vx'), m.attr('vz'), 1.285, m.y.seuil(-0.06, -0.09))
+    def broder(m, c, r, me, h, u, v, masque):
+        """Croix de mousquetaire centrée en (0, 0), pour u et v entre −0,5 et 0,5."""
+        tex, a = m.image(SORTIE + 'motif-croix.png', m.vec(u + 0.5, v + 0.5), prolonge='CLIP')
+        a = a * masque
+        fils = (m.x * 1300 + m.z * 1700).sin() * 0.5 + 0.6
+        return m.mel(c, m.nuance(tex, fils * 0.2 + 0.78), a), r * (m.v(1) - a) + a * 0.42, me + a * 0.15, h + a * (fils * 0.35 + 0.75)
+
+    m = Matiere('casaque')
+    c, r, me, h = drap(m, m.attr('plis'))
+    dehors = m.attr('dehors')
+    c, r, me, h = broder(m, c, r, me, h, m.attr('vx') / 0.275, (m.attr('vz') - 1.268) / 0.300, dehors.abs())
+    cote = m.attr('pan').seuil(-0.0006, 0.0006)
+    g_ = m.bruit(280, 3)
+    pourpoint = m.nuance(P['pourpoint'], m.bruit(14, 5, 0.6) * 0.5 + 0.7)
+    c = m.mel(c, m.mel(pourpoint, m.fois(pourpoint, (0.45, 0.42, 0.40)), m.attr('matelasse').seuil(0.22, 0.05)), cote)
+    r, h = r - cote * (m.v(0.34) - g_ * 0.1), h * (m.v(1) - cote) + g_ * 0.18 * cote
     torsade = (m.z * 900 + m.x * 900).sin() * 0.5 + 0.6
-    c, r, me, h = dore(m, c, r, me, h, m.attr('galon').seuil(0.0004, -0.0004), torsade)
-    c, r, me, h = dore(m, c, r, me, h, m.attr('bouton').seuil(0.0004, -0.0004))
-    out['tunique'] = m.finir(c, r, me, h, 0.0011)
+    c, r, me, h = dore(m, c, r, me, h, (m.attr('pan') + 0.0085).abs().seuil(0.0050, 0.0043), torsade)
+    out['casaque'] = m.finir(c, r, me, h, 0.0011)
 
+    biais = lambda m, b: (b * 1500).sin() * 0.3 + (m.x * 900 + m.y * 900 + m.z * 900).sin() * 0.3 + 0.6
     m = Matiere('basques')
-    c, r, me, h = velours(m)
+    c, r, me, h = drap(m)
     b = m.attr('bord')
-    c, r, me, h = dore(m, c, r, me, h, (b - 0.012).abs().seuil(0.0048, 0.0042), (b * 1500).sin() * 0.3 + (m.x * 900 + m.y * 900 + m.z * 900).sin() * 0.3 + 0.6)
+    c, r, me, h = dore(m, c, r, me, h, (b - 0.0135).abs().seuil(0.0060, 0.0053), biais(m, b))
+    c, r, me, h = dore(m, c, r, me, h, (b - 0.0275).abs().seuil(0.0017, 0.0011))
     out['basques'] = m.finir(c, r, me, h, 0.0012)
+    m = Matiere('mancheron')
+    c, r, me, h = drap(m)
+    c, r, me, h = broder(m, c, r, me, h, m.attr('tour') / 0.105, (m.attr('long') - 0.108) / 0.112 * -1, m.v(1))
+    b = m.attr('bord')
+    c, r, me, h = dore(m, c, r, me, h, (b - 0.0105).abs().seuil(0.0055, 0.0048), biais(m, b))
+    out['mancheron'] = m.finir(c, r, me, h, 0.0012)
     m = Matiere('doublure')
-    out['doublure'] = m.finir(m.nuance(P['cape'], m.bruit(20, 3) * 0.2 + 0.5), 0.55)
-
-    m = Matiere('bouffante')
-    c, r, me, h = velours(m, m.attr('long') * 0.165)
-    creve = m.attr('fente').seuil(-0.45, -0.60)
-    c = m.mel(c, m.nuance(P['culotte'], m.bruit(30, 3) * 0.6 + 1.3), creve)
-    r = r - creve * 0.30
-    c, r, me, h = dore(m, c, r, me, h, (m.attr('fente') + 0.50).abs().seuil(0.10, 0.07))
-    l_ = m.attr('long')
-    c, r, me, h = dore(m, c, r, me, h, l_.seuil(0.915, 0.925), (m.x * 900 + m.y * 900 + m.z * 900).sin() * 0.3 + 0.6)
-    out['bouffante'] = m.finir(c, r, me, h, 0.0012)
+    out['doublure'] = out['doublurem'] = m.finir(m.nuance(P['cape'], m.bruit(20, 3) * 0.2 + 0.5), 0.55)
 
     m = Matiere('lin')
     trame = (m.x * 2300).sin() * 0.5 + (m.z * 2300).sin() * 0.5
     c = m.nuance(P['lin'], m.bruit(24, 5) * 0.22 + 0.84)
     lin_ = m.finir(c, 0.82, 0, trame * 0.08 + m.bruit(60, 5, 0.6) * 0.9, 0.0013)
     out['lin'] = lin_
-    m = Matiere('fraise')
-    dentelle = m.cellules(300, bord=True).seuil(0.03, 0.10)
-    c = m.nuance(P['lin'], m.bruit(24, 5) * 0.12 + 0.92 - dentelle * 0.10)
-    out['fraise'] = m.finir(c, 0.78, 0, dentelle * 0.5, 0.0010)
-    out['jabot'] = out['fraise']
+    m = Matiere('col')
+    u, v = m.attr('long'), m.attr('tour')
+    # Au bord, une bande de dentelle : jours en rosaces, on devine le drap à travers.
+    a, b = (v * 62).frac() - 0.5, ((u - 0.60) / 0.40 * 2.0).frac() - 0.5
+    rond = (a * a + b * b).puis(0.5)
+    petales = (rond - 0.30 - (m.v(0) + ((a.abs() - b.abs()).abs() * 0.35))).abs().seuil(0.085, 0.045).max(rond.seuil(0.13, 0.09))
+    reseau = (a.abs().max(b.abs())).seuil(0.44, 0.47)
+    dentelle = u.seuil(0.60, 0.605)
+    jours = dentelle * (m.v(1) - petales.max(reseau))
+    ourlet = (u - 0.60).abs().seuil(0.012, 0.007).max(u.seuil(0.975, 0.982)).max(((v - 0.5).abs() - 0.5).abs().seuil(0.011, 0.008))
+    jours = jours * (m.v(1) - ourlet)
+    c = m.nuance(P['lin'], m.bruit(24, 5) * 0.12 + 0.98)
+    c = m.mel(c, m.nuance(P['casaque'], 0.42), jours * 0.82)
+    out['col'] = m.finir(c, 0.78, 0, (m.v(1) - jours) * dentelle * 0.8 + ourlet * 0.5 + m.bruit(50, 4) * 0.5, 0.0011)
 
     m = Matiere('culotte')
     trame = (m.x * 1900 + m.z * 1900).sin()
@@ -473,7 +522,7 @@ def matieres(P):
     out['chapeau'] = m.finir(c, r, me, h, 0.0011)
     m = Matiere('ruban')
     pli = m.bruit(50, 4)
-    out['ruban'] = m.finir(m.nuance(P['cape'], pli * 0.4 + 0.8), 0.38, 0, pli * 0.8 + (m.z * 2600).sin() * 0.05, 0.001)
+    out['ruban'] = m.finir(m.nuance(P['ruban'], pli * 0.4 + 0.8), 0.38, 0, pli * 0.8 + (m.z * 2600).sin() * 0.05, 0.001)
 
     m = Matiere('garde')
     a, ra = m.attr('a'), m.attr('rayon')
@@ -501,24 +550,22 @@ def matieres(P):
     return out
 
 
+# Mousquetaire du Roi en bleu ; la deuxième tenue est celle des gardes du Cardinal, en rouge.
 PALETTES = {
-    'couleur': dict(cible=False, tunique=SRGB(0x1A6A4B), culotte=SRGB(0x2C2350), cape=SRGB(0xB0202F), lin=(0.80, 0.78, 0.73), cuir=SRGB(0x5E3A22), cuir_clair=SRGB(0x7D5230), chapeau=SRGB(0x2C2350)),
-    'cible': dict(cible=True, tunique=(0.36, 0.30, 0.22), culotte=(0.10, 0.095, 0.10), cape=(0.50, 0.03, 0.03), lin=(0.60, 0.57, 0.52), cuir=(0.12, 0.10, 0.085), cuir_clair=(0.20, 0.17, 0.14), chapeau=(0.14, 0.13, 0.13)),
+    'couleur': dict(casaque=SRGB(0x1B3F86), pourpoint=SRGB(0x4B2F1E), culotte=SRGB(0x40302A), cape=SRGB(0xB0202F), ruban=SRGB(0xB0202F), lin=(0.80, 0.78, 0.73), cuir=SRGB(0x5E3A22), cuir_clair=SRGB(0x7D5230), chapeau=SRGB(0x33251F)),
+    'cible': dict(casaque=SRGB(0xA01A20), pourpoint=(0.050, 0.046, 0.050), culotte=(0.042, 0.038, 0.042), cape=(0.050, 0.044, 0.052), ruban=SRGB(0xA01A20), lin=(0.74, 0.72, 0.68), cuir=(0.085, 0.066, 0.056), cuir_clair=(0.150, 0.115, 0.095), chapeau=(0.026, 0.024, 0.027)),
 }
 
 # ---------- cheveux, sourcils, cils, plume ----------
-CHEVEUX = 'hair_toigo_inverted_bob'
-def argent(fichier):
-    """Teinte argentée à partir de la version en niveaux de gris."""
+CHEVEUX = 'hair_long01'
+BRUN = ((30, 19, 12), (88, 56, 34))  # racines, pointes
+def teindre(fichier, couleur):
     im = np.asarray(Image.open(TEX + fichier).convert('RGBA')).astype(np.float32)
     g = im[..., :3].mean(2, keepdims=True) / 255
-    plein = im[..., 3] > 128
-    g = g / max(np.percentile(g[plein], 92), 1e-3)
-    froid = np.array([0.80, 0.83, 0.90])
-    c = np.clip(g, 0, 1.15) ** 0.9 * froid * 225
-    return Image.fromarray(np.concatenate([np.clip(c, 0, 255), im[..., 3:]], 2).astype(np.uint8), 'RGBA')
+    g = g / max(np.percentile(g[im[..., 3] > 128], 92), 1e-3)
+    return Image.fromarray(np.concatenate([np.clip(np.clip(g, 0, 1.2) * np.array(couleur, float), 0, 255), im[..., 3:]], 2).astype(np.uint8), 'RGBA')
 
-def plume(l, h, graine=4):
+def plume(l, h, graine=4, teinte=(1, 0.985, 0.95)):
     alea = np.random.default_rng(graine)
     k = 2
     W_, H_ = l * k, h * k
@@ -532,33 +579,49 @@ def plume(l, h, graine=4):
         x0 = W_ / 2
         pts = [(x0 + cote * ampl * s, y0 - H_ * 0.075 * s ** 1.3 + H_ * 0.055 * s ** 3 * alea.uniform(0.2, 1.4)) for s in np.linspace(0, 1, 8)]
         g = int(alea.uniform(196, 252))
-        d.line(pts, fill=(g, int(g * 0.985), int(g * 0.95), 255), width=alea.integers(1, 4))
-    d.line([(W_ / 2, H_), (W_ / 2, H_ * 0.03)], fill=(222, 210, 186, 255), width=5)
+        d.line(pts, fill=(*(int(g * t_) for t_ in teinte), 255), width=alea.integers(1, 4))
+    d.line([(W_ / 2, H_), (W_ / 2, H_ * 0.03)], fill=(*(int(214 * t_) for t_ in teinte), 255), width=5)
     return im.resize((l, h), Image.LANCZOS)
 
 P2 = poils.atlas(SORTIE + 'epeiste-poils.png', 1024, {
-    'cheveux': (argent(CHEVEUX + '_dye.png'), (0.0, 0.0, 0.70, 0.70)),
-    'plume': (plume(256, 1024), (0.75, 0.0, 0.25, 1.0)),
+    'cheveux': (teindre(CHEVEUX + '_dye.png', (74, 48, 30)), (0.0, 0.0, 0.46, 0.46)),
+    'meche': (poils.brins(256, 716, 330, 7, *BRUN, epaisseur=(1.0, 2.4), effile=0.62, ondule=0.12, contraste=0.42, regroupe=0.45, flou=0.8), (0.48, 0.0, 0.25, 0.70)),
+    'barbe': (poils.brins(128, 256, 150, 9, (34, 21, 13), (78, 48, 29), epaisseur=(0.9, 1.7), effile=0.55, ondule=0.05, contraste=0.4, regroupe=0.75, flou=0.6), (0.0, 0.48, 0.14, 0.22)),
+    'plume': (plume(128, 1024), (0.755, 0.0, 0.118, 1.0)),
+    'plume_rouge': (plume(128, 1024, 11, (0.78, 0.09, 0.10)), (0.880, 0.0, 0.118, 1.0)),
     'sourcils': (Image.open(TEX + F['sourcils'] + '.png'), (0.0, 0.73, 0.36, 0.18)),
     'cils': (Image.open(TEX + 'eyelashes_eyelashes01.png'), (0.38, 0.73, 0.36, 0.18)),
 })
+def sous_chapeau(q):
+    """Le chapeau écrase les cheveux."""
+    l_ = (q - [0, -0.048, HAUT]) @ rot
+    sous = marche(-0.030, 0.004, l_[:, 2])[:, None]
+    r_ = np.hypot(l_[:, 0], l_[:, 1] / 1.17)[:, None]
+    l_[:, :2] *= 1 - sous + sous * np.minimum(1, 0.0855 / np.maximum(r_, 1e-6))
+    l_[:, 2] = np.minimum(l_[:, 2], 0.085)
+    return l_ @ rot.T + [0, -0.048, HAUT]
 objs = []
 for f_, nom in ((CHEVEUX, 'cheveux'), (F['sourcils'], 'sourcils'), ('eyelashes_eyelashes01', 'cils')):
     _, t_, p_ = C.accessoire(f_)
     o = maillage(nom, p_, t_['faceSizes'], t_['faceVerts'], t_['uvs'], t_['faceUVs'])
-    if nom == 'cheveux' and len(o.data.polygons) > 1600:
-        modifier(o, 'DECIMATE', ratio=1600 / len(o.data.polygons))
+    if nom == 'cheveux':
+        modifier(o, 'DECIMATE', ratio=900 / len(o.data.polygons))
         o.data.polygons.foreach_set('use_smooth', np.ones(len(o.data.polygons), bool))
-    if nom == 'cheveux':  # le chapeau écrase les cheveux
         q = points(o)
-        l_ = (q - [0, -0.048, HAUT]) @ rot
-        sous = marche(-0.030, 0.004, l_[:, 2])[:, None]
-        r_ = np.hypot(l_[:, 0], l_[:, 1] / 1.17)[:, None]
-        serre_ = np.minimum(1, 0.0855 / np.maximum(r_, 1e-6))
-        l_[:, :2] *= 1 - sous + sous * serre_
-        l_[:, 2] = np.minimum(l_[:, 2], 0.085)
-        deplacer(o, l_ @ rot.T + [0, -0.048, HAUT])
+        # Coupés aux épaules, et ondulés : ils servent de fond aux mèches.
+        bas_ = np.maximum(0, 1.60 - q[:, 2])
+        q[:, 2] = np.where(bas_ > 0, 1.60 - bas_ * 0.21, q[:, 2])
+        q[:, :2] = (q[:, :2] - [0, -0.03]) * (1 - 0.16 * marche(0.0, 0.3, bas_))[:, None] + [0, -0.03]
+        deplacer(o, sous_chapeau(q))
+        # Sur la nuque, seules les mèches descendent : le fond s'arrête plus haut et reste contre le crâne.
+        q = points(o)
+        r_ = np.hypot(q[:, 0], q[:, 1] + 0.047)
+        serre_ = np.minimum(1, np.interp(q[:, 2], [1.60, 1.68], [0.088, 0.130]) / np.maximum(r_, 1e-6))
+        q[:, :2] = (q[:, :2] - [0, -0.047]) * serre_[:, None] + [0, -0.047]
+        deplacer(o, q)
+        retirer_faces(o, np.array([q[list(p.vertices), 2].mean() for p in o.data.polygons]) < 1.602)
     objs.append(poils.rattacher(o, P2[nom]))
+
 def arche(points_, n):
     """Courbe lisse passant par les points donnés (Catmull-Rom)."""
     q = np.array(points_, float)
@@ -570,6 +633,69 @@ def arche(points_, n):
         sortie.append(0.5 * (2 * b_ + (c_ - a_) * f + (2 * a_ - 5 * b_ + 4 * c_ - d_) * f ** 2 + (3 * b_ - a_ - 3 * c_ + d_) * f ** 3))
     return np.array(sortie)
 
+fond = BVHTree.FromPolygons(points(objs[0]).tolist(), [list(p.vertices) for p in objs[0].data.polygons])
+def contour_tete(phi, z):
+    """Distance de l'axe du crâne à la surface des cheveux de fond, ou à la peau."""
+    d = np.array([math.sin(phi), -math.cos(phi), 0.0])
+    o = np.array([0, -0.047, z])
+    r = 0.075
+    for arbre_ in (C.arbre, fond):
+        lieu = arbre_.ray_cast(Vector(o + d * 0.3), Vector(-d), 0.3)[0]
+        r = max(r, np.linalg.norm(np.array(lieu) - o) if lieu else 0)
+    return r
+alea = np.random.default_rng(12)
+rubans = []
+for couche_, nombre in ((0, 21), (1, 17)):
+    for k in range(nombre):
+        # De la tempe gauche à la droite en passant par la nuque.
+        phi0 = math.radians(np.interp(k + alea.uniform(-0.25, 0.25), [0, nombre - 1], [62 - 6 * couche_, 298 + 6 * couche_]))
+        r0 = max(contour_tete(phi0, z_) for z_ in (1.61, 1.65, 1.69))
+        t = np.linspace(0, 1, 10)
+        longueur, tours_ = alea.uniform(0.185, 0.225) + 0.012 * couche_, alea.uniform(1.25, 1.75)
+        ph = alea.uniform(0, 2 * np.pi)
+        suivi = np.clip([contour_tete(phi0, z_) for z_ in 1.712 - longueur * t], r0 * 0.94, r0 + 0.022)
+        for _ in range(6):
+            suivi[1:-1] = suivi[1:-1] * 0.4 + 0.3 * (suivi[2:] + suivi[:-2])
+        r = suivi + 0.001 + 0.007 * couche_ + 0.010 * t ** 1.4 + 0.0115 * t ** 0.7 * (1 + np.sin(2 * np.pi * tours_ * t + ph))
+        phi_ = phi0 + 0.13 * t ** 0.7 * np.cos(2 * np.pi * tours_ * t + ph)
+        dehors_ = np.stack([np.sin(phi_), -np.cos(phi_), 0 * t], 1)
+        chemin = np.array([0, -0.047, 1.712]) + dehors_ * r[:, None] - np.array([0, 0, 1.0]) * (longueur * t)[:, None]
+        large_ = alea.uniform(0.040, 0.054) * np.interp(t, [0, 0.2, 0.7, 1], [0.85, 1.0, 0.85, 0.40])
+        # Les racines restent sous le bord du chapeau.
+        l_ = (chemin - [0, -0.048, HAUT]) @ rot
+        l_[:, 2] = np.minimum(l_[:, 2], -0.015 + 0.005 * l_[:, 1] / 0.11)
+        chemin = l_ @ rot.T + [0, -0.048, HAUT]
+        rubans.append(poils.ruban(chemin, dehors_, large_, P2['meche'], 0.24))
+objs.append(poils.assembler(rubans, 'meches'))
+
+def sur_visage(x, z, ecart_):
+    lieu, nn, _, _ = C.arbre.ray_cast(Vector((x, -0.5, z)), Vector((0, 1, 0)))
+    return np.array(lieu) + np.array([0, -1.0, 0]) * ecart_, np.array(nn)
+rubans = []
+for s_ in (1, -1):
+    # Moustache : deux épaisseurs, la pointe retroussée.
+    for monte, large_, avance in ((0.0, 0.0125, 0.0022), (0.0016, 0.0095, 0.0045)):
+        trace = arche([(0.001, 1.6125 + monte), (0.013, 1.6128 + monte), (0.027, 1.6085 + monte), (0.038, 1.6050 + monte), (0.047, 1.6090 + monte), (0.052, 1.6190 + monte)], 10)
+        lieux = [sur_visage(x * s_, z, avance + 0.003 * math.sin(math.pi * i / 9)) for i, (x, z) in enumerate(trace)]
+        rubans.append(poils.ruban([p for p, _ in lieux], np.array([(0.55 * n + 0.45 * np.array([0, -1.0, 0])) for _, n in lieux]), large_ * np.interp(np.linspace(0, 1, 10), [0, 0.25, 0.7, 1], [0.9, 1.0, 0.62, 0.22]), P2['barbe'], 0.28))
+# Royale : une mouche sous la lèvre, qui suit la peau, puis une pointe qui part du menton.
+for x0, large_ in ((0.0, 0.0125), (0.003, 0.010), (-0.003, 0.010)):
+    lieux = [sur_visage(x0 * (1 - 0.5 * i / 5), z, 0.0004) for i, z in enumerate(np.linspace(1.5880, 1.5660, 6))]
+    rubans.append(poils.ruban([p for p, _ in lieux], [n for _, n in lieux], large_ * np.array([1.05, 1.15, 1.15, 1.1, 1.1, 1.0]), P2['barbe'], 0.10))
+bout_ = np.array([0, sur_visage(0, 1.558, 0)[0][1] + 0.002, 1.5160])
+for ang, z0, large_ in ((0, 1.5705, 0.017), (42, 1.5680, 0.015), (-42, 1.5680, 0.015), (82, 1.5610, 0.015), (-82, 1.5610, 0.015), (140, 1.5520, 0.016), (-140, 1.5520, 0.016)):
+    q = math.radians(ang)
+    dehors_ = np.array([math.sin(q), -math.cos(q), 0.0])
+    if abs(ang) < 120:
+        depart = sur_visage(0.0125 * math.sin(q), z0, -0.0006)[0]
+    else:  # sous le menton
+        lieu = C.arbre.ray_cast(Vector((0.009 * math.sin(q), -0.146, 1.50)), Vector((0, 0, 1)), 0.1)[0]
+        depart = np.array(lieu) + [0, 0, 0.002]
+    t = np.linspace(0, 1, 6)[:, None]
+    ventre = np.array([0, bout_[1], 1.548]) + dehors_ * [0.0105, 0.0060, 1]
+    chemin = depart * (1 - t) ** 2 + 2 * ventre * t * (1 - t) + (bout_ + dehors_ * 0.0010) * t ** 2
+    rubans.append(poils.ruban(chemin, np.tile(dehors_, (6, 1)), large_ * np.array([0.85, 1.0, 1.0, 0.85, 0.6, 0.25]), P2['barbe'], 0.16))
+objs.append(poils.assembler(rubans, 'barbe'))
 def plume3d(chemin, large, roulis, creux, case, n=11, nom='plume'):
     """Ruban plié en V qui suit l'arche : la hampe au creux, les barbes de part et d'autre."""
     p = arche(chemin, n)
@@ -595,13 +721,26 @@ def plume3d(chemin, large, roulis, creux, case, n=11, nom='plume'):
     ob.data.uv_layers[0].name = 'atlas'
     return ob
 
-B0 = np.array([0.128, -0.075, HAUT + 0.050])
-grande = [B0, B0 + [0.016, 0.050, 0.095], B0 + [0.012, 0.150, 0.150], B0 + [-0.006, 0.260, 0.128], B0 + [-0.020, 0.345, 0.045], B0 + [-0.026, 0.375, -0.045]]
-petite = [B0, B0 + [0.022, 0.040, 0.070], B0 + [0.030, 0.120, 0.112], B0 + [0.028, 0.205, 0.092], B0 + [0.022, 0.265, 0.030]]
-objs.append(plume3d(grande, 0.150, math.pi / 2, 0.16, P2['plume']))
-objs.append(plume3d(grande, 0.120, 0.25, 0.20, P2['plume'], nom='plume2'))
-objs.append(plume3d(petite, 0.115, math.pi / 2 - 0.5, 0.20, P2['plume'], 9, 'plume3'))
-poils_p = [Piece(o.name, o, o, seul(o, tete=1)) for o in objs]
+B0 = np.array([0.110, -0.085, HAUT + 0.040])
+grande = [B0, B0 + [0.026, 0.050, 0.105], B0 + [0.022, 0.155, 0.165], B0 + [0.002, 0.275, 0.145], B0 + [-0.014, 0.375, 0.055], B0 + [-0.020, 0.415, -0.050]]
+petite = [B0, B0 + [0.034, 0.045, 0.070], B0 + [0.044, 0.130, 0.108], B0 + [0.040, 0.225, 0.082], B0 + [0.032, 0.290, 0.010]]
+objs.append(plume3d(grande, 0.165, math.pi / 2, 0.16, P2['plume']))
+objs.append(plume3d(grande, 0.130, 0.25, 0.20, P2['plume'], nom='plume2'))
+objs.append(plume3d(petite, 0.120, math.pi / 2 - 0.5, 0.20, P2['plume_rouge'], 9, 'plume3'))
+def poids_poils(o):
+    """Tout suit la tête, sauf le bas des cheveux, posé sur le col."""
+    if o.name not in ('cheveux', 'meches'):
+        return seul(o, tete=1)
+    bas_ = marche(1.575, 1.485, points(o)[:, 2])
+    return melanger_poids(tete=1 - 0.42 * bas_, cou=0.22 * bas_, torse=0.20 * bas_)
+def seuil_poils(o):
+    """Les plumes se cassent en commençant par la pointe, barbe après barbe ; le reste tient bon."""
+    if not o.name.startswith('plume'):
+        return 1
+    n = len(o.data.vertices) // 5
+    alea_ = np.random.default_rng(len(o.name))
+    return blessures.plume(np.repeat(np.linspace(0, 1, n), 5) + alea_.uniform(-0.09, 0.09, n * 5), dict(plume=1.25, plume2=0.85, plume3=1.0)[o.name], dict(plume=0.22, plume2=0.14, plume3=0.34)[o.name])
+poils_p = [Piece(o.name, o, o, poids_poils(o), peau=seuil_poils(o)) for o in objs]
 dit('cheveux et plume', [len(o.data.polygons) for o in objs])
 
-fabriquer('epeiste', C, pieces, poils_p, matieres, PALETTES, infos, expressions_visage(C, pieces[0] and ids, {'sourcils': F['sourcils'], 'cils': 'eyelashes_eyelashes01'}))
+fabriquer('epeiste', C, pieces, poils_p, matieres, PALETTES, infos, expressions_visage(C, pieces[0] and ids, {'sourcils': F['sourcils'], 'cils': 'eyelashes_eyelashes01'}, ('barbe',)), blessures.epeiste)

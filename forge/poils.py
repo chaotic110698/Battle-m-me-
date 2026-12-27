@@ -3,8 +3,9 @@ from commun import *
 from PIL import Image, ImageFilter
 
 
-def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2), effile=0.75, ondule=0.06, contraste=0.35, regroupe=0.5):
-    """Mèche dessinée brin par brin (racine en bas). Renvoie une image RGBA."""
+def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2), effile=0.75, ondule=0.06, contraste=0.35, regroupe=0.5, flou=0.0):
+    """Mèche dessinée brin par brin (racine en bas). Renvoie une image RGBA.
+    `flou` : part des brins qui se clairsèment vers les bords, pour qu'on ne voie pas la forme de la carte."""
     alea = np.random.default_rng(graine)
     k = 2
     W, H = largeur * k, hauteur * k
@@ -14,7 +15,7 @@ def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2)
     t = 1 - y / (H - 1)  # 0 à la racine (bas), 1 à la pointe
     racine, pointe = np.array(racine, float), np.array(pointe, float)
     for _ in range(nombre):
-        x0 = alea.uniform(0.08, 0.92)
+        x0 = alea.uniform(0.08, 0.92) if alea.random() >= flou else np.clip(alea.normal(0.5, 0.15), 0.04, 0.96)
         centre = 0.5 + (x0 - 0.5) * (1 - regroupe * alea.uniform(0.3, 1.0) * t ** 1.4)
         x = (centre + ondule * alea.uniform(-1, 1) * np.sin(t * alea.uniform(2, 5) + alea.uniform(0, 6)) * t) * W
         fin = alea.uniform(effile, 1.0)
@@ -81,6 +82,36 @@ def cartes(definitions, segments=3, nom='meches'):
             u /= np.linalg.norm(u)
             n = np.cross(cote, u)
             p = p + u * d['longueur'] / segments
+    ob = maillage(nom, np.array(v), np.full(len(faces), 4), np.array(faces).ravel(), np.array(uv), np.array(faces).ravel())
+    ob.data.uv_layers[0].name = 'atlas'
+    return ob
+
+
+def ruban(chemin, dehors, largeurs, case, creux=0.18, travers=2):
+    """Mèche en ruban le long de `chemin` (racine d'abord), bombée du côté `dehors`. Renvoie sommets, UV et faces."""
+    p, dehors = np.asarray(chemin, float), np.asarray(dehors, float)
+    t = np.gradient(p, axis=0)
+    t /= np.linalg.norm(t, axis=1, keepdims=True)
+    cote = np.cross(t, dehors)
+    cote /= np.linalg.norm(cote, axis=1, keepdims=True)
+    n = np.cross(cote, t)
+    x, y, l, h = case
+    v, uv, faces, nb = [], [], [], travers + 1
+    for i in range(len(p)):
+        for c in np.linspace(-1, 1, nb):
+            v.append(p[i] + cote[i] * c * largeurs[i] / 2 + n[i] * creux * largeurs[i] * (1 - c * c))
+            uv.append((x + l * (0.5 + 0.5 * c), y + h * i / (len(p) - 1)))
+        if i:
+            faces += [[(i - 1) * nb + q, (i - 1) * nb + q + 1, i * nb + q + 1, i * nb + q] for q in range(travers)]
+    return v, uv, faces
+
+
+def assembler(rubans, nom):
+    """Un seul objet à partir de plusieurs rubans."""
+    v, uv, faces = [], [], []
+    for v_, uv_, f_ in rubans:
+        faces += [[i + len(v) for i in f] for f in f_]
+        v, uv = v + v_, uv + uv_
     ob = maillage(nom, np.array(v), np.full(len(faces), 4), np.array(faces).ravel(), np.array(uv), np.array(faces).ravel())
     ob.data.uv_layers[0].name = 'atlas'
     return ob

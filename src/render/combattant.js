@@ -158,7 +158,7 @@ export class CombattantVue {
     this.objet.updateMatrixWorld(true);
     this.modele?.abimer(c, Math.min(dt, 0.05));
     for (const etoffe of this.etoffes) etoffe.maj(h, c.sens, this.temps, this.objet.position);
-    this.tissus?.maj(h, { sens: c.sens, temps: this.temps, echelle: this.taille.valeur }, this.objet.visible);
+    this.tissus?.maj(h, { sens: c.sens, temps: this.temps, echelle: this.taille.valeur }, this.objet.visible, this.modele.blessures?.buste);
     this.majTrainee(c, attaque, h);
     this.sillage?.maj(c, attaque, h, this.objet.position);
     for (const fantome of this.modele?.fantomes ?? []) fantome.maj(dt);

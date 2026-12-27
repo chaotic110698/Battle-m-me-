@@ -9,7 +9,9 @@ const CADENCE = 75; // pas de calcul par seconde, au moins
 const TOURS = 5; // corrections des longueurs à chaque pas
 const JEU = 0.014; // distance gardée avec le corps
 const SOUFFLE_MAX = 5.5; // m/s : à pleine course, la cape flotte sans se dresser
-const PORTEE = 0.62; // part du déplacement du corps transmise d'un bloc : pas d'effet de fouet
+// Part du déplacement du corps transmise d'un bloc, sur chaque axe : pas d'effet de fouet. Dans ce jeu on tombe
+// trois fois plus vite qu'en vrai : sans cela, l'étoffe resterait en l'air et couvrirait la tête.
+const PORTEE = [0.62, 0.86, 0.62];
 const TOURNE = 0.88; // de même quand il pivote : l'étoffe reste dans son dos
 const DEVANT = 0.09; // m : elle ne passe pas devant la poitrine
 const CALME = 3.6; // amortissement des balancements, par seconde
@@ -153,14 +155,14 @@ class Grille {
       for (let k = n * 3; k < liste.length; k += 3) {
         a.set(liste[k] - cx, liste[k + 1] - cy, liste[k + 2] - cz);
         b.copy(a).applyQuaternion(rotation).sub(a).multiplyScalar(TOURNE);
-        liste[k] += b.x + ex * PORTEE;
-        liste[k + 1] += b.y + ey * PORTEE;
-        liste[k + 2] += b.z + ez * PORTEE;
+        liste[k] += b.x + ex * PORTEE[0];
+        liste[k + 1] += b.y + ey * PORTEE[1];
+        liste[k + 2] += b.z + ez * PORTEE[2];
       }
     }
     this.memoriser(tenus, orientation, true);
-    const [lx0, ly0, lz0] = [ex, ey, ez].map((v) => (v * (1 - PORTEE)) / pas);
-    const [bx, by, bz] = [ex, ey, ez].map((v) => (v * PORTEE) / pas);
+    const [lx0, ly0, lz0] = [ex, ey, ez].map((v, c) => (v * (1 - PORTEE[c])) / pas);
+    const [bx, by, bz] = [ex, ey, ez].map((v, c) => (v * PORTEE[c]) / pas);
     b.set(1, 0, 0).applyQuaternion(orientation);
     const [fx, fy, fz] = [b.x, b.y, b.z];
     const limite = DEVANT * echelle + fx * (cx + ex) + fy * (cy + ey) + fz * (cz + ez);
@@ -278,31 +280,72 @@ function lisser(source, n, m, cible) {
 
 const css = (c) => `#${c.toString(16).padStart(6, '0')}`;
 
-// Dessin de l'étoffe : couleur unie, galon brodé ou bandes au bout.
+// Bruit doux et répétable, entre −1 et 1.
+function ondee(l, h, maille, graine) {
+  const [n, m] = [Math.ceil(l / maille) + 2, Math.ceil(h / maille) + 2];
+  let etat = graine;
+  const noeuds = Float32Array.from({ length: n * m }, () => {
+    etat = (etat * 16807) % 2147483647;
+    return (etat / 2147483647) * 2 - 1;
+  });
+  const doux = (t) => t * t * (3 - 2 * t);
+  return (x, y) => {
+    const [i, j] = [Math.floor(x / maille), Math.floor(y / maille)];
+    const [u, v] = [doux(x / maille - i), doux(y / maille - j)];
+    const rang = (k) => noeuds[k * n + i] * (1 - u) + noeuds[k * n + i + 1] * u;
+    return rang(j) * (1 - v) + rang(j + 1) * v;
+  };
+}
+
+// Cordon torsadé, du point (x, y) sur `longueur`, tourné de `angle`.
+function cordon(d, couleur, x, y, longueur, largeur, angle = 0) {
+  d.save();
+  d.translate(x, y);
+  d.rotate(angle);
+  d.beginPath();
+  d.rect(0, -largeur / 2, longueur, largeur);
+  d.clip();
+  d.fillStyle = css(couleur);
+  d.fillRect(0, -largeur / 2, longueur, largeur);
+  d.lineWidth = largeur * 0.2;
+  for (let k = -largeur; k < longueur; k += largeur * 0.62) {
+    for (const [decalage, teinte] of [[0, 'rgba(60,32,0,0.55)'], [largeur * 0.24, 'rgba(255,240,190,0.5)']]) {
+      d.strokeStyle = teinte;
+      d.beginPath();
+      d.moveTo(k + decalage, largeur / 2);
+      d.lineTo(k + decalage + largeur * 0.8, -largeur / 2);
+      d.stroke();
+    }
+  }
+  d.restore();
+}
+
+// Dessin de l'étoffe : laine croisée de couleur unie, galon brodé ou bandes au bout.
 function motif({ teinte, galon, bandes }) {
-  const [l, h] = [128, 256];
+  const [l, h] = galon ? [256, 512] : [128, 256];
   const toile = Object.assign(document.createElement('canvas'), { width: l, height: h });
   const d = toile.getContext('2d');
   d.fillStyle = css(teinte);
   d.fillRect(0, 0, l, h);
-  for (let i = 0; i < 900; i += 1) { // usure légère du tissu
-    d.fillStyle = i % 2 ? 'rgba(0,0,0,0.035)' : 'rgba(255,255,255,0.03)';
-    d.fillRect((i * 47) % l, (i * 89) % h, 2 + (i % 5), 6 + (i % 17));
-  }
-  if (galon) {
-    d.strokeStyle = css(galon);
-    d.lineWidth = 3;
-    d.strokeRect(4, -10, l - 8, h + 4);
-    d.lineWidth = 1.2;
-    d.strokeRect(10, -10, l - 20, h - 2);
-    d.fillStyle = css(galon);
-    for (let y = 6; y < h - 12; y += 11) for (const x of [7, l - 7]) d.fillRect(x - 1, y, 2, 4);
-    for (let x = 14; x < l - 10; x += 9) d.fillRect(x, h - 9, 4, 2);
-  }
   if (bandes) {
     d.fillStyle = css(bandes);
     d.fillRect(0, h * 0.80, l, h * 0.035);
     d.fillRect(0, h * 0.86, l, h * 0.055);
+  }
+  const fils = d.getImageData(0, 0, l, h);
+  const [passe, chine] = [ondee(l, h, l / 5, 11), ondee(l, h, 3, 29)];
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < l; x += 1) {
+      const nuance = 1 + 0.07 * passe(x, y) + 0.05 * chine(x, y * 0.4) + ((x + y) % 4 < 2 ? 0.035 : -0.035);
+      for (let c = 0; c < 3; c += 1) fils.data[(y * l + x) * 4 + c] *= nuance;
+    }
+  }
+  d.putImageData(fils, 0, 0);
+  if (galon) {
+    for (const [marge, large] of [[8, 9], [19, 3]]) {
+      cordon(d, galon, marge, h - marge, l - marge * 2, large);
+      for (const x of [marge, l - marge]) cordon(d, galon, x, 0, h - marge + large / 2, large, Math.PI / 2);
+    }
   }
   const texture = new THREE.CanvasTexture(toile);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -310,19 +353,77 @@ function motif({ teinte, galon, bandes }) {
   return texture;
 }
 
-function matiereEtoffe(dessin, doublure, uniforms) {
+// Où une étoffe cède : niveau d'usure, de 0 à 1, à partir duquel chaque point est troué (rouge) ou taché (vert).
+// `accrocs` : déchirures parties du bas ; `trous` : au milieu ; `franges` : niveau où tout le bas s'effiloche.
+function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 0 }) {
+  const [l, h] = [96, 192];
+  const donnees = new Uint8Array(l * h * 4).fill(255);
+  let etat = graine;
+  const alea = (min, max) => {
+    etat = (etat * 16807) % 2147483647;
+    return min + ((etat % 10000) / 10000) * (max - min);
+  };
+  const vague = Array.from({ length: 5 }, (_, i) => [alea(0, 6.3), (i + 1) * alea(3, 6), 1 / (i + 1.4)]);
+  const onde = (x) => vague.reduce((t, [phase, rythme, force]) => t + force * Math.sin(x * rythme + phase), 0) / 2;
+  const fentes = Array.from({ length: accrocs }, (_, i) => ({ u: (i + alea(0.2, 0.8)) / accrocs, large: alea(0.035, 0.075), haut: alea(0.22, 0.62), niveau: alea(0.08, 0.6), penche: alea(-0.12, 0.12) }));
+  const creux = Array.from({ length: trous }, () => ({ u: alea(0.1, 0.9), v: alea(0.15, 0.85), large: alea(0.03, 0.075), haut: alea(0.02, 0.06), angle: alea(-1, 1), niveau: alea(0.12, 0.66) }));
+  const sang = Array.from({ length: taches }, () => ({ u: alea(0.05, 0.95), v: alea(0.05, 0.95), large: alea(0.10, 0.26), haut: alea(0.03, 0.09), niveau: alea(0.12, 0.7) }));
+  for (let j = 0; j < h; j += 1) {
+    for (let i = 0; i < l; i += 1) {
+      const [u, v] = [i / (l - 1), j / (h - 1)]; // v : 0 au bas de l'étoffe, 1 en haut
+      const dent = 0.018 * onde(v * 9 + u * 3) + 0.012 * onde(u * 21 - v * 17);
+      let ouvre = franges + v * 2.6 + 0.22 * onde(u * 5) + 0.09 * onde(u * 31);
+      for (const f of fentes) {
+        const monte = v / f.haut;
+        if (monte < 1) ouvre = Math.min(ouvre, f.niveau + 0.25 * monte + (0.4 * Math.abs(u + dent - f.u - f.penche * v)) / (f.large * (1 - monte) ** 0.7 + 1e-3));
+      }
+      for (const t of creux) {
+        const [x, y] = [u + dent - t.u, (v + dent - t.v) * 1.1];
+        const [cx, cy] = [x * Math.cos(t.angle) + y * Math.sin(t.angle), y * Math.cos(t.angle) - x * Math.sin(t.angle)];
+        ouvre = Math.min(ouvre, t.niveau + 0.36 * Math.hypot(cx / t.large, cy / t.haut));
+      }
+      let tache = 1;
+      for (const t of sang) tache = Math.min(tache, t.niveau + 0.28 * Math.hypot((u + dent * 2 - t.u) / t.large, (v + dent - t.v) / t.haut) ** 2);
+      const k = (j * l + i) * 4;
+      donnees[k] = Math.round(Math.min(1, Math.max(0.03, ouvre)) * 255);
+      donnees[k + 1] = Math.round(Math.min(1, Math.max(0.03, tache)) * 255);
+    }
+  }
+  const texture = new THREE.DataTexture(donnees, l, h);
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function matiereEtoffe(dessin, uniforms, { usure = null, doublure } = {}) {
   const materiau = preparerMatiere(new THREE.MeshStandardMaterial({ map: dessin, side: THREE.DoubleSide, roughness: 0.82 }), uniforms);
-  if (doublure === undefined) return materiau;
   const preparer = materiau.onBeforeCompile;
-  const envers = { value: new THREE.Color(doublure) };
+  const envers = { value: doublure === undefined ? null : new THREE.Color(doublure) };
   materiau.onBeforeCompile = (shader) => {
     preparer(shader);
-    shader.uniforms.envers = envers;
+    let entete = '';
+    let couleur = '';
+    if (doublure !== undefined) {
+      shader.uniforms.envers = envers;
+      entete += '\nuniform vec3 envers;';
+      couleur += '\nif (!gl_FrontFacing) diffuseColor.rgb = envers;';
+    }
+    if (usure) {
+      shader.uniforms.carteUsure = { value: usure };
+      entete += '\nuniform sampler2D carteUsure;\nuniform vec2 usure;';
+      couleur += `
+        vec2 cede = texture2D(carteUsure, vMapUv).rg;
+        float ouvert = usure.x - cede.r;
+        if (ouvert > 0.0) discard;
+        diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.07, 0.0, ouvert);
+        float tache = smoothstep(0.0, 0.05, usure.y - cede.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.002, 0.003), tache * 0.85);`;
+    }
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 envers;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb = envers;');
+      .replace('#include <common>', `#include <common>${entete}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${couleur}`);
   };
-  materiau.customProgramCacheKey = () => 'etoffe-doublee';
+  materiau.customProgramCacheKey = () => `etoffe-${doublure !== undefined}-${Boolean(usure)}`;
   return materiau;
 }
 
@@ -354,7 +455,9 @@ class Nappe {
     geometrie.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometrie.setIndex(index);
     this.dessin = motif({ ...reglage, teinte: couleurs(reglage.teinte) });
-    this.maille = new THREE.Mesh(geometrie, matiereEtoffe(this.dessin, reglage.doublure === undefined ? undefined : couleurs(reglage.doublure), uniforms));
+    this.usure = reglage.usure ? carteUsure(reglage.usure) : null;
+    const doublure = reglage.doublure === undefined ? undefined : couleurs(reglage.doublure);
+    this.maille = new THREE.Mesh(geometrie, matiereEtoffe(this.dessin, uniforms, { usure: this.usure, doublure }));
   }
 
   maj(h, volumes, contexte) {
@@ -395,11 +498,11 @@ function bourrelet(modele, { os, arc: forme, rayon, teinte, broches }, couleurs,
   }
   geometrie.computeVertexNormals();
   const dessin = motif({ teinte: couleurs(teinte) });
-  const maille = new THREE.Mesh(geometrie, matiereEtoffe(dessin, undefined, uniforms));
+  const maille = new THREE.Mesh(geometrie, matiereEtoffe(dessin, uniforms));
   if (broches) {
     const metal = new THREE.MeshStandardMaterial({ color: broches, metalness: 1, roughness: 0.28 });
     for (const bout of [points[0], points.at(-1)]) {
-      const broche = new THREE.Mesh(new THREE.SphereGeometry(rayon * 1.25, 14, 10), metal);
+      const broche = new THREE.Mesh(new THREE.SphereGeometry(rayon * 0.82, 14, 10), metal);
       broche.position.copy(bout);
       broche.castShadow = true;
       maille.add(broche);
@@ -417,7 +520,8 @@ export class Etoffes {
     this.fixes = [];
     if (!fiche || (fiche.sansCible && apparence.cible)) return;
     const couleurs = (c) => (typeof c === 'string' ? apparence[c] : c);
-    const uniforms = { energie: { value: new THREE.Color(0) }, flash: modele.flash };
+    this.usure = { value: new THREE.Vector2() };
+    const uniforms = { energie: { value: new THREE.Color(0) }, flash: modele.flash, usure: this.usure };
     this.volumes = new Volumes(modele, VOLUMES[fiche.corps]);
     for (const r of fiche.nappes ?? []) this.pieces.push(new Nappe(modele, r, couleurs, uniforms));
     for (const r of fiche.bourrelets ?? []) this.fixes.push(bourrelet(modele, r, couleurs, uniforms));
@@ -431,9 +535,10 @@ export class Etoffes {
     return this.pieces.map((p) => p.maille);
   }
 
-  // `contexte` : { sens, temps, echelle }.
-  maj(h, contexte, visible) {
+  // `contexte` : { sens, temps, echelle } ; `buste` : { niveau, suite }, ce qu'ont subi les épaules (blessures.js).
+  maj(h, contexte, visible, buste) {
     if (!this.pieces.length) return;
+    if (buste) this.usure.value.set(buste.niveau, buste.suite);
     this.volumes.maj();
     for (const piece of this.pieces) {
       piece.maille.visible = visible;
@@ -442,8 +547,9 @@ export class Etoffes {
   }
 
   detruire() {
-    for (const { maille, dessin } of [...this.pieces, ...this.fixes]) {
+    for (const { maille, dessin, usure } of [...this.pieces, ...this.fixes]) {
       dessin.dispose();
+      usure?.dispose();
       maille.traverse((o) => {
         o.geometry?.dispose();
         o.material?.dispose();

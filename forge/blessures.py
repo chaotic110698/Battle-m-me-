@@ -257,3 +257,136 @@ def stickman(C, pieces):
             ouvre = np.where(p[:, 0] < 0, np.minimum(ouvre, 0.60 + grain * 0.12), ouvre)
         return np.stack([np.clip(ouvre, 0.03, 1), np.clip(coule, 0.03, 1), epais], 1)
     return peindre
+
+
+# ---------- Épéiste : la tenue se déchire ----------
+# Ce qu'on voit par une déchirure : rien du tout, la chemise, la chemise puis la peau, la peau éraflée, une simple griffure, le cuir à vif.
+VIDE, CHEMISE, CHEMISE_PEAU, PEAU, GRIFFURE, CUIR = 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
+DESSOUS = {
+    'peau': GRIFFURE, 'casaque': CHEMISE_PEAU, 'lin': PEAU, 'culotte': CHEMISE,
+    **dict.fromkeys(('basques', 'doublure', 'mancheron', 'doublurem', 'col', 'chapeau'), VIDE),
+    **dict.fromkeys(('botte', 'revers', 'poing', 'ceinture', 'baudrier'), CUIR),
+}
+# Centre approximatif, direction, demi-longueur, demi-largeur, niveau où ça craque ; puis le second bras d'un accroc en équerre.
+DECHIRURES = [
+    # Casaque : en travers de la croix, puis les flancs, qu'on voit le plus en jeu.
+    ((0.00, -0.19, 1.245), (0.68, 0, 0.73), 0.125, 0.030, 0.20, None), ((-0.10, -0.16, 1.350), (0.45, 0, -0.89), 0.055, 0.020, 0.40, (-0.8, 0.3, -0.3)),
+    ((-0.175, -0.05, 1.200), (0.15, -0.70, -0.70), 0.105, 0.030, 0.09, (-0.1, 0.6, -0.7)), ((0.175, -0.05, 1.230), (0.15, 0.65, 0.74), 0.100, 0.029, 0.12, (0.1, 0.6, -0.7)),
+    ((-0.165, 0.03, 1.330), (0.1, -0.75, 0.60), 0.060, 0.021, 0.30, None), ((0.165, 0.02, 1.120), (0.1, -0.75, 0.60), 0.060, 0.021, 0.34, None),
+    ((0.12, -0.15, 1.395), (0.85, -0.1, -0.50), 0.055, 0.020, 0.46, None), ((0.09, -0.16, 1.120), (0.85, 0, 0.50), 0.050, 0.019, 0.52, None),
+    ((0.00, 0.17, 1.260), (0.66, 0, 0.75), 0.130, 0.030, 0.17, None), ((0.10, 0.15, 1.130), (0.9, 0, -0.35), 0.060, 0.021, 0.44, (0.2, 0, 1)),
+    ((-0.09, 0.16, 1.380), (0.8, 0, -0.55), 0.055, 0.020, 0.36, None),
+    # Manches de la chemise.
+    ((-0.375, -0.05, 1.255), (-0.55, -0.5, -0.65), 0.050, 0.016, 0.16, None), ((0.375, -0.05, 1.255), (0.55, 0.4, -0.70), 0.050, 0.016, 0.13, None),
+    ((-0.415, -0.10, 1.195), (0.2, 0.7, 0.6), 0.040, 0.014, 0.38, None), ((0.415, -0.10, 1.195), (0.2, -0.7, 0.6), 0.040, 0.014, 0.34, None),
+    ((-0.38, 0.03, 1.230), (-0.6, 0.1, -0.75), 0.045, 0.014, 0.48, None), ((0.38, 0.03, 1.230), (0.6, 0.1, -0.75), 0.045, 0.014, 0.44, None),
+    # Mancherons, loin du bord.
+    ((-0.315, 0.00, 1.420), (-0.6, 0.6, -0.5), 0.055, 0.019, 0.22, None), ((0.315, 0.00, 1.420), (0.6, 0.6, -0.5), 0.055, 0.019, 0.26, None),
+    # Culotte : cuisses et genoux, dehors et dedans.
+    ((-0.215, -0.04, 0.640), (0.1, -0.75, 0.60), 0.070, 0.024, 0.13, (0, 0.6, 0.6)), ((0.215, -0.04, 0.650), (0.1, -0.75, -0.60), 0.070, 0.024, 0.18, (0, 0.6, -0.6)),
+    ((-0.150, -0.12, 0.590), (0.9, 0, 0.35), 0.050, 0.020, 0.28, None), ((0.150, -0.12, 0.600), (0.9, 0, -0.35), 0.050, 0.020, 0.24, None),
+    ((0.085, -0.07, 0.620), (0.2, -0.7, 0.5), 0.060, 0.022, 0.21, None), ((-0.085, -0.07, 0.610), (-0.2, -0.7, -0.5), 0.060, 0.022, 0.25, None),
+    ((-0.140, 0.10, 0.650), (0.8, 0, 0.5), 0.055, 0.020, 0.40, None), ((0.140, 0.10, 0.630), (0.8, 0, -0.5), 0.055, 0.020, 0.46, None),
+    # Bottes, gants et baudrier : le cuir s'écorche.
+    ((-0.235, -0.02, 0.330), (0.1, -0.7, 0.7), 0.060, 0.016, 0.16, None), ((0.235, -0.02, 0.350), (0.1, -0.7, -0.7), 0.060, 0.016, 0.20, None),
+    ((0.110, -0.04, 0.340), (0, -0.7, 0.6), 0.055, 0.015, 0.30, None), ((-0.110, -0.04, 0.330), (0, -0.7, -0.6), 0.055, 0.015, 0.34, None),
+    ((-0.240, -0.03, 0.220), (0.1, -0.6, -0.8), 0.040, 0.012, 0.38, None), ((0.240, -0.03, 0.210), (0.1, -0.6, 0.8), 0.040, 0.012, 0.42, None),
+    ((-0.225, -0.05, 0.480), (0.1, -0.8, 0.4), 0.045, 0.014, 0.24, None), ((0.225, -0.05, 0.470), (0.1, -0.8, -0.4), 0.045, 0.014, 0.28, None),
+    ((-0.490, -0.16, 1.140), (0.4, 0.5, 0.6), 0.040, 0.011, 0.26, None), ((0.490, -0.16, 1.140), (0.4, -0.5, 0.6), 0.040, 0.011, 0.22, None),
+    ((0.06, -0.19, 1.200), (0.9, 0, 0.2), 0.030, 0.010, 0.32, None),
+]
+# Basques : angle autour de la taille (0 devant, 90 à gauche), largeur au bord, longueur de la déchirure et niveau.
+FENTES = [
+    (-62, 0.040, 0.26, 0.10), (-98, 0.030, 0.20, 0.26), (-128, 0.040, 0.24, 0.16), (-160, 0.030, 0.18, 0.38), (-30, 0.026, 0.16, 0.44),
+    (58, 0.040, 0.25, 0.13), (94, 0.030, 0.21, 0.30), (124, 0.040, 0.24, 0.19), (156, 0.030, 0.17, 0.42), (28, 0.026, 0.15, 0.48), (180, 0.036, 0.22, 0.28),
+]
+# Mancherons : angle autour du bras (0 vers l'avant du coude), largeur, longueur et niveau.
+FENTES_BRAS = [(70, 0.030, 0.135, 0.12), (150, 0.026, 0.11, 0.34), (235, 0.030, 0.13, 0.22), (320, 0.024, 0.10, 0.44)]
+# Ce qui manque au bord de la dentelle et du chapeau : centre, rayon, niveau.
+MORSURES = [
+    ((-0.120, -0.135, 1.425), 0.055, 0.18), ((0.130, -0.115, 1.435), 0.045, 0.32), ((-0.030, -0.185, 1.385), 0.040, 0.46), ((0.055, -0.175, 1.390), 0.036, 0.40),
+    ((-0.150, 0.040, 1.475), 0.050, 0.26), ((0.150, 0.045, 1.475), 0.050, 0.36), ((0.020, 0.150, 1.440), 0.055, 0.30),
+    ((-0.200, -0.120, 1.735), 0.046, 0.22), ((-0.215, 0.060, 1.750), 0.040, 0.42), ((-0.040, -0.285, 1.690), 0.040, 0.34), ((0.120, -0.250, 1.720), 0.034, 0.50),
+    ((-0.080, 0.205, 1.760), 0.046, 0.28), ((0.110, 0.170, 1.780), 0.040, 0.40), ((0.180, -0.040, 1.830), 0.036, 0.46),
+]
+# Griffures du visage : centre, direction, demi-longueur, demi-largeur, niveau.
+GRIFFURES = [
+    ((-0.052, -0.125, 1.628), (0.5, -0.5, -0.6), 0.021, 0.0015, 0.24), ((-0.047, -0.128, 1.638), (0.5, -0.5, -0.6), 0.014, 0.0012, 0.36),
+    ((0.050, -0.125, 1.618), (-0.6, -0.5, -0.4), 0.019, 0.0015, 0.32), ((0.028, -0.145, 1.688), (0.8, 0, -0.5), 0.015, 0.0014, 0.44), ((-0.058, -0.095, 1.575), (0.2, -0.6, 0.7), 0.016, 0.0013, 0.52),
+]
+
+
+def epeiste(C, pieces):
+    """Trois valeurs par point : le niveau où la surface s'ouvre, ce qu'on voit dessous, et le niveau où la poussière s'y dépose."""
+    E = Enveloppe(C, [p for p in pieces if not p.nom.startswith(('doublure', 'garde', 'lame', 'pointe'))])
+    rng = np.random.default_rng(31)
+    traits, fentes = [], []
+
+    def droit(centre, sens, demi, tremble=0.10):
+        return np.concatenate([E.tracer(centre, demi, rng, -np.asarray(sens, float), tremble)[:0:-1], E.tracer(centre, demi, rng, sens, tremble)])
+
+    for centre, sens, demi, large, niveau, equerre in DECHIRURES:
+        trait = droit(centre, sens, demi)
+        traits.append((trait, large, niveau, 1.0))
+        if equerre:  # le tissu cède le long d'un second fil
+            traits.append((E.tracer(trait[int(len(trait) * 0.62)], demi * 0.9, rng, equerre, 0.10), large * 0.8, niveau + 0.08, 0.0))
+    griffures = [(droit(centre, sens, demi, 0.05), large, niveau, 1.0) for centre, sens, demi, large, niveau in GRIFFURES]
+
+    def fendre(depart, vers, sens, longueur, large, niveau):
+        """Du bord vers l'intérieur, sur la première surface rencontrée."""
+        lieu = E.arbre.ray_cast(Vector(depart), Vector(vers), 0.6)[0]
+        if lieu is not None:
+            fentes.append((E.tracer(np.array(lieu), longueur, rng, sens, 0.12), large, niveau))
+
+    for angle, large, longueur, niveau in FENTES:
+        a = np.radians(angle)
+        d = np.array([np.sin(a), -np.cos(a), 0])
+        fendre(d * 0.55 + [0, 0, 0.722], -d, (0.04 * rng.normal(), 0, 1), longueur, large, niveau)
+    for c, s in (('G', 1), ('D', -1)):
+        a, b = C.j['bras' + c], C.j['avant' + c]
+        axe = (b - a) / np.linalg.norm(b - a)
+        x = np.cross(axe, (0, 1, 0))
+        x /= np.linalg.norm(x)
+        y = np.cross(axe, x)
+        for k, (angle, large, longueur, niveau) in enumerate(FENTES_BRAS):
+            q = np.radians(angle * s + (25 if c == 'D' else 0))
+            d = x * np.cos(q) + y * np.sin(q)
+            fendre(a + (b - a) * 0.575 + d * 0.25, -d, -axe, longueur, large, niveau + (0.05 if c == 'G' else 0))
+
+    def peindre(p, nom):
+        cle = nom.rstrip('GD')
+        n = len(p)
+        dessous = DESSOUS.get(cle, CUIR)
+        if cle not in DESSOUS:  # boucles, lame, ruban, yeux : intacts
+            return np.stack([np.ones(n), np.full(n, dessous), np.ones(n)], 1)
+        ouvre = np.full(n, 1.4)
+        flou = np.stack([fbm3(p, 70, 3, 0.6, 5 + k * 7) for k in range(3)], 1)
+        gros = np.stack([fbm3(p, 24, 2, 0.5, 50 + k * 7) for k in range(3)], 1)
+        q = p + (flou * 0.0055 + gros * 0.006 if dessous < GRIFFURE else flou * 0.0010)
+        cuir = 0.45 if dessous == CUIR else 1.0
+        for trait, large, niveau, deux in griffures if cle == 'peau' else traits:
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(q, trait, large * cuir * 3.5)
+            # Pointue aux deux bouts, ou seulement au bout d'une équerre.
+            u, w = np.abs(s / l * (1 + deux) - deux) ** 1.7, d / (large * cuir)
+            ouvre[i] = np.minimum(ouvre[i], niveau + OUVRE * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+        if dessous == VIDE:
+            for trait, large, niveau in fentes:
+                l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+                i, d, s = mesurer(q, trait, large * 2.6)
+                fin = large * np.clip(1 - s / l, 0.02, 1) ** 0.75
+                ouvre[i] = np.minimum(ouvre[i], niveau + 0.22 * s / l + 0.42 * d / fin)
+            for centre, rayon, niveau in MORSURES:
+                d = np.linalg.norm(p + flou * 0.010 + gros * 0.012 - centre, axis=1) / rayon
+                ouvre = np.minimum(ouvre, niveau + 0.40 * d)
+            if cle in ('basques', 'doublure'):  # tout le bas part en franges
+                ouvre = np.minimum(ouvre, 0.52 + (p[:, 2] - 0.715) * 4.2 + fbm3(p, 45, 3, 0.6, 77) * 0.55)
+        sol = marche(0.75, 0.05, p[:, 2]) * 0.30 + np.exp(-((p[:, 2] - 0.55) / 0.10) ** 2) * 0.15
+        poussiere = 0.42 - sol + fbm3(p, 9, 5, 0.6, 90) * 0.75 + (0.25 if cle in ('peau', 'poing') else 0)
+        return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, dessous), np.clip(poussiere, 0.02, 1)], 1)
+    return peindre
+
+
+def plume(bout, longueur, niveau):
+    """Niveau où chaque point d'une plume est perdu, la pointe d'abord. `bout` : part du chemin depuis la racine."""
+    return np.clip(niveau + (1 - bout) * longueur, 0.05, 1)
