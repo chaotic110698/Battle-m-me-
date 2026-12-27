@@ -113,13 +113,14 @@ const OUTILS = `
     vec3 r1 = cross(py, n), r2 = cross(n, px);
     return clamp((dot(pas, r1) * dFdx(vMapUv) + dot(pas, r2) * dFdy(vMapUv)) / dot(px, r1), -0.02, 0.02);
   }
-  // Incline la surface selon un relief \`h\`, en mètres.
-  vec3 incliner(vec3 n, float h) {
+  // Incline la surface ; \`dh\` : variation du relief, en mètres, d'un pixel au suivant.
+  vec3 incliner(vec3 n, vec2 dh) {
     vec3 p = -vViewPosition;
     vec3 px = dFdx(p), py = dFdy(p);
     vec3 r1 = cross(py, n), r2 = cross(n, px);
     float det = dot(px, r1);
-    return normalize(abs(det) * n - sign(det) * clamp(dFdx(h), -0.01, 0.01) * r1 - sign(det) * clamp(dFdy(h), -0.01, 0.01) * r2);
+    dh = clamp(dh, -0.01, 0.01);
+    return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
   }`;
 
 // Morceaux ajoutés au dessin de la matière : \`debut\` décide si le point existe, \`matiere\` change sa couleur,
@@ -147,8 +148,43 @@ const COUCHES = {
         roughnessFactor = 0.55;
       }
       if (!gl_FrontFacing) { diffuseColor.rgb = vec3(0.016, 0.012, 0.011); roughnessFactor = 1.0; }`,
-    relief: 'normal = incliner(normal, 0.006 * smoothstep(-0.07, 0.0, ouvert));',
+    relief: `
+      float bord = 0.006 * smoothstep(-0.07, 0.0, ouvert);
+      normal = incliner(normal, vec2(dFdx(bord), dFdy(bord)));`,
     lumiere: 'totalEmissiveRadiance += vec3(5.0, 1.0, 0.10) * vPlaie.y * vPlaie.y * smoothstep(-0.035, 0.0, ouvert);',
+  },
+  // Chair : l'étoffe s'ouvre sur des plaies, le casque se fêle, et le sang descend peu à peu le long du corps.
+  // Carte : niveau où la surface s'ouvre (rouge), niveau où le sang l'atteint (vert), épaisseur de ce sang (bleu).
+  chair: {
+    tete: `${OUTILS}
+  // Épaisseur 0,2 et moins : la surface est dure, elle casse sans rien montrer dessous.
+  float chairDessous(vec3 plaie) { return smoothstep(0.17, 0.30, plaie.b); }
+  float hauteur(vec3 plaie) {
+    float ouvert = vPlaie.x - plaie.r, coulee = vPlaie.y - plaie.g;
+    float film = smoothstep(0.06, 0.40, plaie.b) * smoothstep(0.0, 0.05, coulee);
+    return 0.0014 * smoothstep(-0.07, 0.0, ouvert) - mix(0.0016, 0.0070, chairDessous(plaie)) * smoothstep(0.0, 0.22, ouvert)
+      + film * (0.0006 + 0.0012 * plaie.b + 0.0014 * (1.0 - smoothstep(0.02, 0.10, coulee)));
+  }`,
+    debut: `
+      vec3 plaie = texture2D(carteDegats, vMapUv).rgb;
+      float ouvert = vPlaie.x - plaie.r;
+      float coulee = vPlaie.y - plaie.g;
+      float chair = smoothstep(0.0, 0.012 + fwidth(ouvert), ouvert);
+      float sang = smoothstep(0.06, 0.28, plaie.b) * smoothstep(0.0, 0.015 + fwidth(coulee), coulee);`,
+    matiere: `
+      float trempe = smoothstep(0.0, 0.10, plaie.b) * smoothstep(-0.08, 0.0, coulee); // un peu d'avance sur le filet
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.50, 0.26, 0.24), trempe) * (1.0 - 0.65 * smoothstep(-0.03, 0.0, ouvert));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.24, 0.010, 0.008), vec3(0.105, 0.002, 0.003), plaie.b), sang * (0.78 + 0.22 * plaie.b));
+      roughnessFactor = mix(roughnessFactor, mix(0.52, 0.14, plaie.b), sang);
+      vec3 fond = mix(vec3(0.42, 0.085, 0.055), vec3(0.14, 0.004, 0.004), smoothstep(0.015, 0.16, ouvert));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.010, 0.008, 0.009), fond, chairDessous(plaie)), chair);
+      roughnessFactor = mix(roughnessFactor, mix(0.7, 0.20, chairDessous(plaie)), chair);
+      metalnessFactor *= 1.0 - max(sang, chair);`,
+    relief: `
+      float ici = hauteur(plaie);
+      normal = incliner(normal, vec2(
+        hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
+        hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici));`,
   },
   // Les poils partent avec la peau qui les porte : leur attribut \`_peau\` est son seuil.
   poils: { tete: 'varying vec2 vPlaie;', debut: 'if (vPlaie.x > vPeau - 0.02) discard;' },

@@ -64,3 +64,196 @@ def boxeur(C):
         crete = marche(0.040, 0.026, np.abs(p[:, 0])) * marche(1.655, 1.675, p[:, 2]) * marche(-0.150, -0.135, p[:, 1])
         return np.clip(s + crete, 0.045, 1)
     return seuil
+
+
+# ---------- Stick Man : la combinaison s'ouvre sur des plaies, le casque se fêle, et le sang coule ----------
+# Le bas, vu de chaque os dans le repère du corps au repos, quand Stick Man est en garde : le sang descend de ce côté-là.
+BAS = {
+    'torse': (0, -0.17, -0.99), 'dos2': (0, -0.12, -0.99), 'dos1': (0, -0.07, -1), 'claviculeG': (0.07, -0.17, -0.98), 'claviculeD': (-0.10, -0.17, -0.98),
+    'brasG': (0.58, 0.26, -0.77), 'brasVG': (0.56, 0.25, -0.79), 'avantG': (0.29, 0.78, -0.55), 'avantVG': (0.12, 0.73, -0.67), 'mainG': (-0.06, 0.66, -0.75),
+    'brasD': (-0.63, -0.17, -0.76), 'brasVD': (-0.65, -0.17, -0.74), 'avantD': (-0.43, 0.66, -0.61), 'avantVD': (-0.28, 0.63, -0.72), 'mainD': (-0.12, 0.57, -0.81),
+    'cuisseG': (0.01, 0.45, -0.89), 'cuisseVG': (0.08, 0.46, -0.88), 'tibiaG': (0.12, -0.27, -0.95), 'cuisseD': (0.06, -0.30, -0.95), 'cuisseVD': (0.09, -0.27, -0.96), 'tibiaD': (0.09, -0.67, -0.74),
+}
+PAS = 0.006  # longueur d'un segment de trait, en mètres
+OUVRE = 0.42  # niveau gagné entre l'apparition d'une plaie et sa taille finale
+
+# Centre approximatif, direction, demi-longueur, demi-largeur, niveau où elle s'ouvre, nombre de filets de sang et leur longueur.
+# x < 0 : côté droit, celui qu'on voit quand il regarde vers la droite.
+ENTAILLES = [
+    ((-0.17, -0.04, 1.17), (0.25, -0.75, -0.60), 0.085, 0.019, 0.09, 3, 0.30), ((0.17, -0.03, 1.14), (-0.2, -0.6, 0.75), 0.080, 0.018, 0.11, 3, 0.30),
+    ((-0.375, -0.04, 1.30), (-0.4, -0.7, -0.45), 0.055, 0.014, 0.13, 2, 0.18), ((0.375, -0.04, 1.30), (0.5, -0.5, -0.6), 0.055, 0.014, 0.10, 2, 0.18),
+    ((-0.467, -0.15, 1.175), (0.5, 0.4, 0.5), 0.045, 0.012, 0.32, 2, 0.10), ((0.467, -0.15, 1.175), (0.5, -0.5, 0.4), 0.045, 0.012, 0.26, 2, 0.10),
+    ((-0.21, -0.03, 0.60), (0.1, -0.8, 0.5), 0.070, 0.018, 0.11, 3, 0.42), ((0.21, -0.03, 0.62), (0, -0.9, -0.35), 0.070, 0.018, 0.15, 3, 0.42),
+    ((-0.14, -0.15, 0.84), (0.7, 0, -0.7), 0.070, 0.017, 0.34, 2, 0.26), ((0.15, -0.15, 0.80), (0.8, 0, 0.5), 0.065, 0.017, 0.40, 2, 0.24),
+    ((-0.21, 0.00, 0.34), (0.2, -0.7, 0.6), 0.055, 0.014, 0.28, 2, 0.22), ((0.21, 0.00, 0.36), (0.1, -0.8, -0.5), 0.055, 0.014, 0.33, 2, 0.24),
+    # Dedans des jambes : c'est ce qu'on voit de celle qui est du côté du décor.
+    ((0.085, -0.07, 0.62), (0.2, -0.7, 0.5), 0.060, 0.016, 0.20, 2, 0.40), ((-0.085, -0.07, 0.60), (-0.2, -0.7, -0.5), 0.060, 0.016, 0.24, 2, 0.40),
+    ((0.11, -0.04, 0.36), (0, -0.7, -0.6), 0.050, 0.013, 0.38, 2, 0.22), ((-0.11, -0.04, 0.34), (0, -0.7, 0.6), 0.050, 0.013, 0.42, 2, 0.22),
+    # Devant : une grande balafre en travers de la poitrine, puis le ventre et les clavicules.
+    ((-0.02, -0.18, 1.300), (0.78, 0, -0.62), 0.130, 0.020, 0.17, 4, 0.32), ((0.04, -0.15, 1.09), (0.9, 0, 0.35), 0.065, 0.016, 0.38, 3, 0.30),
+    ((-0.16, -0.10, 1.40), (0.6, -0.3, -0.7), 0.050, 0.014, 0.44, 2, 0.20), ((0.13, -0.12, 1.41), (0.7, -0.2, -0.6), 0.050, 0.014, 0.30, 2, 0.24),
+    # Dos et arrière des membres.
+    ((0.01, 0.17, 1.27), (-0.7, 0, 0.7), 0.130, 0.019, 0.22, 4, 0.34), ((0.07, 0.14, 1.08), (0.8, 0, -0.5), 0.060, 0.015, 0.46, 2, 0.30),
+    ((-0.15, 0.10, 0.60), (0.8, 0, 0.5), 0.055, 0.015, 0.42, 2, 0.34), ((0.15, 0.10, 0.58), (0.8, 0, -0.5), 0.055, 0.015, 0.48, 2, 0.34),
+    ((-0.31, 0.06, 1.28), (0.6, 0, -0.6), 0.045, 0.012, 0.44, 1, 0.14), ((0.31, 0.06, 1.28), (0.6, 0, 0.6), 0.045, 0.012, 0.38, 1, 0.14),
+]
+# Casque : point d'impact, niveau, nombre de branches, longueur, puis filets de sang et leur longueur.
+FELURES = [
+    ((-0.12, -0.09, 1.675), 0.09, 7, 0.120, 2, 0.17), ((0.12, -0.09, 1.60), 0.13, 7, 0.115, 2, 0.12), ((-0.05, -0.21, 1.668), 0.30, 6, 0.090, 2, 0.12),
+    ((0.05, 0.12, 1.66), 0.24, 7, 0.120, 2, 0.12), ((0.03, -0.19, 1.555), 0.40, 6, 0.075, 1, 0.05), ((-0.04, -0.06, 1.80), 0.46, 6, 0.110, 1, 0.16), ((0.10, -0.12, 1.70), 0.36, 7, 0.100, 2, 0.17),
+]
+
+
+class Enveloppe:
+    """Surface extérieure du personnage habillé, sur laquelle on trace des traits."""
+
+    def __init__(self, C, pieces):
+        self.C = C
+        v = [points(p.leger) for p in pieces]
+        debuts = np.cumsum([0] + [len(x) for x in v])
+        self.arbre = BVHTree.FromPolygons(np.concatenate(v).tolist(), [[i + d for i in f.vertices] for p, d in zip(pieces, debuts) for f in p.leger.data.polygons])
+        self.bas = np.array([BAS.get(o, (0, 0, -1)) for o in OS], float)
+
+    def tracer(self, depart, longueur, rng, sens=None, tremble=0.0, brise=0.0):
+        """Trait qui suit la surface, dans la direction `sens` ou vers le bas, comme une goutte.
+        Il ondule selon `tremble`, ou part en zigzag, comme une fêlure, selon `brise`."""
+        lieu, n, _, _ = self.arbre.find_nearest(Vector(depart))
+        p, n = np.array(lieu), np.array(n)
+        trait, ecart, va = [p], 0.0, sens
+        for k in range(round(longueur / PAS)):
+            if sens is None:
+                va = self.C.poids_proches(p[None])[0] @ self.bas
+            va = np.asarray(va, float) - n * (n @ va)
+            if np.linalg.norm(va) < 0.25:  # sous le corps, une goutte se détache
+                break
+            va = va / np.linalg.norm(va)
+            if tremble:
+                ecart = ecart * 0.7 + rng.normal(0, tremble)
+            elif k % 3 == 0:
+                ecart = rng.uniform(-brise, brise)
+            pas = va + np.cross(n, va) * ecart
+            lieu, m, _, _ = self.arbre.ray_cast(Vector(p + pas / np.linalg.norm(pas) * PAS + n * 0.045), Vector(-n), 0.09)
+            if lieu is None:
+                break
+            p, n = np.array(lieu), n * 0.4 + np.array(m) * 0.6
+            n = n / np.linalg.norm(n)
+            trait.append(p)
+        return np.array(trait)
+
+
+def mesurer(p, trait, rayon):
+    """Points à moins de `rayon` du trait : leur rang, leur distance et le chemin parcouru jusque-là."""
+    rangs = np.flatnonzero(((p > trait.min(0) - rayon) & (p < trait.max(0) + rayon)).all(1))
+    q = p[rangs]
+    d, s = np.linalg.norm(q - trait[0], axis=1), np.zeros(len(q))
+    parcouru = 0.0
+    for a, b in zip(trait[:-1], trait[1:]):
+        l = np.linalg.norm(b - a)
+        if l > 1e-9:
+            t = np.clip((q - a) @ (b - a) / l ** 2, 0, 1)
+            e = np.linalg.norm(q - a - t[:, None] * (b - a), axis=1)
+            d, s = np.where(e < d, e, d), np.where(e < d, parcouru + t * l, s)
+            parcouru += l
+    garde = d < rayon
+    return rangs[garde], d[garde], s[garde]
+
+
+def stickman(C, pieces):
+    """Trois valeurs par point : le niveau où la surface s'ouvre, celui où le sang l'atteint, et l'épaisseur de ce sang."""
+    E = Enveloppe(C, [p for p in pieces if p.nom != 'doublure'])
+    rng = np.random.default_rng(23)
+    entailles, felures, filets, taches = [], [], [], []
+
+    def saigner(depart, niveau, longueur):
+        trait = E.tracer(depart, longueur * rng.uniform(0.55, 1.0), rng, tremble=0.16)
+        filets.append((trait, rng.uniform(0.0050, 0.0085), niveau))
+
+    def droit(centre, sens, demi):
+        return np.concatenate([E.tracer(centre, demi, rng, -np.asarray(sens, float), 0.05)[:0:-1], E.tracer(centre, demi, rng, sens, 0.05)])
+
+    for centre, sens, demi, large, niveau, nombre, longueur in ENTAILLES:
+        trait = droit(centre, sens, demi)
+        entailles.append((trait, large, niveau))
+        for u in np.linspace(0.18, 0.82, nombre) + rng.uniform(-0.07, 0.07, nombre):
+            saigner(trait[int(u * (len(trait) - 1))], niveau + 0.04, longueur)
+        # Une griffure plus fine longe la grande.
+        n = np.array(E.arbre.find_nearest(Vector(trait[len(trait) // 2]))[1])
+        cote = np.cross(n, trait[-1] - trait[0])
+        cote *= rng.choice([-1, 1]) * rng.uniform(1.5, 2.1) * large / np.linalg.norm(cote)
+        entailles.append((droit(trait[len(trait) // 2] + cote, sens, demi * rng.uniform(0.45, 0.7)), large * 0.42, niveau + rng.uniform(0.08, 0.2)))
+        for _ in range(9):
+            loin = E.tracer(trait[rng.integers(len(trait))], rng.uniform(0.025, 0.11), rng, rng.normal(size=3))
+            taches.append((loin[-1:], rng.uniform(0.0022, 0.0060), niveau + rng.uniform(0.02, 0.35)))
+    for centre, niveau, branches, longueur, nombre, coule in FELURES:
+        coeur = np.array(E.arbre.find_nearest(Vector(centre))[0])
+        n = np.array(E.arbre.find_nearest(Vector(centre))[1])
+        a = np.cross(n, (0.3, 0.5, 0.8))
+        a, b = a / np.linalg.norm(a), np.cross(n, a / np.linalg.norm(a))
+        etoile = []
+        for k in range(branches):
+            angle = 2 * np.pi * (k + rng.uniform(-0.32, 0.32)) / branches
+            l = longueur * rng.uniform(0.45, 1.0)
+            trait = E.tracer(coeur, l, rng, a * np.cos(angle) + b * np.sin(angle), brise=0.6)
+            etoile.append(trait)
+            felures.append((trait, 0.0019, niveau, 0.24))
+            if len(trait) > 6:
+                k_ = int(len(trait) * rng.uniform(0.35, 0.6))
+                vers = trait[k_] - trait[k_ - 1]
+                felures.append((E.tracer(trait[k_], l * 0.45, rng, vers + np.cross(n, vers) * rng.choice([-0.9, 0.9]), brise=0.5), 0.0016, niveau + 0.14, 0.24))
+        # D'une branche à l'autre : la coque se casse en morceaux.
+        for k, (t1, t2) in enumerate(zip(etoile, etoile[1:] + etoile[:1])):
+            for part in (0.30, 0.62):
+                k1, k2 = int(len(t1) * part), int(len(t2) * (part + rng.uniform(-0.12, 0.12)))
+                if rng.random() < 0.7 and 0 < k2 < len(t2) and k1 > 0:
+                    felures.append((E.tracer(t1[k1], np.linalg.norm(t2[k2] - t1[k1]), rng, t2[k2] - t1[k1], brise=0.25), 0.0015, niveau + 0.10 + part * 0.35, 0.12))
+        entailles.append((coeur[None], 0.013, niveau + 0.06))  # un éclat manque au point d'impact
+        for _ in range(nombre):
+            saigner(coeur + a * rng.uniform(-0.03, 0.03), niveau + 0.10, coule)
+    # Ce qui goutte du casque sur la poitrine.
+    for x, niveau in ((-0.055, 0.30), (0.02, 0.44), (0.075, 0.38)):
+        saigner((x, -0.16, 1.435), niveau, 0.26)
+
+    def peindre(p, nom):
+        ouvre, coule, epais = np.full(len(p), 1.4), np.ones(len(p)), np.zeros(len(p))
+        if nom == 'doublure':
+            return np.stack([ouvre, coule, epais], 1)
+        dur = nom in ('casque', 'bandeau', 'yeux')
+        flou = np.stack([fbm3(p, 60, 3, 0.55, 5 + k * 7) for k in range(3)], 1)
+        grain = fbm3(p, 34, 4, 0.6, 61)
+        effiloche = p + flou * 0.0045
+        fluide = p + flou * 0.0016
+
+        def couler(i, niveau, film):
+            # Là où plusieurs filets se croisent, on garde le plus net, puis le plus tôt arrivé.
+            mieux = film * (1.25 - niveau) > epais[i] * (1.25 - coule[i])
+            coule[i], epais[i] = np.where(mieux, niveau, coule[i]), np.where(mieux, film, epais[i])
+
+        for trait, large, niveau in entailles:
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(effiloche, trait, large * 4.5)
+            if not len(i) or nom.startswith(('gant', 'basket', 'boucle')):
+                continue
+            # Pointue aux deux bouts, comme une boutonnière qu'on écarte.
+            u, w = np.abs(s / l * 2 - 1) ** 1.7 if len(trait) > 1 else 0 * s, d / large
+            ouvre[i] = np.minimum(ouvre[i], niveau + OUVRE * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+            if dur:
+                continue
+            # L'étoffe boit le sang tout autour.
+            halo = np.sqrt((d / (large * 1.55)) ** 2 + (np.abs(s / l * 2 - 1) * 0.6) ** 2) if len(trait) > 1 else d / (large * 1.55)
+            couler(i, niveau - 0.05 + 0.30 * halo + grain[i] * 0.10, 0.36 * marche(1.6, 0.9, halo + grain[i] * 0.45))
+        for trait, large, niveau, duree in felures if dur else []:
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(p, trait, 0.016)
+            ouvre[i] = np.minimum(ouvre[i], niveau + duree * s / l + 0.10 * (d / (large * (1.15 - 0.55 * s / l))) ** 2.4)
+        for trait, large, niveau in filets:
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(fluide, trait, large * 3)
+            fin = large * (1.15 - 0.45 * s / l)
+            couler(i, niveau + 0.42 * (s / l) ** 1.15 + 0.05 * (d / fin) ** 2, (0.62 + 0.38 * np.exp(-(d / fin) ** 2)) * marche(1.5, 0.75, d / fin))
+        for trait, large, niveau in taches:
+            i, d, _ = mesurer(fluide, trait, large * 2)
+            couler(i, niveau + 0.05 * (d / large) ** 2, 0.7 * marche(1.3, 0.7, d / large))
+        if nom == 'yeux':  # l'œil droit finit par s'éteindre
+            ouvre = np.where(p[:, 0] < 0, np.minimum(ouvre, 0.60 + grain * 0.12), ouvre)
+        return np.stack([np.clip(ouvre, 0.03, 1), np.clip(coule, 0.03, 1), epais], 1)
+    return peindre

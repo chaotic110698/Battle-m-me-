@@ -144,7 +144,8 @@ def expressions_visage(C, ids, accessoires):
     return {k: une(e) for k, e in EXPRESSIONS.items()}
 
 
-def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes):
+def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degats=None):
+    """`degats(C, pieces)` : où ce personnage s’abîme, une fonction à donner à `carte` (blessures.py)."""
     if APERCU:
         apercu(nom, pieces, poils_p, matieres, palettes['cible' if VARIANTE else 'couleur'])
         return
@@ -166,5 +167,8 @@ def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes):
     groupes = [('corps', [avec_nom(p) for p in pieces])]
     if poils_p:
         groupes.append(('poils', [avec_nom(p) for p in poils_p]))
+    if degats:
+        carte(groupes[0][1], 1024, degats(C, pieces), SORTIE + nom + '-degats.png')
+        dit('carte des dégâts')
     exporter(SORTIE + nom + '.glb', C.j, groupes, infos, morphes)
     dit('export', os.path.getsize(SORTIE + nom + '.glb') // 1024, 'Ko')

@@ -13,6 +13,7 @@ const DUREE_FANTOME = 0.3; // secondes
 // `dessous` : deuxième modèle, caché sous la peau et porté par le même squelette.
 const DEGATS = {
   boxeur: { corps: 'peau', poils: 'poils', dessous: 'robot' },
+  stickman: { corps: 'chair' },
 };
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.

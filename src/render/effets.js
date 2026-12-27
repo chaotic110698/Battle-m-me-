@@ -170,7 +170,7 @@ export class Effets {
   suivreBlessures(c, vue, images) {
     const { blessures } = vue.modele ?? {};
     if (!blessures || !vue.matiere || c.estKO || vue.matiere === 'tissu') return;
-    const chance = vue.matiere === 'metal' ? (blessures.pire - 0.35) * 0.045 : blessures.ecoulement * 0.16;
+    const chance = vue.matiere === 'metal' ? (blessures.pire - 0.35) * 0.045 : (blessures.ecoulement - 0.15) * 0.06;
     for (let i = 0; i < images.length * this.part; i += 1) {
       if (Math.random() > chance) continue;
       const { x, y, z } = blessures.auHasard();

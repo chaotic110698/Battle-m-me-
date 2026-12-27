@@ -1,6 +1,7 @@
 import os
 import sys
 from atelier_perso import *
+import blessures
 import visages
 
 vider()
@@ -349,4 +350,4 @@ def yeux_f(hauteur, pente=0.0, decal=0.0):
             dy[i] = lieu.y + nn.y * 0.0014 - q[1]
         return np.stack([np.zeros(len(p)), dy, dz], 1)
     return f
-fabriquer('stickman', C, pieces, [], matieres, PALETTES, infos, {'cligne': yeux_f(0.08), 'effort': yeux_f(0.72, 0.75), 'douleur': yeux_f(0.30, -0.55)})
+fabriquer('stickman', C, pieces, [], matieres, PALETTES, infos, {'cligne': yeux_f(0.08), 'effort': yeux_f(0.72, 0.75), 'douleur': yeux_f(0.30, -0.55)}, blessures.stickman)

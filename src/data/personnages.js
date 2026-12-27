@@ -12,9 +12,9 @@ export const PERSONNAGES = [
     devise: 'Poings et pieds, polyvalent',
     teinte: '#ff8a3d',
     moveset: MOVESET_BASE,
-    apparence: { style: 'stickman', couleur: 0xff8a3d, accent: 0x2de2e6, eclat: 0x59f0dd },
+    apparence: { style: 'stickman', couleur: 0xff8a3d, accent: 0x2de2e6, eclat: 0x59f0dd, matiere: 'sang' },
     // Tenue de l'adversaire d'entraînement.
-    apparenceCible: { style: 'stickman', couleur: 0xc9b89a, accent: 0xd94f4f, eclat: 0xff8a6a, cible: true },
+    apparenceCible: { style: 'stickman', couleur: 0xc9b89a, accent: 0xd94f4f, eclat: 0xff8a6a, cible: true, matiere: 'sang' },
   },
   {
     id: 'boxeur',

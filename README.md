@@ -67,7 +67,7 @@ Combattants en maillage à squelette, avec visage expressif et vêtements animé
 **Les corps ont un poids.** Un coup plie le corps là où il touche. Un combattant projeté culbute, s'affale et se relève ; tombé de haut, il se reçoit un genou et une main au sol. C'est visuel : ni dégâts, ni temps perdu.
 
 **Les dégâts se voient.** La partie touchée s'abîme la première, puis tout le corps à mesure que le pourcentage monte. Une nouvelle vie efface tout.
-La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man et l'Épéiste n'ont pas encore leurs dégâts.
+La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste n'a pas encore ses dégâts.
 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 

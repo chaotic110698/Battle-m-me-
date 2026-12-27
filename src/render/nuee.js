@@ -262,7 +262,7 @@ export class Taches {
         .replace('#include <common>', `#include <common>
           attribute vec4 depart; attribute vec4 aspect; attribute vec4 forme;
           uniform float temps;
-          varying vec2 vCoin; flat varying vec4 vTache;`)
+          varying vec2 vCoin; flat varying vec4 vTache; flat varying float vGraine;`)
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.0, 1.0, 0.0);')
         .replace('#include <begin_vertex>', `
           float age = temps - depart.w;
@@ -271,17 +271,27 @@ export class Taches {
           vec2 q = position.xz * vec2(forme.y, 1.0) * cote;
           vec3 transformed = depart.xyz + vec3(q.x * cos(forme.x) - q.y * sin(forme.x), 0.0, q.x * sin(forme.x) + q.y * cos(forme.x));
           vCoin = position.xz;
-          vTache = vec4(aspect.rgb * (1.0 - 0.45 * vie), vie);`)
+          vTache = vec4(aspect.rgb * (1.0 - 0.45 * vie), vie);
+          vGraine = forme.w;`)
         // Un peu plus près de l'œil : le relief des dalles ne la recouvre pas.
         .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4(mvPosition.xyz * 0.996, 1.0);');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vCoin; flat varying vec4 vTache;')
+        .replace('#include <common>', '#include <common>\nvarying vec2 vCoin; flat varying vec4 vTache; flat varying float vGraine;')
         .replace('#include <color_fragment>', `
-          float angle = atan(vCoin.y, vCoin.x), graine = vTache.r * 900.0 + vTache.w * 0.0;
-          float contour = 0.70 + 0.13 * sin(angle * 3.0 + graine) + 0.09 * sin(angle * 7.0 + graine * 2.3) + 0.06 * sin(angle * 13.0 + graine * 5.1);
-          float dedans = contour - length(vCoin) * 2.0;
-          diffuseColor = vec4(vTache.rgb * (0.65 + 0.35 * smoothstep(0.0, 0.22, dedans)), smoothstep(0.0, 0.07, dedans) * (1.0 - smoothstep(0.7, 1.0, vTache.w)) * 0.94);`)
-        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.16, 0.75, smoothstep(0.0, 0.6, vTache.w));');
+          // Une goutte écrasée et ses éclaboussures : quelques ronds qui se rejoignent.
+          float champ = 0.0;
+          for (int i = 0; i < 6; i++) {
+            vec4 h = fract(sin(vec4(1.3, 7.1, 3.7, 9.2) * (vGraine * 61.0 + float(i) * 12.99)) * 43758.5);
+            vec2 q = vCoin - (h.xy - 0.5) * (i == 0 ? 0.08 : 0.66);
+            float r = i == 0 ? 0.19 : 0.03 + 0.09 * h.z * h.z;
+            champ += r * r / max(dot(q, q), 1e-4);
+          }
+          champ *= smoothstep(0.5, 0.40, max(abs(vCoin.x), abs(vCoin.y)));
+          float dedans = champ - 1.0;
+          diffuseColor = vec4(vTache.rgb * (0.6 + 0.4 * smoothstep(0.0, 1.2, dedans)), smoothstep(0.0, fwidth(champ) + 0.05, dedans) * (1.0 - smoothstep(0.7, 1.0, vTache.w)) * 0.94);`)
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.22, 0.75, smoothstep(0.0, 0.6, vTache.w));')
+        // Vue de biais, elle ne prend pas la couleur du ciel.
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularF90 = 0.3;');
     };
     this.maille = new THREE.Mesh(geometrie, materiau);
     this.maille.frustumCulled = false;
@@ -293,7 +303,7 @@ export class Taches {
   poser({ x, y, z, taille, couleur, retard = 0, duree = 14, allonge = 1, angle = 0 }) {
     const { r, g, b } = teinte(couleur);
     const nuance = 0.8 + Math.random() * 0.4;
-    this.objets.ajouter([x, y, z, this.objets.heure.value + retard, r * nuance, g * nuance, b * nuance, taille, angle, allonge, duree, 0]);
+    this.objets.ajouter([x, y, z, this.objets.heure.value + retard, r * nuance, g * nuance, b * nuance, taille, angle, allonge, duree, Math.random()]);
   }
 
   detruire() {

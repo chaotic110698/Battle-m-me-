@@ -31,6 +31,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Quoi | Commandes |
 |---|---|
 | Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`) |
+| Les plaies de Stick Man, sans refaire ses textures | `python stickman.py export`, puis `node jeu/emballer.mjs degats` |
 | Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |

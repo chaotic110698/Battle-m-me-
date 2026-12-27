@@ -84,7 +84,13 @@ const taches = {
   'boxeur-robot': robot,
   // Où et dans quel ordre chaque corps s'abîme.
   async degats() {
-    for (const nom of PERSOS) if (existsSync(source(`${nom}-degats.png`))) await webp(sharp(source(`${nom}-degats.png`)), `modeles/${nom}-degats.webp`, { quality: 92 });
+    for (const nom of PERSOS) {
+      if (!existsSync(source(`${nom}-degats.png`))) continue;
+      const image = sharp(source(`${nom}-degats.png`));
+      // Trois cartes rangées dans les couleurs : la compression ordinaire les mélangerait.
+      const { channels } = await image.metadata();
+      await webp(image, `modeles/${nom}-degats.webp`, channels > 1 ? { nearLossless: true, quality: 60 } : { quality: 92 });
+    }
   },
   async effets() {
     await webp(sharp(source('effet-eclats.png')), 'effets/eclats.webp', { quality: 92 });
