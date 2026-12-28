@@ -2,7 +2,7 @@
 
 Deux navigateurs ne se trouvent pas tout seuls, même sur le même Wi-Fi. Ce petit serveur les présente l'un à l'autre grâce au code affiché par l'hôte, puis s'efface : le combat passe directement d'un appareil à l'autre. Si leur réseau l'interdit (hôtel, école), il fait suivre leurs messages.
 
-Il tourne chez [Cloudflare](https://www.cloudflare.com/), et **ne garde rien** : ni compte, ni pseudo, ni résultat, ni base de données. Tout ce qu'il sait tient dans les connexions ouvertes, et disparaît avec elles.
+Il tourne chez [Cloudflare](https://www.cloudflare.com/), à l'adresse [battle-meme.battlememe.workers.dev](https://battle-meme.battlememe.workers.dev/), et **ne garde rien** : ni compte, ni pseudo, ni résultat, ni base de données. Tout ce qu'il sait tient dans les connexions ouvertes, et disparaît avec elles.
 
 | Fichier | Rôle |
 |---|---|
@@ -10,7 +10,7 @@ Il tourne chez [Cloudflare](https://www.cloudflare.com/), et **ne garde rien** :
 | `src/salons.js` | les parties ouvertes, leurs codes, et les messages à faire suivre |
 | `wrangler.jsonc` | le nom du serveur et les sites autorisés (`SITES`) |
 
-## Le mettre en ligne
+## Le mettre à jour, ou en installer un autre
 
 L'offre gratuite de Cloudflare suffit largement : sa limite est de 100 000 demandes par jour, et une partie en consomme quelques dizaines quand les appareils se voient directement.
 
@@ -35,13 +35,13 @@ La dernière commande affiche l'adresse du serveur, en `https://battle-meme.….
 
 ## Le donner au jeu
 
-Écrire son adresse dans `src/data/serveur.js`, en remplaçant `https` par `wss` :
+Son adresse est dans `src/data/serveur.js`, avec `wss` à la place de `https` :
 
 ```js
-export const SERVEUR = import.meta.env?.VITE_SERVEUR ?? 'wss://battle-meme.….workers.dev';
+export const SERVEUR = import.meta.env?.VITE_SERVEUR ?? 'wss://battle-meme.battlememe.workers.dev';
 ```
 
-Tant qu'elle est vide, la carte « Wi-Fi » affiche « Bientôt ».
+Si elle est vide, la carte « Wi-Fi » affiche « Bientôt ».
 
 Si le jeu change d'adresse, ajoutez la nouvelle dans `SITES`, puis redéployez : le serveur refuse les autres sites.
 
@@ -52,7 +52,7 @@ cd serveur && npx wrangler dev                          # le serveur, sur cette 
 VITE_SERVEUR=ws://localhost:8787 npm run dev -- --host  # le jeu, dans un autre terminal, à la racine du dépôt
 ```
 
-Les réponses du serveur sont vérifiées par `tests/serveur.test.js`, avec le vrai code et de fausses connexions.
+Les réponses du serveur sont vérifiées par `tests/serveur.test.js`, avec le vrai code et de fausses connexions. `tests/en-ligne` essaie celui qui est en ligne : ses réponses, puis un combat entre deux navigateurs.
 
 ## Ce qui le protège
 

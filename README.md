@@ -32,6 +32,7 @@ Ouvrir `index.html` directement depuis le disque ne fonctionne pas.
 
 Dans le dépôt : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
 Chaque push teste, construit et publie ensuite le jeu (`.github/workflows/pages.yml`).
+Quand le Wi-Fi change, deux navigateurs s'affrontent en plus par [le vrai serveur](serveur/README.md) (`.github/workflows/wifi.yml`) ; un échec n'empêche pas de publier.
 Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources sans les construire.
 
 ## Menus
@@ -50,7 +51,7 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Multijoueur → Wi-Fi | deux appareils, chacun son écran, reliés par un code ou un QR code |
 | Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
-Les autres modes sont affichés « Bientôt », comme le Wi-Fi tant que [son serveur](serveur/README.md) n'est pas en ligne. Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
+Les autres modes sont affichés « Bientôt ». Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
 Les réglages sont conservés dans le navigateur.
 
 **Trois arènes** de 34 m de long : *Champ des ruines* a sept plateformes sur deux étages, *Double pont* en a six, *Terrain nu* n'en a aucune.
