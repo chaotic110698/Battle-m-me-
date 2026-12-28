@@ -8,15 +8,27 @@ import { terminer, verifier } from './bilan.mjs';
 const OPTIONS = { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] };
 const attendre = (ms) => new Promise((fin) => { setTimeout(fin, ms); });
 
+const ouverts = [];
+
 // Un appareil : sa page, ce qu'on y lit et ce qu'on y touche.
 class Appareil {
   static async ouvrir(nom, adresse, direct) {
     const navigateur = await chromium.launch(OPTIONS);
     const page = await navigateur.newPage({ viewport: { width: 640, height: 360 } });
     const erreurs = [];
+    const journal = [];
     page.setDefaultTimeout(45000);
     page.on('pageerror', (e) => erreurs.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
+    page.on('websocket', (prise) => {
+      const noter = (texte) => journal.push(`${new Date().toISOString().slice(14, 23)} ${texte}`);
+      const contenu = ({ payload }) => (typeof payload === 'string' ? payload.slice(0, 170) : `${payload.length} octets`);
+      noter(`ouvre ${prise.url().replace(/cle=\w+/, 'cle=…')}`);
+      prise.on('framesent', (trame) => noter(`→ ${contenu(trame)}`));
+      prise.on('framereceived', (trame) => noter(`← ${contenu(trame)}`));
+      prise.on('socketerror', (erreur) => noter(`erreur ${erreur}`));
+      prise.on('close', () => noter('fermée'));
+    });
     await page.addInitScript((possible) => {
       localStorage.setItem('battle-meme-reglages', JSON.stringify({ qualite: 'basse' }));
       if (!possible) window.RTCPeerConnection = undefined;
@@ -31,7 +43,15 @@ class Appareil {
       }
     }, direct);
     await page.goto(adresse);
-    return Object.assign(new Appareil(), { nom, navigateur, page, erreurs });
+    const appareil = Object.assign(new Appareil(), { nom, navigateur, page, erreurs, journal });
+    ouverts.push(appareil);
+    return appareil;
+  }
+
+  // Ce qui lui est arrivé, quand l'essai échoue.
+  async raconter() {
+    console.log(`\n${this.nom} voit : ${await this.page.evaluate(() => document.querySelector('#menus').innerText.replace(/\s+/g, ' ').slice(0, 300))}`);
+    for (const ligne of [...this.erreurs.slice(0, 10), ...this.journal.slice(0, 80)]) console.log(`  ${ligne}`);
   }
 
   titre() {
@@ -118,7 +138,7 @@ async function jouer(adresse, direct) {
   verifier('Max apprend le départ de Léa', /a quitté la partie/.test(await max.page.textContent('.preparer')));
   const erreurs = deux.flatMap((a) => a.erreurs);
   verifier('sans une erreur', !erreurs.length, erreurs.slice(0, 5));
-  await Promise.all(deux.map((a) => a.navigateur.close()));
+  await Promise.all(ouverts.splice(0).map((a) => a.navigateur.close()));
 }
 
 const site = await preview({ preview: { port: 4180, open: false }, build: { outDir: process.env.DOSSIER ?? 'dist' }, logLevel: 'warn' });
@@ -128,5 +148,6 @@ try {
   await jouer(adresse, false);
 } catch (erreur) {
   verifier('jusqu’au bout', false, erreur.message.slice(0, 600));
+  for (const appareil of ouverts) await appareil.raconter();
 }
 terminer();
