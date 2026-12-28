@@ -38,6 +38,8 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
 | Les portraits | `node jeu/photographe.cjs poses boxeur`, `python portraits.py boxeur corps`, `python portraits.py boxeur tete`, les deux mêmes avec `boxeur-cible`, puis `node jeu/emballer.mjs portraits` |
+| Les parties d'un personnage que le jeu sait reteindre (peau, tissu, gants…) | `python boxeur.py zones`, puis `node jeu/emballer.mjs zones` |
+| Les portraits de ses six autres teintes | `node jeu/photographe.cjs teintes boxeur`, `python portraits.py boxeur-3 corps`, `python portraits.py boxeur-3 tete`, de même jusqu'à `boxeur-8`, puis `node jeu/emballer.mjs portraits` |
 | Vignettes et accueil | `node jeu/photographe.cjs trois` (ou `plate`, `duo`, `accueil`), puis `node jeu/emballer.mjs photos` |
 
 - `apercu`, ajouté à la fin, donne une image rapide au lieu du calcul complet : commencez toujours par là.
@@ -50,7 +52,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Fichier | Rôle |
 |---|---|
 | `visages.py` | morphologie, traits, peau et yeux de chaque personnage |
-| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py`, `hawking.py`, `tesla.py`, `einstein.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
+| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py`, `hawking.py`, `tesla.py`, `einstein.py` | vêtements, équipement, coiffure, matières et couleurs des deux premières teintes ; les six autres se règlent dans `src/data/teintes.js` |
 | `fauteuil.py`, `mecanique.py` | le fauteuil de Stephen Hawking, ses bras robotiques et son propulseur ; outils pour assembler des pièces mécaniques |
 | `appareils.py`, `objets.py` | la bobine que Nikola Tesla porte sur le dos et ses gants ; les objets que les personnages sortent en jeu |
 | `civils.py` | ce que partagent Hawking, Tesla et Einstein : sourcils, cils, coiffure, costume, chaussures de ville |
