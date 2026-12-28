@@ -204,7 +204,8 @@ Tesla et Einstein font leur entrée avant chaque combat et ont trois façons de 
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
 
-**Déplacements avancés** (tous sauf Stick Man) : marche, accroupi, petit saut (appui bref), chute rapide (↓ en retombant), esquive sur place (bouclier + ↓), esquive aérienne, rebord, chute au sol et relevé, réception au bouclier.
+**Déplacements avancés**, pour tous : petit saut (appui bref), esquive sur place (bouclier + ↓), esquive aérienne (bouclier en l'air, avec ou sans direction), accrochage au rebord. Du rebord : ← ou → vers le terrain remonte, □ attaque en remontant, le bouclier roule, ✕ saute, ↓ lâche.
+Pour tous sauf Stick Man, qui garde un jeu plus simple : marche, accroupi, chute rapide (↓ en retombant), chute au sol et relevé, réception au bouclier.
 
 ## Règles du combat
 

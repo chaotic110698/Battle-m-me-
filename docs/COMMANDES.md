@@ -15,8 +15,8 @@ Boutons PS5. « Reconnue seulement » : le jeu identifie la commande, sans mouve
 | `FOXTROT` | Foxtrot | Dash, relâcher, dash | partiel | partiel | partiel | partiel | partiel | partiel | partiel |
 | `SKID` | Dérapage | Direction opposée en courant | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
 | `FULL_HOP` | Saut complet | Maintenir ✕ ou ○ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
-| `SHORT_HOP` | Petit saut | Appui bref sur ✕ ou ○ | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `AUTO_SHORT_HOP` | Petit saut automatique | ✕ + ○ | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
+| `SHORT_HOP` | Petit saut | Appui bref sur ✕ ou ○ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `AUTO_SHORT_HOP` | Petit saut automatique | ✕ + ○ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `DOUBLE_JUMP` | Double saut | Saut en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `DIRECTIONAL_JUMP` | Saut dirigé | Saut + ← → | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `AIR_MOVEMENT` | Déplacement aérien | Stick ← → en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
@@ -25,9 +25,9 @@ Boutons PS5. « Reconnue seulement » : le jeu identifie la commande, sans mouve
 | `SHIELD` | Bouclier | Maintenir L2 ou R2 | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `FORWARD_ROLL` | Roulade avant | Bouclier + avant | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `BACKWARD_ROLL` | Roulade arrière | Bouclier + arrière | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
-| `SPOT_DODGE` | Esquive sur place | Bouclier + ↓ | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `NEUTRAL_AIR_DODGE` | Esquive aérienne | Bouclier en l’air | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `DIRECTIONAL_AIR_DODGE` | Esquive aérienne dirigée | Bouclier + direction en l’air | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
+| `SPOT_DODGE` | Esquive sur place | Bouclier + ↓ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `NEUTRAL_AIR_DODGE` | Esquive aérienne | Bouclier en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `DIRECTIONAL_AIR_DODGE` | Esquive aérienne dirigée | Bouclier + direction en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `PARRY` | Parade | Relâcher le bouclier juste avant l’impact | reconnue seulement | reconnue seulement | reconnue seulement | reconnue seulement | reconnue seulement | reconnue seulement | reconnue seulement |
 | `TECH` | Réception | Bouclier juste avant de heurter | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
 | `TECH_ROLL` | Réception roulée | Bouclier + ← → avant de heurter | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
@@ -45,7 +45,7 @@ Boutons PS5. « Reconnue seulement » : le jeu identifie la commande, sans mouve
 | `BACK_AIR` | Aérienne arrière | □ + arrière en l’air | partiel | disponible | disponible | disponible | disponible | disponible | disponible |
 | `UP_AIR` | Aérienne haute | □ + ↑ en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `DOWN_AIR` | Aérienne basse | □ + ↓ en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
-| `SHORT_HOP_ATTACK` | Petit saut attaqué | Saut + □ ensemble | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
+| `SHORT_HOP_ATTACK` | Petit saut attaqué | Saut + □ ensemble | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `NEUTRAL_SPECIAL` | Spéciale neutre | △ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `SIDE_SPECIAL` | Spéciale de côté | △ + ← → | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `UP_SPECIAL` | Spéciale haute | △ + ↑ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
@@ -58,12 +58,12 @@ Boutons PS5. « Reconnue seulement » : le jeu identifie la commande, sans mouve
 | `BACK_THROW` | Projection arrière | Arrière pendant une saisie | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `UP_THROW` | Projection haute | ↑ pendant une saisie | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `DOWN_THROW` | Projection basse | ↓ pendant une saisie | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
-| `LEDGE_GRAB` | S’accrocher au rebord | Atteindre un rebord en l’air | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `LEDGE_GETUP` | Remonter | Vers la plateforme | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `LEDGE_ATTACK` | Attaque du rebord | □ au rebord | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `LEDGE_ROLL` | Roulade du rebord | L2 ou R2 au rebord | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `LEDGE_JUMP` | Saut du rebord | ✕ ou ○ au rebord | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
-| `LEDGE_DROP` | Lâcher le rebord | À l’opposé ou ↓ | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
+| `LEDGE_GRAB` | S’accrocher au rebord | Atteindre un rebord en l’air | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `LEDGE_GETUP` | Remonter | Vers la plateforme | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `LEDGE_ATTACK` | Attaque du rebord | □ au rebord | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `LEDGE_ROLL` | Roulade du rebord | L2 ou R2 au rebord | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `LEDGE_JUMP` | Saut du rebord | ✕ ou ○ au rebord | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
+| `LEDGE_DROP` | Lâcher le rebord | À l’opposé ou ↓ | disponible | disponible | disponible | disponible | disponible | disponible | disponible |
 | `GETUP` | Se relever | ↑ au sol | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
 | `FORWARD_GETUP_ROLL` | Relevé roulé avant | Avant au sol | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |
 | `BACKWARD_GETUP_ROLL` | Relevé roulé arrière | Arrière au sol | reconnue seulement | disponible | disponible | disponible | disponible | disponible | disponible |

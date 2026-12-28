@@ -187,8 +187,9 @@ test('sorti du terrain, il sait revenir', () => {
 });
 
 test('face à un adversaire immobile au bord, il attaque sans jamais tomber', () => {
-  for (const id of IDS) {
-    const m = monde('stickman', id);
+  // Une cible qui tombe sans se rattraper, puis une autre qui s'accroche au rebord et y attend.
+  for (const id of IDS) for (const [cible, minimum] of [[{ mecaniques: {} }, 12], [{}, 8]]) {
+    const m = new Monde(ARENES[0], [{ nom: 'cible', moveset: { ...personnage('stickman').moveset, ...cible } }, { nom: id, moveset: personnage(id).moveset }], { mode: 'entrainement' });
     const [j, b] = m.combattants;
     const pilote = new Bot(bot('difficile'), 12);
     let coups = 0;
@@ -202,7 +203,7 @@ test('face à un adversaire immobile au bord, il attaque sans jamais tomber', ()
         assert.ok(e.type !== 'ko' || e.id === 0, `${id} est tombé tout seul`);
       }
     }
-    assert.ok(coups >= 12, `${id} : ${coups} coups portés`);
+    assert.ok(coups >= minimum, `${id} : ${coups} coups portés`);
   }
 });
 

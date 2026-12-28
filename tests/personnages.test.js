@@ -46,6 +46,75 @@ const AU_SOL = [
   ['↑ + △', 'triangle', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension', einstein: 'repli' }, 'UP_SPECIAL'],
   ['↓ + △', 'triangle', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome', einstein: 'dilatation' }, 'DOWN_SPECIAL'],
 ];
+// Ces trois mécaniques sont celles de tout le monde.
+for (const { id } of PERSONNAGES) {
+  test(`${id} : petit saut, saut complet et double saut`, () => {
+    const sommet = (entrees) => {
+      const b = banc(id, {}, { xm: 7 });
+      for (const [entree, n] of entrees) b.jouer(entree, n);
+      let haut = 0;
+      for (let i = 0; i < 120; i += 1) { b.jouer(entrees.at(-1)[0]); haut = Math.max(haut, b.j.y); }
+      return haut;
+    };
+    const complet = sommet([[{ b: ['croix'] }, 20]]);
+    const petit = sommet([[{ b: ['croix'] }, 2], [null, 1]]);
+    const auto = sommet([[{ b: ['croix', 'rond'] }, 10]]);
+    assert.ok(petit < complet * 0.62, `${petit} contre ${complet}`);
+    assert.ok(auto < complet * 0.62, 'les deux boutons ensemble : petit saut');
+    const double = sommet([[{ b: ['croix'] }, 14], [null, 2], [{ b: ['rond'] }, 14], [null, 1]]);
+    assert.ok(double > complet * 1.3);
+  });
+
+  test(`${id} : esquive au sol, esquive aérienne une seule fois`, () => {
+    const sol = banc(id, {}, { xm: 7 });
+    sol.jouer({ b: ['r2'] }, 5);
+    sol.jouer({ b: ['r2'], g: [0, -1] }, 5);
+    assert.equal(sol.j.etat, 'esquive');
+    assert.ok(sol.j.intangible);
+    sol.jouer(null, 40);
+    assert.equal(sol.j.etat, 'repos');
+    assert.ok(!sol.j.intangible);
+
+    const air = banc(id).enLAir({ y: 9 });
+    air.appuyer('r2', { g: [1, 0] });
+    assert.equal(air.j.etat, 'esquiveAir');
+    assert.ok(air.j.vx > 8, 'esquive dirigée');
+    air.jouer(null, 32);
+    air.appuyer('r2');
+    assert.notEqual(air.j.etat, 'esquiveAir', 'pas de deuxième esquive avant le sol');
+  });
+
+  test(`${id} : rebord, toutes les façons d'en partir`, () => {
+    const accroche = () => {
+      const b = banc(id, {}, { xm: 0 });
+      b.placer({ x: BORD + 0.6, y: 1.5, sens: -1, xm: 0 });
+      b.jusqua(() => b.j.rebord, 60);
+      assert.equal(b.compte('rebord'), 1);
+      assert.ok(b.j.intangible, 'protégé en s’accrochant');
+      b.jouer(null, 14);
+      return b;
+    };
+    const monter = accroche();
+    monter.jouer({ g: [-1, 0] }, 30);
+    assert.ok(monter.j.sol && monter.j.y === 0);
+    const attaque = accroche();
+    attaque.appuyer('carre');
+    attaque.jusqua(() => attaque.coup, 30);
+    assert.equal(attaque.coup, nomDe(id, personnage(id).moveset.commandes.releve));
+    const roulade = accroche();
+    roulade.jouer({ b: ['r2'] }, 2);
+    roulade.jusqua(() => roulade.j.roulade, 30);
+    const saut = accroche();
+    saut.appuyer('croix');
+    assert.ok(!saut.j.rebord && saut.j.vy > 5);
+    const lacher = accroche();
+    lacher.jouer({ g: [0, -1] }, 2);
+    assert.ok(!lacher.j.rebord);
+    lacher.jouer(null, 20);
+    assert.ok(!lacher.j.rebord && lacher.j.y < -2, 'on ne se raccroche pas aussitôt');
+  });
+}
+
 for (const id of NOUVEAUX) {
   test(`${id} : chaque commande au sol donne le bon coup`, () => {
     for (const [nom, bouton, g, attendu, commande] of AU_SOL) {
@@ -202,74 +271,10 @@ for (const id of NOUVEAUX) {
     assert.equal(bas.j.etat, 'repos');
   });
 
-  test(`${id} : petit saut, saut complet et double saut`, () => {
-    const sommet = (entrees) => {
-      const b = banc(id, {}, { xm: 7 });
-      for (const [entree, n] of entrees) b.jouer(entree, n);
-      let haut = 0;
-      for (let i = 0; i < 120; i += 1) { b.jouer(entrees.at(-1)[0]); haut = Math.max(haut, b.j.y); }
-      return haut;
-    };
-    const complet = sommet([[{ b: ['croix'] }, 20]]);
-    const petit = sommet([[{ b: ['croix'] }, 2], [null, 1]]);
-    const auto = sommet([[{ b: ['croix', 'rond'] }, 10]]);
-    assert.ok(petit < complet * 0.62, `${petit} contre ${complet}`);
-    assert.ok(auto < complet * 0.62, 'les deux boutons ensemble : petit saut');
-    const double = sommet([[{ b: ['croix'] }, 14], [null, 2], [{ b: ['rond'] }, 14], [null, 1]]);
-    assert.ok(double > complet * 1.3);
-  });
-
-  test(`${id} : chute rapide, esquive au sol, esquive aérienne une seule fois`, () => {
+  test(`${id} : chute rapide`, () => {
     const chute = banc(id).enLAir({ y: 9, vy: -1 });
     chute.jouer({ g: [0, -1] }, 3);
     assert.ok(chute.j.vy < -20 && chute.j.chuteRapide);
-
-    const sol = banc(id, {}, { xm: 7 });
-    sol.jouer({ b: ['r2'] }, 5);
-    sol.jouer({ b: ['r2'], g: [0, -1] }, 5);
-    assert.equal(sol.j.etat, 'esquive');
-    assert.ok(sol.j.intangible);
-    sol.jouer(null, 40);
-    assert.equal(sol.j.etat, 'repos');
-    assert.ok(!sol.j.intangible);
-
-    const air = banc(id).enLAir({ y: 9 });
-    air.appuyer('r2', { g: [1, 0] });
-    assert.equal(air.j.etat, 'esquiveAir');
-    assert.ok(air.j.vx > 8, 'esquive dirigée');
-    air.jouer(null, 32);
-    air.appuyer('r2');
-    assert.notEqual(air.j.etat, 'esquiveAir', 'pas de deuxième esquive avant le sol');
-  });
-
-  test(`${id} : rebord, toutes les façons d'en partir`, () => {
-    const accroche = () => {
-      const b = banc(id, {}, { xm: 0 });
-      b.placer({ x: BORD + 0.6, y: 1.5, sens: -1, xm: 0 });
-      b.jusqua(() => b.j.rebord, 60);
-      assert.equal(b.compte('rebord'), 1);
-      assert.ok(b.j.intangible, 'protégé en s’accrochant');
-      b.jouer(null, 14);
-      return b;
-    };
-    const monter = accroche();
-    monter.jouer({ g: [-1, 0] }, 30);
-    assert.ok(monter.j.sol && monter.j.y === 0);
-    const attaque = accroche();
-    attaque.appuyer('carre');
-    attaque.jusqua(() => attaque.coup, 30);
-    assert.equal(attaque.coup, nomDe(id, personnage(id).moveset.commandes.releve));
-    const roulade = accroche();
-    roulade.jouer({ b: ['r2'] }, 2);
-    roulade.jusqua(() => roulade.j.roulade, 30);
-    const saut = accroche();
-    saut.appuyer('croix');
-    assert.ok(!saut.j.rebord && saut.j.vy > 5);
-    const lacher = accroche();
-    lacher.jouer({ g: [0, -1] }, 2);
-    assert.ok(!lacher.j.rebord);
-    lacher.jouer(null, 20);
-    assert.ok(!lacher.j.rebord && lacher.j.y < -2, 'on ne se raccroche pas aussitôt');
   });
 
   test(`${id} : projeté fort, on culbute, on tombe et on se relève`, () => {
@@ -330,19 +335,21 @@ for (const id of NOUVEAUX) {
   });
 }
 
-test('Stick Man garde ses règles d’origine : hors de ses spéciales, aucune mécanique ni effet ajouté', () => {
+test('Stick Man garde ses règles d’origine : il n’y ajoute que l’esquive, le rebord et le petit saut', () => {
   const { moveset } = personnage('stickman');
-  assert.equal(moveset.mecaniques, undefined);
+  assert.deepEqual(moveset.mecaniques, { esquives: true, rebord: true, petitSaut: true });
   assert.equal(moveset.effets, undefined);
-  assert.deepEqual(capacitesDe(moveset).filter((id) => !/SPECIAL|FINAL_SMASH/.test(id)), []);
+  assert.deepEqual(capacitesDe(moveset).filter((id) => !/SPECIAL|FINAL_SMASH|DODGE|LEDGE|SHORT_HOP/.test(id)), []);
   const b = banc('stickman', { adversaire: 'boxeur' });
   b.appuyer('carre');
   b.jouer(null, 20);
   assert.ok(b.coups().length && b.coups().every((e) => e.simple));
   assert.equal(b.compte('geste'), 0);
-  b.enLAir();
-  b.appuyer('r2');
-  assert.equal(b.j.esquive, null);
+  b.jouer({ g: [0, -1] }, 10);
+  assert.notEqual(b.j.etat, 'accroupi');
+  b.enLAir({ y: 9, vy: -1 });
+  b.jouer({ g: [0, -1] }, 3);
+  assert.ok(!b.j.chuteRapide);
 });
 
 test('contrôle en l’air : demi-tour, arrêt et relance rapides, mais un coup emporte toujours', () => {

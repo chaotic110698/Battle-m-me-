@@ -7,7 +7,7 @@ import { listeDesCoups } from '../src/ui/coups.js';
 import { Crayon } from '../src/render/crayon.js';
 import { sonDe } from '../src/son.js';
 import { reglagesParDefaut } from '../src/reglages.js';
-import { banc } from './banc.js';
+import { BORD, banc } from './banc.js';
 
 const { moveset } = personnage('stickman');
 const { coups, commandes } = moveset;
@@ -15,7 +15,7 @@ const nom = (id) => coups[id].nom;
 const SPECIALES = ['traitDeGenie', 'flipbook', 'gribouillis', 'gomme', 'finalRuee', 'finalRatures', 'finalPoint'];
 
 test('△ : quatre spéciales et un Smash Final, annoncés dans la liste des coups', () => {
-  assert.deepEqual(capacitesDe(moveset), ['NEUTRAL_SPECIAL', 'SIDE_SPECIAL', 'UP_SPECIAL', 'DOWN_SPECIAL', 'FINAL_SMASH']);
+  assert.deepEqual(capacitesDe(moveset).filter((id) => /SPECIAL|SMASH/.test(id)), ['NEUTRAL_SPECIAL', 'SIDE_SPECIAL', 'UP_SPECIAL', 'DOWN_SPECIAL', 'FINAL_SMASH']);
   const { lignes } = listeDesCoups(personnage('stickman'), reglagesParDefaut().manette).find((s) => s.titre.startsWith('Attaques spéciales'));
   for (const id of Object.values(commandes.speciale)) assert.ok(lignes.some((l) => l.nom.startsWith(nom(id))), nom(id));
   // Elles n'appartiennent qu'à lui.
@@ -160,4 +160,34 @@ test('crayon : chaque coup laisse un dessin qui le suit, puis s’efface', () =>
       crayon.detruire();
     }
   }
+});
+
+test('au rebord : □ le fait remonter en balayant l’adversaire qui l’attendait', () => {
+  const b = banc('stickman', { adversaire: 'boxeur' });
+  b.placer({ x: BORD + 0.6, y: 1.5, sens: -1, xm: BORD - 1.4 });
+  b.jusqua(() => b.j.rebord, 60);
+  b.jouer(null, 14);
+  b.appuyer('carre');
+  b.jouer(null, 40);
+  assert.deepEqual(b.lances, [nom('retourLigne')]);
+  assert.equal(b.coups().length, 1);
+  assert.ok(b.m.pourcentage > 0 && b.j.sol);
+  const { lignes } = listeDesCoups(personnage('stickman'), reglagesParDefaut().manette)[0];
+  assert.ok(lignes.some((l) => l.nom === nom('retourLigne') && l.commande.endsWith('au rebord') && !l.commande.includes('terre')));
+});
+
+test('l’esquive laisse passer un coup, et le bouclier seul ne la déclenche pas', () => {
+  const subir = (entree) => {
+    const b = banc('stickman', { adversaire: 'boxeur' }, { x: 0, xm: 1, sens: 1 });
+    b.jouer({ b: ['r2'] }, 4);
+    b.jouer(entree, 2);
+    b.m.sens = -1;
+    b.m.lancer(personnage('stickman').moveset.coups.poing1);
+    b.jouer(entree, 12);
+    return b;
+  };
+  const pare = subir({ b: ['r2'] });
+  assert.ok(pare.j.enGarde && pare.j.pourcentage > 0, 'le bouclier laisse un peu de dégâts');
+  const passe = subir({ b: ['r2'], g: [0, -1] });
+  assert.equal(passe.j.pourcentage, 0);
 });

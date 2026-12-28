@@ -102,6 +102,6 @@ export function listeDesCoups({ moveset }, manette) {
       ...[['avant', 'stick droit avant'], ['arriere', 'stick droit arrière'], ['haut', 'stick droit ↑'], ['bas', 'stick droit ↓']].map(([cle, commande]) => ligne(commande, projections[cle])),
     ],
   });
-  if (releve) sections[0].lignes.push(ligne(`${normal} à terre ou au rebord`, coups[releve]));
+  if (releve) sections[0].lignes.push(ligne(`${normal} ${moveset.mecaniques?.miseAuSol ? 'à terre ou au rebord' : 'au rebord'}`, coups[releve]));
   return sections;
 }
