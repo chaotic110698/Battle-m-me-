@@ -6,8 +6,10 @@ const CLE = 'battle-meme-pseudos';
 const RETENUS = 24;
 const PERMIS = /[\p{L}\p{N} '’._!-]/u;
 
+export const permis = (texte) => [...String(texte)].filter((c) => PERMIS.test(c)).join('');
+
 // Une frappe en cours : ce qui n'est pas permis disparaît, le reste est coupé à la bonne longueur.
-export const propre = (texte) => [...[...String(texte)].filter((c) => PERMIS.test(c)).join('').replace(/\s+/g, ' ').trimStart()].slice(0, LONGUEUR).join('');
+export const propre = (texte) => [...permis(texte).replace(/\s+/g, ' ').trimStart()].slice(0, LONGUEUR).join('');
 
 // « LÉA » ou « léa » devient « Léa » ; « McFly » reste tel quel.
 export function joli(texte) {

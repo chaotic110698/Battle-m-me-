@@ -9,7 +9,7 @@ import { REGLES_PAR_DEFAUT } from '../data/regles.js';
 import { sauverReglages } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
 import { echapper } from '../ui/libelles.js';
-import { Appel } from './appel.js';
+import { Feuille } from './feuille.js';
 import { ecrire, lire } from './memoire.js';
 import { connus, oublier, pareils, retenir } from './pseudos.js';
 import { Saisie } from './saisie.js';
@@ -50,7 +50,6 @@ export class Tournois {
     Object.assign(this, { multi, menus, navigation, reglages, jeu });
     this.inscrits = [];
     this.actuel = retrouver();
-    this.match = null; // celui qui se joue
     this.vue = {}; // ce que montre le tableau : { onglet, match, joueur }
     this.sortie = () => {}; // l'écran d'où l'on est venu
   }
@@ -360,53 +359,35 @@ export class Tournois {
     this.tirer(joueurs.map((j) => j.pseudo), { ...reste, arene, voix });
   }
 
-  // Le jeu nomme les deux joueurs, et dit à chacun quel appareil prendre.
+  // Une feuille pour ce match, avec le dernier combattant de chacun. Tout ce qui s'y écrit vaut pour le tournoi.
   appeler() {
-    const { multi, actuel: { tournoi: t, voix } } = this;
-    this.match = this.vue.match;
-    const match = trouver(t, this.match);
-    const noms = this.noms(match);
-    const [ensuite] = prets(t, joueursDe(t, match));
-    const appel = new Appel(multi, {
-      titre: nomMatch(t, match), noms, retour: () => this.tableau(),
+    const { multi, vue: { match: id }, actuel: { tournoi: t, regles, arene, voix, combattants } } = this;
+    const match = trouver(t, id);
+    const joueurs = joueursDe(t, match);
+    const [ensuite] = prets(t, joueurs);
+    multi.feuille = new Feuille(multi, {
+      match: {
+        nom: nomMatch(t, match), requises: t.manches, manches: [...match.manches], regles,
+        arene: ARENES.find((a) => a.id === arene) ?? ARENES[Math.floor(Math.random() * ARENES.length)],
+        joueurs: joueurs.map((j) => ({ nom: this.pseudo(j), combattant: combattants[j] })),
+      },
       note: ensuite ? `Ensuite : ${this.noms(ensuite).join(' contre ')}` : '',
-      suite: (choisis) => this.installer(choisis),
+      surCombattants: (feuille) => {
+        joueurs.forEach((j, i) => { combattants[j] = feuille.joueurs[i].combattant; });
+        this.garder();
+      },
+      surManche: ({ manches }) => {
+        const { gagnant, kos } = manches.at(-1);
+        this.vue = noter(t, id, gagnant, kos) ? {} : { match: id };
+        this.garder();
+      },
+      sortir: () => (termine(t) ? this.podium() : this.tableau()),
+      mots: { fini: () => (termine(t) ? 'Voir le podium' : 'Continuer'), reste: 'Revenir au tableau' },
     });
+    const appel = multi.feuille.appeler();
     if (!voix) return;
     const places = appel.places.map(({ nom, appareil }) => (appareil ? `${nom}, ${multi.appareils.nom(appareil)}` : nom));
     annoncer(`${nomMatch(t, match)}. ${places.join('. ')}.`, this.reglages.sons);
-  }
-
-  // Chacun a son appareil : on choisit les combattants. Le jeu se souvient du dernier de chacun.
-  installer(choisis, arene = ARENES.find((a) => a.id === this.actuel.arene) ?? ARENES[Math.floor(Math.random() * ARENES.length)]) {
-    const { multi, actuel: { tournoi: t, regles, combattants } } = this;
-    const presents = joueursDe(t, trouver(t, this.match));
-    taire();
-    multi.choisir(arene, regles, () => this.tableau(),
-      presents.map((j, i) => ({ nom: this.pseudo(j), pseudo: this.pseudo(j), appareil: choisis[i] })), {
-        initiaux: presents.map((j) => combattants[j]),
-        retenir: (pris) => {
-          presents.forEach((j, i) => { combattants[j] = pris[i]; });
-          this.garder();
-        },
-      });
-  }
-
-  // La manche est finie : elle compte tout de suite. Renvoie ce que propose l'écran des résultats.
-  resultats({ monde }) {
-    const { tournoi: t } = this.actuel;
-    const { gagnant } = monde.resultat;
-    const fini = gagnant !== null && noter(t, this.match, gagnant, monde.combattants.map((c) => c.kos));
-    this.garder();
-    this.vue = fini ? {} : { match: this.match };
-    const suite = () => this.jeu.quitter(() => (termine(t) ? this.podium() : this.tableau()));
-    return {
-      titre: `${nomMatch(t, trouver(t, this.match))}${fini || t.manches === 1 ? '' : ` · en ${pluriel(t.manches, 'manche')} gagnante${t.manches > 1 ? 's' : ''}`}`,
-      manches: score(trouver(t, this.match)),
-      boutons: fini ? [['suite', termine(t) ? 'Voir le podium' : 'Continuer']]
-        : [['rejouer', gagnant === null ? 'Rejouer la manche' : 'Manche suivante'], ['changer', 'Changer de combattants'], ['suite', 'Revenir au tableau']],
-      agir: (action) => (action === 'suite' ? suite() : this.jeu[action]()),
-    };
   }
 
   // ---------- la fin ----------

@@ -16,6 +16,7 @@ export class Multi {
     Object.assign(this, { menus, navigation, reglages, jeu });
     this.appareils = new Appareils({ clavier, virtuelle, reglages, tactile });
     this.manches = [0, 0]; // victoires de chacun depuis que ces deux-là jouent ensemble
+    this.feuille = null; // le match de tournoi que l'on joue sur cet écran (feuille.js)
     this.tournois = new Tournois(this);
     this.reseau = new Wifi(this);
   }
@@ -30,7 +31,7 @@ export class Multi {
     this.reseau.rejoindre(retour, code);
   }
 
-  // Un tournoi sur cet appareil. Pendant ses matchs, `duel` porte des pseudos : les écrans d'un combat s'y reconnaissent.
+  // Un tournoi sur cet appareil. Pendant ses matchs, `duel` porte des pseudos, et `feuille` dit ce qu'il advient des combats.
   tournoi(retour) {
     this.tournois.ouvrir(retour);
   }
@@ -85,13 +86,13 @@ export class Multi {
 
   // Après un combat : les mêmes joueurs, dans la même arène.
   changer(arene, regles, duel) {
-    if (duel[0].pseudo) this.tournois.installer(duel.map((j) => j.appareil), arene);
+    if (duel[0].pseudo) this.feuille.installer(duel.map((j) => j.appareil));
     else this.choisir(arene, regles, () => this.menus.menu('multi'), duel);
   }
 
   pause(partie, prefere) {
     if (partie.rencontre) return void this.reseau.pause(partie);
-    const { menus, jeu, tournois } = this;
+    const { menus, jeu } = this;
     const { duel, fiches, camps } = partie;
     const enTournoi = Boolean(duel[0].pseudo);
     const chercher = () => duel.filter(({ appareil }) => !this.appareils.present(appareil));
@@ -112,7 +113,7 @@ export class Multi {
       if (a === 'commandes') menus.commandes('manette', ici);
       else if (a.startsWith('coups')) menus.coups(fiches[a.at(-1)], ici);
       else if (a === 'manettes') this.redistribuer(partie, ici);
-      else if (a === 'quitter' && enTournoi) jeu.quitter(() => tournois.tableau());
+      else if (a === 'quitter' && enTournoi) jeu.quitter(() => this.feuille.sortir(false));
       else jeu[a]();
     });
     // Une manette part ou revient : l'écran le dit aussitôt.
@@ -133,7 +134,7 @@ export class Multi {
 
   resultats(partie) {
     if (partie.rencontre) this.reseau.resultats(partie);
-    else if (partie.duel[0].pseudo) this.bilan(partie, this.tournois.resultats(partie));
+    else if (partie.duel[0].pseudo) this.feuille.resultats(partie);
     else {
       const { gagnant } = partie.monde.resultat;
       if (gagnant !== null) this.manches[gagnant] += 1;

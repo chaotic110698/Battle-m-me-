@@ -4,16 +4,18 @@ const PING = 20000; // ms entre deux signes de vie
 const REPONSE = 5000; // ms pour y répondre ; ensuite, la ligne est morte même si elle ne le sait pas encore
 const REPRISES = [200, 700, 1500, 3000]; // ms avant chaque nouvel essai ; le dernier se répète
 const ESSAIS = 3; // tentatives avant de dire que le serveur ne répond pas, tant qu'on n'y est jamais arrivé
+const REMPLACEE = 4001; // ce que dit alors le serveur en raccrochant
 
 export const nouvelleCle = () => [...crypto.getRandomValues(new Uint8Array(24))].map((o) => o.toString(16).padStart(2, '0')).join('');
 
 export class Ligne {
-  // `role` : 'hote' ou 'invite'. `code` : pour entrer la première fois. `places` : invités que l'hôte accepte.
+  // `role` : 'hote' ou 'invite'. `code` : pour entrer la première fois ; inutile si l'on connaît le `salon`.
+  // `places` : invités que l'hôte accepte.
   // `surMessage(objet)` : ce que dit le serveur, ou un membre du salon ({ de: numéro, m }). `surOctets(n, octets)`.
   // `surEtat(etat, raison)` : 'ouverte', 'coupee' (on essaie de revenir), 'refusee' (le serveur dit non), 'injoignable'.
-  constructor({ adresse, role, code = '', places = 1, cle = nouvelleCle(), surMessage, surOctets, surEtat, Prise = globalThis.WebSocket }) {
+  constructor({ adresse, role, code = '', salon = null, places = 1, cle = nouvelleCle(), surMessage, surOctets = () => {}, surEtat, Prise = globalThis.WebSocket }) {
     Object.assign(this, { adresse, role, code, places, cle, surMessage, surOctets, surEtat, Prise });
-    this.salon = null; // connu dès que l'on y est entré une fois
+    this.salon = salon; // connu dès que l'on y est entré une fois
     this.n = null; // notre numéro dans ce salon ; l'hôte a le 0
     this.echecs = 0;
     this.fermee = false;
@@ -36,7 +38,11 @@ export class Ligne {
     this.entree = false; // le serveur ne nous a pas encore donné notre place
     this.refus = null;
     prise.onmessage = ({ data }) => { if (prise === this.prise) this.lire(data); };
-    prise.onclose = () => { if (prise === this.prise) this.couper(); };
+    prise.onclose = ({ code: raison }) => {
+      if (prise !== this.prise) return;
+      if (raison === REMPLACEE) this.refus = 'remplacee'; // une autre page a pris cette place, avec la même clé
+      this.couper();
+    };
     prise.onerror = () => {}; // « close » suit toujours
     this.guetter(REPONSE * 2);
   }

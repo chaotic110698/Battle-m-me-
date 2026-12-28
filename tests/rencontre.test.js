@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENES } from '../src/data/arena.js';
 import { REGLES_PAR_DEFAUT } from '../src/data/regles.js';
-import { Rencontre, reglesDe } from '../src/multi/rencontre.js';
+import { reglesDe } from '../src/multi/recu.js';
+import { Rencontre } from '../src/multi/rencontre.js';
 import { FauxServeur } from './serveur.js';
 
 async function jusqua(condition, quoi, ms = 3000) {

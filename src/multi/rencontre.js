@@ -1,24 +1,10 @@
 // Deux appareils qui se sont trouvés : qui est là, ce que chacun a choisi, s'il est prêt, s'il a mis en pause. L'hôte
 // décide des règles et lance les combats. Aucun écran ici : ceux du Wi-Fi (wifi.js) lisent cet état et le font changer.
-import { ARENES } from '../data/arena.js';
-import { PERSONNAGES } from '../data/personnages.js';
-import { OPTIONS_REGLES, OPTIONS_SPECIALES, REGLES_PAR_DEFAUT } from '../data/regles.js';
-import { NOMBRE_TEINTES } from '../data/teintes.js';
 import { Salon } from '../reseau/salon.js';
-import { joli } from './pseudos.js';
+import { VERSION, areneDe, persoDe, pseudoDe, reglesDe, teinteDe } from './recu.js';
 
-// Deux versions différentes du jeu ne donneraient pas le même combat. Une fois le jeu construit, ce nom de fichier contient
-// une empreinte de tout ce dont il dépend.
-const VERSION = import.meta.url.split('/').at(-1).split('?')[0];
 const IMAGE = 1000 / 60; // ms
-
-// Ce qui arrive du réseau est vérifié comme n'importe quelle saisie : une valeur inconnue devient la valeur habituelle.
-export const reglesDe = (lues) => Object.fromEntries([...OPTIONS_REGLES, ...OPTIONS_SPECIALES].map(({ cle, valeurs }) => [cle, valeurs.includes(lues?.[cle]) ? lues[cle] : REGLES_PAR_DEFAUT[cle]]));
-const areneDe = (id) => ARENES.find((a) => a.id === id) ?? ARENES[0];
-const teinteDe = (n) => (Number.isInteger(n) && n >= 0 && n < NOMBRE_TEINTES ? n : 0);
-const persoDe = (id) => (PERSONNAGES.some((p) => p.id === id) ? id : PERSONNAGES[0].id);
 const choixDe = (lu) => ({ perso: persoDe(lu?.perso), teinte: teinteDe(lu?.teinte), pose: lu?.pose === true, pret: lu?.pret === true });
-const pseudoDe = (lu) => (typeof lu === 'string' ? joli(lu) : '');
 
 // Ce que chaque message de l'autre change dans la rencontre `r`. Ceux qui parlent d'un combat disent lequel : en route, un
 // message peut avoir été dépassé par le suivant.
@@ -80,9 +66,10 @@ const MESSAGES = {
 };
 
 export class Rencontre {
-  // `role` : 'hote' (premier joueur) ou 'invite' (second). `surChangement(quoi)` : 'code', 'arrivee', 'depart', 'etape',
-  // 'choix', 'combat', 'souhait', 'pause', 'ligne', ou 'fin' (voir `fin`).
-  constructor({ adresse, role, code, pseudo = '', arene = null, regles = null, options, surChangement = () => {} }) {
+  // `role` : 'hote' (premier joueur) ou 'invite' (second), qui entre avec un `code`, ou connaît déjà le `salon`.
+  // `surChangement(quoi)` : 'code', 'arrivee', 'depart', 'etape', 'choix', 'combat', 'souhait', 'pause', 'ligne', 'fin' (voir
+  // `fin`), ou 'poste' : ce n'est pas une partie, mais un tournoi qui cherche des appareils (regie.js).
+  constructor({ adresse, role, code, salon, pseudo = '', arene = null, regles = null, options, surChangement = () => {} }) {
     Object.assign(this, { role, surChangement, arene: areneDe(arene), regles: reglesDe(regles) });
     this.moi = role === 'hote' ? 0 : 1;
     this.lui = 1 - this.moi;
@@ -99,13 +86,14 @@ export class Rencontre {
     this.ligne = null; // 'ouverte' ou 'coupee' : celle du serveur
     this.fin = null; // pourquoi c'est fini : 'depart', 'version', 'muet', 'injoignable', ou le refus du serveur
     this.salon = new Salon({
-      adresse, role, code, places: 1, options,
+      adresse, role, code, salon, places: 1, options,
       surCode: () => this.surChangement('code'),
       surArrivee: (membre) => membre.lien.dire({ t: 'bonjour', version: VERSION, pseudo: this.joueurs[this.moi].pseudo }),
       surPresence: () => this.surChangement('ligne'),
       surDepart: (membre) => { if (membre === this.membre) this.perdre(); },
       surMessage: (membre, message) => this.lire(membre, message),
       surOctets: (membre, octets) => { if (membre === this.membre) this.partie?.session.recevoir(octets); },
+      surPoste: () => this.surChangement('poste'),
       surEtat: (etat, raison) => {
         this.ligne = etat;
         if (['refusee', 'injoignable'].includes(etat)) this.finir(raison ?? etat);

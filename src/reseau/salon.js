@@ -9,15 +9,16 @@ const HOTE = 0;
 
 export class Salon {
   // `rappels` : surCode({ code, fin, duree }), surArrivee(membre), surPresence(membre) quand il s'absente, revient ou change
-  // de chemin, surDepart(membre) quand on ne l'attend plus, surMessage(membre, message), surOctets(membre, octets), et
-  // surEtat(etat, raison) pour la ligne elle-même (voir ligne.js). Un membre : { id, n, lien, present }.
-  constructor({ adresse, role, code, places = 1, options = {}, ...rappels }) {
+  // de chemin, surDepart(membre) quand on ne l'attend plus, surMessage(membre, message), surOctets(membre, octets),
+  // surEtat(etat, raison) pour la ligne elle-même (voir ligne.js), et surPoste() si l'hôte est en fait la régie d'un tournoi
+  // (multi/regie.js). Un membre : { id, n, lien, present }.
+  constructor({ adresse, role, code, salon, places = 1, options = {}, ...rappels }) {
     Object.assign(this, { role, places, rappels, options });
     this.membres = new Map(); // identité → membre
     this.code = null;
     this.ferme = false;
     this.ligne = new Ligne({
-      adresse, role, code, places, cle: nouvelleCle(),
+      adresse, role, code, salon, places, cle: nouvelleCle(),
       surMessage: (objet) => this.lire(objet),
       surOctets: (n, octets) => this.numero(n)?.lien.recevoir(octets),
       surEtat: (etat, raison) => { if (!this.ferme) rappels.surEtat?.(etat, raison); },
@@ -37,7 +38,8 @@ export class Salon {
 
   lire(objet) {
     const { t, de, m, n, id } = objet;
-    if (de !== undefined) this.numero(de)?.lien.recevoirPli(m);
+    if (de !== undefined && m?.t === 'poste') this.rappels.surPoste?.();
+    else if (de !== undefined) this.numero(de)?.lien.recevoirPli(m);
     else if (t === 'salon') {
       if (this.role === 'hote') {
         for (const invite of objet.invites) this.rencontrer(invite.id, invite.n);
