@@ -46,6 +46,7 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Combat → Mort subite | une vie, départ à 300 % |
 | Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable, Smash Final à volonté |
 | Multijoueur → Deux joueurs | sur cet écran, chacun son appareil, avec ses propres règles |
+| Multijoueur → Tournoi | sur cet appareil, de 3 à 16 joueurs, en élimination directe ou en poules |
 | Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
 Les autres modes sont affichés « Bientôt ». Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
@@ -72,6 +73,19 @@ Chacun prend un appareil : deux manettes, une manette et le clavier, ou une mane
 - Les résultats comptent les victoires de chacun, de revanche en revanche.
 
 Le joueur du clavier choisit aussi à la souris. Les choix faits à deux sont retenus à part : ceux du solo ne changent pas.
+
+### Un tournoi sur un seul appareil
+
+1. **Écrivez les pseudos** à la manette, au doigt ou au clavier. Ceux qui sont déjà venus s'ajoutent d'un appui.
+2. **Choisissez la formule**, le nombre de manches et l'arène, puis tirez au sort.
+3. **Le jeu appelle les joueurs** : « Léa, manette 1. Tom, manette 2. » Chacun prend l'appareil annoncé et appuie sur ✕.
+4. Le résultat s'inscrit tout seul dans le tableau, jusqu'au podium.
+
+- **Un pseudo n'est lié à aucune manette.** Un appui à gauche ou à droite pendant l'appel échange les côtés, et un joueur peut prendre l'appareil qu'il veut.
+- **Tout s'enregistre à mesure** : fermez le jeu, le tournoi reprendra où il en était. Une égalité se rejoue.
+- **Poules** : une seule jusqu'à 5 joueurs, puis deux, trois ou quatre. Le classement compare les victoires, les matchs entre joueurs à égalité, l'écart de manches, puis l'écart de K.O.
+- **En cas d'erreur**, on annule la dernière manche. Un joueur peut changer de pseudo, déclarer forfait ou revenir.
+- L'annonce vocale utilise la voix française de l'appareil, s'il en a une : aucun pseudo ne part sur Internet.
 
 ## Graphismes
 
@@ -326,8 +340,9 @@ Tout est dans `src/multi/`. Le solo n'en charge rien : une erreur là-bas ne peu
 
 - `appareils.js` : le clavier, chaque manette et l'écran tactile. `commandes(appareil)` donne des commandes qui n'écoutent que lui.
 - `choix.js` : l'écran des combattants à deux mains. `appel.js` : qui prend quel appareil. `multi.js` : règles, pause et résultats.
+- `tournoi.js` : tirage, poules, tableau, forfaits et podium, sans rien afficher. `tournois.js` : ses écrans. `pseudos.js` et `saisie.js` : les noms et leur grille de lettres. `voix.js` : l'annonce des joueurs.
 - `partie.js` reçoit `duel`, la liste des personnes et de leurs commandes. Sans elle, le second combattant est le bot ou le mannequin.
-- `tests/multi.test.js` vérifie que chaque appareil ne commande que son joueur, et qu'aucun camp n'est avantagé : deux joueurs aux gestes en miroir obtiennent toujours le même résultat.
+- `tests/multi.test.js` vérifie que chaque appareil ne commande que son joueur, et qu'aucun camp n'est avantagé : deux joueurs aux gestes en miroir obtiennent toujours le même résultat. `tests/tournoi.test.js` joue des tournois entiers, de 3 à 16 joueurs.
 
 ## Crédits
 

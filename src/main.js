@@ -164,14 +164,12 @@ const jeu = {
   },
   changer() {
     const { arene, regles, choix: { duel } } = dernier;
-    fermerPartie();
-    if (duel) multi.choisir(arene, regles, () => menus.menu('multi'), duel);
-    else menus.personnages(arene, regles, () => menus.menu('principal'));
-    animerMenus();
+    jeu.quitter(() => (duel ? multi.changer(arene, regles, duel) : menus.personnages(arene, regles, () => menus.menu('principal'))));
   },
-  quitter() {
+  // `suite` : l'écran qui s'ouvre alors.
+  quitter(suite = () => menus.menu('principal')) {
     fermerPartie();
-    menus.menu('principal');
+    suite();
     animerMenus();
   },
   son(nom) {

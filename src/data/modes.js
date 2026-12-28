@@ -19,7 +19,7 @@ export const MENUS = {
       { nom: 'Mêlée spéciale', desc: 'Gravité, vitesse et dégâts modifiés', action: 'speciale', icone: '✸' },
       { nom: 'Mort subite', desc: 'Une vie, 300 % de départ', action: 'subite', icone: '☠' },
       { nom: 'Escouade', desc: 'Plusieurs combattants à la suite', icone: '☰' },
-      { nom: 'Tournoi', desc: 'Élimination directe', icone: '♛' },
+      { nom: 'Tournoi', desc: 'Entre amis, de 3 à 16 joueurs', multi: 'tournoi', icone: '♛' },
       { nom: 'Dernier choix', desc: 'Un combattant utilisé est retiré', icone: '⊘' },
     ],
   },
@@ -36,7 +36,7 @@ export const MENUS = {
     titre: 'Multijoueur',
     elements: [
       { nom: 'Deux joueurs', desc: 'Sur cet écran, chacun sa manette', multi: 'deux', icone: '⚔' },
-      { nom: 'Tournoi', desc: 'Sur cet appareil, jusqu’à 16 joueurs', icone: '♛' },
+      { nom: 'Tournoi', desc: 'Sur cet appareil, jusqu’à 16 joueurs', multi: 'tournoi', icone: '♛' },
       { nom: 'Wi-Fi', desc: 'Chacun son écran, sur le même réseau', icone: '◎' },
       { nom: 'Tournoi en réseau', desc: 'Un appareil distribue les matchs aux autres', icone: '♜' },
     ],

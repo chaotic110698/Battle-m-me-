@@ -1,0 +1,124 @@
+/* Écrans des tournois : lus avec src/multi/tournois.js. */
+.volets { flex: 1; width: 100%; display: grid; grid-template-columns: 1.3fr 1fr; align-items: start; gap: clamp(16px, 3vw, 56px); }
+.volets h3 { font: italic 700 clamp(14px, 2.5vh, 24px) / 1.1 var(--police); text-transform: uppercase; color: var(--jaune); }
+
+/* ---------- écrire un pseudo ---------- */
+.inscription::before, .tournoi::before { background: linear-gradient(90deg, rgb(6 6 13 / 0.93), rgb(6 6 13 / 0.8)); }
+.renommer .volets { grid-template-columns: min(760px, 100%); justify-content: center; }
+.saisie { display: flex; flex-direction: column; gap: clamp(4px, 1vh, 10px); }
+.champ { display: flex; gap: 14px; align-items: stretch; }
+.champ output { flex: 1; min-width: 0; min-height: 1.5em; padding: 0 14px; font: italic 700 clamp(24px, 6vh, 56px) / 1.5 var(--police); white-space: nowrap; overflow: hidden; background: rgb(255 255 255 / 0.07); box-shadow: inset 0 -3px 0 var(--jaune); }
+.champ output i { display: inline-block; width: 3px; height: 0.8em; margin-left: 4px; vertical-align: -0.06em; background: var(--jaune); animation: clignote 1.1s steps(2) infinite; }
+.champ .nav { padding: 0 clamp(18px, 2.4vw, 40px); font: italic 700 clamp(15px, 2.8vh, 26px) / 1 var(--police); text-transform: uppercase; }
+.saisie .info { min-height: 1.5em; }
+.refus .info { color: var(--jaune); font-weight: 700; }
+.refus .champ output { box-shadow: inset 0 -3px 0 var(--rose); }
+.lettres { display: grid; grid-template-columns: repeat(10, 1fr); gap: clamp(4px, 0.8vh, 9px); }
+.lettres .nav { height: clamp(34px, 8.6vh, 78px); font-weight: 700; font-size: clamp(16px, 3.4vh, 30px); }
+.lettres .nav::before { transform: none; border-radius: 6px; }
+.lettres .double { grid-column: span 2; font-size: clamp(12px, 2vh, 18px); }
+
+/* ---------- qui joue ---------- */
+.inscrits { display: flex; flex-direction: column; gap: clamp(6px, 1.4vh, 16px); }
+.noms { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(4px, 0.8vh, 8px) 12px; }
+.nom { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: clamp(4px, 0.9vh, 10px) 14px; font-weight: 700; font-size: clamp(13px, 2.1vh, 19px); }
+.nom span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nom b { font-size: 0.8em; opacity: 0.6; }
+.connus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.connus:empty { display: none; }
+.connus small { width: 100%; color: var(--doux); }
+.connus .nom { padding: clamp(3px, 0.7vh, 7px) 12px; font-size: clamp(12px, 1.9vh, 16px); }
+.connus .nom:not(.choisi) b { color: var(--jaune); opacity: 1; }
+.connus .oubli:not(.choisi) { color: var(--doux); font-weight: 500; }
+.connus .oubli::before { background: none; box-shadow: none; }
+.connus .oubli.choisi::before { background: var(--vif); }
+.inscrits .suite { align-self: start; }
+.manque:empty { display: none; }
+
+/* ---------- le tournoi en cours ---------- */
+.tournoi header { width: 100%; }
+.tournoi .onglets { margin-left: auto; }
+.tournoi .volets { grid-template-columns: clamp(190px, 25%, 400px) minmax(0, 1fr); }
+.volet { position: sticky; top: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(6px, 1.4vh, 14px); }
+.volet .nav { padding: clamp(7px, 1.4vh, 14px) 14px; font-weight: 700; font-size: clamp(12px, 2vh, 17px); }
+.volet .gros { padding: clamp(10px, 2.1vh, 22px) 14px; font: italic 700 clamp(18px, 3.6vh, 34px) / 1 var(--police); }
+.duel { display: flex; flex-direction: column; gap: 0.5vh; padding: clamp(4px, 1vh, 12px) 0; }
+.duel strong { font: italic 700 clamp(19px, 2.5vw, 44px) / 1.05 var(--police); text-transform: uppercase; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.duel strong i { font-size: 0.68em; color: var(--doux); text-transform: none; letter-spacing: 0; }
+.duel em { font: italic 700 clamp(13px, 2.2vh, 22px) / 1.2 var(--police); color: var(--jaune); }
+.duel .gagne { color: var(--jaune); }
+
+/* Tableau à élimination directe : une colonne par tour, des traits d'un tour au suivant. */
+.arbre { --fosse: clamp(14px, 1.8vw, 34px); --lettre: clamp(11px, 20vh / var(--rangees), max(3.7vh, 14px)); display: grid; grid-template-columns: repeat(var(--tours), minmax(0, min(36vw, 520px))); column-gap: var(--fosse); }
+.arbre h3 { padding-bottom: 0.4em; font-size: clamp(11px, 1.9vh, 18px); text-align: center; }
+.case-match { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; padding: clamp(2px, 4.8vh / var(--rangees), 18px) 0; }
+.suite-de::before { content: ''; position: absolute; top: 25%; bottom: 25%; left: calc(var(--fosse) * -1); width: calc(var(--fosse) / 2); border: 1.5px solid rgb(255 255 255 / 0.32); border-left: 0; }
+.suite-de::after { content: ''; position: absolute; top: 50%; left: calc(var(--fosse) / -2); width: calc(var(--fosse) / 2); border-top: 1.5px solid rgb(255 255 255 / 0.32); }
+.carte-match { width: 100%; padding: clamp(1px, 0.4vh, 6px) 10px; text-align: left; font-size: var(--lettre); line-height: 1.36; }
+.carte-match::before { transform: none; border-radius: 5px; }
+.carte-match span { display: flex; justify-content: space-between; gap: 6px; }
+.carte-match b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.carte-match i, .rencontre i { opacity: 0.65; font-size: 0.86em; }
+.carte-match em { font-style: normal; font-weight: 700; }
+:is(.carte-match, .rencontre) .gagne { font-weight: 700; color: var(--jaune); }
+.carte-match .gagne b { font-weight: 700; }
+:is(.carte-match, .rencontre) .perd { opacity: 0.5; }
+:is(.carte-match, .rencontre).choisi .gagne { color: inherit; }
+.pret:not(.choisi)::before { box-shadow: inset 0 0 0 1.5px var(--jaune); }
+.vu:not(.choisi)::before { box-shadow: inset 0 0 0 2.5px #fff; }
+.exempte { padding: 0 10px; font-size: var(--lettre); line-height: 1.36; color: var(--doux); }
+.exempte small { display: block; font-size: 0.82em; opacity: 0.75; }
+.petite { align-content: end; }
+.petite > small { padding: 0 0 2px; text-align: center; color: var(--doux); font-size: clamp(10px, 1.6vh, 14px); }
+
+.poules { display: grid; grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr)); gap: clamp(8px, 2vh, 26px) clamp(10px, 1.6vw, 30px); }
+.poule { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 4px 12px; align-items: start; padding: clamp(5px, 1.1vh, 14px) 12px; background: rgb(20 20 40 / 0.62); border-radius: 8px; }
+.poule h3 { grid-column: 1 / -1; }
+.poule table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: clamp(11px, 2.2vh, 22px); }
+.poule :is(td, th) { padding: clamp(1px, 0.4vh, 5px) 2px; border-top: 1px solid rgb(255 255 255 / 0.1); font-weight: 500; text-align: center; }
+.poule td { width: 1.8em; font-variant-numeric: tabular-nums; }
+.poule th { width: auto; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.poule tr:first-child > * { border: 0; color: var(--doux); }
+.poule .qualifie :is(th, td:first-child) { color: var(--jaune); font-weight: 700; }
+.poule .parti { opacity: 0.5; text-decoration: line-through; }
+.poule > div { display: flex; flex-direction: column; gap: clamp(2px, 0.5vh, 6px); }
+.rencontre { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; padding: clamp(2px, 0.5vh, 6px) 6px; font-size: clamp(11px, 2.1vh, 21px); }
+.rencontre::before { transform: none; border-radius: 5px; }
+.rencontre span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.rencontre em + span { text-align: left; }
+.rencontre em { font-style: normal; font-weight: 700; font-size: 0.9em; white-space: nowrap; }
+/* Une ou deux poules : il y a la place d'écrire plus gros. */
+.au-large :is(table, .rencontre) { font-size: clamp(12px, 2.5vh, 26px); }
+.au-large .rencontre { padding-block: clamp(4px, 0.8vh, 10px); }
+
+.joueurs { display: grid; grid-template-columns: repeat(auto-fill, minmax(164px, 1fr)); gap: clamp(5px, 1vh, 12px) 14px; }
+.fiche-joueur { padding: clamp(4px, 0.9vh, 11px) 18px; text-align: left; }
+.fiche-joueur b { display: block; font-size: clamp(14px, 2.3vh, 21px); }
+.fiche-joueur small { color: var(--doux); font-size: clamp(11px, 1.7vh, 15px); }
+.fiche-joueur.choisi small { color: inherit; }
+.fiche-joueur.dehors:not(.choisi) b { opacity: 0.55; }
+
+/* ---------- appel, résultats, podium ---------- */
+.appel .note { align-self: center; }
+.nom-match { font: 400 clamp(8px, 1.5vh, 12px) var(--pixel); color: var(--doux); }
+.podium::before { background: radial-gradient(70% 90% at 26% 60%, rgb(255 178 40 / 0.4), transparent 70%), linear-gradient(270deg, rgb(6 6 13 / 0.95) 30%, rgb(6 6 13 / 0.72)); }
+.podium .champion { position: absolute; left: 25%; bottom: 0; height: 96%; translate: -50% 0; pointer-events: none; filter: drop-shadow(0 0 60px rgb(255 178 40 / 0.45)); }
+.podium .bilan h2 { color: var(--jaune); overflow-wrap: anywhere; }
+.podium ol { display: flex; flex-direction: column; gap: 0.6vh; margin: clamp(4px, 2vh, 26px) 0; padding: 0; list-style: none; }
+.podium li { display: flex; align-items: baseline; gap: 14px; font-size: clamp(16px, 3.2vh, 32px); }
+.podium li em { width: 2.2em; font: italic 700 0.8em var(--police); color: var(--doux); }
+.podium li:first-child { color: var(--jaune); }
+
+@media (max-height: 520px) {
+  .volets { gap: 14px; }
+  .inscription .volets { grid-template-columns: 1.35fr 1fr; }
+  .tournoi .volets { grid-template-columns: 180px minmax(0, 1fr); }
+  .carte-match, .exempte { line-height: 1.24; }
+  .poule { padding: 4px 8px; gap: 2px 8px; }
+  .poule h3 { font-size: 13px; }
+  .rencontre { line-height: 1.3; padding-inline: 4px; gap: 4px; }
+  .fiche-joueur { padding: 3px 14px; line-height: 1.25; }
+  .champ output { font-size: 24px; }
+  .saisie .info { font-size: 11px; line-height: 1.2; min-height: 1.2em; }
+  .podium .bilan .de { display: block; }
+}

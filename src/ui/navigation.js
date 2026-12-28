@@ -59,6 +59,7 @@ export class Navigation {
     this.doigt = false;
     this.sourde = false; // la manette ne commande plus les menus : elle est en cours de configuration
     this.cedee = false; // l'écran affiché lit lui-même les appareils : à plusieurs, chacun a sa main (src/multi)
+    this.frappe = null; // sur un écran où l'on écrit : reçoit chaque touche du clavier, et dit si elle lui a servi
 
     window.addEventListener('keydown', (e) => this.touche(e), true);
     // Un doigt déclenche aussi des évènements de souris : on retient ce qui a vraiment touché l'écran.
@@ -92,6 +93,7 @@ export class Navigation {
   ouvrir(racine, prefere) {
     this.racine = racine;
     this.epaules = null;
+    this.frappe = null;
     this.cedee = false;
     this.capture = null;
     this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
@@ -179,6 +181,7 @@ export class Navigation {
       if (e.code === 'Escape' && !e.repeat) this.surPause();
       return;
     }
+    if (this.frappe?.(e)) return e.preventDefault();
     const commande = TOUCHES[e.code];
     if (!commande) return;
     e.preventDefault();

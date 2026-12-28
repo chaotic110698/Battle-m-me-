@@ -60,6 +60,7 @@ export function reglagesParDefaut() {
     arene: 'trois',
     // Les derniers choix faits à deux : ceux du solo n'en bougent pas.
     duel: { personnages: { joueur: 'stickman', adversaire: 'boxeur' }, teintes: { joueur: teintes(0), adversaire: teintes(0) }, regles: { ...REGLES_PAR_DEFAUT }, speciales: false },
+    tournoi: { formule: 'tableau', manches: 1, petiteFinale: true, arene: 'hasard', voix: true },
   };
 }
 

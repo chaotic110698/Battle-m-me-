@@ -8,8 +8,8 @@ const COTES = ['joueur', 'adversaire'];
 
 export class Appel {
   // `noms` : ceux qu'on appelle, de gauche à droite ; `proposes` : leurs appareils, s'ils en avaient déjà un.
-  // `suite([appareil, appareil])` : tous les deux sont prêts.
-  constructor({ menus, navigation, jeu, appareils }, { titre, noms, proposes = [], retour, suite }) {
+  // `suite([appareil, appareil])` : tous les deux sont prêts. `note` : un mot de plus, en bas.
+  constructor({ menus, navigation, jeu, appareils }, { titre, noms, proposes = [], note = '', retour, suite }) {
     Object.assign(this, { menus, navigation, jeu, appareils, retour, suite });
     const libres = appareils.proposer().filter((cle) => !proposes.includes(cle));
     this.places = noms.map((nom, i) => ({ nom, appareil: appareils.present(proposes[i]) ? proposes[i] : null, pret: false }));
@@ -19,6 +19,7 @@ export class Appel {
     menus.afficher('ecran appel', `${menus.entete(titre)}
       <div class="appeles">${this.places.map(({ nom }, i) => `<button class="nav appele" type="button" data-place="${i}" data-muet>
         <em class="jeton jeton-${COTES[i]}">J${i + 1}</em><strong>${echapper(nom)}</strong><b></b><small></small></button>`).join('<i>VS</i>')}</div>
+      ${note && `<p class="info note">${echapper(note)}</p>`}
       <footer><span><kbd>✕</kbd> c’est moi, je suis prêt</span><span><kbd>◀</kbd> <kbd>▶</kbd> changer de côté</span><span><kbd>○</kbd> annuler</span></footer>`, retour);
     navigation.ceder();
     menus.clic('.appele', (b) => this.confirmer(this.places[b.dataset.place], navigation.doigt ? ECRAN : CLAVIER));

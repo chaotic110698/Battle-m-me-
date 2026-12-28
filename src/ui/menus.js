@@ -469,7 +469,11 @@ export class Menus {
   }
 
   // Le gagnant pose dans l'arène (voir Partie.sacrer) : le bilan se range à côté de lui.
-  resultats({ monde, fiches, camps: presents, bilan }) {
+  // `boutons` : [[action, texte], …], le premier en grand, le dernier pour ○. Ils mènent à `jeu`, sauf si `agir` en décide autrement.
+  resultats({ monde, fiches, camps: presents, bilan }, {
+    boutons = [['rejouer', 'Revanche'], ['changer', 'Changer de combattant'], ['quitter', 'Menu principal']],
+    agir = (action) => this.jeu[action](),
+  } = {}) {
     const { gagnant } = monde.resultat;
     const unite = monde.regles.mode === 'pv' ? 'PV' : '%';
     const lignes = [
@@ -490,12 +494,10 @@ export class Menus {
       <p class="sacre">${nul ? 'Égalité' : 'Victoire'}</p>
       ${nul ? '' : `<h2>${echapper(fiches[gagnant].nom)}</h2><p class="de">${echapper(monde.combattants[gagnant].nom)}</p>`}
       <table><tr><th></th>${tetes}</tr>${lignes}</table>
-      <button class="nav gros" type="button" data-a="rejouer">Revanche</button>
-      <button class="nav" type="button" data-a="changer">Changer de combattant</button>
-      <button class="nav" type="button" data-a="quitter">Menu principal</button></div>`,
-    () => prudent('quitter'));
+      ${boutons.map(([action, texte], i) => `<button class="nav${i ? '' : ' gros'}" type="button" data-a="${action}">${texte}</button>`).join('\n      ')}</div>`,
+    () => prudent(boutons.at(-1)[0]));
     const ouvert = performance.now();
-    const prudent = (action) => { if (performance.now() - ouvert > DELAI_RESULTATS) this.jeu[action](); };
+    const prudent = (action) => { if (performance.now() - ouvert > DELAI_RESULTATS) agir(action); };
     this.clic('[data-a]', (b) => prudent(b.dataset.a));
   }
 }

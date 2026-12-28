@@ -16,10 +16,13 @@ const hexa = (couleur) => `#${couleur.toString(16).padStart(6, '0')}`;
 
 export class Choix {
   // `duel` : [{ nom, pseudo, appareil }, …], déjà installés ; sinon le premier est celui qui a ouvert cet écran.
-  constructor({ menus, navigation, reglages, jeu, appareils }, { arene, regles, retour, duel = null }) {
-    Object.assign(this, { menus, navigation, reglages, jeu, appareils, arene, regles, retour });
+  // `initiaux` : [[personnage, teinte] | null, …], où se posent d'abord les mains. `retenir` : reçoit de même ce qui a été
+  // pris ; sans elle, c'est la mémoire de cet appareil.
+  constructor({ menus, navigation, reglages, jeu, appareils }, { arene, regles, retour, duel = null, initiaux = [], retenir = null }) {
+    Object.assign(this, { menus, navigation, reglages, jeu, appareils, arene, regles, retour, retenir });
     this.choix = { ...reglages.duel.personnages };
     this.memoire = structuredClone(reglages.duel.teintes); // la dernière teinte prise avec chaque personnage
+    for (const [i, pris] of initiaux.entries()) if (pris) [this.choix[CAMPS[i]], this.memoire[CAMPS[i]][pris[0]]] = pris;
     // `provisoire` : on suppose que c'est lui ; quelqu'un d'autre peut encore prendre sa place.
     this.places = CAMPS.map((_, i) => ({ nom: `Joueur ${i + 1}`, pseudo: null, appareil: null, provisoire: false, pose: false, vise: null, x: 0, y: 0, ...duel?.[i] }));
     if (!duel) Object.assign(this.places[0], { appareil: appareils.dernier, provisoire: true });
@@ -251,8 +254,11 @@ export class Choix {
     if (!this.pret) return;
     const { reglages, places, choix } = this;
     const [{ teinte: joueur }, { teinte: adversaire }] = this.presents;
-    Object.assign(reglages.duel, { personnages: choix, teintes: this.memoire });
-    sauverReglages(reglages);
+    if (this.retenir) this.retenir([[choix.joueur, joueur], [choix.adversaire, adversaire]]);
+    else {
+      Object.assign(reglages.duel, { personnages: choix, teintes: this.memoire });
+      sauverReglages(reglages);
+    }
     this.jeu.lancer(this.arene, this.regles, {
       ...choix,
       teintes: { joueur, adversaire },

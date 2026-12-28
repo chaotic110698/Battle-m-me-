@@ -38,7 +38,9 @@
 
 /* ---------- pause et résultats ---------- */
 .absence { color: var(--jaune); }
+body:has(#menus.commun.nul) #hud { visibility: hidden; } /* personne ne pose : le texte serait illisible */
 .manches { display: grid; grid-template-columns: 1fr auto auto auto 1fr; align-items: center; gap: 12px; padding: 0.6vh 0; font-weight: 700; }
+.manches span { text-align: left; }
 .manches span:first-child { text-align: right; }
 .manches :is(b, i) { font: italic 700 clamp(20px, 4vh, 38px) / 1 var(--police); color: var(--jaune); }
 #menus.commun ~ #curseur span { display: none; } /* le curseur est à tout le monde */
@@ -48,14 +50,16 @@
 .etiquette::after { content: ''; position: absolute; left: 50%; top: 100%; translate: -50% 0; border: 5px solid transparent; border-top-color: var(--jaune); }
 .etiquette-adversaire { background: #ff7d9f; }
 .etiquette-adversaire::after { border-top-color: #ff7d9f; }
-.termine .etiquette { display: none; }
 #hud:has(.etiquette) .carte-droite .nom em { background: #ff7d9f; }
 
 @media (max-height: 520px) {
   .etiquette { font-size: 7px; padding: 3px 5px 2px; }
   .absence { grid-column: 1 / -1; }
+  .commun.resultats { padding-block: 0; }
   .fiche .avec { padding: 2px 8px; }
   .main-duel svg { width: 36px; height: 44px; margin: -2px 0 0 -10px; }
   .main-duel .jeton { left: 3px; top: -28px; }
   .main-duel.vide .jeton { translate: 2px 52px; }
 }
+/* Un téléphone dont le navigateur garde ses barres : le bilan perd la plus longue série. */
+@media (max-height: 375px) { .commun .bilan tr:nth-child(4) { display: none; } }

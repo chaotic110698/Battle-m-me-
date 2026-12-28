@@ -7,6 +7,7 @@ import { manettes } from '../input/manettes.js';
 import { Appareils } from './appareils.js';
 import { Appel } from './appel.js';
 import { Choix } from './choix.js';
+import { Tournois } from './tournois.js';
 
 export class Multi {
   // `tactile` : cet appareil se joue au doigt.
@@ -14,6 +15,12 @@ export class Multi {
     Object.assign(this, { menus, navigation, reglages, jeu });
     this.appareils = new Appareils({ clavier, virtuelle, reglages, tactile });
     this.manches = [0, 0]; // victoires de chacun depuis que ces deux-là jouent ensemble
+    this.tournois = new Tournois(this);
+  }
+
+  // Un tournoi sur cet appareil. Pendant ses matchs, `duel` porte des pseudos : les écrans d'un combat s'y reconnaissent.
+  tournoi(retour) {
+    this.tournois.ouvrir(retour);
   }
 
   // Deux joueurs sur cet écran : règles, arène, combattants.
@@ -22,38 +29,59 @@ export class Multi {
     this.regles(retour);
   }
 
-  regles(retour, prefere) {
+  // Les règles choisies pour les combats à deux.
+  reglesDuel() {
+    const { regles, speciales } = this.reglages.duel;
+    return speciales ? { ...regles } : { ...regles, ...Object.fromEntries(OPTIONS_SPECIALES.map(({ cle }) => [cle, REGLES_ENTRAINEMENT[cle]])) };
+  }
+
+  // Les mêmes en deux mots : « 3 vies », « Chrono 2:00 »…
+  resumeRegles() {
+    const { regles } = this.reglages.duel;
+    const texte = (cle) => { const o = OPTIONS_REGLES.find((x) => x.cle === cle); return (o.texte ?? String)(regles[cle]); };
+    if (regles.mode === 'temps') return `${texte('mode')} ${texte('duree')}`;
+    return `${regles.mode === 'vies' ? `${regles.vies} vie${regles.vies > 1 ? 's' : ''}` : `${regles.pv} PV`}${regles.limiteTemps ? ` · ${texte('duree')}` : ''}`;
+  }
+
+  // `suite` : ce que fait le bouton du bas ; sans elle, on choisit l'arène puis les combattants.
+  regles(retour, { titre = 'Règles à deux', bouton = 'Choisir l’arène', suite = null, prefere = '.suite' } = {}) {
     const { menus, reglages: { duel } } = this;
     const options = [...OPTIONS_REGLES, ...(duel.speciales ? OPTIONS_SPECIALES : [])].filter((o) => !o.si || o.si(duel.regles));
     const ligne = (o) => menus.ligneChoix(o.cle, o.nom, (o.texte ?? String)(duel.regles[o.cle]));
-    menus.afficher('ecran reglage regles', `${menus.entete('Règles à deux')}
+    menus.afficher('ecran reglage regles', `${menus.entete(titre)}
       <div class="liste">${options.map(ligne).join('')}
         ${menus.ligneChoix('speciales', 'Options spéciales', duel.speciales ? 'Oui' : 'Non')}</div>
-      <button class="nav gros suite" type="button">Choisir l’arène</button>${menus.pied()}`, retour, prefere ?? '.suite');
+      <button class="nav gros suite" type="button">${bouton}</button>${menus.pied()}`, retour, prefere);
     const changer = (cle, action) => menus.choix(cle, (sens) => {
       action(sens);
       sauverReglages(this.reglages);
-      this.regles(retour, `[data-cle="${cle}"]`);
+      this.regles(retour, { titre, bouton, suite, prefere: `[data-cle="${cle}"]` });
     });
     for (const { cle, valeurs } of options) {
       changer(cle, (sens) => { duel.regles[cle] = valeurs[(valeurs.indexOf(duel.regles[cle]) + sens + valeurs.length) % valeurs.length]; });
     }
     changer('speciales', () => { duel.speciales = !duel.speciales; });
-    menus.clic('.suite', () => {
-      const finales = { ...duel.regles };
-      if (!duel.speciales) for (const o of OPTIONS_SPECIALES) finales[o.cle] = REGLES_ENTRAINEMENT[o.cle];
-      menus.arenes(finales, () => this.regles(retour), (arene, ici) => this.choisir(arene, finales, ici));
-    });
+    menus.clic('.suite', suite ?? (() => {
+      const regles = this.reglesDuel();
+      menus.arenes(regles, () => this.regles(retour), (arene, ici) => this.choisir(arene, regles, ici));
+    }));
   }
 
-  // `duel` : ceux qui viennent de jouer ensemble gardent leur place et leur appareil.
-  choisir(arene, regles, retour, duel = null) {
-    return new Choix(this, { arene, regles, retour, duel });
+  // `duel` : ceux qui viennent de jouer ensemble gardent leur place et leur appareil. `reste` : voir choix.js.
+  choisir(arene, regles, retour, duel = null, reste = {}) {
+    return new Choix(this, { arene, regles, retour, duel, ...reste });
+  }
+
+  // Après un combat : les mêmes joueurs, dans la même arène.
+  changer(arene, regles, duel) {
+    if (duel[0].pseudo) this.tournois.installer(duel.map((j) => j.appareil), arene);
+    else this.choisir(arene, regles, () => this.menus.menu('multi'), duel);
   }
 
   pause(partie, prefere) {
-    const { menus, jeu } = this;
+    const { menus, jeu, tournois } = this;
     const { duel, fiches, camps } = partie;
+    const enTournoi = Boolean(duel[0].pseudo);
     const chercher = () => duel.filter(({ appareil }) => !this.appareils.present(appareil));
     manettes.lire(); // l'une d'elles vient peut-être de se débrancher
     const absents = chercher();
@@ -65,13 +93,14 @@ export class Multi {
       ${bouton('manettes', 'Changer de manettes')}
       ${bouton('commandes', 'Commandes et réglages')}
       ${bouton('changer', 'Changer de combattants')}
-      ${bouton('rejouer', 'Recommencer')}
-      ${bouton('quitter', 'Quitter le combat')}</div>`, () => jeu.reprendre(), prefere ?? (absents.length ? '[data-a="manettes"]' : undefined));
+      ${bouton('rejouer', enTournoi ? 'Recommencer la manche' : 'Recommencer')}
+      ${bouton('quitter', enTournoi ? 'Reporter ce match' : 'Quitter le combat')}</div>`, () => jeu.reprendre(), prefere ?? (absents.length ? '[data-a="manettes"]' : undefined));
     menus.clic('[data-a]', ({ dataset: { a } }) => {
       const ici = () => this.pause(partie, `[data-a="${a}"]`);
       if (a === 'commandes') menus.commandes('manette', ici);
       else if (a.startsWith('coups')) menus.coups(fiches[a.at(-1)], ici);
       else if (a === 'manettes') this.redistribuer(partie, ici);
+      else if (a === 'quitter' && enTournoi) jeu.quitter(() => tournois.tableau());
       else jeu[a]();
     });
     // Une manette part ou revient : l'écran le dit aussitôt.
@@ -92,11 +121,14 @@ export class Multi {
 
   // Les résultats du solo, où l'on nomme d'abord la personne qui a gagné, avec le score depuis le premier combat.
   resultats(partie) {
-    const { menus: { racine }, manches } = this;
+    const { menus: { racine } } = this;
     const { gagnant } = partie.monde.resultat;
-    if (gagnant !== null) manches[gagnant] += 1;
-    this.menus.resultats(partie);
+    const tournoi = partie.duel[0].pseudo ? this.tournois.resultats(partie) : null;
+    if (!tournoi && gagnant !== null) this.manches[gagnant] += 1;
+    const { manches } = tournoi ?? this;
+    this.menus.resultats(partie, tournoi ?? undefined);
     racine.classList.add('commun');
+    if (tournoi) racine.querySelector('.bilan').insertAdjacentHTML('afterbegin', `<p class="nom-match">${tournoi.titre}</p>`);
     const [titre, sousTitre] = [racine.querySelector('.bilan h2'), racine.querySelector('.bilan .de')];
     if (titre) [titre.textContent, sousTitre.textContent] = [partie.camps[gagnant].nom, partie.fiches[gagnant].nom];
     const [premier, second] = partie.camps.map(({ nom }) => echapper(nom));
