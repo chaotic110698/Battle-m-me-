@@ -1,0 +1,42 @@
+# Essaie le jeu en Wi-Fi pour de vrai, avec le serveur en ligne : deux navigateurs s'y retrouvent et se battent.
+# À part de la publication : si le serveur est en panne, le jeu se publie quand même.
+name: Essayer le Wi-Fi
+
+on:
+  push:
+    branches: [claude/keen-dirac-xisi7m, main]
+    paths:
+      - serveur/**
+      - src/data/serveur.js
+      - src/multi/**
+      - src/reseau/**
+      - tests/en-ligne/**
+      - .github/workflows/wifi.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wifi
+  cancel-in-progress: true
+
+jobs:
+  essayer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_SERVEUR: wss://battle-meme.battlememe.workers.dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - run: node tests/en-ligne/wifi.mjs
+      # En dernier : après ses faux codes, le serveur fait patienter cette machine une minute.
+      - run: node tests/en-ligne/serveur.mjs
+        if: success() || failure()
