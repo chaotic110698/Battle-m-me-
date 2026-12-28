@@ -139,7 +139,8 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .panneau .choix output { min-width: 120px; }
 
 /* ---------- choix du combattant : deux moitiés d'affiche, les visages au centre ---------- */
-.personnages { overflow: hidden; }
+/* `--n` : combien ils sont. La rangée du bas se resserre avec leur nombre ; les deux fiches se partagent ce qui reste, de part et d'autre. */
+.personnages { overflow: hidden; --case: clamp(50px, min(17vh, 58vw / var(--n)), 176px); --ecart: clamp(6px, 1.1vw, 20px); --bas: clamp(38px, 8.5vh, 88px); --cote: calc((100vw - (var(--case) + var(--ecart)) * var(--n)) / 2); }
 .personnages::before { background: var(--fond); }
 .camps { position: absolute; inset: 0; animation: none !important; }
 .camp { position: absolute; top: 0; bottom: 0; width: 56%; overflow: hidden; color: inherit !important; }
@@ -152,18 +153,18 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .camp.vide img { opacity: 0.16; filter: grayscale(1) brightness(0.5); }
 .camp.choisi-maintenant img { animation: entree 0.32s cubic-bezier(0.1, 0.9, 0.2, 1); }
 @keyframes entree { from { translate: calc(-50% - 120px) 0; opacity: 0; filter: brightness(4); } }
-.fiche { position: absolute; bottom: clamp(38px, 9.5vh, 100px); display: flex; flex-direction: column; gap: 0.3vh; text-shadow: 0 2px 14px #000; }
+.fiche { position: absolute; bottom: clamp(38px, 9.5vh, 100px); max-width: calc(var(--cote) - var(--marge) - 10px); display: flex; flex-direction: column; gap: 0.3vh; text-shadow: 0 2px 14px #000; }
 .fiche > span { font-size: clamp(12px, 2vh, 18px); font-weight: 700; }
-.fiche strong { font: italic 700 clamp(26px, 9vh, 108px) / 0.9 var(--police); text-transform: uppercase; letter-spacing: -0.04em; }
-.fiche small { max-width: 26ch; font-size: clamp(11px, 2vh, 18px); }
-.camp-joueur .fiche { left: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-left)); text-align: left; }
-.camp-adversaire .fiche { right: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-right)); text-align: right; align-items: flex-end; }
-.roster { position: absolute; left: 0; right: 0; bottom: clamp(38px, 8.5vh, 88px); z-index: 2; display: flex; justify-content: center; gap: clamp(8px, 1.1vw, 20px); pointer-events: none; }
-.case { pointer-events: auto; width: clamp(78px, 17vh, 176px); padding: 0 0 5px; transition: translate 0.14s ease-out, scale 0.14s ease-out; }
+.fiche strong { font: italic 700 clamp(19px, min(9vh, (var(--cote) - var(--marge) - 10px) / 4.6), 108px) / 0.9 var(--police); text-transform: uppercase; letter-spacing: -0.04em; }
+.fiche small { max-width: 26ch; font-size: clamp(11px, 2vh, 18px); text-wrap: balance; }
+.camp-joueur .fiche { --marge: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-left)); left: var(--marge); text-align: left; }
+.camp-adversaire .fiche { --marge: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-right)); right: var(--marge); text-align: right; align-items: flex-end; }
+.roster { position: absolute; left: 0; right: 0; bottom: var(--bas); z-index: 2; display: flex; justify-content: center; gap: var(--ecart); pointer-events: none; }
+.case { pointer-events: auto; width: var(--case); padding: 0 0 5px; transition: translate 0.14s ease-out, scale 0.14s ease-out; }
 .case::before { background: linear-gradient(180deg, color-mix(in srgb, var(--teinte) 88%, #fff), color-mix(in srgb, var(--teinte) 45%, #06060d)); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4), 0 14px 34px rgb(0 0 0 / 0.55); }
 .case .cadre { display: block; overflow: hidden; transform: skewX(var(--biais)); }
 .case .cadre img { display: block; width: 116%; margin-left: -8%; transform: skewX(calc(var(--biais) * -1)); }
-.case strong { display: block; transform: translateX(-7%); font: italic 700 clamp(10px, 2.1vh, 19px) / 1.2 var(--police); text-transform: uppercase; }
+.case strong { display: block; transform: translateX(-7%); font: italic 700 clamp(8px, var(--case) * 0.125, 19px) / 1.2 var(--police); text-transform: uppercase; }
 .case.choisi { color: inherit; translate: 0 -8px; scale: 1.08; z-index: 1; }
 .case.choisi::before { background: linear-gradient(180deg, #fff, var(--teinte)); box-shadow: inset 0 0 0 4px var(--jaune), 0 0 40px 4px rgb(255 200 40 / 0.65); }
 .jeton {
@@ -178,7 +179,8 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .niveau-bot { position: absolute; top: clamp(10px, 3.4vh, 34px); right: max(clamp(12px, 2.4vw, 46px), env(safe-area-inset-right)); z-index: 3; animation: none !important; }
 .niveau-bot .ligne { font-weight: 700; }
 .niveau-bot .choix output { min-width: 96px; }
-.place-depart { position: absolute; left: 0; right: 0; top: 41%; z-index: 2; display: grid; place-items: center; animation: none !important; }
+/* Juste au-dessus de la rangée : il ne cache aucun visage. */
+.place-depart { position: absolute; left: 0; right: 0; bottom: calc(var(--bas) + var(--case) * 1.46 + clamp(14px, 3.4vh, 34px)); z-index: 2; display: grid; place-items: center; animation: none !important; }
 .depart { width: 112%; padding: clamp(8px, 2.2vh, 24px); display: flex; align-items: center; justify-content: center; gap: 26px; color: var(--nuit); animation: bandeau 0.22s ease-out; }
 .depart::before { transform: rotate(-1.200deg); background: linear-gradient(90deg, #ff5a1c, var(--jaune) 26% 74%, #ff5a1c); box-shadow: 0 0 0 3px var(--nuit), 0 0 70px rgb(255 170 30 / 0.6); }
 .depart.choisi::before { background: linear-gradient(90deg, #ff8a4a, #fff0a0 26% 74%, #ff8a4a); }
@@ -449,9 +451,10 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
 #chargement.visible .affiche-joueur { animation: arrive-gauche 0.45s cubic-bezier(0.1, 0.9, 0.2, 1) both; }
 #chargement.visible .affiche-adversaire { animation: arrive-droite 0.45s cubic-bezier(0.1, 0.9, 0.2, 1) both; }
 .affiche figcaption { position: absolute; bottom: 13%; display: grid; text-shadow: 0 3px 18px #000; }
+.affiche figcaption strong { max-width: 38vw; }
 .affiche-joueur figcaption { left: max(5vw, env(safe-area-inset-left)); }
 .affiche-adversaire figcaption { right: max(5vw, env(safe-area-inset-right)); text-align: right; }
-.affiche figcaption strong { font: italic 700 clamp(30px, 14vh, 170px) / 0.86 var(--police); letter-spacing: -0.05em; text-transform: uppercase; }
+.affiche figcaption strong { font: italic 700 clamp(28px, min(14vh, 8vw), 170px) / 0.86 var(--police); letter-spacing: -0.05em; text-transform: uppercase; }
 .affiche figcaption small { font: 400 clamp(8px, 1.7vh, 14px) var(--pixel); color: var(--jaune); margin-bottom: 0.8em; }
 #chargement .versus { position: absolute; left: 50%; top: 46%; translate: -50% -50%; font: italic 700 clamp(70px, 34vh, 400px) / 0.8 var(--police); letter-spacing: -0.09em; padding-right: 0.1em; background: linear-gradient(178deg, #fff 32%, #ffe27a 50%, #ffb21f 52%, #ff5a1c 88%); background-clip: text; -webkit-background-clip: text; color: transparent; filter: drop-shadow(0 0 50px rgb(255 120 20 / 0.75)) drop-shadow(0 8px 14px #000); }
 #chargement.visible .versus { animation: frappe 0.4s cubic-bezier(0.1, 1.3, 0.4, 1) 0.3s both; }

@@ -3,6 +3,7 @@ Visage original : du mème, il ne reprend que l'archétype (voir visages.py)."""
 from atelier_perso import *
 import commun
 from tenues import attribut
+from poses import plier, unite
 import blessures
 import peaux
 import visages
@@ -15,9 +16,7 @@ j = C.j
 PEAU = peaux.melange('peau-gigachad', *F['peau'])
 COTES = (('G', 1), ('D', -1))
 
-# ---------- mains ----------
-# Doigts : angle de chaque phalange avec la paume ouverte, de l'index à l'auriculaire. Pouce : direction de ses trois
-# os, comptée [vers le côté du pouce, vers le dos de la main, vers le bout des doigts].
+# ---------- mains (doigts et pouce : voir poses.plier) ----------
 PLIE = [(82, 176, 236), (84, 180, 240), (86, 182, 242), (88, 180, 238)]
 POUCE_PLIE = [(0.42, -0.42, 0.80), (-0.20, -0.74, 0.62), (-0.92, -0.20, 0.30)]
 MAINS = {
@@ -25,57 +24,7 @@ MAINS = {
     'index': ([(3, 6, 9)] + PLIE[1:], POUCE_PLIE),  # l'index montre la direction
     'menton': ([(20, 38, 50)] + PLIE[1:], [(0.62, -0.38, 0.70), (0.52, -0.42, 0.74), (0.36, -0.44, 0.82)]),  # pouce et index sous le menton
 }
-unite = lambda v: np.asarray(v, float) / np.linalg.norm(v)
-
-
-def tourner_vers(a, b):
-    """Rotation la plus courte de la direction a vers la direction b."""
-    a, b = unite(a), unite(b)
-    v, c = np.cross(a, b), a @ b
-    k = np.array([[0, -v[2], v[1]], [v[2], 0, -v[0]], [-v[1], v[0], 0]])
-    return np.eye(3) + k + k @ k / (1 + c)
-
-
-def plier(cote, doigts, pouce):
-    """Déplacement des points de la peau quand la main `cote` prend cette forme."""
-    s = {'G': '.L', 'D': '.R'}[cote]
-    meta, t = humain.base()
-    lieu = lambda nom: vers_blender(np.array([humain.articulation(C.brut, nom)]))[0] - [0, 0, C.sol]
-    m = tenues.repere_main(C, cote)
-
-    def cadre(d):  # phalange de direction d, qui plie autour de l'axe de la main
-        l = unite(m[0] - d * (m[0] @ d))
-        return np.stack([l, np.cross(d, l), d])
-
-    os_, total = {}, len(C.v)
-    for f in range(1, 6):
-        fin = None
-        for k in range(1, 4):
-            nom = f'finger{f}-{k}{s}'
-            a, b = lieu(nom + '____head'), lieu(nom + '____tail')
-            d = unite(b - a)
-            if f == 1:
-                rot = tourner_vers(d, unite(np.array(pouce[k - 1]) @ m))
-            else:
-                q = math.radians(doigts[f - 2][k - 1])
-                rot = cadre(m[2] * math.cos(q) - m[1] * math.sin(q)).T @ cadre(d)
-            debut = a if fin is None else fin
-            os_[nom] = (rot, a, debut)
-            fin = debut + rot @ (b - a)
-    noms = [b['name'] for b in meta['bones']]
-    debuts = t['wOff'].astype(np.int64)
-    qui = np.repeat(np.arange(total), np.diff(debuts[:total + 1]))
-    os_pt, poids = t['wBone'][:debuts[total]], t['wVal'][:debuts[total]]
-    somme = np.bincount(qui, poids, total)
-    dep = np.zeros((total, 3))
-    for nom, (rot, a, debut) in os_.items():
-        k = os_pt == noms.index(nom)
-        i = qui[k]
-        np.add.at(dep, i, (poids[k] / somme[i])[:, None] * ((C.v[i] - a) @ rot.T + debut - C.v[i]))
-    return dep
-
-
-FORMES = {(nom, c): plier(c, *MAINS[nom]) for nom in MAINS for c in 'GD'}
+FORMES = {(nom, c): plier(C, c, *MAINS[nom]) for nom in MAINS for c in 'GD'}
 
 # ---------- slip de compétition ----------
 FOURCHE = C.arbre.ray_cast(Vector((0, 0.01, 0.6)), Vector((0, 0, 1)))[0].z
@@ -148,18 +97,7 @@ def points_sourcils(nombre=60000):
     """Où poussent les sourcils : des points tirés au hasard sur leur maille, là où leur image n'est pas transparente."""
     _, t, p = C.accessoire(F['sourcils'])
     alpha = np.asarray(Image.open(TEX + F['sourcils'] + '.png').convert('RGBA'))[..., 3] / 255
-    coins = np.concatenate([[0], np.cumsum(t['faceSizes'])[:-1]]).astype(int)
-    tri = np.concatenate([np.stack([coins, coins + 1, coins + 2], 1), np.stack([coins, coins + 2, coins + 3], 1)[np.array(t['faceSizes']) > 3]])
-    P_, U = p[np.array(t['faceVerts'], int)[tri]], np.array(t['uvs'], float).reshape(-1, 2)[np.array(t['faceUVs'], int)[tri]]
-    aire = np.linalg.norm(np.cross(P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]), axis=1)
-    sort = np.random.default_rng(2)
-    k = sort.choice(len(tri), nombre, p=aire / aire.sum())
-    a, b = sort.random(nombre), sort.random(nombre)
-    a, b = np.where(a + b > 1, 1 - a, a), np.where(a + b > 1, 1 - b, b)
-    bary = np.stack([1 - a - b, a, b], 1)[..., None]
-    uv = (U[k] * bary).sum(1).clip(0, 0.9999)
-    dense = alpha[((1 - uv[:, 1]) * alpha.shape[0]).astype(int).clip(0, alpha.shape[0] - 1), (uv[:, 0] * alpha.shape[1]).astype(int)] > 0.55
-    return (P_[k] * bary).sum(1)[dense]
+    return poils.semer(t, p, alpha, nombre, 0.55)
 
 
 def sourcils_peints(v):
@@ -327,16 +265,10 @@ PALETTES = {
 }
 
 # ---------- mèches, sourcils, cils ----------
-def teinter(im, couleur):
-    """Garde la forme des poils, change leur couleur."""
-    im = im.convert('RGBA')
-    return Image.merge('RGBA', [Image.new('L', im.size, c) for c in couleur] + [im.getchannel('A')])
-
-
 P2 = poils.atlas(SORTIE + 'gigachad-poils.png', 1024, {
     'meche': (poils.brins(256, 716, 360, 21, (38, 26, 17), (134, 96, 66), epaisseur=(1.0, 2.2), effile=0.55, ondule=0.06, contraste=0.6, regroupe=0.45, flou=0.85, depart=0.16), (0.0, 0.0, 0.25, 0.70)),
     'epi': (poils.brins(256, 716, 150, 33, (38, 26, 17), (142, 102, 70), epaisseur=(0.9, 1.9), effile=0.45, ondule=0.09, contraste=0.6, regroupe=0.7, flou=0.95, depart=0.2), (0.26, 0.0, 0.25, 0.70)),
-    'sourcils': (teinter(Image.open(TEX + F['sourcils'] + '.png'), (60, 42, 29)), (0.0, 0.73, 0.5, 0.25)),
+    'sourcils': (poils.teinter(Image.open(TEX + F['sourcils'] + '.png'), (60, 42, 29)), (0.0, 0.73, 0.5, 0.25)),
     'cils': (Image.open(TEX + 'eyelashes_eyelashes01.png'), (0.52, 0.73, 0.46, 0.23)),
 })
 coiffe = BVHTree.FromPolygons(points(leger).tolist(), [list(p.vertices) for p in leger.data.polygons])

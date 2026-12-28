@@ -24,6 +24,8 @@ def simuler(ob, epingle, images=45, obstacle=None, **reglages):
     s.shrink_min = s.shrink_max = reglages.get('retrait', -0.06)
     s.vertex_group_mass = 'epingle'
     s.effector_weights.gravity = reglages.get('gravite', 1.0)
+    if reglages.get('cousu'):  # forme où l'étoffe n'est pas tendue, si ce n'est pas celle de départ
+        s.rest_shape_key = reglages['cousu']
     m.collision_settings.collision_quality = 4
     m.collision_settings.distance_min = 0.004
     m.collision_settings.use_self_collision = reglages.get('auto', False)

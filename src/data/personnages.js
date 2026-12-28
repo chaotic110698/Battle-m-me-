@@ -1,11 +1,13 @@
 // La liste des combattants. Pour en ajouter un : un moveset (données) et une apparence.
 // `eclat` : couleur de l'énergie et des impacts du personnage.
 // `aura` : couleur de son double de lumière (src/render/aura.js), s'il en a un.
+// `fauteuil` : assis dans un fauteuil à bras robotiques, il se meut autrement que les autres (src/render/fauteuil.js).
 // `crayon` : couleur des traits qu'il dessine en frappant (src/render/crayon.js), s'il en dessine.
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
+import { MOVESET_HAWKING } from './personnages/hawking.js';
 import { MOVESET_STICKMAN } from './personnages/stickman.js';
 
 export const PERSONNAGES = [
@@ -45,6 +47,15 @@ export const PERSONNAGES = [
     moveset: MOVESET_GIGACHAD,
     apparence: { style: 'gigachad', couleur: 0xc98d5e, accent: 0xe0a93c, slip: 0x17141c, eclat: 0xc58bff, aura: 0x8a3dff, matiere: 'huile' },
     apparenceCible: { style: 'gigachad', couleur: 0xb57d52, accent: 0xd9d4cc, slip: 0xa3182a, eclat: 0xff9d6a, aura: 0xff4a2a, cible: true, matiere: 'huile' },
+  },
+  {
+    id: 'hawking',
+    nom: 'Stephen Hawking',
+    devise: 'Trous noirs à distance, bras robotiques de près',
+    teinte: '#3fb8a6',
+    moveset: MOVESET_HAWKING,
+    apparence: { style: 'hawking', couleur: 0xd9ab8c, accent: 0x2b313c, costume: 0x2a3040, eclat: 0xffa45c, fauteuil: true, matiere: 'metal', lambeaux: [0x123f48, 0x24282f, 0xb9bdbd, 0x123f48] },
+    apparenceCible: { style: 'hawking', couleur: 0xd9ab8c, accent: 0x7a1f26, costume: 0x54483c, eclat: 0x9fc4ff, fauteuil: true, cible: true, matiere: 'metal', lambeaux: [0x5d1a22, 0x24282f, 0xa79a86, 0x5d1a22] },
   },
 ];
 

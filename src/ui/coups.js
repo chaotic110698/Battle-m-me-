@@ -4,11 +4,21 @@ import { nomBouton } from './libelles.js';
 const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
 // Ce que fait la touche si on la garde.
-const tenir = (coup) => (coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)' : '');
+const tenir = (coup) => (coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
+  : coup.boucle ? ' (maintenir pour tirer sans arrêt)' : coup.tient ? ' (maintenir pour le garder ouvert)' : '');
+
+// Un tir : sans charge puis à pleine charge, un par un, ou au contact puis en éclatant.
+function degatsDuTir({ boucle, tir: { degats, eclatement } }) {
+  if (Array.isArray(degats)) return degats.map(nombre).join(' à ');
+  if (boucle) return `${nombre(degats)} par tir`;
+  return eclatement ? `${nombre(degats)} + ${nombre(eclatement.degats)}` : nombre(degats);
+}
 
 function degatsDe(coup) {
   if (coup.recolte) return 'remplit la jauge';
   if (coup.contre) return 'contre';
+  if (coup.absorbe) return 'absorbe les coups';
+  if (coup.tir) return degatsDuTir(coup);
   if (coup.boucle) return `${nombre(coup.degats)} par coup`;
   if (coup.rehit) {
     const total = Math.ceil(coup.duree.active / coup.rehit);
@@ -16,8 +26,9 @@ function degatsDe(coup) {
   }
   const un = ({ degats, pointe }) => (pointe ? `${nombre(degats)} (pointe ${nombre(pointe.degats)})` : nombre(degats));
   if (!coup.frappes) return un(coup);
-  if (coup.unique) return coup.frappes.map(un).join(' puis ');
-  return coup.frappes.length > 3 ? `${coup.frappes.length} coups, ${nombre(coup.frappes.reduce((s, f) => s + f.degats, 0))} en tout` : coup.frappes.map(un).join(' + ');
+  const frappes = coup.frappes.map((f) => ({ degats: coup.degats, ...f }));
+  if (coup.unique) return frappes.map(un).join(' puis ');
+  return frappes.length > 3 ? `${frappes.length} coups, ${nombre(frappes.reduce((s, f) => s + f.degats, 0))} en tout` : frappes.map(un).join(' + ');
 }
 
 // Renvoie des sections { titre, lignes: [{ commande, nom, degats }] }.
@@ -73,8 +84,9 @@ export function listeDesCoups({ moveset }, manette) {
     if (moveset.jauge?.parts) lignes.push({ commande: `${special}, aura pleine`, nom: 'Spéciales à pleine puissance, sans charger', degats: `${moveset.jauge.parts} fois` });
     if (speciale.final) {
       const final = coups[speciale.final];
-      const dernier = coups[coups[final.declenche].enchaine ?? final.declenche];
-      lignes.push({ commande: `${special}, Smash Final prêt`, nom: final.nom, degats: `${nombre(final.degats)} + suite, dernier coup ${nombre(dernier.degats)}` });
+      const dernier = coups[coups[final.declenche]?.enchaine ?? final.declenche];
+      const degats = dernier ? `${nombre(final.degats)} + suite, dernier coup ${nombre(dernier.degats)}` : degatsDe(final);
+      lignes.push({ commande: `${special}, Smash Final prêt`, nom: final.nom, degats });
     }
     sections.push({ titre: 'Attaques spéciales', lignes });
   }

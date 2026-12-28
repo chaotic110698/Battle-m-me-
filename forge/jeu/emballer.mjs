@@ -1,5 +1,5 @@
 // Compresse les fichiers de la forge vers src/assets.
-// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|boxeur-robot|degats|trois|plate|duo|effets|portraits|photos> …
+// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|boxeur-robot|hawking-fauteuil|degats|trois|plate|duo|effets|portraits|photos> …
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder } from '@gltf-transform/functions';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const TRAVAIL = process.env.FORGE ?? fileURLToPath(new URL('../travail', import.meta.url));
 const source = (nom) => `${TRAVAIL}/sortie/${nom}`;
 const jeu = (nom) => fileURLToPath(new URL(`../../src/assets/${nom}`, import.meta.url));
-const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad'];
+const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad', 'hawking'];
 const ARENES = ['trois', 'plate', 'duo'];
 
 async function webp(image, destination, options) {
@@ -85,9 +85,10 @@ const taches = {
   ...Object.fromEntries(PERSOS.map((nom) => [nom, () => perso(nom)])),
   ...Object.fromEntries(ARENES.map((nom) => [nom, () => arene(nom)])),
   'boxeur-robot': robot,
+  'hawking-fauteuil': () => perso('hawking-fauteuil'), // la machine a son propre squelette et ses propres images
   // Où et dans quel ordre chaque corps s'abîme.
   async degats() {
-    for (const nom of PERSOS) {
+    for (const nom of [...PERSOS, 'hawking-fauteuil']) {
       if (!existsSync(source(`${nom}-degats.png`))) continue;
       const image = sharp(source(`${nom}-degats.png`));
       // Trois cartes rangées dans les couleurs : la compression ordinaire les mélangerait.

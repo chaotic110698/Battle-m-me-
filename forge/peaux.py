@@ -1,6 +1,6 @@
-"""Mélange de deux peaux CC0 en lumière linéaire."""
+"""Mélange de deux peaux CC0 en lumière linéaire, et relief de leurs rides."""
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from chemins import CORPS as RACINE, SORTIE
 
 
@@ -22,4 +22,13 @@ def melange(nom, a, b, t):
         # Moyenne géométrique : garde les nuances des deux peaux.
         A = np.exp(np.log(A + 1e-4) * (1 - t) + np.log(B + 1e-4) * t)
     Image.fromarray(srgb(A)).save(chemin)
+    return chemin
+
+
+def relief(peau, nom, large=26, force=3.2):
+    """Creux et bosses devinés sur la peau : ce qui est plus sombre que son voisinage devient un sillon (gris moyen : plat)."""
+    chemin = SORTIE + nom + '.png'
+    gris = Image.open(peau).convert('L')
+    a, flou = np.asarray(gris, np.float32), np.asarray(gris.filter(ImageFilter.GaussianBlur(large)), np.float32)
+    Image.fromarray(np.clip(128 + (a - flou) * force, 0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)).save(chemin)
     return chemin

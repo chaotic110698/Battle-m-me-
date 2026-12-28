@@ -19,19 +19,23 @@ function lireGlb(nom) {
 }
 const osDe = ({ skins, nodes }) => new Set(skins.flatMap((s) => s.joints).map((i) => nodes[i].name));
 
+// Un combattant assis a un deuxième modèle : son fauteuil. C'est lui qui s'abîme.
+const modelesDe = ({ style, fauteuil }) => (fauteuil ? [style, `${style}-fauteuil`] : [style]);
+const OS_FAUTEUIL = ['chassis', 'siege', 'tuyere', ...['capot', 'roue', 'fourche', 'roulette', 'tourelle', 'bras', 'avant', 'tige1', 'tige2', 'poignet', 'doigt1', 'doigt2', 'doigt3'].flatMap((os) => [`${os}G`, `${os}D`])];
+
 const COTES = ['clavicule', 'bras', 'brasV', 'avant', 'avantV', 'main', 'cuisse', 'cuisseV', 'tibia', 'pied', 'orteils'];
 const OS_ATTENDUS = ['bassin', 'dos1', 'dos2', 'torse', 'cou', 'tete', ...COTES.flatMap((os) => [`${os}G`, `${os}D`])];
 
 test('chaque personnage a son modèle, ses textures et ses portraits', () => {
   for (const { id, apparence } of PERSONNAGES) {
-    for (const suite of ['.glb', '-couleur.webp', '-cible.webp', '-normale.webp', '-orm.webp']) present(`modeles/${apparence.style}${suite}`);
+    for (const modele of modelesDe(apparence)) for (const suite of ['.glb', '-couleur.webp', '-cible.webp', '-normale.webp', '-orm.webp']) present(`modeles/${modele}${suite}`);
     for (const tenue of ['', '-cible']) for (const cadre of ['tete', 'corps']) present(`portraits/${id}${tenue}-${cadre}.webp`);
   }
 });
 
 test('chaque personnage a sa façon de s\'abîmer, dans ses deux tenues', () => {
   for (const { apparence, apparenceCible } of PERSONNAGES) {
-    present(`modeles/${apparence.style}-degats.webp`);
+    present(`modeles/${modelesDe(apparence).at(-1)}-degats.webp`);
     assert.equal(apparenceCible.matiere, apparence.matiere);
     assert.ok(['metal', 'sang', 'tissu', 'huile'].includes(apparence.matiere), apparence.style);
     // Ce qui s'arrache a la couleur de la tenue portée.
@@ -50,10 +54,17 @@ test('chaque modèle a le squelette commun et les expressions du visage', () => 
     // Celui qui prend la pose sourit, bande ses muscles et ouvre les mains.
     const pose = Object.values(moveset.animations ?? {}).some((a) => a.figure || a.figures);
     const mains = DOIGTS.flatMap((forme) => ['G', 'D'].map((cote) => forme + cote));
-    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose ? ['sourire', 'contracte', ...mains] : [])].sort(), apparence.style);
+    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose || apparence.fauteuil ? ['sourire'] : []), ...(pose ? ['contracte', ...mains] : [])].sort(), apparence.style);
     // Chaque étoffe tient à un os qui existe.
     const { nappes = [], bourrelets = [] } = ETOFFES[apparence.style] ?? {};
     for (const e of [...nappes, ...bourrelets]) assert.ok(os.has(e.os), `étoffe sur « ${e.os} »`);
+  }
+});
+
+test('le fauteuil a toutes les pièces que le jeu fait bouger', () => {
+  for (const { apparence } of PERSONNAGES.filter((p) => p.apparence.fauteuil)) {
+    const os = osDe(lireGlb(`modeles/${modelesDe(apparence).at(-1)}.glb`));
+    for (const nom of OS_FAUTEUIL) assert.ok(os.has(nom), `pièce « ${nom} » absente`);
   }
 });
 

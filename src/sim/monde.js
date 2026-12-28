@@ -1,6 +1,7 @@
 // La partie : une arène et une liste de combattants, avancée image par image.
 import { Combattant } from './combattant.js';
 import { resoudreCoups } from './combat.js';
+import { avancerProjectiles } from './projectiles.js';
 import { intentionsVides } from './intentions.js';
 import { IMAGES_PAR_SECONDE } from '../data/config.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
@@ -12,6 +13,8 @@ export class Monde {
     this.imagesRestantes = this.regles.mode === 'temps' || this.regles.limiteTemps
       ? this.regles.duree * IMAGES_PAR_SECONDE : null;
     this.resultat = null; // rempli à la fin du combat
+    this.projectiles = []; // les tirs en vol (projectiles.js)
+    this.numeroTir = 0;
     this.combattants = participants.map(
       (p, i) => new Combattant({ id: i, emplacement: arene.emplacements[i], regles: this.regles, ...p }),
     );
@@ -23,6 +26,7 @@ export class Monde {
     if (this.resultat) return evenements;
     this.combattants.forEach((c, i) => c.avancer(intentions[i] ?? intentionsVides(), this.arene, evenements));
     resoudreCoups(this.combattants, evenements);
+    avancerProjectiles(this, evenements);
     for (const c of this.combattants) {
       for (const type of c.signaux.splice(0)) evenements.push({ type, id: c.id, x: c.x, y: c.y + 1 });
     }

@@ -76,30 +76,37 @@ function pointImpact(zone, cible) {
   return { x: zone.x + (zone.x2 - zone.x) * t, y: Math.min(Math.max(y, cible.y + 0.2), cible.y + CORPS.hauteur) };
 }
 
-function contrer({ attaquant, cible, attaque, puissance }, position, evenements) {
+function contrer({ attaquant, cible, attaque, puissance, tir }, position, evenements) {
   const { contre } = cible.action.coup;
   const riposte = cible.moveset.coups[contre.riposte];
   const degats = attaque.degats * puissance * contre.facteur;
   cible.sens = Math.sign(attaquant.x - cible.x) || cible.sens;
   // La riposte grandit avec la force du coup contré, sans dépasser 2,5 fois sa valeur.
   cible.lancer(riposte, { puissance: Math.min(2.5, Math.max(1, degats / riposte.degats)) });
-  attaquant.arretImpact = 10;
+  if (!tir) attaquant.arretImpact = 10;
   cible.arretImpact = 6;
   evenements.push({ type: 'contre', ...position, y: cible.y + 1.3, secousse: 0.15, ralenti: 24 });
 }
 
-function frapper(contact, combattants, evenements) {
-  const { attaquant, cible, zone, attaque, sens, puissance, action } = contact;
+// Ce que devient un contact. Renvoie son issue : 'contre', 'absorbe', 'fige', 'garde', 'ultime', 'captif', 'armure' ou 'touche'.
+// `contact.tir` : le tir qui touche (projectiles.js), s'il ne s'agit pas d'un geste ; son auteur est loin, rien ne l'arrête.
+export function frapper(contact, combattants, evenements) {
+  const { attaquant, cible, zone, attaque, sens, puissance, action, tir } = contact;
   const position = { id: cible.id, ...pointImpact(zone, cible), sens };
   const degats = attaque.degats * puissance;
 
   const fenetre = cible.action?.coup.contre;
   if (fenetre && cible.action.image >= fenetre.debut && cible.action.image < fenetre.fin && !attaque.briseGarde && !attaque.fige) {
     contrer(contact, position, evenements);
-    return;
+    return 'contre';
   }
-
-  attaquant.arretImpact = attaque.arretImpact;
+  if (!tir) attaquant.arretImpact = attaque.arretImpact;
+  // Le coup disparaît dans un trou noir : ni dégâts, ni recul, ni riposte.
+  if (cible.fenetre('absorbe') && !attaque.briseGarde && !attaque.fige) {
+    cible.action.absorbe = (cible.action.absorbe ?? 0) + degats;
+    evenements.push({ type: 'absorption', ...position, force: degats, secousse: 0.04 });
+    return 'absorbe';
+  }
   cible.arretImpact = attaque.arretImpact;
   attaquant.gagnerJauge(degats, false);
 
@@ -108,7 +115,7 @@ function frapper(contact, combattants, evenements) {
     cible.encaisserEnSaisie(degats, attaquant.id);
     cible.figer(14);
     evenements.push({ type: 'coup', ...position, y: cible.y + 0.5 + ((zone.numero * 7) % 10) / 9, force: 4, niveau: 'moyen', secousse: attaque.secousse });
-    return;
+    return 'fige';
   }
 
   // Être frappé fait lâcher prise.
@@ -125,7 +132,7 @@ function frapper(contact, combattants, evenements) {
     const brise = cible.bloquer(attaque, sens, attaquant.id, puissance, deja ? 0 : points);
     const perce = !brise && points > 1;
     evenements.push({ type: brise ? 'brisure' : 'bouclier', ...position, perce, secousse: brise ? 0.4 : perce ? 0.15 : 0.05 });
-    return;
+    return 'garde';
   }
 
   // L'élan de l'attaque ultime a touché : la séquence commence.
@@ -139,13 +146,19 @@ function frapper(contact, combattants, evenements) {
     attaquant.vy = 0;
     attaquant.lancer(suite);
     evenements.push({ type: 'ultime', id: attaquant.id, x: attaquant.x, y: attaquant.y + 1.2, sens: attaquant.sens, secousse: 0.3, ralenti: 20 });
-    return;
+    return 'ultime';
+  }
+
+  // Un trou noir qui immobilise : la suite se passe en son centre (projectiles.js).
+  if (tir && attaque.immobilise && !cible.enArmure && !cible.captif && !cible.repit) {
+    evenements.push({ type: 'capture', ...position, x: tir.x, y: tir.y, rayon: tir.rayon, secousse: attaque.secousse });
+    return 'captif';
   }
 
   const force = cible.subirCoup(attaque, direction, attaquant.id, puissance);
   if (!force) {
     evenements.push({ type: 'armure', ...position, secousse: 0.05 });
-    return;
+    return 'armure';
   }
   if (attaque.aspire) {
     // Coup intermédiaire : la cible reste à portée de la suite.
@@ -159,9 +172,11 @@ function frapper(contact, combattants, evenements) {
     echelle: 1 + (0.45 * action.charge) / CHARGE.max, // un coup chargé éclate plus fort
     // Les coups sans effets propres gardent l'impact d'origine.
     simple: !aEffets({ moveset: attaquant.moveset, action }),
+    eclat: Boolean(tir), // une petite explosion, là où le tir a touché
     secousse: attaque.secousse * puissance,
     ralenti: attaque.ralenti ?? 0,
   });
+  return 'touche';
 }
 
 function gererSaisies(combattants, evenements) {
@@ -172,8 +187,9 @@ function gererSaisies(combattants, evenements) {
       porteur.relacher(victime);
       continue;
     }
-    victime.x = porteur.x + porteur.sens * 0.75;
-    victime.y = porteur.y;
+    const { x: devant, y: haut } = porteur.moveset.saisie.tenue ?? { x: 0.75, y: 0 }; // où il tient sa victime
+    victime.x = porteur.x + porteur.sens * devant;
+    victime.y = porteur.y + haut;
     victime.sens = -porteur.sens;
 
     porteur.imagesSaisie -= victime.secousses * SAISIE.parSecousse;

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DOIGTS } from '../data/figures.js';
 import { Blessures } from './blessures.js';
+import { Fauteuil } from './fauteuil.js';
 import { Fourreau } from './fourreau.js';
 import { preparerMatiere } from './matiere.js';
 import { Posture } from './posture.js';
@@ -13,29 +14,33 @@ const { clamp, damp } = THREE.MathUtils;
 const prets = new Map();
 const DUREE_FANTOME = 0.3; // secondes
 // Ce que chacun montre en s'abîmant : la couche dessinée pour le corps et pour les poils (blessures.js).
-// `dessous` : deuxième modèle, caché sous la peau et porté par le même squelette.
+// `dessous` : deuxième modèle, caché sous la peau et porté par le même squelette. `monture` : la machine qui porte le
+// personnage ; elle a son propre squelette et ses propres images, et c'est elle qui s'abîme à sa place.
 const DEGATS = {
   boxeur: { corps: 'peau', poils: 'poils', dessous: 'robot' },
   stickman: { corps: 'chair' },
   epeiste: { corps: 'etoffe', poils: 'poils' },
   gigachad: { corps: 'huile' },
+  hawking: { monture: 'fauteuil', corps: 'tole' },
 };
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.
 export async function chargerModele(id, { max = 0 } = {}) {
   if (prets.has(id) || !adresse(`modeles/${id}.glb`)) return;
   const carte = (nom, couleur) => chargerTexture(`modeles/${id}-${nom}.webp`, { couleur, max });
-  const nomDessous = DEGATS[id]?.dessous;
+  const { dessous: nomDessous, monture: nomMonture } = DEGATS[id] ?? {};
   const dessous = nomDessous && Promise.all([
     chargerGlb(`modeles/${id}-${nomDessous}.glb`), carte(`${nomDessous}-couleur`, true), carte(`${nomDessous}-normale`), carte(`${nomDessous}-orm`),
   ]);
+  if (nomMonture) await chargerModele(`${id}-${nomMonture}`, { max });
+  if (nomMonture && !prets.has(`${id}-${nomMonture}`)) return;
   const [glb, couleur, cible, normale, orm, poils, degats, interieur] = await Promise.all([
     chargerGlb(`modeles/${id}.glb`), carte('couleur', true), carte('cible', true), carte('normale'), carte('orm'),
     adresse(`modeles/${id}-poils.webp`) && carte('poils', true),
     adresse(`modeles/${id}-degats.webp`) && carte('degats'),
     dessous,
   ]);
-  prets.set(id, { id, glb, couleur, cible, normale, orm, poils, degats, interieur });
+  prets.set(id, { id, glb, couleur, cible, normale, orm, poils, degats, interieur, monture: nomMonture && prets.get(`${id}-${nomMonture}`) });
 }
 
 export const modelePret = (id) => prets.get(id);
@@ -48,30 +53,35 @@ export class Modele {
     const uniforms = { energie: this.energie, flash: this.flash };
     if (crayon) Object.assign(uniforms, { gomme: { value: 0 }, encre: { value: new THREE.Color(crayon) } }); // peut s'effacer
     this.gomme = uniforms.gomme;
-    const degats = charge.degats && DEGATS[charge.id];
+    const { monture } = charge;
+    const abime = monture ?? charge; // ce qui s'abîme : le corps, ou la machine qui le porte
+    const degats = abime.degats && DEGATS[charge.id];
     const plaies = { value: null }; // une valeur par os, partagée par toutes les matières
-    if (degats) Object.assign(uniforms, { plaies, carteDegats: { value: charge.degats } });
+    const marques = degats ? { plaies, carteDegats: { value: abime.degats } } : {};
+    if (!monture) Object.assign(uniforms, marques);
     const enveloppe = (map, normalMap, orm) => new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 });
     const corps = enveloppe(cible ? charge.cible : charge.couleur, charge.normale, charge.orm);
-    preparerMatiere(corps, uniforms, degats?.corps);
+    preparerMatiere(corps, uniforms, monture ? null : degats?.corps);
     const poils = new THREE.MeshStandardMaterial({ map: charge.poils ?? null, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
     preparerMatiere(poils, uniforms, degats?.poils);
     this.matieres = [corps, poils];
 
-    const os = {};
     this.mailles = [];
-    this.objet.traverse((o) => {
-      if (o.isBone) os[o.name] = o;
-      if (!o.isSkinnedMesh) return;
-      o.material = o.name === 'poils' ? poils : corps;
-      o.castShadow = true;
-      o.receiveShadow = true;
-      o.frustumCulled = false; // l'ampleur des poses dépasse la boîte au repos
-      this.mailles.push(o);
-    });
+    const os = this.articuler(this.objet, corps, poils);
     this.os = os;
+    if (monture) {
+      const machine = clone(monture.glb.scene);
+      const tole = enveloppe(cible ? monture.cible : monture.couleur, monture.normale, monture.orm);
+      this.veille = { value: 1 }; // voyants et écran : ils vacillent quand la machine est très abîmée
+      preparerMatiere(tole, { ...uniforms, ...marques, veille: this.veille }, degats?.corps);
+      this.matieres.push(tole);
+      this.machine = this.articuler(machine, tole);
+      this.objet.add(machine);
+    }
     if (degats) {
-      this.blessures = new Blessures(os, this.mailles[0].skeleton.bones.map((o) => o.name), matiere);
+      const articulations = this.machine ?? os;
+      const { skeleton } = this.mailles.find((m) => m.skeleton.bones.includes(Object.values(articulations)[0]));
+      this.blessures = new Blessures(articulations, skeleton.bones.map((o) => o.name), matiere);
       plaies.value = this.blessures.valeurs;
     }
     if (degats && charge.interieur) {
@@ -82,7 +92,8 @@ export class Modele {
     }
     if (os.arme) this.fourreau = new Fourreau(os, os.bassin.position, uniforms);
     this.places = new Map(Object.values(os).map((o) => [o, o.position.clone()])); // articulations au repos
-    this.posture = new Posture(os, charge.glb.scene.getObjectByName('bassin').userData, this.fourreau);
+    this.posture = monture ? new Fauteuil(this.machine, os) : new Posture(os, charge.glb.scene.getObjectByName('bassin').userData, this.fourreau);
+    if (monture) this.posture.blessures = this.blessures;
     this.fantomes = Array.from({ length: crayon ? 5 : 3 }, () => new Fantome(this.mailles, Boolean(crayon)));
     this.expression = { cligne: 0, effort: 0, douleur: 0, sourire: 0, contracte: 0 };
     this.etat = { souffle: 0, boule: 0, course: 0, auSol: true, sol: true, membre: null, frappe: 0 };
@@ -90,6 +101,29 @@ export class Modele {
 
   repos(os) {
     return this.places.get(os);
+  }
+
+  // Donne sa matière à chaque maillage de `racine`, et renvoie ses articulations par nom.
+  articuler(racine, corps, poils) {
+    const os = {};
+    racine.traverse((o) => {
+      if (o.isBone) os[o.name] = o;
+      if (!o.isSkinnedMesh) return;
+      const verre = o.name === 'verres';
+      o.material = verre ? this.vitrer() : o.name === 'poils' ? poils : corps;
+      o.castShadow = !verre;
+      o.receiveShadow = !verre;
+      o.frustumCulled = false; // l'ampleur des poses dépasse la boîte au repos
+      this.mailles.push(o);
+    });
+    return os;
+  }
+
+  // Verre de lunettes : on voit au travers, seuls ses reflets s'ajoutent à l'image.
+  vitrer() {
+    const verre = new THREE.MeshStandardMaterial({ color: 0, roughness: 0.04, metalness: 0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.matieres.push(verre);
+    return verre;
   }
 
   // Ajoute sous la peau un modèle porté par le même squelette.
@@ -111,7 +145,12 @@ export class Modele {
   abimer(c, h) {
     if (!this.blessures) return;
     this.blessures.maj(c, h);
-    if (this.dessous) this.dessous.visible = this.blessures.pire > 0.05;
+    const { pire } = this.blessures;
+    if (this.dessous) this.dessous.visible = pire > 0.05;
+    if (!this.veille || h === 0) return;
+    // Court-circuit : l'écran et les voyants s'éteignent par à-coups, de plus en plus souvent.
+    if (this.veille.value < 1) this.veille.value = Math.random() < 0.22 ? 1 : this.veille.value;
+    else if (Math.random() < (pire - 0.4) * 0.09) this.veille.value = Math.random() * 0.35;
   }
 
   // Suit la pose du squelette simple. `voulu` : valeurs visées, lissées ici pour les nuances d'attitude.
@@ -121,7 +160,7 @@ export class Modele {
     if (voulu.membre) etat.membre = voulu.membre;
     etat.course = damp(etat.course, voulu.course, 12, h);
     etat.frappe = damp(etat.frappe, voulu.frappe, 30, h);
-    this.posture.appliquer(vue, p, etat);
+    this.posture.appliquer(vue, p, etat, h);
   }
 
   // Expressions, muscles bandés (`contracte`) et doigts de la pose en volume, de 0 à 1.

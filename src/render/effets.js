@@ -31,6 +31,11 @@ const IMPACTS = {
 const JAILLIT = { faible: 3, moyen: 6, fort: 12, ko: 20, pointe: 9, meteore: 12 };
 const SANG = 0x5c0407;
 const HUILE = 0xf0b878;
+// Un trou noir qui s'évapore brille d'autant plus blanc et bleu qu'il est petit.
+const RAYONNEMENT = 0xbcdcff;
+const SUIE = 0x3a3430;
+const CHALEUR = 0xc98a58; // fumée éclairée par une flamme
+const LIEU = new THREE.Vector3();
 
 export class Effets {
   constructor(scene, arene, rendu) {
@@ -173,6 +178,10 @@ export class Effets {
   suivreBlessures(c, vue, images) {
     const { blessures } = vue.modele ?? {};
     if (!blessures || c.estKO || !['metal', 'sang'].includes(vue.matiere)) return;
+    if (vue.fauteuil) {
+      this.suivreMachine(c, vue, images);
+      return;
+    }
     const chance = vue.matiere === 'metal' ? (blessures.pire - 0.35) * 0.045 : (blessures.ecoulement - 0.15) * 0.06;
     for (let i = 0; i < images.length * this.part; i += 1) {
       if (Math.random() > chance) continue;
@@ -182,6 +191,33 @@ export class Effets {
         this.etincelles(x, y, 9, { vitesse: 3.4, vers: Math.PI / 2, ouverture: 3.4, couleur: 0xffc879, duree: 0.6, taille: 0.04, gravite: 12 });
         this.eclat(ECLAT.felure, x, y, { taille: 0.34, duree: 0.07, couleur: 0xa8dcff, force: 4, z: 0.5 });
         if (blessures.pire > 0.55) this.bouffees(x, y, 1, { vitesse: 0.5, taille: 0.42, duree: 1.1, opacite: 0.42, couleur: 0x2a2730, monte: 1.5, ecart: 0.05, z: 0 });
+      }
+    }
+  }
+
+  // Fauteuil abîmé : ses tôles s'arrachent, ses câbles crépitent, et son groupe hydraulique fume de plus en plus.
+  suivreMachine(c, { modele: { blessures }, fauteuil, couleurs }, images) {
+    const { pire } = blessures;
+    for (const { x, y, z } of fauteuil.detacher()) {
+      for (let i = 0; i < 3; i += 1) {
+        this.debris.poser({
+          x: x + alea(-0.08, 0.08), y: y + alea(-0.12, 0.12), z, vx: c.vx * 0.4 + alea(-2.6, 2.6), vy: alea(1.6, 4.6), vz: alea(0.2, 2.2), taille: alea(0.13, 0.24), duree: alea(1, 1.6),
+          couleur: couleurs[2 - (i % 2)], plat: 0.09, rugosite: 0.4, gravite: 15, frein: 0.8, tournoie: 22,
+        });
+      }
+      this.etincelles(x, y, 16, { vitesse: 6, couleur: 0xffc879, duree: 0.6, taille: 0.04, gravite: 13 });
+      this.eclat(ECLAT.felure, x, y, { taille: 0.7, duree: 0.09, couleur: 0xa8dcff, force: 5, z: 0.5 });
+    }
+    const [crepite, fume] = [(pire - 0.28) * 0.09, THREE.MathUtils.smoothstep(pire, 0.3, 0.75)];
+    for (const image of images) {
+      if (Math.random() < crepite * this.part) {
+        const { x, y } = blessures.auHasard();
+        this.etincelles(x, y, 11, { vitesse: 3.8, vers: Math.PI / 2, ouverture: 3.4, couleur: 0xffc879, duree: 0.65, taille: 0.042, gravite: 12 });
+        this.eclat(ECLAT.felure, x, y, { taille: 0.42, duree: 0.08, couleur: 0xa8dcff, force: 4.5, z: 0.5 });
+      }
+      if (fume > 0 && image % (Math.abs(c.vx) > 3 ? 3 : 5) === 0) {
+        const { x, y } = fauteuil.groupe(LIEU);
+        this.bouffees(x, y, 1, { vitesse: 0.6, taille: 0.36 + fume * 0.32, duree: 1.3 + fume * 0.9, opacite: 0.16 + fume * 0.36, couleur: 0x46434c, monte: 3.4, ecart: 0.05, z: -0.8 });
       }
     }
   }
@@ -206,6 +242,119 @@ export class Effets {
     this.bouffees(debut, y + 0.15, 12, { vitesse: 9, vers: sens > 0 ? 0.12 : Math.PI - 0.12, ouverture: 0.35, taille: 1.2, duree: 0.8, opacite: 0.9, monte: 0.7, ecart: 0.4 });
     this.eclairer(debut + sens, haut, couleur, 16, 0.45);
     this.rendu.onde(debut + sens * 0.6, haut, 0.8, 4.6, 0.42);
+  }
+
+  // ---------- trous noirs ----------
+  // Un trou noir quitte les pinces : l'espace se détend d'un coup derrière lui.
+  lancerTrou({ x, y, sens, rayon, part, grand }, couleur) {
+    const arriere = sens > 0 ? Math.PI : 0;
+    if (!grand) {
+      this.eclat(ECLAT.etoile, x, y, { taille: 0.75, grossit: 3, duree: 0.09, couleur, force: 2.6 });
+      this.etincelles(x, y, 5, { couleur, vitesse: 6, vers: arriere, ouverture: 1.6, duree: 0.2, taille: 0.035, gravite: 5 });
+      return;
+    }
+    this.eclat(ECLAT.anneau, x, y, { taille: rayon * 1.6, grossit: 6 + part * 5, duree: 0.2, couleur, force: 0.8 });
+    this.etincelles(x, y, 16 + part * 26, { couleur, vitesse: 9 + part * 6, vers: arriere, ouverture: 2, duree: 0.4, gravite: 8 });
+    this.lignes(x, y - 1, arriere, 4 + part * 4, couleur);
+    const sol = this.solSous(x, y);
+    if (y - sol < 2.6) this.bouffees(x, sol + 0.1, 3 + part * 6, { vitesse: 4 + part * 3, vers: sens > 0 ? 0.15 : Math.PI - 0.15, ouverture: 0.5, taille: 0.8, duree: 0.6, opacite: 0.8, ecart: 0.4 });
+    this.eclairer(x, y, couleur, 5 + part * 12, 0.28);
+    this.rendu.onde(x, y, 0.3 + part * 0.4, 2 + part * 2.4, 0.34);
+  }
+
+  // Quelqu'un tombe dedans : tout se referme sur lui.
+  capturer({ x, y, rayon }, couleur) {
+    for (const [i, taille] of [6, 4.2].entries()) this.eclat(ECLAT.anneau, x, y, { taille: rayon * taille + 0.6, grossit: -(rayon * taille + 0.5) * 4.2, duree: 0.2, retard: i * 0.05, couleur, force: 0.9 });
+    this.eclat(ECLAT.halo, x, y, { taille: rayon * 4, grossit: -rayon * 6, duree: 0.2, couleur, force: 1.6, z: -0.4 });
+    this.eclairer(x, y, couleur, 9, 0.3);
+    this.rendu.onde(x, y, 0.45, 2.6, 0.3);
+  }
+
+  // Il s'évapore, et rend en lumière tout ce qui lui restait.
+  evaporer({ x, y, rayon, grand, touche, eclate }) {
+    const couleur = RAYONNEMENT;
+    if (!grand) {
+      this.eclat(ECLAT.halo, x, y, { taille: 0.7, duree: 0.1, couleur, force: 2 });
+      this.etincelles(x, y, touche ? 3 : 7, { couleur, vitesse: 5, braise: false, duree: 0.22, taille: 0.03, gravite: 2 });
+      return;
+    }
+    const t = eclate ? 1 : 0.6;
+    this.eclat(ECLAT.halo, x, y, { taille: rayon * 4.5 * t, grossit: 5, duree: 0.2, couleur, force: 2.6 * t });
+    this.eclat(ECLAT.gerbe, x, y, { taille: rayon * 5 * t, grossit: 12, duree: 0.22, couleur, force: 3 * t });
+    this.eclat(ECLAT.anneau, x, y, { taille: rayon, grossit: 7 * t + rayon * 10, duree: 0.28, couleur, force: 1 });
+    this.etincelles(x, y, 18 + 60 * rayon * t, { couleur, vitesse: 9 + rayon * 13, braise: false, duree: 0.55, taille: 0.04, gravite: 3 });
+    this.etincelles(x, y, 24 * rayon * t, { vitesse: 7, duree: 0.7 });
+    this.eclairer(x, y, couleur, 8 + rayon * 22, 0.34);
+    this.rendu.onde(x, y, Math.min(1, 0.35 + rayon * 0.7) * t, 2 + rayon * 5, 0.42);
+    if (rayon < 0.9) return;
+    // Une étoile entière vient de disparaître.
+    this.feu.poser({ x, y, z: -0.3, taille: 3, grossit: 4.5, duree: 0.7, angle: Math.random() * TOUR, couleur: 0xdcebff, opacite: 0.9 });
+    this.rendu.choc(x, y, 0.9);
+    this.secousseSol(x, this.solSous(x, y), 1.1, true);
+  }
+
+  // Le coup disparaît dans le trou noir qu'il tient : sa lumière y est aspirée.
+  absorber({ x, y, force = 5 }, vue, couleur) {
+    const { x: cx, y: cy } = vue?.foyer() ?? { x, y };
+    const [dx, dy] = [cx - x, cy - y];
+    const vers = Math.atan2(dy, dx);
+    this.eclat(ECLAT.etoile, x, y, { taille: 0.9, grossit: -3, duree: 0.13, couleur, force: 3 });
+    this.eclat(ECLAT.anneau, cx, cy, { taille: 2, grossit: -7, duree: 0.2, couleur, force: 0.7 });
+    this.etincelles(x, y, 10 + force, { couleur, vitesse: 5 + Math.hypot(dx, dy) * 4, vers, ouverture: 1, duree: 0.24, gravite: 0, braise: false });
+    this.eclairer(cx, cy, couleur, 5 + force * 0.4, 0.22);
+    this.rendu.onde(cx, cy, 0.25 + force * 0.015, 2, 0.3);
+  }
+
+  // Ce qui tourne autour des trous noirs lancés, et ce que le plus gros arrache à l'arène. `trous` : voir TrousNoirs.actifs (trous.js).
+  suivreTrous(trous, images) {
+    for (const { x, y, rayon, couleur, attire } of trous) {
+      for (const image of images) {
+        if (rayon < 0.18) {
+          if (image % 3 === 0) this.etincelles(x, y, 1, { couleur, vitesse: 1.2, duree: 0.25, taille: 0.028, gravite: 0, braise: false });
+          continue;
+        }
+        const nombre = (attire ? 5 : 1.4) * this.part;
+        for (let i = 0; i < nombre; i += 1) if (Math.random() < nombre - i) this.spirale(x, y, rayon, attire ? alea(2, 5.5) : rayon * 1.4 + alea(0.3, 0.9), couleur, attire ? 0.42 : 0.24);
+        if (image % 9 === 0) this.eclairer(x, y, couleur, attire ? 9 : 2 + rayon * 5, 0.24);
+        if (!attire) continue;
+        // La poussière, les pierres et l'air du sol filent vers lui.
+        const cote = Math.random() < 0.5 ? -1 : 1;
+        const sol = this.solSous(x + cote * 2.5, y);
+        if (sol > -50 && image % 2 === 0) this.bouffees(x + cote * alea(1.5, 5), sol + 0.12, 1, { vitesse: 5.5, vers: cote > 0 ? Math.PI - 0.35 : 0.35, ouverture: 0.3, taille: 0.8, duree: 0.6, opacite: 0.75, monte: 2.4 });
+        if (sol > -50 && image % 6 === 0) this.gravats(x + cote * alea(1, 3.5), sol, 2, 6, cote > 0 ? Math.PI - 0.9 : 0.9);
+      }
+    }
+  }
+
+  // Un grain de gaz part de `loin` mètres et tombe en tournant jusqu'au bord de l'ombre.
+  spirale(x, y, rayon, loin, couleur, duree, force = 6) {
+    const angle = Math.random() * TOUR;
+    const chute = (loin - rayon * 0.66) / duree;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    this.eclats.poser({
+      x: x + cos * loin, y: y + sin * loin, z: 0.35, vx: -cos * chute + sin * chute * 0.32, vy: -sin * chute - cos * chute * 0.32,
+      duree, taille: alea(0.03, 0.055), file: 0.05, couleur, force: force * alea(0.6, 1.3), image: ECLAT.etincelle,
+    });
+  }
+
+  // Propulseur allumé : fumée et braises là où la flamme frappe le sol, lueur sur tout ce qui l'entoure.
+  suivreFlammes({ jets }, images, eclat) {
+    for (const { force, lieu, direction, longueur } of jets) {
+      if (force < 0.4) continue;
+      const sol = this.solSous(lieu.x, lieu.y);
+      const portee = longueur * Math.min(force, 1.6) * 1.25;
+      const loin = direction.y < -0.05 ? (sol - lieu.y) / direction.y : Infinity;
+      for (const image of images) {
+        if (image % 5 === 0) this.eclairer(lieu.x + direction.x * 0.5, lieu.y + direction.y * 0.4, eclat, 2 + force * 3, 0.14);
+        if (loin < portee) {
+          const [gx, cote] = [lieu.x + direction.x * loin, Math.abs(direction.x) > 0.3 ? Math.sign(direction.x) : Math.random() < 0.5 ? -1 : 1];
+          if (image % 2 === 0) this.bouffees(gx, sol + 0.1, 1, { vitesse: 4.6 * force, vers: cote > 0 ? 0.25 : Math.PI - 0.25, ouverture: 0.5, taille: 0.75, duree: 0.55, opacite: 0.55, couleur: CHALEUR, monte: 1.2 });
+          this.etincelles(gx, sol + 0.04, 2, { vitesse: 6 * force, vers: cote > 0 ? 0.35 : Math.PI - 0.35, ouverture: 0.9, duree: 0.35, taille: 0.035 });
+        } else if (image % 3 === 0) {
+          this.bouffees(lieu.x + direction.x * portee, lieu.y + direction.y * portee, 1, { vitesse: 1.6, vers: Math.atan2(direction.y, direction.x), ouverture: 0.7, taille: 0.55, duree: 0.6, opacite: 0.32, couleur: SUIE, monte: 0.6, ecart: 0.08, z: -0.3 });
+        }
+      }
+    }
   }
 
   // Un pied qui se pose en pleine course.
@@ -310,7 +459,34 @@ export class Effets {
       case 'coup':
         this.impact(evenement, eclatDe(combattants[id]?.dernierAttaquant));
         this.blesser(evenement, vues[id]);
+        if (evenement.eclat) { // un tir explose au contact
+          this.feu.poser({ x, y, z: 0.1, taille: 0.45, grossit: 1.9, duree: 0.3, angle: Math.random() * TOUR, opacite: 0.9 });
+          this.bouffees(x, y, 1, { vitesse: 1.2, taille: 0.55, duree: 0.6, opacite: 0.4, couleur: SUIE, monte: 1.2, ecart: 0.08 });
+        }
         break;
+      case 'tir':
+        this.lancerTrou(evenement, propre);
+        break;
+      case 'capture':
+        this.capturer(evenement, eclatDe(combattants[id]?.dernierAttaquant));
+        break;
+      case 'battement':
+        this.eclat(ECLAT.anneau, x, y, { taille: evenement.rayon * 3, grossit: -evenement.rayon * 9, duree: 0.2, couleur: eclatDe(combattants[id]?.dernierAttaquant), force: 0.3 });
+        this.blesser({ x, y, sens: evenement.sens, niveau: 'faible', angle: Math.random() * TOUR }, vues[id]);
+        break;
+      case 'evaporation':
+        this.evaporer(evenement);
+        break;
+      case 'absorption':
+        this.absorber(evenement, vues[id], propre);
+        break;
+      case 'absorbeActif': {
+        const { x: cx, y: cy } = vues[id]?.foyer() ?? { x, y: y + 1 };
+        this.eclat(ECLAT.anneau, cx, cy, { taille: 2.2, grossit: -7, duree: 0.24, couleur: propre, force: 0.7 });
+        this.eclairer(cx, cy, propre, 6, 0.3);
+        this.rendu.onde(cx, cy, 0.3, 2.2, 0.3);
+        break;
+      }
       case 'geste':
         if (evenement.rasant) for (const cote of evenement.miroir ? [1, -1] : [1]) this.secousseSol(x + evenement.sens * 0.7 * cote, y, 0.5);
         if (evenement.onde) this.vague(x, y, evenement.sens, propre);
@@ -442,7 +618,7 @@ export class Effets {
   suivre(c, vue, images) {
     const { action, esquive } = c;
     if (c.estKO || c.arretImpact > 0) return;
-    const enTrajet = action?.coup.trajet && action.image >= action.coup.trajet.debut && action.image < action.coup.trajet.debut + action.coup.trajet.duree;
+    const enTrajet = (action?.coup.trajet?.vx || action?.coup.trajet?.vy) && !vue.fauteuil && action.image >= action.coup.trajet.debut && action.image < action.coup.trajet.debut + action.coup.trajet.duree;
     const cadence = (n) => images.some((i) => i % n === 0);
     if (((esquive && esquive.image < 20) || (enTrajet && !action.coup.stand && !action.coup.dessin)) && cadence(4)) vue.laisserFantome(action?.coup.ultime ? OR : vue.eclat);
     const { coup } = action ?? {};
@@ -451,7 +627,9 @@ export class Effets {
       // Des éclats convergent vers le poing, la lame ou le torse, de plus en plus vite.
       const t = action.charge / CHARGE.max;
       const centre = vue.aura ? { x: c.x, y: c.y + 1.2 } : vue.foyer();
-      for (let i = 0; i < images.length; i += 1) {
+      const { tient } = vue;
+      if (tient) for (let i = 0; i < images.length * (1 + t) * this.part; i += 1) this.spirale(centre.x, centre.y, tient.rayon, tient.rayon * 1.4 + 0.5 + t, vue.eclat, 0.26, 5 + t * 5);
+      else for (let i = 0; i < images.length; i += 1) {
         const angle = Math.random() * TOUR;
         const distance = 0.9 + t * 0.9;
         this.eclats.poser({
@@ -508,15 +686,18 @@ export class Effets {
     }
   }
 
-  maj(dt, combattants, vues = []) {
+  // `trous` : les trous noirs lancés dans l'arène.
+  maj(dt, combattants, vues = [], trous = []) {
     const avant = Math.floor(this.heure.value * 60);
     this.heure.value += dt;
     const images = Array.from({ length: Math.floor(this.heure.value * 60) - avant }, (_, i) => avant + i + 1);
     combattants.forEach((c, i) => {
       if (vues[i] && (aEffets(c) || c.smashFinal)) this.suivre(c, vues[i], images);
       if (vues[i]) this.suivreBlessures(c, vues[i], images);
+      if (vues[i]?.flammes && vues[i].objet.visible) this.suivreFlammes(vues[i].flammes, images, vues[i].eclat);
       this.suivreEjection(c, images);
     });
+    this.suivreTrous(trous, images);
 
     const { eclair, lieuEclair } = this.lumieres;
     eclair.value.setScalar(0);

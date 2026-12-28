@@ -177,6 +177,82 @@ const SONS = {
     t({ de: 82, a: 330, duree: 0.42, gain: 0.3, attaque: 0.22, grain: 2.4 });
     b({ filtre: 'bandpass', q: 1, de: 900, a: 300, duree: 0.25, gain: 0.5, retard: 0.24 });
   },
+  // ---------- fauteuil et bras robotiques ----------
+  // Un vérin part d'un coup sec ; le bras télescopique sort, étage après étage.
+  verin: ({ t, b }) => {
+    t({ type: 'sawtooth', de: 210, a: 640, duree: 0.15, gain: 0.22, attaque: 0.012, voile: [900, 2600, 700] });
+    t({ type: 'triangle', de: 424, a: 1290, duree: 0.14, gain: 0.1, attaque: 0.012 });
+    b({ filtre: 'highpass', de: 4200, a: 6800, duree: 0.13, gain: 0.32, attaque: 0.01 });
+    b({ filtre: 'bandpass', q: 3, de: 1500, a: 700, duree: 0.04, gain: 0.7, retard: 0.12 });
+    t({ de: 150, a: 80, duree: 0.07, gain: 0.4, retard: 0.12, grain: 1.6 });
+  },
+  telescope: ({ t, b, m }) => {
+    t({ type: 'sawtooth', de: 170, a: 980, duree: 0.27, gain: 0.22, attaque: 0.02, voile: [700, 3400, 900] });
+    b({ filtre: 'highpass', de: 3600, a: 7600, duree: 0.28, gain: 0.35, attaque: 0.03 });
+    for (const [i, retard] of [0.05, 0.12, 0.19].entries()) {
+      b({ filtre: 'bandpass', q: 4, de: 1700 + i * 500, a: 1100, duree: 0.035, gain: 0.7, retard });
+      t({ de: 190 - i * 25, a: 90, duree: 0.06, gain: 0.35, retard, grain: 1.8 });
+    }
+    m({ f: 940, duree: 0.24, gain: 0.07, retard: 0.19 });
+  },
+  // Le propulseur s'allume ; `poussee` : juste de quoi sauter.
+  propulseur: ({ t, b, s }) => {
+    b({ filtre: 'highpass', de: 1800, a: 900, duree: 0.05, gain: 0.6 });
+    b({ de: 2600, a: 420, duree: 0.62, gain: 0.85, attaque: 0.03, grain: 2.6 });
+    b({ filtre: 'bandpass', q: 0.8, de: 700, a: 240, duree: 0.7, gain: 0.6, attaque: 0.04 });
+    t({ de: 78, a: 44, duree: 0.6, gain: 0.7, attaque: 0.02, grain: 2.4 });
+    s({ de: 900, sommet: 3400, a: 1200, duree: 0.6, gain: 0.25, q: 0.8 });
+  },
+  poussee: ({ t, b }) => {
+    b({ de: 2300, a: 360, duree: 0.34, gain: 0.8, attaque: 0.015, grain: 2.2 });
+    b({ filtre: 'bandpass', q: 0.9, de: 900, a: 300, duree: 0.36, gain: 0.5, attaque: 0.02 });
+    t({ de: 92, a: 48, duree: 0.3, gain: 0.55, grain: 2 });
+  },
+  // Les moteurs des roues, à chaque mètre parcouru.
+  roule: ({ t, b }) => {
+    t({ type: 'triangle', de: 176, a: 184, duree: 0.26, gain: 0.12, attaque: 0.09 });
+    t({ type: 'sawtooth', de: 352, a: 366, duree: 0.26, gain: 0.05, attaque: 0.09, voile: [500, 900, 500] });
+    b({ filtre: 'bandpass', q: 1.2, de: 420, a: 380, duree: 0.24, gain: 0.3, attaque: 0.08 });
+  },
+  // ---------- trous noirs ----------
+  // Un son qui s'enfonce : tout ce qui approche ralentit et devient grave.
+  tir: ({ t, b, s, force }) => {
+    t({ de: 210 + force * 3, a: 34, duree: 0.7, gain: 0.8, grain: 2.2 });
+    s({ de: 2600, sommet: 900, a: 90, duree: 0.6, gain: 0.7, q: 1 });
+    for (const f of [58, 87.2, 116.5]) t({ type: 'sawtooth', de: f * 1.5, a: f * 0.8, duree: 0.8, gain: 0.08, attaque: 0.05, voile: [900, 1600, 160] });
+    b({ filtre: 'highpass', de: 2400, a: 700, duree: 0.06, gain: 0.5 });
+  },
+  microTir: ({ t, b }) => {
+    t({ type: 'triangle', de: 1150, a: 190, duree: 0.11, gain: 0.45 });
+    t({ de: 240, a: 60, duree: 0.12, gain: 0.5, grain: 1.6 });
+    b({ filtre: 'bandpass', q: 2, de: 3200, a: 700, duree: 0.08, gain: 0.45 });
+  },
+  capture: ({ t, b, s }) => {
+    s({ de: 4200, sommet: 1200, a: 80, duree: 0.75, gain: 0.7, q: 1.2 });
+    t({ de: 330, a: 31, duree: 0.8, gain: 0.8, grain: 2.4 });
+    t({ type: 'triangle', de: 660, a: 52, duree: 0.7, gain: 0.2 });
+    b({ de: 900, a: 120, duree: 0.4, gain: 0.5 });
+  },
+  battement: ({ t, b }) => { t({ de: 74, a: 38, duree: 0.3, gain: 0.85, grain: 2 }); b({ filtre: 'bandpass', q: 2.4, de: 900, a: 240, duree: 0.16, gain: 0.45, attaque: 0.02 }); },
+  // Il rend tout ce qu'il avait pris : une lumière qui siffle, puis le choc.
+  evaporation: ({ t, b, s, m }) => {
+    s({ de: 700, sommet: 7600, a: 3800, duree: 0.42, gain: 0.45, q: 1 });
+    b({ filtre: 'highpass', de: 1600, a: 5200, duree: 0.3, gain: 0.6 });
+    b({ de: 5200, a: 110, duree: 0.8, gain: 0.7, grain: 2.6 });
+    t({ de: 130, a: 29, duree: 0.8, gain: 0.85, grain: 2.6 });
+    for (const [i, f] of [1175, 1568, 2349, 3136].entries()) t({ de: f, a: f * 1.02, duree: 0.9, gain: 0.05, retard: 0.02 + i * 0.03, attaque: 0.03 });
+    m({ f: 2093, duree: 0.8, gain: 0.05 });
+  },
+  pouf: ({ b, t }) => { b({ filtre: 'bandpass', q: 1.2, de: 2600, a: 5200, duree: 0.07, gain: 0.4 }); t({ de: 520, a: 1400, duree: 0.05, gain: 0.08 }); },
+  absorption: ({ t, b, s }) => {
+    s({ de: 4600, sommet: 1500, a: 130, duree: 0.42, gain: 0.7, q: 1.3 });
+    t({ de: 260, a: 40, duree: 0.42, gain: 0.7, grain: 2 });
+    b({ filtre: 'bandpass', q: 1, de: 1800, a: 300, duree: 0.09, gain: 0.6 });
+  },
+  absorbeActif: ({ t, s }) => {
+    s({ de: 260, sommet: 1700, a: 420, duree: 0.4, gain: 0.4, q: 1.4 });
+    for (const f of [55, 82.4, 110]) t({ type: 'sawtooth', de: f * 0.8, a: f, duree: 0.6, gain: 0.1, attaque: 0.12, voile: [200, 900, 200] });
+  },
   // ---------- déplacements ----------
   pas: ({ t, b, matiere }) => {
     if (matiere === 'neige') { b({ filtre: 'bandpass', q: 0.9, de: 2600, a: 1300, duree: 0.13, gain: 0.32, attaque: 0.02 }); t({ de: 150, a: 105, duree: 0.09, gain: 0.16 }); } else { b({ filtre: 'bandpass', q: 1, de: 2100, a: 1100, duree: 0.035, gain: 0.3 }); b({ de: 700, a: 200, duree: 0.07, gain: 0.3 }); }
@@ -240,6 +316,8 @@ const MIXAGE = {
   meteore: [1.4, 0.35], aura: [0.6, 0.35], vague: [0.8, 0.6], recolte: [0.83, 0.3], auraPleine: [0.37, 0.6], claque: [5.7, 0.08], dechire: [1.6, 0.12], tole: [2.9, 0.2], entaille: [1.78, 0.8], armure: [2.54, 0.14], bouclier: [2.07, 0.14], perce: [2.57, 0.2], brisure: [1.1, 0.5],
   contre: [1.27, 0.6], contreActif: [1.26, 0.2], saisie: [2.34, 0.1], geste: [0.39, 0.05], lame: [0.51, 0.07], elan: [0.45, 0.14],
   crayon: [0.84, 0.12], gribouille: [0.67, 0.12], page: [1.37, 0.08], gomme: [0.72, 0.1], encre: [2.3, 0.3],
+  verin: [0.7, 0.08], telescope: [0.75, 0.12], propulseur: [0.55, 0.2], poussee: [0.32, 0.12], roule: [0.38, 0.04],
+  tir: [1, 0.45], microTir: [1.6, 0.12], capture: [0.9, 0.5], battement: [1, 0.2], evaporation: [1, 0.6], pouf: [3, 0.1], absorption: [1, 0.35], absorbeActif: [0.75, 0.3],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -257,6 +335,8 @@ export function sonDe(e) {
     }
     case 'geste': return e.onde ? 'vague' : e.aura ? 'aura' : e.lame ? 'lame' : 'geste';
     case 'son': return e.son in SONS ? e.son : null;
+    case 'tir': return e.grand ? 'tir' : 'microTir';
+    case 'evaporation': return e.grand ? 'evaporation' : e.touche ? null : 'pouf'; // l'explosion d'un petit s'entend déjà au contact
     case 'bouclier': return e.perce ? 'perce' : 'bouclier';
     case 'atterrissage': return e.dur ? 'receptionDure' : 'reception';
     case 'ko': return 'ejection';

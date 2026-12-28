@@ -18,22 +18,23 @@ export class Ruban {
     this.maille.frustumCulled = false;
   }
 
-  // `points` : du début à la fin, dans le repère du parent ; `origine` est retranchée.
+  // `points` : du début à la fin, dans le repère du parent ; `origine` est retranchée. En un point `debout`, la bande
+  // reste verticale ; sinon elle est en travers du tracé.
   // `largeur` : nombre (la bande s'affine jusqu'au bout) ou fonction de l'avancement, de 0 à 1.
   // Renvoie la longueur du tracé.
   dessiner(points, largeur, origine = { x: 0, y: 0, z: 0 }) {
     const { position: positions, uv } = this.maille.geometry.attributes;
     // L'avancement suit la longueur parcourue : un geste en deux images finit quand même en pointe.
     const longueurs = [0];
-    for (let i = 1; i < points.length; i += 1) longueurs.push(longueurs[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y));
+    for (let i = 1; i < points.length; i += 1) longueurs.push(longueurs[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y, points[i].z - points[i - 1].z));
     const total = longueurs.at(-1) || 1;
     for (let i = 0; i < this.nombre; i += 1) {
       const n = Math.min(i, points.length - 1);
       const p = points[n];
       const avant = points[Math.max(n - 1, 0)];
       const apres = points[Math.min(n + 1, points.length - 1)];
-      const dx = apres.x - avant.x;
-      const dy = apres.y - avant.y;
+      const dx = p.debout ? 1 : apres.x - avant.x;
+      const dy = p.debout ? 0 : apres.y - avant.y;
       const long = Math.hypot(dx, dy) || 1;
       const t = i > n ? 1 : longueurs[n] / total;
       const demi = (typeof largeur === 'function' ? largeur(t) : largeur * (1 - t)) / 2;

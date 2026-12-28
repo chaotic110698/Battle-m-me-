@@ -19,8 +19,8 @@ export function intentionsMannequin(comportement, mannequin, joueur, image) {
     return intentions;
   }
   if (comportement === 'immobile') return intentions;
-  // Saisi, il se débat (sauf quand il est réglé sur « immobile »).
-  if (mannequin.tenuPar !== null) {
+  // Saisi, ou pris dans un trou noir, il se débat (sauf quand il est réglé sur « immobile »).
+  if (mannequin.tenuPar !== null || mannequin.captif) {
     intentions.axeX = Math.floor(image / 14) % 2 ? 1 : -1;
     return intentions;
   }

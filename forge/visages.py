@@ -1,4 +1,4 @@
-"""Morphologies et visages. Personnages originaux : aucun ne reprend une personne réelle."""
+"""Morphologies et visages. Personnages originaux, sauf un : Stephen Hawking, modelé à la main en hommage, sans photo."""
 
 
 def deux(prefixe, *reglages):
@@ -90,4 +90,29 @@ GIGACHAD = dict(
     peau=('skin_young_caucasian_male_bare.jpg', 'skin_middleage_caucasian_male_bare.jpg', 0.35),
     yeux='eyes_brownlight.png',
     sourcils='eyebrows_eyebrow009',
+)
+
+# Hommage : ni photo ni relevé, des réglages choisis à la main pour l'évoquer. Front haut, oreilles généreuses, regard
+# clair et vif sous des sourcils levés, nez assez long, grande bouche et sourire en coin.
+HAWKING = dict(
+    macro=dict(muscle=0.30, poids=0.30, taille=0.50, proportions=0.5, caucasian=1.0, age=0.78),
+    details={
+        'head/head-oval': 0.35, 'head/head-fat-decr': 0.30, 'head/head-scale-vert-incr': 0.10, 'head/head-angle-in': 0.15,
+        'forehead/forehead-scale-vert-incr': 0.35, 'forehead/forehead-temple-decr': 0.15, 'forehead/forehead-trans-forward': 0.10,
+        'chin/chin-width-decr': 0.20, 'chin/chin-height-incr': 0.15, 'chin/chin-bones-decr': 0.15, 'chin/chin-jaw-drop-incr': 0.10,
+        'eyebrows/eyebrows-trans-up': 0.35, 'eyebrows/eyebrows-angle-down': 0.15,
+        **deux('eyes', ('eye-corner2-down', 0.35), ('eye-bag-incr', 0.35), ('eye-scale-incr', 0.10), ('eye-eyefold-angle-down', 0.3)),
+        **deux('cheek', ('cheek-bones-incr', 0.35), ('cheek-volume-decr', 0.25), ('cheek-inner-decr', 0.30)),
+        'nose/nose-scale-vert-incr': 0.30, 'nose/nose-scale-depth-incr': 0.15, 'nose/nose-point-width-incr': 0.35, 'nose/nose-width2-incr': 0.15, 'nose/nose-width3-incr': 0.15, 'nose/nose-base-down': 0.10,
+        'mouth/mouth-scale-horiz-incr': 0.45, 'mouth/mouth-lowerlip-volume-incr': 0.35, 'mouth/mouth-laugh-lines-in': 0.45, 'mouth/mouth-dimples-in': 0.30,
+        **deux('ears', ('ear-scale-incr', 0.30), ('ear-lobe-incr', 0.30), ('ear-wing-incr', 0.15)),
+        'neck/neck-scale-horiz-decr': 0.35, 'neck/neck-double-incr': 0.15,
+        'expression/units/caucasian/eyebrows-left-up': 0.55, 'expression/units/caucasian/eyebrows-right-up': 0.35,
+        'expression/units/caucasian/eyebrows-left-inner-up': 0.35, 'expression/units/caucasian/eyebrows-right-inner-up': 0.35,
+        'expression/units/caucasian/mouth-corner-puller': 0.85, 'expression/units/caucasian/mouth-part-later': 0.10,
+        'expression/units/caucasian/eye-left-slit': 0.20, 'expression/units/caucasian/eye-right-slit': 0.20,
+    },
+    peau=('skin_middleage_caucasian_male_bare.jpg', 'skin_old_caucasian_male_bare.jpg', 0.55),
+    yeux='eyes_blue.png',
+    sourcils='eyebrows_eyebrow001',
 )

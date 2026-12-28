@@ -154,9 +154,10 @@ def expressions_visage(C, ids, accessoires, colles=(), plus=None):
     return {k: une(e) for k, e in {**EXPRESSIONS, **(plus or {})}.items()}
 
 
-def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degats=None, avant_export=None):
+def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degats=None, avant_export=None, plus=None):
     """`degats(C, pieces)` : où ce personnage s’abîme, une fonction à donner à `carte` (blessures.py).
-    `avant_export()` : change la pose au repos une fois les textures cuites (poings qui se ferment)."""
+    `avant_export()` : change la pose au repos une fois les textures cuites (poings qui se ferment).
+    `plus` : {matière: [pièces]} qui n'ont pas de texture, comme des verres de lunettes."""
     if APERCU:
         apercu(nom, pieces, poils_p, matieres, palettes['cible' if VARIANTE else 'couleur'])
         return
@@ -180,6 +181,7 @@ def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degat
     groupes = [('corps', [avec_nom(p) for p in pieces])]
     if poils_p:
         groupes.append(('poils', [avec_nom(p) for p in poils_p]))
+    groupes += [(genre, [avec_nom(p) for p in lot]) for genre, lot in (plus or {}).items()]
     if degats:
         carte(groupes[0][1], 1024, degats(C, pieces), SORTIE + nom + '-degats.png')
         dit('carte des dégâts')

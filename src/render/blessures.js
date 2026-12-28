@@ -23,6 +23,18 @@ const PARTIES = [
   ]),
 ];
 
+// Un fauteuil roulant et ses deux bras robotiques (fauteuil.js).
+const PARTIES_MACHINE = [
+  { repere: 'siege', avance: 0.12, os: ['siege'] },
+  { repere: 'tuyere', avance: 0.08, os: ['chassis', 'tuyere'] },
+  ...['G', 'D'].flatMap((c) => [
+    { repere: `capot${c}`, avance: 0.1, os: ['capot', 'roue'].map((n) => n + c) },
+    { repere: `roulette${c}`, avance: 0, os: ['fourche', 'roulette'].map((n) => n + c) },
+    { repere: `tourelle${c}`, avance: 0, os: ['tourelle', 'bras'].map((n) => n + c) },
+    { repere: `poignet${c}`, avance: 0, os: ['avant', 'tige1', 'tige2', 'poignet', 'doigt1', 'doigt2', 'doigt3'].map((n) => n + c) },
+  ]),
+];
+
 // Deuxième valeur transmise au dessin, selon ce que le personnage a sous la peau.
 const SUITES = {
   // Le métal mis à nu reste brûlant un instant.
@@ -37,13 +49,19 @@ export class Blessures {
     this.suivre = SUITES[matiere] ?? (() => 0);
     this.total = 0;
     this.choc = null; // dernier point frappé
-    this.parties = PARTIES.map(({ repere, avance, os: noms }) => ({ lieu: os[repere], avance, indices: noms.map((n) => ordre.indexOf(n)).filter((i) => i >= 0), recu: 0, gain: 0, niveau: 0, suite: 0 }));
+    this.ordre = ordre;
+    this.parties = (os.chassis ? PARTIES_MACHINE : PARTIES).map(({ repere, avance, os: noms }) => ({ lieu: os[repere], avance, indices: noms.map((n) => ordre.indexOf(n)).filter((i) => i >= 0), recu: 0, gain: 0, niveau: 0, suite: 0 }));
     this.valeurs = Array.from({ length: OS_MAX }, () => new THREE.Vector2());
   }
 
   // Partie la plus abîmée, de 0 à 1.
   get pire() {
     return Math.max(...this.parties.map((p) => p.niveau));
+  }
+
+  // Dégâts visibles autour d'une articulation, de 0 à 1.
+  niveauDe(nom) {
+    return this.valeurs[this.ordre.indexOf(nom)].x;
   }
 
   // Ce que subissent les étoffes attachées aux épaules.
@@ -265,6 +283,54 @@ const COUCHES = {
       normal = incliner(normal, vec2(
         hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
         hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici) * nue);`,
+  },
+  // Fauteuil : la peinture saute, la tôle se perce, ses plaques tombent, le cuir se fend sur sa mousse, l'écran se fêle, et la suie gagne.
+  // Carte : niveau où la surface s'ouvre (rouge), niveau de la suie (bleu), et ce qu'elle est (vert, voir forge/blessures.py) :
+  // 0 métal plein, 0,06 à 0,19 plaque mince selon le cran où elle tombe, 0,24 à 0,37 trou dans une telle plaque, 0,5 cuir ou gomme, 1 verre.
+  tole: {
+    tete: `${OUTILS}
+  uniform float veille;
+  float hauteur(vec3 plaie) {
+    float ouvert = vPlaie.x - plaie.r;
+    return mix(-0.0010, -0.0060, step(0.42, plaie.g)) * smoothstep(0.0, 0.10, ouvert) + 0.0005 * smoothstep(-0.05, 0.0, ouvert);
+  }`,
+    debut: `
+      vec3 plaie = texture2D(carteDegats, vMapUv).rgb;
+      float ouvert = vPlaie.x - plaie.r;
+      // La nature d'un point ne se mélange pas à celle du voisin : elle est lue sans lissage.
+      plaie.g = texelFetch(carteDegats, ivec2(fract(vMapUv) * vec2(textureSize(carteDegats, 0))), 0).g;
+      float verre = step(0.75, plaie.g), souple = step(0.42, plaie.g) * (1.0 - verre), metal = 1.0 - verre - souple;
+      float trou = step(0.215, plaie.g) * metal;
+      if (metal > 0.5 && plaie.g > 0.035) {
+        float cran = floor((plaie.g - 0.06 - 0.18 * trou) / 0.013 + 0.5);
+        if (trou * ouvert > 0.0 || vPlaie.x > 0.45 + 0.045 * cran) discard;
+      }
+      float nu = smoothstep(0.0, 0.014 + fwidth(ouvert), ouvert);
+      float suie = smoothstep(0.0, 0.36, vPlaie.x - plaie.b) * (1.0 - verre);
+      float brule = smoothstep(-0.30, -0.02, ouvert) * trou; // la peinture a cloqué autour du trou`,
+    matiere: `
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.034, 0.030, 0.027), suie * 0.62);
+      roughnessFactor = mix(roughnessFactor, 0.90, suie * 0.75);
+      metalnessFactor *= 1.0 - suie * 0.55;
+      // Au bord d'un éclat on voit l'apprêt clair ; au milieu, l'acier nu, sombre là où le choc a creusé.
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.020, 0.017, 0.015), brule * 0.85);
+      roughnessFactor = mix(roughnessFactor, 0.85, brule);
+      float bord = smoothstep(-0.045, 0.0, ouvert) * (1.0 - nu);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.40, 0.36), bord * metal * 0.75);
+      roughnessFactor = mix(roughnessFactor, 0.80, bord * metal);
+      vec3 acier = mix(vec3(0.50, 0.48, 0.46), vec3(0.20, 0.17, 0.15), smoothstep(0.06, 0.42, ouvert));
+      vec3 mousse = mix(vec3(0.16, 0.105, 0.045), vec3(0.62, 0.47, 0.22), smoothstep(0.0, 0.13, ouvert)) * (0.75 + 0.5 * fract(sin(dot(floor(vMapUv * 1700.0), vec2(12.9898, 78.233))) * 43758.5453));
+      diffuseColor.rgb = mix(diffuseColor.rgb, metal * acier + souple * mousse + verre * vec3(0.72, 0.80, 0.84), nu);
+      roughnessFactor = mix(roughnessFactor, metal * 0.42 + souple * 0.96 + verre * 0.6, nu);
+      metalnessFactor = mix(metalnessFactor, metal * 0.95, nu);`,
+    relief: `
+      float ici = hauteur(plaie);
+      normal = incliner(normal, vec2(
+        hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
+        hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici) * (1.0 - verre));`,
+    lumiere: `
+      totalEmissiveRadiance += diffuseColor.rgb * brille * (2.6 * veille - 1.4);
+      totalEmissiveRadiance += vec3(5.0, 1.0, 0.10) * vPlaie.y * vPlaie.y * smoothstep(-0.05, 0.0, ouvert) * metal;`,
   },
   // Les poils partent avec la peau qui les porte : leur attribut \`_peau\` est son seuil.
   poils: { tete: 'varying vec2 vPlaie;', debut: 'if (vPlaie.x > vPeau - 0.02) discard;' },

@@ -1,5 +1,5 @@
 // Logique d'un combattant. Aucune dépendance à Three.js : le rendu ne fait que lire cet état.
-import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CHARGE, ROULADE, VISEE, IMAGES_PAR_SECONDE } from '../data/config.js';
+import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CAPTIVITE, CHARGE, ROULADE, VISEE, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { aEffets, dureeTotale, frappesDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
@@ -100,6 +100,9 @@ export class Combattant {
     this.plateformeIgnoree = null;
     this.imagesDescente = 0;
     this.action = null; // { id, coup, image, touches, charge, direction, suite }
+    this.tirs = []; // ce qu'il vient de lancer : le monde s'en charge à la même image (projectiles.js)
+    this.captif = null; // pris dans un trou noir : { trou, reste, ferme }
+    this.repit = 0; // images pendant lesquelles un trou noir ne peut plus le retenir
     this.enGarde = false;
     this.etourdi = 0; // bouclier brisé
     this.tient = null; // identifiant de la victime saisie
@@ -135,10 +138,11 @@ export class Combattant {
 
   // La zone où l'on peut être touché suit la posture.
   get hauteur() {
+    const { hauteur = CORPS.hauteur } = this.physique;
     if (this.aTerre) return 0.7;
     if (this.accroupi) return 1.15;
     const { stature, part } = this.posture ?? {};
-    return stature ? CORPS.hauteur + (stature - CORPS.hauteur) * part : CORPS.hauteur;
+    return stature ? hauteur + (stature - hauteur) * part : hauteur;
   }
 
   // Pendant une fente, le corps part en avant : la zone vulnérable le suit.
@@ -185,6 +189,7 @@ export class Combattant {
   // Images avant qu'il puisse agir de nouveau.
   get occupe() {
     const arret = this.arretImpact;
+    if (this.captif) return arret + this.captif.reste;
     if (this.etourdissement > 0) return arret + this.etourdissement;
     if (this.etourdi > 0) return arret + this.etourdi;
     if (this.aTerre > 0) return Math.max(0, this.aTerre - (TAPIS.duree - TAPIS.attente));
@@ -197,11 +202,12 @@ export class Combattant {
   // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
   copie() {
     const c = Object.assign(Object.create(Combattant.prototype), this);
-    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade']) if (c[cle]) c[cle] = { ...c[cle] };
+    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif']) if (c[cle]) c[cle] = { ...c[cle] };
     if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
     if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
     c.utilises = new Set(this.utilises);
     c.signaux = [];
+    c.tirs = [];
     return c;
   }
 
@@ -268,6 +274,14 @@ export class Combattant {
       this.etat = 'tenu';
       return;
     }
+    // Au centre d'un trou noir : lui seul décide de la position (projectiles.js). Se débattre abrège l'attente.
+    if (this.captif) {
+      this.seDebattre(intentions);
+      this.captif.reste -= 1 + (this.captif.ferme ? 0 : this.secousses * CAPTIVITE.parSecousse);
+      this.secousses = 0;
+      this.imageEtat += 1;
+      return;
+    }
 
     this.memoriser(intentions);
     this.detecterSprint(intentions);
@@ -288,6 +302,7 @@ export class Combattant {
 
     if (this.releve > 0) this.releve -= 1;
     if (this.sansRebord > 0) this.sansRebord -= 1;
+    if (this.repit > 0) this.repit -= 1;
     this.enGarde = false;
     this.accroupi = false;
     if (this.rebord) {
@@ -416,6 +431,10 @@ export class Combattant {
       }
     }
     if (coup.retournement && action.image === preparation + active) this.sens *= -1;
+    if (coup.tir?.images.includes(action.image)) {
+      action.rang = (action.rang ?? -1) + 1;
+      this.tirs.push({ coup, action, rang: action.rang });
+    }
     this.annoncerAction(evenements);
     if (!intentions.rapideTenu) action.relache = true;
     // □ jamais relâché : la rafale prend le relais.
@@ -424,7 +443,7 @@ export class Combattant {
       return;
     }
     if (coup.boucle && action.image >= preparation + active) {
-      const insiste = intentions.rapideTenu || this.martelage.depuis <= MARTELAGE.ecart * 1.5;
+      const insiste = action.bouton === 'speciale' ? intentions.specialeTenu : intentions.rapideTenu || this.martelage.depuis <= MARTELAGE.ecart * 1.5;
       if (insiste && action.tour < coup.boucle.max) {
         action.tour += 1;
         action.image = preparation;
@@ -446,12 +465,12 @@ export class Combattant {
     else if (coup.chuteLibre && !this.sol) this.libre = true;
   }
 
-  // On reste au bout de la préparation tant que la commande est maintenue : charge, visée ou récolte d'aura.
+  // On reste au bout de la préparation tant que la commande est maintenue : charge, visée, récolte d'aura ou geste tenu.
   // Renvoie vrai si la pose est tenue (ou abandonnée) à cette image.
   tenirPose(intentions, evenements) {
     const { action } = this;
     const { coup } = action;
-    if (!coup.charge && !coup.vise && !coup.recolte) return false;
+    if (!coup.charge && !coup.vise && !coup.recolte && !coup.tient) return false;
     if (coup.chargeTouche && intentions.bouclier) {
       this.action = null; // le bouclier annule la charge
       return true;
@@ -465,6 +484,8 @@ export class Combattant {
     } else if (coup.vise) {
       if (action.tenue >= coup.vise.max) return false;
       action.charge = Math.min(CHARGE.max, action.charge + CHARGE.max / coup.vise.max);
+    } else if (coup.tient) {
+      if (action.tenue >= coup.tient) return false;
     } else {
       if (action.charge >= CHARGE.max) return false;
       action.charge += 1;
@@ -515,6 +536,7 @@ export class Combattant {
     for (const [debut, son] of coup.sons ?? []) if (image === debut) signaler('son', { son });
     if (image === coup.armure?.[0]) signaler('armureActive');
     if (image === coup.contre?.debut) signaler('contreActif');
+    if (image === coup.absorbe?.[0]) signaler('absorbeActif');
   }
 
   // Déplacement imposé par certaines attaques.
@@ -610,7 +632,7 @@ export class Combattant {
     else if (this.memoire.saut > 0) {
       this.memoire.saut = 0;
       this.quitterRebord(vers * 3, this.physique.vitesseSaut * 1.15);
-      evenements.push({ type: 'saut', x: this.x, y: this.y });
+      evenements.push({ type: 'saut', id: this.id, x: this.x, y: this.y });
     } else if (x === vers || intentions.axeY > 0.6) monter('releve');
     else if (x === rebord.cote || intentions.axeY < -0.6 || rebord.image > REBORD.max) this.quitterRebord(rebord.cote * 2, 0);
   }
@@ -891,7 +913,7 @@ export class Combattant {
       this.chuteRapide = false;
       this.culbute = false;
       this.descenteEnAttente = 0;
-      evenements.push({ type: double ? 'doubleSaut' : 'saut', x: this.x, y: this.y });
+      evenements.push({ type: double ? 'doubleSaut' : 'saut', id: this.id, x: this.x, y: this.y });
       this.ecourterSaut(intentions);
     }
     this.demarrerAttaque(intentions);
@@ -973,6 +995,7 @@ export class Combattant {
     this.gagnerJauge(degats, true);
     // Super-armure : les dégâts comptent, mais rien n'interrompt.
     if (this.enArmure) return 0;
+    this.liberer();
     this.rebord = null;
     this.aTerre = 0;
     this.releve = 0;
@@ -1003,8 +1026,35 @@ export class Combattant {
     return force;
   }
 
+  // Pris dans un trou noir pendant ce nombre d'images ; `ferme` : se débattre n'y change rien.
+  capturer(trou, images, ferme = false) {
+    this.figer(0);
+    this.libre = false;
+    this.aTerre = 0;
+    this.releve = 0;
+    this.etourdi = 0;
+    this.accroupi = false;
+    this.chuteRapide = false;
+    this.projete = false;
+    this.sol = null;
+    this.cote = 0;
+    this.secousses = 0;
+    this.captif = { trou, reste: images, ferme };
+    this.etat = 'captif';
+    this.imageEtat = 0;
+  }
+
+  // Sorti d'un trou noir, quelle qu'en soit la raison : le suivant ne le retiendra pas tout de suite.
+  liberer() {
+    if (!this.captif) return;
+    this.captif = null;
+    this.repit = CAPTIVITE.repit;
+    this.sautsRestants = Math.max(this.sautsRestants, 1);
+  }
+
   // Immobilisé par une attaque ultime.
   figer(images) {
+    this.liberer();
     this.action = null;
     this.roulade = null;
     this.esquive = null;
@@ -1024,6 +1074,7 @@ export class Combattant {
     this.imagesSaisie = SAISIE.duree;
     this.coupSaisie = 0;
     this.memoire.rapide = 0;
+    victime.liberer();
     victime.cote = 0;
     victime.secousses = 0;
     victime.tenuPar = this.id;
@@ -1053,6 +1104,7 @@ export class Combattant {
   ejecter(evenements) {
     evenements.push({ type: 'ko', id: this.id, x: this.x, y: this.y });
     this.imagesKO = COMBAT.imagesAvantReapparition;
+    this.captif = null;
     this.vx = 0;
     this.vy = 0;
     this.action = null;

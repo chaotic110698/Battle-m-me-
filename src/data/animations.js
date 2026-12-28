@@ -95,6 +95,15 @@ export const ANIMATIONS = {
     type: 'pose',
     pose: { buste: -15, tete: -15, epauleG: -25, coudeG: 20, epauleD: -35, coudeD: 15, hancheG: 15, genouG: 30, hancheD: -5, genouD: 45, bassin: 0.12 },
   },
+  // Pris au centre d'un trou noir : il flotte, bras et jambes à l'abandon.
+  captif: {
+    type: 'cycle',
+    periode: 62,
+    poses: [
+      { bascule: -16, buste: -20, tete: -22, torsion: -12, epauleG: 142, coudeG: 30, epauleD: -58, coudeD: 40, hancheG: 52, genouG: 74, hancheD: 4, genouD: 52 },
+      { bascule: 12, buste: 14, tete: 10, torsion: 14, epauleG: 84, coudeG: 52, epauleD: 62, coudeD: 34, hancheG: 12, genouG: 46, hancheD: 44, genouD: 80 },
+    ],
+  },
   etourdi: {
     type: 'cycle',
     periode: 50,

@@ -23,7 +23,7 @@
 // armure, intangible : [début, fin[ images où l'on n'est pas interrompu, ou pas touché.
 // contre      : { debut, fin, riposte, facteur }.
 // trajet      : { debut, duree, vx, vy, vxFin, vyFin } déplacement imposé, et vitesse gardée en sortant.
-// boucle      : { max, sortie } recommence tant que □ est tenu ou martelé.
+// boucle      : { max, sortie } recommence tant que □ est tenu ou martelé (△ tenu, pour une spéciale).
 // maintien, martele : coup lancé si □ reste tenu, ou s'il est appuyé très vite plusieurs fois.
 // suite       : peut dépendre de la direction { neutre, haut, bas } ; fenetreSuite : [début, fin[.
 // chargeTouche: 'speciale' si la charge se fait avec △ ; bonusCharge : puissance ajoutée au maximum.
@@ -34,6 +34,12 @@
 // zoneCharge  : ce que la charge ajoute à la zone d'arrivée, quand elle est complète.
 // vise        : { max, angle, portee } on garde △ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
 //               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
+// tient       : le geste reste en place tant que △ est tenu, au plus ce nombre d'images.
+// absorbe     : [début, fin[ images où les coups reçus disparaissent, sans dégâts ni riposte.
+// tir         : ce que le coup lance dans l'arène (src/sim/projectiles.js). Une valeur, ou deux : sans charge et à pleine charge.
+//               `images` où il part, `x` et `y` d'où il part, `ecart` : d'un tir à l'autre, un peu plus haut puis un peu plus bas ;
+//               `rayon`, `vitesse`, `portee` (m), `degats`, `ejection`. `immobilise` : images pendant lesquelles il retient sa
+//               victime. Il peut aussi rester sur place `duree` images et attirer { portee, force }, puis éclater { rayon }.
 // recolte     : jauge gagnée à chaque image où △ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
 // sons        : [[image, nom], …] sons propres au coup (src/son.js).

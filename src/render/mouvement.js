@@ -5,10 +5,13 @@ import { angleLame } from '../sim/lame.js';
 import { CHARGE, ROULADE } from '../data/config.js';
 
 export const ARTICULATIONS = ['buste', 'torsion', 'tete', 'epauleG', 'coudeG', 'epauleD', 'coudeD', 'hancheG', 'genouG', 'hancheD', 'genouD', 'bassin', 'avance', 'bascule', 'hauteur', 'poignet'];
+// Celles d'un fauteuil à deux bras robotiques : src/data/personnages/hawking.js.
+export const MACHINE = ['gx', 'gy', 'gz', 'gp', 'dx', 'dy', 'dz', 'dp', 'assise', 'pousse', 'jets', 'lie'];
+const TOUTES = [...ARTICULATIONS, ...MACHINE];
 
 export function interpoler(a, b, t) {
   const pose = {};
-  for (const cle of ARTICULATIONS) pose[cle] = (a[cle] ?? 0) * (1 - t) + (b[cle] ?? 0) * t;
+  for (const cle of TOUTES) pose[cle] = (a[cle] ?? 0) * (1 - t) + (b[cle] ?? 0) * t;
   return pose;
 }
 
@@ -26,7 +29,7 @@ export function poseCycle(animation, image) {
   const t = position - i;
   const [a, b, c, d] = [-1, 0, 1, 2].map((k) => poses[(i + k + n) % n]);
   const pose = {};
-  for (const cle of ARTICULATIONS) {
+  for (const cle of TOUTES) {
     const [p0, p1, p2, p3] = [a[cle] ?? 0, b[cle] ?? 0, c[cle] ?? 0, d[cle] ?? 0];
     pose[cle] = 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t);
   }
@@ -90,7 +93,7 @@ export function poseDe(combattant) {
   if (combattant.etat === 'porte' && combattant.coupSaisie > 0) {
     const { porte, coupEnSaisie } = animations;
     const avancement = 1 - combattant.coupSaisie / combattant.moveset.coupSaisie.delai;
-    const arme = { ...porte.pose, epauleD: -35, coudeD: 110, torsion: -20 };
+    const arme = coupEnSaisie.elan ?? { ...porte.pose, epauleD: -35, coudeD: 110, torsion: -20 };
     if (avancement < 0.2) return interpoler(porte.pose, arme, 1);
     return interpoler(coupEnSaisie.pose, porte.pose, Math.max(0, (avancement - 0.5) * 2));
   }

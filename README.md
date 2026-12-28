@@ -3,7 +3,7 @@
 ![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Quatre combattants : Stick Man, le Boxeur, l'Épéiste et le Giga Chad. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Cinq combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad et Stephen Hawking. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
@@ -68,10 +68,11 @@ Combattants en maillage à squelette, avec visage expressif et vêtements animé
 
 **Les dégâts se voient.** La partie touchée s'abîme la première, puis tout le corps à mesure que le pourcentage monte. Une nouvelle vie efface tout.
 La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste, un mousquetaire à la d'Artagnan, voit sa tenue se déchirer : casaque, manches, culotte, plumes et cape. La peau huilée du Giga Chad ternit et s'érafle.
+Stephen Hawking, lui, n'est jamais blessé : c'est son fauteuil qui se détériore. La peinture saute, le cuir se fend, l'écran se fêle, les tôles des bras se percent puis s'arrachent, une roue se voile, et la machine se met à fumer.
 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
-Le premier combat charge une dizaine de mégaoctets, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
+Le premier combat charge une vingtaine de mégaoctets, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
 
 ## Commandes par défaut
 
@@ -117,7 +118,7 @@ Le mode debug (F2 ou Réglages → Jeu et debug) affiche en direct ce que le jeu
 
 ## Personnages
 
-Personnages originaux, valeurs propres à ce jeu. Tous les coups et leurs dégâts : pause, puis « Liste des coups ».
+Coups et valeurs propres à ce jeu. Tous les coups et leurs dégâts : pause, puis « Liste des coups ».
 
 **Stick Man**, polyvalent. □ enchaîne les poings, L1 les pieds.
 
@@ -160,6 +161,16 @@ Avec △, il dessine ses attaques :
 - ↑ △ *archer* : gardez △ et orientez le stick, il s'envole dans la direction de son bras tendu.
 - ↓ △ maintenu, les doigts sous le menton : la **jauge d'aura** monte. Pleine, ses trois prochaines spéciales partent à pleine puissance, sans charge.
 
+**Stephen Hawking**, en hommage à l'astrophysicien. Dans son fauteuil, il tient ses adversaires à distance avec ses trous noirs ; de près, deux bras robotiques frappent pour lui. Assis, il est plus difficile à toucher en hauteur.
+
+- □ □ □ : une pince, l'autre, puis les deux. → □ □ : les bras s'allongent, étage après étage, pour toucher de loin.
+- ↓ □ *décollage* : les bras soulèvent le fauteuil et le propulseur crache une flamme de chaque côté. ↑ □ *big crunch* : les deux bras partent de la droite et de la gauche, et se rejoignent au-dessus de lui.
+- △ *trou noir* : maintenez pour le faire grossir. Plus il est gros, plus il va loin, fait mal et retient longtemps sa victime ; puis il s'évapore.
+- → △ *micro-trous noirs* : gardez △, ils partent l'un après l'autre et explosent au contact.
+- ↓ △ *horizon des événements* : le trou noir avale le coup, sans dégâts et sans rien renvoyer. Gardez △ pour le tenir plus longtemps.
+- ↑ △ *mise à feu* : le propulseur l'emporte vers le haut, avec ceux qu'il touche.
+- Smash Final, *singularité* : un trou noir énorme attire tout ce qui l'entoure, puis s'évapore d'un coup.
+
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
 
 **Déplacements avancés** (tous sauf Stick Man) : marche, accroupi, petit saut (appui bref), chute rapide (↓ en retombant), esquive sur place (bouclier + ↓), esquive aérienne, rebord, chute au sol et relevé, réception au bouclier.
@@ -198,13 +209,13 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
 - Les poses sont dans `src/data/animations.js`, celles du Giga Chad, tournées vers la caméra, dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
-- Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé…) sont décrits en tête du fichier.
+- Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé, tir, absorption…) sont décrits en tête du fichier.
   Une donnée oubliée ou incohérente est signalée au lancement du combat.
 
 ### Ajouter un personnage
 
 1. Un moveset dans `src/data/personnages/` : ses coups, ses commandes, sa physique et ses `mecaniques`.
-   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame.
+   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame, et `hawking.js` depuis la place de ses pinces.
 2. Une fiche dans `src/data/personnages.js` : il apparaît alors dans l'écran de choix, la liste des coups et les tests.
    Avec le `style` d'un personnage existant, il est déjà jouable sous cette apparence.
 3. Son propre modèle, fabriqué dans [`forge/`](forge/README.md) : `src/assets/modeles/<style>.glb` et ses textures, puis ses portraits.
@@ -235,11 +246,13 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Entrées, états, reconnaissance | `commandes/entrees.js`, `commandes/etats.js`, `commandes/reconnaissance.js` |
 | Movesets et enchaînements | `data/movesets/`, `data/personnages/`, `sim/moveset.js` |
 | Zones de frappe et zones vulnérables | `sim/combat.js`, `sim/lame.js` (épée et pointe) |
+| Tirs : vol, contact, immobilisation, absorption | `sim/projectiles.js` |
 | Dégâts, éjection, armure, jauges | `sim/combattant.js` |
 | Bot et niveaux de difficulté | `ia/bot.js`, `ia/prevision.js`, `ia/connaissances.js`, `data/bots.js` |
 | Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js`, `render/posture.js` |
 | Poids du corps : chocs, chutes, réceptions | `render/souplesse.js` |
 | Modèles, étoffes et dégâts visibles | `render/combattant.js`, `render/modele.js`, `render/tissu.js`, `render/blessures.js` |
+| Fauteuil et bras robotiques, trous noirs, flammes | `render/fauteuil.js`, `render/trous.js`, `render/flammes.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
 
@@ -256,7 +269,11 @@ Les coups entre joueurs fonctionnent déjà : la simulation traite une liste de 
 
 ## Crédits
 
-Les personnages, leurs noms et leurs coups sont propres à ce jeu. Ses ressources de départ sont libres de droits :
+Les personnages et leurs coups sont propres à ce jeu.
+
+Stephen Hawking (1942-2018) y figure en hommage. Son visage a été sculpté pour ce jeu, sans partir d'une photo ; son fauteuil et ses pouvoirs sont inventés. Ce projet n'est lié ni à ses proches ni à ses ayants droit : pour un usage commercial, il faudrait leur accord.
+
+Les ressources de départ sont libres de droits :
 
 | Ressource | Source | Licence |
 |---|---|---|

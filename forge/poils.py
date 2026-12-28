@@ -3,10 +3,11 @@ from commun import *
 from PIL import Image, ImageFilter
 
 
-def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2), effile=0.75, ondule=0.06, contraste=0.35, regroupe=0.5, flou=0.0, depart=0.0):
+def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2), effile=0.75, ondule=0.06, contraste=0.35, regroupe=0.5, flou=0.0, depart=0.0, gris=None):
     """Mèche dessinée brin par brin (racine en bas). Renvoie une image RGBA.
     `flou` : part des brins qui se clairsèment vers les bords, pour qu'on ne voie pas la forme de la carte.
-    `depart` : les racines s'échelonnent sur cette part de la longueur, au lieu de former une ligne."""
+    `depart` : les racines s'échelonnent sur cette part de la longueur, au lieu de former une ligne.
+    `gris` : (couleur, part) des cheveux blancs mêlés aux autres."""
     alea = np.random.default_rng(graine)
     k = 2
     W, H = largeur * k, hauteur * k
@@ -28,7 +29,9 @@ def brins(largeur, hauteur, nombre, graine, racine, pointe, epaisseur=(1.0, 2.2)
         d = np.abs(xs - x[:, None])
         a = np.clip(e[:, None] - d + 0.5, 0, 1)
         ombre = 0.72 + 0.28 * np.clip(1 - d / np.maximum(e[:, None], 0.5), 0, 1)
-        c = (racine[None] * (1 - t[:, None] ** 0.7) + pointe[None] * t[:, None] ** 0.7) * teinte
+        blanc = gris is not None and alea.random() < gris[1]
+        c = np.repeat(np.array([gris[0]], float), H, 0) if blanc else racine[None] * (1 - t[:, None] ** 0.7) + pointe[None] * t[:, None] ** 0.7
+        c = c * teinte
         rgb = rgb * (1 - a[..., None]) + (c[:, None] * ombre[..., None]) * a[..., None]
         alpha = np.maximum(alpha, a)
     im = Image.fromarray(np.concatenate([np.clip(rgb, 0, 255), alpha[..., None] * 255], 2).astype(np.uint8), 'RGBA')
@@ -61,6 +64,28 @@ def atlas(chemin, taille, cases):
         page.paste(im.convert('RGBA').resize((round(l * taille), round(h * taille)), Image.LANCZOS), (round(x * taille), round((1 - y - h) * taille)))
     etaler(page).save(chemin)
     return {n: c for n, (_, c) in cases.items()}
+
+
+def teinter(im, couleur):
+    """Garde la forme des poils, change leur couleur."""
+    im = im.convert('RGBA')
+    return Image.merge('RGBA', [Image.new('L', im.size, c) for c in couleur] + [im.getchannel('A')])
+
+
+def semer(t, p, alpha, nombre, seuil):
+    """Points tirés au hasard sur une maille d'accessoire, là où son image est plus opaque que `seuil`."""
+    coins = np.concatenate([[0], np.cumsum(t['faceSizes'])[:-1]]).astype(int)
+    tri = np.concatenate([np.stack([coins, coins + 1, coins + 2], 1), np.stack([coins, coins + 2, coins + 3], 1)[np.array(t['faceSizes']) > 3]])
+    P_, U = p[np.array(t['faceVerts'], int)[tri]], np.array(t['uvs'], float).reshape(-1, 2)[np.array(t['faceUVs'], int)[tri]]
+    aire = np.linalg.norm(np.cross(P_[:, 1] - P_[:, 0], P_[:, 2] - P_[:, 0]), axis=1)
+    sort = np.random.default_rng(2)
+    k = sort.choice(len(tri), nombre, p=aire / aire.sum())
+    a, b = sort.random(nombre), sort.random(nombre)
+    a, b = np.where(a + b > 1, 1 - a, a), np.where(a + b > 1, 1 - b, b)
+    bary = np.stack([1 - a - b, a, b], 1)[..., None]
+    uv = (U[k] * bary).sum(1).clip(0, 0.9999)
+    dense = alpha[((1 - uv[:, 1]) * alpha.shape[0]).astype(int).clip(0, alpha.shape[0] - 1), (uv[:, 0] * alpha.shape[1]).astype(int)] > seuil
+    return (P_[k] * bary).sum(1)[dense]
 
 
 def cartes(definitions, segments=3, nom='meches'):
@@ -107,6 +132,27 @@ def ruban(chemin, dehors, largeurs, case, creux=0.18, travers=2):
         if i:
             faces += [[(i - 1) * nb + q, (i - 1) * nb + q + 1, i * nb + q + 1, i * nb + q] for q in range(travers)]
     return v, uv, faces
+
+
+def pousser(arbre, racine, flux, longueur, epaisseur, segments=6, elan=0.55, profil=(0.15, 0.75, 1.0, 1.0, 0.9, 0.75, 0.55)):
+    """Chemin d'une mèche peignée sur le crâne : elle suit `flux(point)` et reste à `epaisseur` de la surface.
+    `elan` : part de sa direction gardée d'un segment au suivant. Renvoie les points et la direction du dehors."""
+    au_plus_pres = lambda q: [np.array(x) for x in arbre.find_nearest(Vector(q))[:2]]
+    p, n = au_plus_pres(racine)
+    chemin, dehors, d = [p - n * 0.0015], [n], None
+    for i in range(1, segments + 1):
+        f = np.asarray(flux(p), float)
+        f = f - n * (f @ n)
+        f /= max(np.linalg.norm(f), 1e-6)
+        d = f if d is None else d * elan + f * (1 - elan)
+        d = d - n * (d @ n)
+        d /= max(np.linalg.norm(d), 1e-6)
+        p, n1 = au_plus_pres(p + d * longueur / segments)
+        n = n * 0.4 + n1 * 0.6  # sans à-coups au passage de l'oreille
+        n /= np.linalg.norm(n)
+        chemin.append(p + n * epaisseur * np.interp(i / segments, np.linspace(0, 1, len(profil)), profil))
+        dehors.append(n)
+    return chemin, dehors
 
 
 def assembler(rubans, nom):

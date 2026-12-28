@@ -7,6 +7,7 @@ const RAD = Math.PI / 180;
 const CHAMPS_DUREE = ['duree.preparation', 'duree.active', 'duree.recuperation'];
 const CHAMPS_ZONE = ['zone.x', 'zone.y', 'zone.rayon'];
 const CHAMPS_COUP = ['degats', 'ejection.angle', 'ejection.base', 'ejection.croissance', 'arretImpact', 'secousse'];
+const CHAMPS_TIR = ['x', 'y', 'rayon', 'vitesse', 'degats']; // un nombre, ou deux : sans charge et à pleine charge
 
 function verifier(id, attaque, champs, animations) {
   if (!attaque) throw new Error(`Attaque « ${id} » introuvable.`);
@@ -30,6 +31,11 @@ export function verifierMoveset(moveset, animations) {
     for (const frappe of frappes) {
       // Chaque frappe a sa zone : un cercle, ou la lame d'une épée.
       if (!frappe.lame && !attaque.sansZone) verifier(id, { ...attaque, ...frappe }, CHAMPS_ZONE);
+    }
+    if (attaque.tir) {
+      const { tir, duree } = attaque;
+      for (const champ of CHAMPS_TIR) if (![tir[champ]].flat().every(Number.isFinite)) throw new Error(`Attaque « ${id} » : le tir a besoin d'un nombre pour « ${champ} ».`);
+      if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
     }
     // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
     if (attaque.charge && attaque.trajet?.debut < attaque.duree.preparation) throw new Error(`Attaque « ${id} » : l'élan commence pendant la charge.`);

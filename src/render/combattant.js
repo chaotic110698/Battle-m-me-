@@ -1,6 +1,7 @@
 // Vue 3D d'un combattant. Interface : `objets` (à placer dans la scène), `maj(combattant, alpha, dt)`, `flash()`,
 // `encaisser(evenement)`, `encaisserBouclier()`, `laisserFantome(couleur)`, `eclat` (couleur de son énergie), `foyer()`,
-// `pas` (force du pas posé à cette image, 0 sinon), `lame` (son de l'épée rangée ou tirée à cette image) et `heurt` (vitesse à laquelle son corps vient de heurter le sol).
+// `pas` (force du pas posé à cette image, 0 sinon), `lame` (son de l'épée rangée ou tirée à cette image), `heurt` (vitesse à laquelle son corps vient de heurter le sol)
+// et `lentilles` (ce que le trou noir qu'il tient dévie de l'image).
 // La pose du jeu, à laquelle s'ajoute le poids du corps (souplesse.js), est appliquée à un squelette simple ;
 // le modèle réaliste le suit (modele.js, posture.js).
 import * as THREE from 'three';
@@ -9,8 +10,11 @@ import { CHARGE, ROULADE } from '../data/config.js';
 import { OS } from '../data/squelette.js';
 import { EPEE } from '../sim/lame.js';
 import { aEffets, dosTourne, zoneDe } from '../sim/moveset.js';
+import { placeDuTir } from '../sim/projectiles.js';
 import { Aura } from './aura.js';
 import { Crayon } from './crayon.js';
+import { Assise, Fauteuil } from './fauteuil.js';
+import { Flammes } from './flammes.js';
 import { Ressort, groupement, poseDe, poseSuite, portion } from './mouvement.js';
 import { construireCorps, construireSquelette } from './costumes.js';
 import { creerBulle, creerLueur, creerTrainee } from './lueurs.js';
@@ -19,6 +23,7 @@ import { Sillage } from './sillage.js';
 import { Figure } from './figure.js';
 import { Souplesse } from './souplesse.js';
 import { Etoffes } from './tissu.js';
+import { TrouTenu } from './trous.js';
 
 const DEG = Math.PI / 180;
 const BIAIS = 0.35; // de trois quarts, légèrement tourné vers la caméra
@@ -31,12 +36,29 @@ const OR = new THREE.Color(0xffa928);
 const BLANC = new THREE.Color(1, 0.96, 0.9);
 const BLEU = new THREE.Color(0x4aa8ff);
 const SOUFFLE = new THREE.Color(0xdfe9ff);
+const BRAISE = new THREE.Color(0xff9a4a);
 const PAS = { marche: 0.55, course: 0.8, sprint: 1.1 };
 // Traînée d'un coup : articulation autour de laquelle tourne chaque extrémité, durée en secondes, finesse.
 const RACINES = { gantG: 'epauleG', gantD: 'epauleD', botteG: 'hancheG', botteD: 'hancheD' };
 const DUREE_TRACE = 0.2;
 const POINTS_TRACE = 48;
+const SOUFFRANTS = new Set(['touche', 'etourdi', 'tenu', 'captif', 'culbute', 'aterre']);
 const NIVEAUX_BOUCLIER = [0xff3a4a, 0xffb52e, 0x2fb8ff].map((c) => new THREE.Color(c));
+
+// Où il tient le trou noir qui absorbe les coups, si le coup ne le dit pas.
+const TROU_ABSORBANT = { x: 0.86, y: 1.04, rayon: 0.42 };
+
+const animationsDe = (c) => c.moveset.animations ?? ANIMATIONS;
+
+// Orientation du plan du jeu quand le corps, de trois quarts, regarde vers `face`.
+const planDe = (face) => -Math.PI * THREE.MathUtils.clamp((-face - BIAIS) / (Math.PI - 2 * BIAIS), 0, 1);
+
+// Les pinces s'écartent, au-dessus et au-dessous, à mesure que le trou noir grossit entre elles.
+function ecarter(pose, { x, y, rayon, part }) {
+  const ecart = rayon + 0.12;
+  const vise = { gx: x, gy: y + ecart, gz: 0.1, dx: x, dy: y - ecart, dz: 0.1 };
+  return { ...pose, ...Object.fromEntries(Object.entries(vise).map(([cle, valeur]) => [cle, pose[cle] + (valeur - pose[cle]) * part])) };
+}
 
 export class CombattantVue {
   constructor(apparence) {
@@ -51,6 +73,7 @@ export class CombattantVue {
     this.orientation = new Ressort(FACE_DROITE);
     this.etirement = new Ressort(1);
     this.taille = new Ressort(1);
+    this.capture = new Ressort(0);
     this.temps = 0;
     this.etaitAuSol = true;
     this.souplesse = 1; // de la mèche ou de la plume
@@ -70,9 +93,7 @@ export class CombattantVue {
     this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...(this.tissus?.objets ?? []), ...(this.aura?.objets ?? []), ...(this.crayon?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
-    this.trainee = creerTrainee(POINTS_TRACE);
-    this.trace = [];
-    this.objet.add(this.trainee.maille);
+    this.trainees = [this.creerTrainee()];
     if (this.poignet) {
       this.sillage = new Sillage();
       this.objet.add(this.sillage.objet);
@@ -96,6 +117,30 @@ export class CombattantVue {
     this.imagePosee = null; // dernière image d'attaque dessinée
     this.corps = new Souplesse({ arme: Boolean(this.poignet) });
     this.figure = new Figure(); // pose en volume, tournée vers la caméra
+    if (apparence.fauteuil) this.installer(apparence);
+  }
+
+  // Assis dans une machine : elle a son propre poids, et deux bras dont les pinces remplacent ses mains.
+  installer({ eclat }) {
+    this.corps = new Assise();
+    this.fauteuil = this.modele?.posture ?? new Fauteuil(this.machine);
+    this.biais = 0; // de combien la machine est tournée par rapport au plan du jeu
+    this.tourne = 0;
+    this.flammes = new Flammes(eclat);
+    this.trou = new TrouTenu(eclat);
+    this.tient = null; // le trou noir entre ses pinces : { x, y, rayon, part }
+    this.parcouru = 0; // mètres roulés depuis le dernier bruit de moteur
+    for (const cote of ['G', 'D']) this.rotation.add(this[`epaule${cote}`], this.extremites[`gant${cote}`]);
+    this.trainees.push(this.creerTrainee()); // ses deux bras frappent souvent ensemble
+    this.objet.add(this.trou.objet);
+    this.objets.push(...this.flammes.objets);
+  }
+
+  // Une traînée : son ruban, et les points par où le membre vient de passer.
+  creerTrainee() {
+    const ruban = creerTrainee(POINTS_TRACE);
+    this.objet.add(ruban.maille);
+    return { ruban, points: [], enVolume: false, lacet: 0 };
   }
 
   get heurt() {
@@ -104,6 +149,10 @@ export class CombattantVue {
 
   get lame() {
     return this.modele?.fourreau?.son;
+  }
+
+  get lentilles() {
+    return [this.trou?.lentille].filter(Boolean);
   }
 
   flash(force = 8) {
@@ -122,7 +171,7 @@ export class CombattantVue {
 
   // D'où part son énergie, dans le monde.
   foyer() {
-    return this.halo.getWorldPosition(new THREE.Vector3());
+    return (this.tient ? this.trou.objet : this.halo).getWorldPosition(new THREE.Vector3());
   }
 
   encaisserBouclier() {
@@ -163,10 +212,15 @@ export class CombattantVue {
     if (c.etat !== 'touche') this.tremblement = 0;
     else if (c.arretImpact > 0) this.objet.position.x += Math.sin(c.arretImpact * 2.5) * this.tremblement;
     this.majSecousses(c, attaque, h);
+    if (this.fauteuil) {
+      this.majTrou(c, attaque, animationsDe(c), alpha, h);
+      this.rouler(c);
+    }
     this.majPose(c, attaque, h, nette, coup);
     this.majVisage(c, h);
     this.majEnergie(c, attaque);
     this.objet.updateMatrixWorld(true);
+    this.flammes?.maj(h, this.pose, this.fauteuil, this.objet.visible, this.taille.valeur);
     this.modele?.abimer(c, Math.min(dt, 0.05));
     this.aura?.maj(h, this.auraDe(c, attaque, alpha));
     const gomme = this.dessiner(c, attaque, alpha, h);
@@ -188,12 +242,44 @@ export class CombattantVue {
     // Un corps réaliste se déforme à peine : ce sont ses genoux et son dos qui amortissent.
     let e = THREE.MathUtils.clamp(this.etirement.suivre(allonge, 22, h, 0.45), 0.75, 1.22);
     if (this.modele) e = 1 + (e - 1) * 0.22;
+    // Au bord d'un trou noir, les corps s'étirent.
+    e *= 1 + this.capture.suivre(c.etat === 'captif' ? 0.09 + 0.045 * Math.sin(this.temps * 11) : 0, 14, h, 0.7);
     const t = this.taille.suivre(attaque?.geant ? TAILLE_GEANT : 1, 16, h, 0.6);
     this.rotation.scale.set(t / Math.sqrt(e), t * e, t / Math.sqrt(e));
   }
 
+  // Le trou noir qu'il forme entre ses pinces : il grossit pendant la charge, avale les coups, ou célèbre la victoire.
+  majTrou(c, attaque, animations, alpha, h) {
+    const image = c.action ? Math.max(0, c.action.image - 1 + alpha) : 0;
+    const fete = c.celebre && animations.victoire.trou;
+    let tient = null;
+    if (fete) tient = { ...fete, rayon: fete.rayon * portion(c.imageEtat, fete.de, fete.a), part: portion(c.imageEtat, fete.de - 14, fete.de + 8) };
+    else if (attaque?.absorbe) {
+      const [debut, fin] = attaque.absorbe;
+      if (image < fin) tient = { ...(attaque.trou ?? TROU_ABSORBANT), part: portion(image, 0, debut) };
+    } else if (attaque?.tir?.immobilise && !attaque.tir.duree && image < attaque.tir.images[0]) {
+      const place = placeDuTir(attaque.tir, c.action.charge / CHARGE.max);
+      const part = portion(image, 2, 12);
+      tient = { ...place, rayon: place.rayon * part, part };
+    }
+    const lance = this.tient && !tient && attaque?.tir;
+    this.tient = tient;
+    this.trou.suivre(tient?.rayon > 0 ? tient : null, c.sens, h, Boolean(lance));
+  }
+
+  // Tous les mètres environ, on entend ses moteurs.
+  rouler(c) {
+    const force = c.sol && PAS[c.etat];
+    const pas = this.lieu === undefined || !force ? 0 : Math.abs(this.objet.position.x - this.lieu);
+    this.lieu = this.objet.position.x;
+    this.parcouru += pas < 1 ? pas : 0;
+    if (this.parcouru < 0.9 + force * 0.5 || !force) return;
+    this.pas = force;
+    this.parcouru = 0;
+  }
+
   majPose(c, attaque, h, nette, coup) {
-    const animations = c.moveset.animations ?? ANIMATIONS;
+    const animations = animationsDe(c);
     const pose = c.celebre ? poseSuite(animations.victoire, c.imageEtat) : poseDe(c);
     const image = c.action?.image ?? 0;
     const frappe = attaque && image >= attaque.duree.preparation && image < attaque.duree.preparation + attaque.duree.active;
@@ -206,7 +292,8 @@ export class CombattantVue {
     // En courant, le bras droit ne se balance qu'une fois l'épée au fourreau.
     const tenue = !attaque && animations[c.etat]?.tenue;
     if (tenue) for (const cle of Object.keys(tenue)) pose[cle] = THREE.MathUtils.lerp(tenue[cle], pose[cle], fourreau?.libre ?? 0);
-    const p = corps.poser(c, pose, { animations, coup, frappe, nette, raideur, h });
+    const p = corps.poser(c, this.tient ? ecarter(pose, this.tient) : pose, { animations, coup, frappe, nette, raideur, h });
+    this.pose = p;
     // Quand il se retourne, les épaules partent avant les hanches.
     if (!attaque) p.torsion += THREE.MathUtils.clamp(this.orientation.vitesse * 1.3, -26, 26);
     if (fourreau && !attaque) p.torsion += fourreau.torsion;
@@ -265,6 +352,14 @@ export class CombattantVue {
     this.rotation.rotation.y = face + total('tour') + corps.vrille.valeur * DEG;
     this.pivot.rotation.z = -p.bascule * DEG - total('salto') - roue;
     if (this.poignet) this.viserLame(p, face);
+    if (this.fauteuil) {
+      // Un fauteuil ne fait pas de galipette : il file en pivotant sur ses roues.
+      this.rotation.rotation.y += roue;
+      this.biais = planDe(face) - face;
+      this.tourne = -planDe(face) / Math.PI; // 0 : il regarde à droite ; 1 : à gauche
+      this.fauteuil.blessures = this.modele?.blessures;
+      if (!this.modele) this.fauteuil.appliquer(this, p, { souffle: respiration, sol: Boolean(c.sol) }, h);
+    }
     if (this.modele) this.majModele(c, attaque, p, { souffle: respiration, boule, figure: this.figure }, h);
 
     this.bulle.visible = c.etat === 'garde';
@@ -343,7 +438,7 @@ export class CombattantVue {
   }
 
   majModele(c, attaque, p, nuances, h) {
-    const animation = attaque && (c.moveset.animations ?? ANIMATIONS)[attaque.animation];
+    const animation = attaque && animationsDe(c)[attaque.animation];
     const image = c.action?.image ?? 0;
     const frappe = attaque && image >= attaque.duree.preparation - 2 && image <= attaque.duree.preparation + attaque.duree.active + 2;
     const penche = Math.abs(Math.sin(this.pivot.rotation.z / 2)) > 0.15;
@@ -365,22 +460,22 @@ export class CombattantVue {
       }
       pied.avant = altitude;
     }
-    const blesse = ['touche', 'etourdi', 'tenu', 'culbute', 'aterre'].includes(c.etat);
+    const blesse = SOUFFRANTS.has(c.etat);
     const force = Boolean(attaque) && (frappe || (c.action.charge ?? 0) > 0);
     const pose = this.figure.part;
+    const calme = Boolean(this.fauteuil); // ce sont ses bras qui forcent : lui garde son léger sourire
     this.modele.grimacer({
       cligne: this.temps % 3.4 < 0.12 ? 1 : 0,
-      douleur: blesse ? 1 : 0,
-      effort: force ? 1 - pose : c.etat === 'porte' ? 0.6 : 0,
-      sourire: blesse ? 0 : 0.2 + 0.8 * pose,
+      douleur: blesse ? (calme ? 0.3 : 1) : 0,
+      effort: calme ? 0 : force ? 1 - pose : c.etat === 'porte' ? 0.6 : 0,
+      sourire: blesse ? 0 : calme ? (c.celebre ? 1 : 0.45) : 0.2 + 0.8 * pose,
       contracte: Math.max(force ? 1 : 0, attaque || c.celebre ? pose : pose * 0.4),
     }, h);
   }
 
   // Garde le bras armé et la lame dans le plan du jeu, quelle que soit la torsion du corps.
   viserLame(p, face) {
-    const tourne = THREE.MathUtils.clamp((-face - BIAIS) / (Math.PI - 2 * BIAIS), 0, 1);
-    const plan = -Math.PI * tourne + (this.rotation.rotation.y - face);
+    const plan = planDe(face) + (this.rotation.rotation.y - face);
     const parent = this.rotation.quaternion.clone().multiply(this.pivot.quaternion).multiply(this.buste.quaternion).multiply(this.torse.quaternion);
     const voulu = new THREE.Quaternion().setFromAxisAngle(AXE_Y, plan).multiply(this.pivot.quaternion)
       .multiply(new THREE.Quaternion().setFromAxisAngle(AXE_Z, (p.epauleD - p.buste) * DEG));
@@ -393,7 +488,7 @@ export class CombattantVue {
   }
 
   majVisage(c, h) {
-    const blesse = ['touche', 'etourdi', 'tenu', 'culbute', 'aterre'].includes(c.etat);
+    const blesse = SOUFFRANTS.has(c.etat);
     const cligne = this.temps % 3.4 < 0.12;
     for (const oeil of this.yeux) oeil.scale.y = blesse ? 0.3 : cligne ? 0.1 : 1;
 
@@ -402,13 +497,14 @@ export class CombattantVue {
     const enCharge = charge > 0 && c.action.image < c.attaqueEnCours.duree.preparation;
     if (enCharge) this.objet.position.x += Math.sin(charge * 2.4) * 0.04;
     // La victime qui se débat gigote.
-    if (c.etat === 'tenu' && c.agitation > 0) this.objet.position.x += Math.sin(c.agitation * 2.1) * 0.09;
+    if ((c.etat === 'tenu' || c.etat === 'captif') && c.agitation > 0) this.objet.position.x += Math.sin(c.agitation * 2.1) * 0.09;
 
     // Un seul message à la fois, du plus urgent au plus discret.
     const contre = c.action?.coup.contre;
     if (this.flashRestant > 0) this.illuminer(BLANC, (this.flashRestant / 8) * 2);
     else if (contre && c.action.image >= contre.debut && c.action.image < contre.fin) this.illuminer(this.aura ? this.energie : BLEU, this.aura ? 0.5 : 1.6);
-    else if (enCharge) this.illuminer(this.energie, (charge % 10 < 5 ? 0.35 : 0.1) + charge / 90);
+    else if (enCharge) this.illuminer(this.energie, ((charge % 10 < 5 ? 0.35 : 0.1) + charge / 90) * (this.tient ? 0.3 : 1)); // un trou noir éclaire déjà
+    else if (c.etat === 'captif') this.illuminer(BRAISE, 0.55 + 0.2 * Math.sin(this.temps * 23)); // éclairé par le disque
     else if (c.enArmure) this.illuminer(this.energie, 0.7 + 0.35 * Math.sin(this.temps * 40));
     else this.illuminer(BLANC, c.intangible ? 0.55 : 0); // les coups passent à travers
     this.flashRestant = Math.max(0, this.flashRestant - h * 40);
@@ -419,7 +515,7 @@ export class CombattantVue {
     const image = c.action?.image ?? 0;
     const part = (c.action?.charge ?? 0) / CHARGE.max;
     let niveau = 0;
-    if (attaque && aEffets(c) && !this.aura) {
+    if (attaque && aEffets(c) && !this.aura && !this.tient) {
       if (attaque.charge && image < attaque.duree.preparation && (attaque.chargeTouche || part > 0)) niveau = 0.2 + 0.8 * part;
       else if (attaque.contre && image >= attaque.contre.debut && image < attaque.contre.fin) niveau = 0.15;
       else if (attaque.concentration || attaque.ultime) niveau = 0.6;
@@ -442,26 +538,31 @@ export class CombattantVue {
     else for (const lisible of [this.gants, this.pointe]) lisible?.emissive.copy(teinte).multiplyScalar(force * 0.5);
   }
 
-  // Sillage derrière le poing ou le pied qui frappe.
+  // Sillage derrière le poing ou le pied qui frappe, ou derrière les deux (`membre2`).
   majTrainee(c, attaque, h) {
-    const membre = attaque && (c.moveset.animations ?? ANIMATIONS)[attaque.animation]?.membre;
+    const animation = attaque && animationsDe(c)[attaque.animation];
+    this.trainees.forEach((trainee, i) => this.majSillage(trainee, i ? animation?.membre2 : animation?.membre, c, attaque, h));
+  }
+
+  majSillage(trainee, membre, c, attaque, h) {
+    const { ruban } = trainee;
     const image = c.action?.image ?? 0;
     const active = membre && image >= attaque.duree.preparation - 2 && image <= attaque.duree.preparation + attaque.duree.active + 3;
     if (h > 0) {
-      for (const point of this.trace) point.age += active ? h : h * 2;
-      if (active) this.tracer(membre, c.sens, h);
-      this.trace = this.trace.filter((point) => point.age < DUREE_TRACE).slice(0, POINTS_TRACE);
+      for (const point of trainee.points) point.age += active ? h : h * 2;
+      if (active) this.tracer(trainee, membre, c.sens, h);
+      trainee.points = trainee.points.filter((point) => point.age < DUREE_TRACE).slice(0, POINTS_TRACE);
     }
     if (active) {
       // Un coup léger laisse un simple souffle ; un coup puissant, la couleur du personnage.
       const fort = attaque.charge || attaque.niveau === 'fort' || attaque.degats >= 13;
-      this.trainee.reglages.couleur.value.copy(attaque.niveau === 'ko' ? OR : fort ? this.energie : SOUFFLE).multiplyScalar(attaque.niveau === 'ko' ? 2.4 : fort ? 1.6 : 0.4);
+      ruban.reglages.couleur.value.copy(attaque.niveau === 'ko' ? OR : fort ? this.energie : SOUFFLE).multiplyScalar(attaque.niveau === 'ko' ? 2.4 : fort ? 1.6 : 0.4);
       this.ampleur = attaque.niveau === 'ko' ? 0.62 : fort ? 0.46 : 0.26;
     }
-    this.trainee.maille.visible = this.trace.length > 1;
-    if (!this.trainee.maille.visible) return;
-    this.trainee.reglages.force.value = 1 - this.trace[0].age / DUREE_TRACE;
-    this.trainee.dessiner(this.trace, this.ampleur * this.taille.valeur, this.objet.position);
+    ruban.maille.visible = trainee.points.length > 1;
+    if (!ruban.maille.visible) return;
+    ruban.reglages.force.value = 1 - trainee.points[0].age / DUREE_TRACE;
+    ruban.dessiner(trainee.points, this.ampleur * this.taille.valeur, this.objet.position);
   }
 
   // Bout et racine du membre qui frappe, dans le monde. Une pose en volume (figures.js) place les membres
@@ -483,35 +584,57 @@ export class CombattantVue {
     return { bout, axe, enVolume: true };
   }
 
-  // Entre deux images, le poing ou le pied décrit un arc autour de l'épaule ou de la hanche :
-  // le tracé suit cet arc, même quand tout le geste tient en une seule image.
-  tracer(membre, sens, h) {
+  // Entre deux images, le poing ou le pied décrit un arc autour de l'épaule ou de la hanche — ou à plat, autour du
+  // corps, quand il tourne sur lui-même : le tracé suit cet arc, même quand tout le geste tient en une seule image.
+  tracer(trainee, membre, sens, h) {
     const { bout, axe, enVolume } = this.membreVu(membre, sens);
-    if (enVolume !== this.traceEnVolume) this.trace = [];
-    this.traceEnVolume = enVolume;
-    const [dx, dy] = [bout.x - axe.x, bout.y - axe.y];
-    const nouveau = { membre, axe, x: bout.x, y: bout.y, z: bout.z, rayon: Math.hypot(dx, dy), angle: Math.atan2(dy, dx), age: 0 };
-    const avant = this.trace[0];
+    if (enVolume !== trainee.enVolume) trainee.points = [];
+    const lacet = this.rotation.rotation.y;
+    const pivote = Math.abs(lacet - trainee.lacet) > 0.2;
+    Object.assign(trainee, { enVolume, lacet });
+    const centre = this.objet.position.x;
+    const [dx, dy] = pivote ? [bout.x - centre, -bout.z] : [bout.x - axe.x, bout.y - axe.y];
+    const nouveau = { membre, axe, centre, x: bout.x, y: bout.y, z: bout.z, rayon: Math.hypot(dx, dy), angle: Math.atan2(dy, dx), age: 0 };
+    let avant = trainee.points[0];
     const ecart = avant?.membre === membre ? Math.hypot(bout.x - avant.x, bout.y - avant.y) : Infinity;
     if (ecart < 0.01) return;
     // Autre membre, ou combattant déplacé d'un coup : la traînée repart de zéro.
     if (ecart > 2.5) {
-      this.trace = [nouveau];
+      trainee.points = [nouveau];
       return;
     }
     const { lerp } = THREE.MathUtils;
+    const [ax, ay] = pivote ? [avant.x - avant.centre, -avant.z] : [avant.x - avant.axe.x, avant.y - avant.axe.y];
+    avant = { ...avant, rayon: Math.hypot(ax, ay), angle: Math.atan2(ay, ax) };
     const tour = THREE.MathUtils.euclideanModulo(nouveau.angle - avant.angle + Math.PI, Math.PI * 2) - Math.PI;
-    const n = Math.min(16, Math.ceil(ecart / 0.06));
-    for (let i = 1; i < n; i += 1) {
+    const long = pivote ? Math.abs(tour) * nouveau.rayon : ecart;
+    // Un cercle à plat, vu de côté : la bande garde sa hauteur au lieu de se vriller à chaque extrémité.
+    const debout = nouveau.debout = pivote && Math.abs(bout.y - avant.y) < long * 0.4;
+    const n = Math.min(pivote ? 12 : 16, Math.ceil(long / 0.06));
+    for (let i = 1; i <= n; i += 1) {
       const t = i / n;
       const angle = avant.angle + tour * t;
       const rayon = lerp(avant.rayon, nouveau.rayon, t);
-      this.trace.unshift({ x: lerp(avant.axe.x, axe.x, t) + Math.cos(angle) * rayon, y: lerp(avant.axe.y, axe.y, t) + Math.sin(angle) * rayon, z: lerp(avant.z, bout.z, t), age: h * (1 - t) });
+      const [cos, sin] = [Math.cos(angle) * rayon, Math.sin(angle) * rayon];
+      const point = i === n ? nouveau : pivote
+        ? { x: lerp(avant.centre, centre, t) + cos, y: lerp(avant.y, bout.y, t), z: -sin, debout }
+        : { x: lerp(avant.axe.x, axe.x, t) + cos, y: lerp(avant.axe.y, axe.y, t) + sin, z: lerp(avant.z, bout.z, t) };
+      point.age = h * (1 - t);
+      if (this.devantVisage(point)) trainee.points = [];
+      trainee.points.unshift(point);
     }
-    this.trace.unshift(nouveau);
+  }
+
+  // Ses bras partent de derrière sa tête : leur traînée ne commence qu'une fois son visage dépassé.
+  devantVisage({ x, y }) {
+    if (!this.fauteuil) return false;
+    const { x: tx, y: ty } = (this.modele?.os.tete ?? this.tete).getWorldPosition(new THREE.Vector3());
+    return Math.hypot(x - tx, y - ty - 0.1) < 0.4 * this.taille.valeur;
   }
 
   detruire() {
+    this.flammes?.detruire();
+    this.trou?.detruire();
     this.aura?.detruire();
     this.crayon?.detruire();
     this.tissus?.detruire();

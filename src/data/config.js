@@ -49,6 +49,9 @@ export const SAISIE = {
 export const CHARGE = { max: 90, bonus: 0.4 }; // charge complète : +40 % de dégâts et de force
 // Spéciale qu'on oriente en gardant △ : degrés par image, et élan ajouté par une charge complète.
 export const VISEE = { rotation: 14, elan: 0.3 };
+// Pris au centre d'un trou noir : il fait mal à chaque battement ; se débattre raccourcit l'attente (images gagnées à
+// chaque changement gauche/droite), et on est ensuite à l'abri d'une nouvelle capture pendant le `repit`.
+export const CAPTIVITE = { battement: 8, parSecousse: 3, repit: 120 };
 
 // Gabarit de la zone vulnérable d'un combattant (une capsule verticale).
 export const CORPS = { hauteur: 1.8, rayon: 0.35 };

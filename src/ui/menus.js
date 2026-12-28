@@ -154,6 +154,7 @@ export class Menus {
     const choix = { ...this.reglages.personnages };
     const entrainement = regles.mode === 'entrainement';
     const presents = () => camps(choix, regles, this.reglages.bot);
+    this.racine.style.setProperty('--n', PERSONNAGES.length);
     let tenu = 'joueur'; // jeton porté par le curseur ; null quand tout est posé
     let poseA = 0;
 

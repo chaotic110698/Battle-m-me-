@@ -470,3 +470,145 @@ def gigachad(C, pieces):
         # Rien ne se voit au départ : la rougeur précède l'éraflure de 0,14.
         return np.stack([np.clip(ouvre, 0.15, 1), np.clip(terne, 0.02, 0.86), np.clip(bleu, 0.03, 1)], 1)
     return peindre
+
+
+# ---------- Fauteuil de Stephen Hawking : la peinture saute, la tôle se marque, le cuir se fend, l'écran se fêle ----------
+SOUPLE = ('cuir', 'caoutchouc', 'cable')
+VERRE = ('ecran', 'voyant', 'foyer')
+# Déchirures du cuir : centre, direction, demi-longueur, demi-largeur, niveau. Seulement là où l'on ne voit pas l'homme assis.
+FENTES = [
+    ((-0.150, -0.352, 0.525), (1, 0, 0.25), 0.075, 0.0120, 0.20), ((0.105, -0.352, 0.500), (1, 0, -0.3), 0.065, 0.0100, 0.34), ((-0.215, -0.230, 0.520), (0.1, 1, 0.1), 0.090, 0.0130, 0.26),
+    ((0.215, -0.120, 0.515), (0.1, 1, -0.1), 0.090, 0.0130, 0.30), ((-0.215, 0.010, 0.505), (0, 1, 0.2), 0.060, 0.0090, 0.48),
+    ((-0.298, 0.110, 0.788), (0.3, 1, 0), 0.060, 0.0090, 0.18), ((-0.332, -0.020, 0.772), (0, 1, 0.1), 0.070, 0.0100, 0.36), ((-0.185, 0.255, 0.930), (0.1, 0, 1), 0.085, 0.0110, 0.24),
+    ((0.180, 0.250, 0.760), (0.1, 0, 1), 0.080, 0.0110, 0.38), ((-0.085, 0.250, 1.280), (1, 0, 0.4), 0.045, 0.0080, 0.30), ((0.070, 0.300, 1.250), (0.5, 0, 1), 0.045, 0.0075, 0.44),
+]
+# Tôles percées de part en part : centre, rayon, allongement en hauteur, niveau où le trou commence. À droite : la gauche en a l'image.
+TROUS = [
+    ((-0.288, 0.362, 1.235), 0.038, 2.1, 0.16), ((-0.288, 0.352, 1.485), 0.032, 1.8, 0.32), ((-0.212, 0.360, 1.370), 0.036, 2.2, 0.22),
+    ((-0.290, 0.360, 1.870), 0.028, 2.4, 0.20), ((-0.290, 0.356, 2.070), 0.024, 2.0, 0.38), ((-0.210, 0.362, 1.960), 0.028, 2.6, 0.26), ((-0.250, 0.318, 1.900), 0.018, 2.4, 0.34),
+    ((-0.300, 0.088, 0.394), 0.050, 1.0, 0.28), ((-0.300, 0.322, 0.386), 0.042, 1.0, 0.44), ((-0.240, 0.110, 0.590), 0.050, 1.0, 0.24), ((-0.240, -0.060, 0.525), 0.034, 1.0, 0.46),
+    ((-0.120, 0.330, 0.930), 0.055, 1.3, 0.30), ((0.120, 0.310, 0.720), 0.050, 1.2, 0.48),
+]
+# Plaques minces : de (x, y, z) à (x, y, z), et le cran où la plaque entière finit par tomber (niveau 0,45 + 0,045 par cran).
+# Les morceaux qui volent alors sont décrits aux mêmes crans dans src/render/fauteuil.js.
+PLAQUES = [
+    ((-0.300, 0.300, 1.090), (-0.271, 0.420, 1.620), 5), ((-0.229, 0.300, 1.090), (-0.200, 0.420, 1.620), 7),  # flancs du bras
+    ((-0.300, 0.320, 1.750), (-0.274, 0.400, 2.195), 6), ((-0.226, 0.320, 1.750), (-0.200, 0.400, 2.195), 3), ((-0.275, 0.300, 1.750), (-0.225, 0.3205, 2.195), 4),  # et de l'avant-bras
+]
+GARDE_BOUE, JAMAIS = 6, 10
+
+
+def fauteuil(pieces):
+    """Trois valeurs par point : le niveau où la surface s'ouvre ; ce qu'elle est (0 : métal plein, 0,06 à 0,19 : plaque mince,
+    selon le cran où elle tombe, 0,24 à 0,37 : trou dans une telle plaque, 0,5 : mousse, 1 : verre) ; le niveau de la suie."""
+    E = Enveloppe(None, pieces)
+    rng = np.random.default_rng(42)
+    # Une pièce et sa jumelle partagent la même texture : la carte est peinte d'après la jumelle, côté droit.
+    lieux, aires = [], []
+    for p in pieces:
+        if p.nom not in ('peinture', 'blindage', 'cadre', 'acier'):
+            continue
+        me = p.leger.data
+        centre, aire, jumeau = np.empty(len(me.polygons) * 3, np.float32), np.empty(len(me.polygons), np.float32), np.empty(len(me.polygons), np.int32)
+        me.polygons.foreach_get('center', centre)
+        me.polygons.foreach_get('area', aire)
+        me.attributes['jumeau'].data.foreach_get('value', jumeau)
+        c = centre.reshape(-1, 3)
+        garde = (jumeau == 1) | (np.abs(c[:, 0]) < 0.10)
+        lieux.append(c[garde])
+        aires.append(aire[garde] * {'peinture': 2.2, 'blindage': 1.6}.get(p.nom, 0.7))
+    lieux, aires = np.concatenate(lieux), np.concatenate(aires)
+    aires /= aires.sum()
+    griffures, chocs = [], []
+    for depart in lieux[rng.choice(len(lieux), 96, p=aires)]:
+        lieu, n, _, _ = E.arbre.find_nearest(Vector(depart))
+        sens = np.cross(np.array(n), rng.normal(size=3))
+        sens /= np.linalg.norm(sens)
+        cote, niveau, demi = np.cross(np.array(n), sens), rng.uniform(0.08, 0.72), rng.uniform(0.018, 0.075)
+        nombre = rng.integers(1, 5)
+        for k in range(nombre):
+            debut = np.array(lieu) + cote * ((k - (nombre - 1) / 2) * 0.0055 + rng.normal(0, 0.001)) + sens * demi * rng.uniform(-0.4, 0.2)
+            trait = np.concatenate([E.tracer(debut, demi, rng, -sens, 0.02)[:0:-1], E.tracer(debut, demi, rng, sens, 0.02)])
+            griffures.append((trait, rng.uniform(0.0011, 0.0028), niveau + rng.uniform(0, 0.10)))
+    # La plupart des éclats sont sur les arêtes et les coins : les points d'un maillage léger y sont tous.
+    coins = np.concatenate([points(p.leger) for p in pieces if p.nom in ('peinture', 'blindage', 'cadre')])
+    coins = coins[coins[:, 0] < 0.01]
+    for lieu in np.concatenate([coins[rng.choice(len(coins), 170)], lieux[rng.choice(len(lieux), 80, p=aires)]]):
+        chocs.append((lieu, 0.008 + 0.030 * rng.random() ** 1.8, rng.uniform(0.08, 0.66)))
+    fentes = []
+    for centre, sens, demi, large, niveau in FENTES:
+        sens = np.asarray(sens, float) / np.linalg.norm(sens)
+        fentes.append((np.concatenate([E.tracer(centre, demi, rng, -sens, 0.10)[:0:-1], E.tracer(centre, demi, rng, sens, 0.10)]), large, niveau))
+    # Écran : une étoile de fêlures autour du point d'impact.
+    centre, n, _, _ = E.arbre.find_nearest(Vector((0.290, -0.395, 0.935)))
+    a, b = np.cross((0, 0, 1), np.array(n)), None
+    a /= np.linalg.norm(a)
+    b = np.cross(np.array(n), a)
+    etoile = []
+    for k in range(11):
+        t, r, p, trait = 2 * math.pi * k / 11 + rng.normal(0, 0.16), 0.0, np.array(centre), [np.array(centre)]
+        while r < rng.uniform(0.05, 0.12):
+            t += rng.uniform(-0.35, 0.35)
+            p = p + (a * math.cos(t) + b * math.sin(t)) * 0.012
+            r += 0.012
+            trait.append(p)
+        etoile.append(np.array(trait))
+
+    def peindre(p, nom):
+        n = len(p)
+        flou = np.stack([fbm3(p, 120, 2, 0.5, 5 + k * 7) for k in range(3)], 1)
+        fin, gros = fbm3(p, 260, 3, 0.6, 11), fbm3(p, 9, 4, 0.55, 70)
+        ouvre = np.full(n, 1.4)
+        genre = np.full(n, 1.0 if nom in VERRE else 0.5 if nom in SOUPLE else 0.0)
+        roussi = np.zeros(n)
+        if nom in VERRE:
+            if nom == 'ecran':
+                for k, trait in enumerate(etoile):
+                    i, d, _ = mesurer(p, trait, 0.004)
+                    ouvre[i] = np.minimum(ouvre[i], 0.30 + 0.018 * k + 0.30 * (d / 0.0011))
+        elif nom in SOUPLE:
+            q = p + flou * 0.0030
+            for trait, large, niveau in fentes if nom == 'cuir' else []:
+                l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+                i, d, s = mesurer(q, trait, large * 4)
+                u, w = np.abs(s / l * 2 - 1) ** 1.6, d / large
+                ouvre[i] = np.minimum(ouvre[i], niveau + 0.40 * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+        else:
+            q = p + flou * 0.0018
+            for trait, large, niveau in griffures:
+                l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+                i, d, s = mesurer(q, trait, large * 4)
+                u, w = np.abs(s / l * 2 - 1) ** 1.7, d / large
+                ouvre[i] = np.minimum(ouvre[i], niveau + 0.30 * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+            for lieu, rayon, niveau in chocs:
+                i = np.flatnonzero((np.abs(p - lieu) < rayon * 3).all(1))
+                d = np.linalg.norm(p[i] + flou[i] * 0.012 - lieu, axis=1) / rayon
+                ouvre[i] = np.minimum(ouvre[i], niveau + 0.42 * d ** 1.3 + fin[i] * 0.10)
+            tombe = np.full(n, np.nan)
+            if nom in ('blindage', 'acier'):
+                for bas, haut, cran in PLAQUES:
+                    tombe[((p > bas) & (p < haut)).all(1)] = cran
+            rayon = np.hypot(p[:, 1] - 0.20, p[:, 2] - 0.20)
+            if nom in ('peinture', 'acier'):
+                tombe[(np.abs(np.abs(p[:, 0]) - 0.275) < 0.064) & (p[:, 2] > 0.20) & (rayon > (0.216 if nom == 'acier' else 0.17)) & (rayon < 0.240)] = GARDE_BOUE
+            plaque = ~np.isnan(tombe)
+            genre[plaque] = 0.06 + tombe[plaque] * 0.013
+            # Trous : la tôle s'ouvre en déchirures, plus loin dans certaines directions que dans d'autres.
+            if nom in ('blindage', 'peinture'):
+                for lieu, rayon, long, niveau in TROUS:
+                    e = (p - lieu) / [1, 1, long]
+                    i = np.flatnonzero((np.abs(e) < rayon * 2.2).all(1))
+                    e = e[i]
+                    angle = np.arctan2(e[:, 2], e[:, 1] + e[:, 0] * 0.4)
+                    pointes = 0.16 * np.abs(np.sin(angle * 2.5 + lieu[2] * 40)) ** 0.6 + 0.10 * np.sin(angle * 7 + lieu[1] * 90)
+                    d = np.linalg.norm(e, axis=1) / rayon * (1 + pointes) + flou[i, 0] * 0.16 + fin[i] * 0.10
+                    trou = niveau + (0.86 - niveau) * np.clip(d, 0, None) ** 1.5
+                    dedans = trou < 1.0
+                    ouvre[i[dedans]] = trou[dedans]
+                    genre[i[dedans]] = 0.24 + np.nan_to_num(tombe[i], nan=JAMAIS)[dedans] * 0.013
+                    roussi[i] = np.maximum(roussi[i], marche(2.0, 0.7, d))
+        # La suie part du propulseur et des articulations, puis gagne partout, par nappes.
+        foyer = np.linalg.norm((p - [0, -0.16, 0.22]) / [0.32, 0.36, 0.30], axis=1)
+        suie = 0.42 + gros * 0.50 + fin * 0.10 - 0.26 * marche(1.0, 0.35, foyer) - 0.30 * roussi
+        return np.stack([np.clip(ouvre, 0.10, 1), genre, np.clip(suie, 0.03, 1)], 1)
+    return peindre

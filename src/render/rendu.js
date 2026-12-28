@@ -50,7 +50,7 @@ void main() {
 const FINIR = `
 uniform sampler2D carte; uniform sampler2D halo;
 uniform float forceHalo; uniform float saturation; uniform float contraste; uniform float vignette; uniform float temps; uniform float aspect;
-uniform vec3 ombres; uniform vec3 clartes; uniform vec3 choc; uniform vec4 ondes[3];
+uniform vec3 ombres; uniform vec3 clartes; uniform vec3 choc; uniform vec4 ondes[3]; uniform vec4 lentilles[3];
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 void main() {
@@ -63,6 +63,17 @@ void main() {
     float r = length(d);
     float k = (r - ondes[i].z) / (0.012 + ondes[i].z * 0.24);
     uv -= d / max(r, 1e-4) * exp(-k * k) * ondes[i].w * vec2(1.0 / aspect, 1.0);
+  }
+  // Trous noirs : la lumière du décor se courbe autour d'eux. Rien n'est dévié sur le disque lui-même, et rien n'est montré deux fois.
+  for (int i = 0; i < 3; i++) {
+    if (lentilles[i].w <= 0.0) continue;
+    vec2 d = (vUv - lentilles[i].xy) * vec2(aspect, 1.0);
+    float r = length(d), bord = lentilles[i].z;
+    float loin = r / bord;
+    if (loin <= 1.0 || loin > 5.0) continue;
+    // Au bord, un grand morceau de décor est serré dans un mince croissant ; l'effet s'éteint peu à peu.
+    float dehors = (loin - 1.0) / 4.0;
+    uv -= d / r * bord * lentilles[i].w * 1.5 * dehors * pow(1.0 - dehors, 3.0) * 2.4 * vec2(1.0 / aspect, 1.0);
   }
   if (choc.z > 0.002) {
     // Choc violent : l'image file vers le point d'impact et ses couleurs se séparent un instant.
@@ -134,6 +145,7 @@ export class Rendu {
       carte: { value: null }, halo: { value: null }, toneMappingExposure: { value: 1 }, forceHalo: { value: 0 }, saturation: { value: 1 }, contraste: { value: 0 },
       vignette: { value: 0 }, temps: { value: 0 }, aspect: { value: 1 }, ombres: { value: new THREE.Vector3(1, 1, 1) }, clartes: { value: new THREE.Vector3(1, 1, 1) },
       choc: { value: new THREE.Vector3() }, ondes: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
+      lentilles: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
     }, FINIR);
     this.ondes = Array.from({ length: 3 }, () => ({ lieu: new THREE.Vector3(), age: 1, duree: 1, force: 0, rayon: 0 }));
     this.lieuChoc = new THREE.Vector3();
@@ -201,8 +213,8 @@ export class Rendu {
   }
 
   // Place les déformations dans l'image, d'après la caméra du moment.
-  situer(camera, dt) {
-    const { choc, ondes } = this.finir.uniforms;
+  situer(camera, dt, trous) {
+    const { choc, ondes, lentilles } = this.finir.uniforms;
     const point = new THREE.Vector3();
     const demi = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     this.ondes.forEach((o, i) => {
@@ -216,6 +228,14 @@ export class Rendu {
       point.copy(o.lieu).project(camera);
       const ouvert = 1 - (1 - t) ** 3;
       ondes.value[i].set(point.x / 2 + 0.5, point.y / 2 + 0.5, (o.rayon * ouvert) / (2 * demi * Math.max(loin, 0.1)), 0.032 * o.force * (1 - t) ** 1.5);
+    });
+    const gros = trous.toSorted((a, b) => b.rayon - a.rayon);
+    lentilles.value.forEach((l, i) => {
+      l.w = 0;
+      if (!gros[i]) return;
+      const loin = -point.copy(gros[i]).applyMatrix4(camera.matrixWorldInverse).z;
+      point.copy(gros[i]).project(camera);
+      l.set(point.x / 2 + 0.5, point.y / 2 + 0.5, (gros[i].rayon * 0.72) / (2 * demi * Math.max(loin, 0.1)), gros[i].force);
     });
     if (choc.value.z > 0) {
       point.copy(this.lieuChoc).project(camera);
@@ -232,8 +252,9 @@ export class Rendu {
     this.moteur.render(this.quad, this.plan);
   }
 
-  // `dt` : durée réelle de cette image, en secondes (0 en pause) ; `vues` : les combattants à l'écran.
-  render(scene, camera, dt = 0, vues = []) {
+  // `dt` : durée réelle de cette image, en secondes (0 en pause) ; `vues` : les combattants à l'écran ;
+  // `trous` : les trous noirs lancés dans l'arène (trous.js), en plus de ceux que tiennent les combattants.
+  render(scene, camera, dt = 0, vues = [], trous = []) {
     const { moteur, etages, reduire, agrandir, finir, cible } = this;
     moteur.info.reset();
     for (const { aura } of vues) aura?.dessiner(moteur, camera);
@@ -259,7 +280,7 @@ export class Rendu {
     u.carte.value = cible.texture;
     u.halo.value = etages.length ? etages[0].texture : this.noir;
     u.temps.value = (u.temps.value + dt) % 100;
-    this.situer(camera, dt);
+    this.situer(camera, dt, [...trous, ...vues.flatMap((vue) => vue.lentilles ?? [])]);
     this.dessiner(finir, null);
     moteur.autoClear = true;
     this.mesurer(dt);

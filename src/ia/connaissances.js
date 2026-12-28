@@ -5,10 +5,12 @@ import { Combattant } from '../sim/combattant.js';
 import { zonesActives } from '../sim/combat.js';
 import { intentionsVides } from '../sim/intentions.js';
 import { dureeTotale } from '../sim/moveset.js';
+import { creerTir } from '../sim/projectiles.js';
 
 const SALLE = { plateformes: [{ x: 0, y: 0, largeur: 2000, epaisseur: 1, type: 'solide' }] };
 const EN_L_AIR = 900; // assez haut pour ne jamais retomber pendant l'essai
 const VERS = 0.3; // incline assez pour se tourner, trop peu pour changer de coup
+const RAFALE = 5; // tirs d'une rafale dont on espère qu'ils toucheront
 
 const connus = new WeakMap(); // moveset → { gestes, commandes }
 const remplirAura = (c) => { c.jauge = 100; c.auraPleine = true; };
@@ -24,6 +26,7 @@ function cobaye(moveset, lieu) {
 // Un geste, image par image. Positions en mètres, x vers l'avant :
 // `dx`, `dy` : déplacement du corps dû au coup ; `images` : [{ k, zones }], zones relatives au corps ;
 // `libre` : en l'air, le corps continue sur son élan au lieu de suivre `dx`, `dy`.
+// Un tir vit sa vie : ses zones sont relatives au corps tel qu'il était à l'image `depuis`, quand il est parti.
 function mesurer(moveset, coup, lieu, pleine) {
   const c = cobaye(moveset, lieu);
   const [x0, y0] = [c.x, c.y];
@@ -32,11 +35,13 @@ function mesurer(moveset, coup, lieu, pleine) {
   const { action } = c;
   const geste = { coup, lieu, images: [], dx: [0], dy: [0], total: dureeTotale(coup), libre: lieu === 'air' && !coup.trajet, degats: 0, avance: 0 };
   const parFrappe = new Map();
+  const tirs = [];
   for (let k = 1; k <= geste.total && c.action === action; k += 1) {
     c.avancer(intentionsVides(), SALLE, []);
     if (c.action !== action) break;
     geste.dx.push(c.x - x0);
     geste.dy.push(c.y - y0);
+    for (const depart of c.tirs.splice(0)) tirs.push({ k, x: c.x, y: c.y, tir: creerTir(c, depart, tirs.length) });
     const zones = zonesActives(c).map((z) => ({
       x: z.x - c.x, y: z.y - c.y, x2: z.x2 === undefined ? undefined : z.x2 - c.x, y2: z.y2 === undefined ? undefined : z.y2 - c.y,
       rayon: z.rayon, sens: z.sens, attaque: z.detail, numero: z.numero,
@@ -53,13 +58,23 @@ function mesurer(moveset, coup, lieu, pleine) {
     geste.degats += degats;
     if (ejection?.base > 4) break;
   }
+  for (const { k: depuis, x, y, tir } of tirs) {
+    const { attaque, attaque: { attire, eclatement } } = tir;
+    const nombre = coup.boucle ? RAFALE : 1;
+    geste.degats += attaque.degats * nombre + (eclatement?.degats ?? 0);
+    geste.tir = attaque;
+    const zone = (avance, rayon) => [{ x: tir.x - x + avance, y: tir.y - y, rayon, sens: 0, attaque: eclatement ? { ...attaque, ...eclatement } : attaque, numero: 0 }];
+    // Celui qui reste sur place aspire tout ce qui est assez près.
+    if (attire) geste.images.push({ k: depuis + 12, depuis, zones: zone(0, attire.portee * 0.55) });
+    else for (let avance = 0; avance < tir.portee; avance += tir.vx / 60) geste.images.push({ k: depuis + Math.round((avance / tir.vx) * 60), depuis, zones: zone(avance, tir.rayon) });
+  }
   geste.avance = geste.dx.reduce((loin, x) => (Math.abs(x) > Math.abs(loin) ? x : loin), 0);
   // Rectangle qui contient tout le geste : permet d'écarter vite les coups hors de portée.
   const bornes = { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity };
-  for (const { k, zones } of geste.images) {
+  for (const { k, depuis = k, zones } of geste.images) {
     for (const z of zones) {
       for (const [x, y] of [[z.x, z.y], [z.x2 ?? z.x, z.y2 ?? z.y]]) {
-        const [px, py] = geste.libre ? [x, y] : [x + geste.dx[k], y + geste.dy[k]];
+        const [px, py] = geste.libre ? [x, y] : [x + geste.dx[depuis], y + geste.dy[depuis]];
         bornes.minX = Math.min(bornes.minX, px - z.rayon);
         bornes.maxX = Math.max(bornes.maxX, px + z.rayon);
         bornes.minY = Math.min(bornes.minY, py - z.rayon);

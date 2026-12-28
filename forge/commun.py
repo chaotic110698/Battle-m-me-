@@ -20,6 +20,8 @@ COTE = [('clavicule', 'torse', ['clavicle', 'shoulder01']), ('bras', 'clavicule'
 OS = [(n, p) for n, p, _ in CENTRE] + [(n + c, p + (c if p != 'torse' and p != 'bassin' else '')) for c in 'GD' for n, p, _ in COTE]
 if os.environ.get('ARME'):  # os supplémentaire, porté par la main : l'épée
     OS.append(('arme', 'bassin'))
+if os.environ.get('SQUELETTE'):  # une machine a son propre squelette : « os:parent os:parent … »
+    OS = [(n, p or None) for n, p in (o.split(':') for o in os.environ['SQUELETTE'].split())]
 INDICE = {n: i for i, (n, _) in enumerate(OS)}
 
 
@@ -78,6 +80,11 @@ class Corps:
         self.faces = t['faceVerts'].reshape(-1, 4).astype(np.int64)
         self.uv = t['uvs'].reshape(-1, 2)
         self.faces_uv = t['faceUVs'].reshape(-1, 4).astype(np.int64)
+        self.deformer(0)
+
+    def deformer(self, decalages):
+        """Change la forme de la peau (doigts repliés) et remet à jour ce qui en dépend."""
+        self.v = self.v + decalages
         self.normales = normales(self.v, self.faces)
         self.centres = self.v[self.faces].mean(1)
         self.arbre = BVHTree.FromPolygons([Vector(p) for p in self.v], [tuple(int(i) for i in f) for f in self.faces])

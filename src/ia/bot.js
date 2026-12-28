@@ -11,6 +11,7 @@ const MEMOIRE = 48; // images vues gardées
 const HORS = 0.05; // au-delà du bord, il n'y a plus de sol sous les pieds
 const RAD = Math.PI / 180;
 const DANGER = 3.6; // plus près, l'adversaire interrompt celui qui accumule son aura
+const TROP_PRES = 2.6; // plus près, il lâche le tir qu'il chargeait
 const borner = (v, a, b) => Math.min(Math.max(v, a), b);
 
 // Hasard reproductible : la même graine donne le même combat, ce qui permet de le tester.
@@ -44,14 +45,14 @@ function atteint(z, x, y, cote, ou, hauteur) {
 function contact(geste, cote, moi, mien, vu) {
   const { bornes, libre, images } = geste;
   const frein = 2 * moi.physique.frictionSol;
-  for (const { k, zones } of images) {
+  for (const { k, depuis = k, zones } of images) {
     if (k <= vu.protege) continue;
     const ou = vu.a(k);
-    const t = k / 60;
+    const t = depuis / 60;
     // Lancé en courant, on glisse encore un peu.
     const glisse = libre || !moi.sol ? 0 : Math.sign(moi.vx) * Math.min(Math.abs(moi.vx) * t, (moi.vx * moi.vx) / frein);
-    const x = libre ? mien[Math.min(k, mien.length - 1)].x : moi.x + glisse + cote * geste.dx[k];
-    const y = libre ? mien[Math.min(k, mien.length - 1)].y : moi.y + geste.dy[k];
+    const x = libre ? mien[Math.min(depuis, mien.length - 1)].x : moi.x + glisse + cote * geste.dx[depuis];
+    const y = libre ? mien[Math.min(depuis, mien.length - 1)].y : moi.y + geste.dy[depuis];
     const [px, py] = libre ? [x, y] : [moi.x + glisse, moi.y];
     const avant = (ou.x - px) * cote;
     if (avant < bornes.minX - 0.4 || avant > bornes.maxX + 0.4 || ou.y - py > bornes.maxY || ou.y + vu.hauteur - py < bornes.minY) continue;
@@ -69,11 +70,14 @@ const specialePrete = (c, cle) => {
 const SAUT = (t) => (t === 0 ? { saut: true, sautTenu: true } : { sautTenu: t < 12 });
 const enHaut = (vers) => ({ speciale: true, axeX: 0.35 * vers, axeY: 0.8 });
 
-// Sa parade, s'il en a une : { cle, contre }. Smash Final prêt, △ seul ne la donne plus.
+// Sa parade, s'il en a une : { cle, debut, tient }. Smash Final prêt, △ seul ne la donne plus.
+// Elle renvoie le coup, ou l'avale ; `tient` : elle dure tant que △ reste appuyé.
 function paradeDe({ moveset, smashFinal }) {
   const { speciale } = moveset.commandes;
-  const cle = speciale && ['bas', 'neutre'].find((k) => moveset.coups[speciale[k]].contre);
-  return cle && !(cle === 'neutre' && smashFinal) ? { cle, contre: moveset.coups[speciale[cle]].contre } : null;
+  const cle = speciale && ['bas', 'neutre'].find((k) => moveset.coups[speciale[k]].contre || moveset.coups[speciale[k]].absorbe);
+  if (!cle || (cle === 'neutre' && smashFinal)) return null;
+  const { contre, absorbe, tient } = moveset.coups[speciale[cle]];
+  return { cle, debut: contre?.debut ?? absorbe[0], tient: Boolean(tient) };
 }
 
 // Une spéciale qu'on oriente : le stick montre la direction tant que le corps n'est pas parti.
@@ -136,6 +140,7 @@ export class Bot {
     this.attente = null;
     this.saisi = null;
     this.elan = 0;
+    this.gouffre = null; // un trou noir qui aspire tout, et ce qu'il a décidé d'y faire
     this.visee = VISEES[0]; // angle visé par les spéciales qui s'orientent
     this.erreur = { valeur: 0, fin: 0 };
   }
@@ -171,7 +176,7 @@ export class Bot {
       return i;
     }
     const vu = this.regarder(moi, autre, monde);
-    if (moi.tenuPar !== null) this.seDebattre(i);
+    if (moi.tenuPar !== null || moi.captif) this.seDebattre(i);
     else if (moi.tient !== null) this.projeter(i, moi, autre, monde);
     else if (moi.rebord) this.quitterRebord(i, moi, vu);
     else if (moi.aTerre > 0) this.seRelever(i, moi, vu);
@@ -184,9 +189,10 @@ export class Bot {
 
   // ---------- regarder ----------
   observer(c) {
-    const { x, y, vx, vy, sens, sol, action, etourdissement, arretImpact, enGarde, hauteur, protege, occupe, estKO, sprint } = c;
+    const { x, y, vx, vy, sens, sol, action, etourdissement, arretImpact, enGarde, hauteur, protege, occupe, estKO, sprint, captif } = c;
     this.vues.push({
       x, y, vx, vy, sens, sol, etourdissement, arretImpact, enGarde, hauteur, protege, occupe, estKO, sprint,
+      captif: captif && { reste: captif.reste },
       auRebord: Boolean(c.rebord),
       action: action && { ref: action, coup: action.coup, image: action.image, aerien: action.aerien, saisie: Boolean(action.saisie), pleine: Boolean(action.pleine) },
     });
@@ -221,13 +227,44 @@ export class Bot {
     const enCharge = Boolean(coup.charge) && action.image === coup.duree.preparation - 1;
     const maintenant = action.image + (enCharge ? 0 : vu.retard);
     const mien = trajectoire(moi, monde, HORIZON, { elan: 4 });
-    for (const { k, zones } of geste.images) {
+    for (const { k, depuis, zones } of geste.images) {
       const t = k - maintenant;
-      if (t < 0 || t >= HORIZON) continue;
+      if (t < 0 || t >= HORIZON || depuis !== undefined) continue; // un tir se surveille une fois parti (menaceTirs)
       const lui = vu.a(t);
       for (const zone of zones) if (atteint(zone, lui.x, lui.y, vu.sens, mien[t], moi.hauteur)) return { t, ref: action.ref, coup, saisie: action.saisie, enCharge };
     }
     return null;
+  }
+
+  // Un tir en vol va-t-il le toucher, et dans combien d'images ? Il ne compte qu'une fois vu assez longtemps.
+  menaceTirs(moi, monde) {
+    if (moi.protege > 12) return null;
+    let mien;
+    let proche = null;
+    for (const p of monde.projectiles) {
+      if (p.auteur === moi.id || p.captif !== null || p.tir.attire || p.age < this.niveau.reaction * 0.7) continue;
+      const pas = p.vx / 60;
+      if ((moi.x - p.x) * pas < -1) continue; // déjà passé
+      mien ??= trajectoire(moi, monde, HORIZON, { elan: 4 });
+      const zone = { x: 0, y: 0, rayon: p.rayon };
+      const fin = Math.min(HORIZON, p.portee / Math.abs(pas), proche?.t ?? Infinity);
+      for (let t = 1; t < fin; t += 1) {
+        if (!atteint(zone, p.x + pas * t, p.y, 1, mien[t], moi.hauteur)) continue;
+        proche = { t, ref: p.action, coup: p.attaque, tir: true };
+        break;
+      }
+    }
+    return proche;
+  }
+
+  // Un trou noir aspire tout ce qui est à portée : il s'enfuit, s'il a compris à temps.
+  fuirLeGouffre(i, moi, monde) {
+    const p = monde.projectiles.find(({ auteur, tir }) => auteur !== moi.id && tir.attire);
+    if (!p || Math.hypot(p.x - moi.x, p.y - moi.y) > p.tir.attire.portee + 1) return false;
+    if (this.gouffre?.id !== p.id) this.gouffre = { id: p.id, fuit: this.chance(this.niveau.maitrise ** 2) };
+    if (!this.gouffre.fuit || p.age < this.niveau.reaction) return false;
+    this.courir(i, moi, Math.sign(moi.x - p.x) || 1);
+    return true;
   }
 
   // Un coup vient de porter : enchaîner, ou souffler ?
@@ -335,6 +372,11 @@ export class Bot {
       if (this.image < this.charge.fin) Object.assign(i, this.charge.champs);
       else this.charge = null;
     }
+    // Il lâche le tir qu'il chargeait quand l'adversaire arrive sur lui.
+    if (coup.tir && this.charge && !vu.estKO && Math.abs(vu.a(4).x - moi.x) < TROP_PRES) {
+      this.charge = null;
+      i.specialeTenu = false;
+    }
     // L'adversaire approche : il cesse d'accumuler son aura, d'un coup de bouclier s'il y pense.
     if (coup.recolte && this.charge && !vu.estKO && Math.hypot(vu.a(6).x - moi.x, vu.y - moi.y) < DANGER) {
       this.charge = null;
@@ -353,7 +395,11 @@ export class Bot {
       i.axeY = this.suite.axeY;
       i.axeX = 0.3 * (Math.sign(vu.x - moi.x) || moi.sens);
     }
-    if (coup.boucle) i.rapideTenu = Math.abs(vu.x - moi.x) < 1.9 && !vu.enGarde;
+    if (coup.boucle && coup.tir) {
+      // Il continue de tirer tant que l'adversaire est devant lui, à portée et à sa hauteur.
+      const devant = (vu.x - moi.x) * moi.sens;
+      i.specialeTenu = devant > 0.3 && devant < coup.tir.portee + 1.4 && Math.abs(vu.y - moi.y) < 1.4 && !vu.estKO && (devant > 1.6 || vu.occupe > 0);
+    } else if (coup.boucle) i.rapideTenu = Math.abs(vu.x - moi.x) < 1.9 && !vu.enGarde;
     if (moi.sol) return;
     const [sol] = monde.arene.plateformes;
     i.axeX = Math.abs(moi.x - sol.x) > sol.largeur / 2 ? versLeSol(moi, sol) : this.deriver(moi, vu.a(8).x, monde);
@@ -384,6 +430,7 @@ export class Bot {
       else if (this.peutAccumuler(moi)) this.accumuler(i, 200);
       return;
     }
+    if (!dehors && this.fuirLeGouffre(i, moi, monde)) return;
     if (this.seDefendre(i, moi, vu, monde, dehors)) return;
     if (this.attaquer(i, moi, autre, vu, monde, dehors)) return;
     if (dehors && !(this.plan?.genre === 'chasser' && this.image < this.plan.fin && moi.y > sol.y - 1)) this.revenir(i, moi, monde);
@@ -392,7 +439,8 @@ export class Bot {
 
   // Un coup arrive : une décision par coup vu, puis le bon geste au bon moment.
   seDefendre(i, moi, vu, monde, dehors) {
-    const menace = this.menace(moi, vu, monde);
+    const [geste, tir] = [this.menace(moi, vu, monde), this.menaceTirs(moi, monde)];
+    const menace = geste && tir ? (tir.t < geste.t ? tir : geste) : geste ?? tir;
     if (menace && menace.ref !== this.menaceVue) {
       this.menaceVue = menace.ref;
       this.reponse = this.chance(this.niveau.defense) ? this.choisirReponse(moi, menace, dehors) : null;
@@ -420,14 +468,20 @@ export class Bot {
         i.bouclier = true;
         i.axeY = -0.8;
         return true;
-      case 'contre':
+      case 'contre': {
         if (t > 15) return false;
-        Object.assign(i, paradeDe(moi)?.cle === 'neutre' ? { speciale: true, axeX: -0.25 * loin } : { speciale: true, axeX: -0.35 * loin, axeY: -0.8 });
+        const parade = paradeDe(moi);
+        Object.assign(i, parade?.cle === 'neutre' ? { speciale: true, axeX: -0.25 * loin } : { speciale: true, axeX: -0.35 * loin, axeY: -0.8 });
+        if (parade?.tient) {
+          this.charge = { fin: this.image + t + 6, champs: { specialeTenu: true } };
+          i.specialeTenu = true;
+        }
         return true;
+      }
       case 'saut':
         if (t > 14) return false;
         i.saut = true;
-        i.axeX = loin;
+        i.axeX = menace.tir ? -loin : loin; // par-dessus un tir, on gagne du terrain
         this.sautTenu = this.image + 12;
         this.reponse = null;
         return true;
@@ -444,19 +498,19 @@ export class Bot {
     }
   }
 
-  choisirReponse(moi, { t, coup, saisie, enCharge }, dehors) {
+  choisirReponse(moi, { t, coup, saisie, enCharge, tir }, dehors) {
     const { mecaniques, utilises } = moi;
     if (!moi.sol) return mecaniques.esquives && !utilises.has('esquive') && !dehors && t >= 3 ? 'esquive aérienne' : null;
     const imparable = saisie || coup.briseGarde;
-    const contre = paradeDe(moi)?.contre;
+    const parade = paradeDe(moi);
     return this.tirer({
       garde: imparable ? 0 : [0, 0.12, 0.9, 1.3][moi.bouclier] ?? 1,
       roulade: t >= 4 ? 0.35 : 0,
       traverser: t >= 5 ? 0.25 : 0,
       'sur place': mecaniques.esquives && t >= 3 ? 0.45 : 0,
-      contre: contre && !imparable && t >= contre.debut + 1 ? 0.35 : 0,
-      saut: t >= 7 ? 0.25 : 0,
-      reculer: t >= 9 || enCharge ? 0.45 : 0,
+      contre: parade && !imparable && t >= parade.debut + 1 ? (parade.tient ? 0.6 : 0.35) : 0,
+      saut: t >= 7 ? (tir ? 0.7 : 0.25) : 0,
+      reculer: !tir && (t >= 9 || enCharge) ? 0.45 : 0,
     });
   }
 
@@ -471,16 +525,34 @@ export class Bot {
     if (!enchaine && this.image < this.repos) return false;
     if (!enchaine && this.image % 2) return false; // chercher coûte : une image sur deux suffit
     const choix = this.coupsPossibles(moi, autre, vu, monde);
-    if (!choix.length) return false;
+    if (!choix.length) return this.chargerDeLoin(i, moi, vu);
     const meilleur = choix.reduce((a, b) => (b.note > a.note ? b : a));
     let retenu = meilleur;
     if (!this.chance(this.niveau.justesse)) retenu = choix[Math.floor(this.alea() * choix.length)];
-    else if (!enchaine && meilleur.note < this.exigence()) return false; // on peut espérer mieux
+    else if (!enchaine && meilleur.note < this.exigence()) return this.chargerDeLoin(i, moi, vu); // on peut espérer mieux
     if (dehors && !this.pourraRevenir(moi, monde, retenu)) {
       this.repos = this.image + 4;
       return false;
     }
     this.lancer(i, retenu, vu);
+    return true;
+  }
+
+  // Un tir porte d'autant plus loin qu'il est chargé : de loin, il le prépare au lieu de s'approcher.
+  // Une décision par approche.
+  chargerDeLoin(i, moi, vu) {
+    if (!moi.sol || !this.plan || this.plan.vise || vu.estKO || Math.abs(vu.y - moi.y) > 1) return false;
+    const loin = Math.abs(vu.x - moi.x);
+    const option = commandesDe(moi.moveset).sol.find(({ coup, cle }) => cle && coup.charge && Array.isArray(coup.tir?.portee));
+    if (!option || moi.smashFinal) return false;
+    const [court, long] = option.coup.tir.portee;
+    if (loin < court + 0.8 || loin > long * 0.9) return false;
+    this.plan.vise = true;
+    if (!this.chance(0.3 + 0.4 * this.niveau.justesse)) return false;
+    const tenue = borner((loin + 1.2 - court) / (long - court), 0.1, 1) * CHARGE.max;
+    this.lancer(i, { option, cote: Math.sign(vu.x - moi.x) || moi.sens, impact: { k: option.geste.total } }, vu);
+    this.charge = { fin: this.image + option.coup.duree.preparation + tenue, champs: option.tenir() };
+    Object.assign(i, this.charge.champs);
     return true;
   }
 
@@ -520,15 +592,15 @@ export class Bot {
     const { attaque } = zone;
     const puissance = pleine ? 1 + (coup.bonusCharge ?? CHARGE.bonus) : 1;
     const sur = vu.occupe >= k && !vu.enGarde; // il ne peut plus l'éviter
-    // Plus un coup est long à partir, plus il laisse le temps de l'éviter.
-    const reussite = sur ? 0.97 : borner(0.98 - k * 0.043, 0.12, 0.9);
+    // Plus un coup est long à partir, plus il laisse le temps de l'éviter. Un tir ne met pas son auteur en danger.
+    const reussite = sur ? 0.97 : geste.tir ? borner(1 - k * 0.022, 0.3, 0.8) : borner(0.98 - k * 0.043, 0.12, 0.9);
     let gain;
     if (genre === 'saisie') {
       gain = (vu.enGarde ? 20 : 10) - (vu.sol ? 0 : 6);
     } else {
       const ou = vu.a(k);
       const direction = attaque.ejection.angle > 90 ? cote : (zone.sens * cote || Math.sign(ou.x - moi.x) || cote);
-      gain = Math.max(attaque.degats, geste.degats) * puissance + (coup.suite ? 7 * this.niveau.enchainer : 0);
+      gain = Math.max(attaque.degats, geste.degats) * puissance + (coup.suite ? 7 * this.niveau.enchainer : 0) + (attaque.immobilise ?? 0) * 0.12;
       if (sortirait(attaque, direction, { x: ou.x, y: ou.y, sol: ou.sol, pourcentage: autre.pourcentage, pvRestants: autre.pvRestants, physique: autre.physique }, monde, puissance)) gain += 22;
       if (vu.enGarde) gain = coup.briseGarde || (coup.degatsBouclier ?? 1) > 1 ? gain + 8 : gain * 0.15;
       if (genre === 'final' || genre === 'jauge') gain += 10;

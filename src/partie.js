@@ -13,6 +13,7 @@ import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
 import { CombattantVue } from './render/combattant.js';
 import { liberer } from './render/rendu.js';
+import { TrousNoirs } from './render/trous.js';
 import { Hud } from './ui/hud.js';
 import { PanneauDebug } from './ui/debug.js';
 import { camps } from './ui/camps.js';
@@ -55,6 +56,10 @@ export class Partie {
     this.effets = new Effets(this.scene, arene, rendu);
     this.vues = this.fiches.map((f, i) => new CombattantVue(this.camps[i].variante ? f.apparenceCible : f.apparence));
     this.vues.forEach((vue) => this.scene.add(...vue.objets));
+    if (this.fiches.some(({ moveset }) => Object.values(moveset.coups).some((c) => c.tir))) {
+      this.trous = new TrousNoirs(this.vues.map((vue) => vue.eclat));
+      this.scene.add(this.trous.objet);
+    }
     this.hud = new Hud(hud, this.monde, this.fiches, this.camps, reglages, surPause);
 
     // Reconnaissance des commandes du joueur 1.
@@ -147,7 +152,7 @@ export class Partie {
   compter(victime, [pourcentage, pv]) {
     const recu = Math.max(victime.pourcentage - pourcentage, pv - victime.pvRestants, 0);
     const auteur = this.bilan[victime.dernierAttaquant];
-    for (const b of this.bilan) if (b !== this.bilan[victime.id] && !['touche', 'tenu', 'culbute'].includes(victime.etat)) b.serie = 0;
+    for (const b of this.bilan) if (b !== this.bilan[victime.id] && !['touche', 'tenu', 'captif', 'culbute'].includes(victime.etat)) b.serie = 0;
     if (!recu || !auteur || auteur === this.bilan[victime.id]) return;
     auteur.degats += recu;
     auteur.plusFort = Math.max(auteur.plusFort, recu);
@@ -173,7 +178,7 @@ export class Partie {
     this.effets.reagir(evenement, this.vues, this.monde.combattants);
     const { matiere, modele } = this.vues[id] ?? {};
     const arrache = type === 'coup' && niveau !== 'faible' && modele?.blessures?.pire > 0.18;
-    this.sons.evenement(evenement, this.camera.centre.x, arrache ? matiere : null);
+    this.sonner(id, evenement, arrache ? matiere : null);
     if (type === 'coup') this.vues[id].encaisser(evenement);
     if (type === 'armureActive') this.vues[id].flash(4);
     this.camera.secouer((type === 'ko' ? 0.6 : secousse) * this.reglages.secousse, evenement);
@@ -184,6 +189,12 @@ export class Partie {
     if (type === 'coup' && niveau === 'ko') this.hud.eclair('or');
     if (type === 'contre') this.hud.eclair('bleu');
     if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom, this.fiches[id].teinte);
+  }
+
+  // Son d'un évènement. Certains combattants en font un autre que les autres : un fauteuil n'a pas de pas (`bruits` du moveset).
+  sonner(id, evenement, matiere) {
+    const son = this.fiches[id]?.moveset.bruits?.[evenement.type];
+    this.sons.evenement(son ? { ...evenement, type: 'son', son } : evenement, this.camera.centre.x, matiere);
   }
 
   // Vitesse du jeu à cet instant : ralentie après un coup décisif, puis retour en douceur.
@@ -212,12 +223,13 @@ export class Partie {
         const vue = this.vues[i];
         vue.maj(c, alpha, dt * regles.vitesse * tempo);
         if (vue.heurt) this.reagir({ type: 'atterrissage', id: c.id, x: c.x, y: c.y, dur: true, secousse: Math.min(0.16, vue.heurt * 0.011) });
-        if (vue.lame) this.sons.evenement({ type: vue.lame, x: c.x }, this.camera.centre.x);
+        if (vue.lame) this.sonner(c.id, { type: vue.lame, x: c.x });
         if (!vue.pas) return;
         this.effets.pas(c, vue.pas);
-        this.sons.evenement({ type: 'pas', x: c.x, echelle: vue.pas }, this.camera.centre.x);
+        this.sonner(c.id, { type: 'pas', x: c.x, echelle: vue.pas });
       });
-      this.effets.maj(dt * tempo, combattants, this.vues);
+      this.trous?.maj(this.scenario ? [] : this.monde.projectiles, alpha, dt * regles.vitesse * tempo);
+      this.effets.maj(dt * tempo, combattants, this.vues, this.trous?.actifs);
       this.decor.maj(dt * tempo, combattants, this.camera.centre.x);
       const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
       if (this.scenario) {
@@ -229,11 +241,12 @@ export class Partie {
     this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce, this.bilan);
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
-    rendu.render(this.scene, this.camera.camera, dt, this.vues);
+    rendu.render(this.scene, this.camera.camera, dt, this.vues, this.trous?.lentilles);
   }
 
   detruire() {
     for (const vue of this.vues) vue.detruire();
+    this.trous?.detruire();
     this.effets.detruire();
     this.decor.detruire();
     liberer(this.scene);

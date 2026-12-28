@@ -30,8 +30,9 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 
 | Quoi | Commandes |
 |---|---|
-| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`) |
+| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`, `hawking`) |
 | Les plaies, déchirures ou éraflures d'un personnage, sans refaire ses textures | `python stickman.py export` (ou `epeiste.py`, `gigachad.py`), puis `node jeu/emballer.mjs stickman degats` |
+| Le fauteuil de Stephen Hawking et ses bras | `python fauteuil.py`, puis `node jeu/emballer.mjs hawking-fauteuil degats` |
 | Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
@@ -48,7 +49,9 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Fichier | Rôle |
 |---|---|
 | `visages.py` | morphologie, traits, peau et yeux de chaque personnage |
-| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
+| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py`, `hawking.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
+| `fauteuil.py`, `mecanique.py` | le fauteuil de Stephen Hawking, ses bras robotiques et son propulseur ; outils pour assembler des pièces mécaniques |
+| `poses.py` | la position assise, dans laquelle son corps et ses vêtements sont fabriqués |
 | `tenues.py`, `poils.py`, `muscles.py` | patrons de vêtements, cheveux et barbe, relief des muscles |
 | `blessures.py` | où et dans quel ordre chaque corps s'abîme |
 | `robot.py` | châssis, crâne et yeux du Boxeur, visibles sous sa peau déchirée |

@@ -322,7 +322,87 @@ function gigachad(s, o, { couleur, accent, slip }) {
   s.etoffes = [];
 }
 
-const COSTUMES = { stickman, boxeur, epeiste, gigachad };
+// ---------- Stephen Hawking ----------
+// Un trait plein entre deux points, dans le repère de `parent`.
+function barre({ forme }, rayon, materiau, parent, de, a) {
+  const [d, f] = [de, a].map((p) => new THREE.Vector3(...p));
+  const maille = forme(new THREE.CylinderGeometry(rayon, rayon, d.distanceTo(f), 12), materiau, parent, ...d.clone().add(f).multiplyScalar(0.5));
+  maille.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), f.sub(d).normalize());
+  return maille;
+}
+
+// Les pièces de la machine portent les noms et les places de celles du modèle réaliste : le même code les anime (fauteuil.js).
+function hawking(s, o, { couleur, costume, lambeaux: [peinture], eclat }) {
+  const { toon, forme, bille, tube, groupe } = o;
+  const [peau, tissu, laque, cuir, blindage, chrome, cheveux, blanc, noir, feu] = [couleur, costume, peinture, 0x24262c, 0xd8d4cc, 0x9aa2ab, 0x6a4c34, 0xf4f1ea, 0x1a1030, eclat].map(toon);
+  s.lumineux = [peau, tissu, laque, blindage];
+  const boite = (l, h, p, materiau, parent, x, y, z) => forme(new THREE.BoxGeometry(l, h, p), materiau, parent, x, y, z);
+
+  const chassis = groupe(s.pivot.parent);
+  const siege = groupe(chassis, 0, 0.46, 0);
+  const m = s.machine = { chassis, siege, tuyere: groupe(chassis, 0.16, 0.335, 0) };
+  boite(0.72, 0.15, 0.36, laque, chassis, -0.02, 0.32, 0);
+  tube(0.05, 0.12, 0.2, feu, m.tuyere, 0, -0.14, 0);
+  boite(0.52, 0.09, 0.46, cuir, siege, 0.02, 0.07, 0);
+  boite(0.09, 0.78, 0.42, cuir, siege, -0.3, 0.42, 0).rotation.z = 0.12;
+  boite(0.07, 0.16, 0.2, cuir, siege, -0.3, 0.92, 0);
+
+  // L'homme, assis.
+  barre(o, 0.135, tissu, siege, [-0.1, 0.2, 0], [-0.2, 0.52, 0]);
+  barre(o, 0.05, blanc, siege, [-0.13, 0.5, 0], [-0.13, 0.62, 0]);
+  siege.add(s.tete);
+  s.tete.position.set(-0.13, 0.66, 0);
+  s.tete.scale.setScalar(0.82);
+  bille(0.24, peau, s.tete, 0, 0.25, 0).scale.set(1, 1.08, 0.94);
+  bille(0.25, cheveux, s.tete, -0.045, 0.33, 0).scale.set(1.04, 0.88, 1.02);
+  regard(s, o, blanc, noir);
+  for (const z of [-0.1, 0.1]) forme(new THREE.TorusGeometry(0.075, 0.012, 6, 20), noir, s.tete, 0.262, 0.245, z, false).rotation.y = Math.PI / 2;
+
+  for (const [cote, z] of COTES) {
+    m[`capot${cote}`] = groupe(chassis, -0.36, 0.345, z * 0.24);
+    boite(0.36, 0.05, 0.1, laque, m[`capot${cote}`], 0.17, 0.1, z * 0.03);
+    m[`roue${cote}`] = groupe(chassis, -0.2, 0.2, z * 0.275);
+    m[`fourche${cote}`] = groupe(chassis, 0.47, 0.235, z * 0.255);
+    m[`roulette${cote}`] = groupe(m[`fourche${cote}`], -0.05, -0.135, 0);
+    for (const [roue, rayon, large] of [[m[`roue${cote}`], 0.2, 0.08], [m[`roulette${cote}`], 0.1, 0.05]]) {
+      tube(rayon, rayon, large, cuir, roue).rotation.x = Math.PI / 2;
+      for (const angle of [0, Math.PI / 2]) boite(rayon * 1.5, rayon * 0.2, large + 0.012, chrome, roue, 0, 0, 0).rotation.z = angle;
+    }
+
+    // Accoudoir, bras posé dessus, jambe et repose-pied.
+    boite(0.34, 0.05, 0.08, cuir, siege, -0.02, 0.27, z * 0.25);
+    barre(o, 0.055, tissu, siege, [-0.2, 0.55, z * 0.17], [-0.17, 0.34, z * 0.22]);
+    barre(o, 0.045, tissu, siege, [-0.17, 0.34, z * 0.22], [0.05, 0.33, z * 0.24]);
+    bille(0.05, peau, siege, 0.1, 0.33, z * 0.24);
+    barre(o, 0.075, tissu, siege, [-0.09, 0.18, z * 0.1], [0.31, 0.18, z * 0.12]);
+    barre(o, 0.06, tissu, siege, [0.31, 0.18, z * 0.12], [0.42, -0.24, z * 0.14]);
+    boite(0.22, 0.09, 0.09, noir, siege, 0.48, -0.27, z * 0.14);
+    boite(0.26, 0.025, 0.13, chrome, siege, 0.49, -0.33, z * 0.14);
+
+    // Bras robotique : épaule, coude, deux étages qui coulissent et une pince à trois doigts.
+    m[`tourelle${cote}`] = groupe(chassis, -0.36, 1, z * 0.25);
+    m[`bras${cote}`] = groupe(m[`tourelle${cote}`]);
+    m[`avant${cote}`] = groupe(m[`bras${cote}`], 0, 0.7, 0);
+    m[`tige1${cote}`] = groupe(m[`avant${cote}`]);
+    m[`tige2${cote}`] = groupe(m[`tige1${cote}`]);
+    m[`poignet${cote}`] = groupe(m[`tige2${cote}`], 0, 0.7, 0);
+    barre(o, 0.03, chrome, siege, [-0.32, 0.5, z * 0.12], [-0.36, 0.54, z * 0.25]);
+    for (const nom of ['tourelle', 'avant']) bille(0.085, chrome, m[nom + cote], 0, 0, 0);
+    barre(o, 0.062, blindage, m[`bras${cote}`], [0, 0.05, 0], [0, 0.62, 0]);
+    barre(o, 0.056, blindage, m[`avant${cote}`], [0, 0.05, 0], [0, 0.6, 0]);
+    barre(o, 0.04, laque, m[`tige1${cote}`], [0, 0.08, 0], [0, 0.63, 0]);
+    barre(o, 0.03, chrome, m[`tige2${cote}`], [0, 0.1, 0], [0, 0.68, 0]);
+    bille(0.055, laque, m[`poignet${cote}`], 0, 0.02, 0);
+    for (const [n, dx, dz] of [[1, -0.04, 0], [2, 0.02, -z * 0.035], [3, 0.02, z * 0.035]]) {
+      const doigt = m[`doigt${n}${cote}`] = groupe(m[`poignet${cote}`], dx, 0.056, dz);
+      barre(o, 0.016, chrome, doigt, [0, 0, 0], [dx * 0.9, 0.08, dz * 0.9]);
+      barre(o, 0.014, chrome, doigt, [dx * 0.9, 0.08, dz * 0.9], [-dx * 0.3, 0.17, -dz * 0.3]);
+    }
+  }
+  s.etoffes = [];
+}
+
+const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking };
 
 // Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
 export function construireSquelette(racine, { style }) {

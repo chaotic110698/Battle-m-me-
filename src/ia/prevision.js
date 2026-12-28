@@ -16,7 +16,7 @@ export function trajectoire(c, monde, images, { elan = 0, geste = null, k = 0 } 
     x: c.x, y: c.y, xPrecedent: c.x, yPrecedent: c.y, vx: c.vx, vy: c.vy, sol: c.sol, plateformeIgnoree: null, etourdissement: c.etourdissement, chuteRapide: false,
   };
   const chemin = [{ x: c.x, y: c.y, sol: c.sol }];
-  let arret = c.arretImpact;
+  let arret = c.arretImpact + (c.captif?.reste ?? 0); // au centre d'un trou noir, il ne bouge plus
   for (let i = 1; i <= images; i += 1) {
     corps.xPrecedent = corps.x;
     corps.yPrecedent = corps.y;

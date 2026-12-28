@@ -16,7 +16,7 @@ export const contexteParDefaut = () => ({
 
 function etatDe(c, entrees) {
   const p = entrees.parametres;
-  if (c.tenuPar !== null) return 'GRABBED';
+  if (c.tenuPar !== null || c.captif) return 'GRABBED';
   if (c.etourdissement > 0) return 'HITSTUN';
   if (c.etourdi > 0 || c.estKO) return 'RECOVERY';
   if (c.roulade) return 'DODGING';
