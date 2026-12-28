@@ -33,11 +33,14 @@ const DUREE_FIN = 90; // images entre le dernier coup et l'écran des résultats
 const RALENTI = 0.28; // vitesse du jeu pendant un ralenti
 const FACE_CAMERA = -1.12; // le gagnant se montre presque de face
 
+const entre = THREE.MathUtils.lerp;
+
 // Ce que montrer d'un combattant sans toucher à la simulation : une copie aux valeurs remplacées.
 const doublure = (c, valeurs) => Object.create(c, Object.fromEntries(Object.entries(valeurs).map(([cle, value]) => [cle, { value, writable: true }])));
 
 export class Partie {
-  // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js, et leurs `teintes`.
+  // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js, et leurs `teintes` ; à deux, `duel` dit qui
+  // joue et avec quoi : [{ nom, appareil, commandes }, …] (src/multi). Sans lui, le joueur affronte le bot ou le mannequin.
   constructor({ arene, regles, choix, reglages, clavier, manette, hud, sons, rendu, surPause, surFin }) {
     this.arene = arene;
     this.reglages = reglages;
@@ -50,8 +53,9 @@ export class Partie {
     for (const { moveset } of this.fiches) verifierMoveset(moveset, moveset.animations ?? ANIMATIONS);
     this.camps = camps(choix, regles, reglages.bot);
     this.monde = new Monde(arene, this.camps.map(({ nom }, i) => ({ nom, moveset: this.fiches[i].moveset })), regles);
-    // Pour un 2e joueur : lui donner des commandes à la place de `null`.
-    this.commandes = [new CommandesJoueur(clavier, reglages, manette), null];
+    this.duel = choix.duel ?? null;
+    // Les commandes de chaque personne ; `null` : le bot ou le mannequin.
+    this.commandes = this.duel?.map((j) => j.commandes) ?? [new CommandesJoueur(clavier, reglages, manette), null];
     this.entrainement = this.monde.regles.mode === 'entrainement';
     this.bot = new Bot(bot(reglages.bot), Math.floor(Math.random() * 1e9));
 
@@ -59,11 +63,16 @@ export class Partie {
     this.monter(rendu);
     this.hud = new Hud(hud, this.monde, this.fiches, this.camps, reglages, surPause);
 
-    // Reconnaissance des commandes du joueur 1.
-    this.systeme = new SystemeCommandes(PARAMETRES, (e) => {
-      if (reglages.debug) console.debug(`[commande] ${e.id} · ${e.entree} · ${e.animation} · ${e.statut}`);
+    // Reconnaissance des commandes de chaque personne ; le mode debug montre celles de la première.
+    this.systemes = this.commandes.map((commandes, i) => {
+      if (!commandes) return null;
+      const systeme = new SystemeCommandes(PARAMETRES, (e) => {
+        if (reglages.debug) console.debug(`[commande] ${e.id} · ${e.entree} · ${e.animation} · ${e.statut}`);
+      });
+      systeme.capacites = capacitesDe(this.fiches[i].moveset);
+      return systeme;
     });
-    this.systeme.capacites = capacitesDe(this.fiches[0].moveset);
+    [this.systeme] = this.systemes;
     this.debug = new PanneauDebug(hud);
     this.appliquerReglages();
 
@@ -112,14 +121,26 @@ export class Partie {
 
   appliquerReglages() {
     const { zoneMorte, seuilDash, buffer, techniquesAvancees } = this.reglages;
-    Object.assign(this.systeme.parametres, { zoneMorte, seuilDash, buffer, techniquesAvancees });
+    for (const systeme of this.systemes) if (systeme) Object.assign(systeme.parametres, { zoneMorte, seuilDash, buffer, techniquesAvancees });
     this.bot.niveau = bot(this.reglages.bot);
-    if (!this.entrainement) this.monde.combattants[1].nom = `Bot · ${this.bot.niveau.nom}`;
+    if (!this.entrainement && !this.duel) this.monde.combattants[1].nom = `Bot · ${this.bot.niveau.nom}`;
   }
 
   vider() {
     this.clavier.vider();
     this.manette.vider();
+    for (const { manette } of this.duel ? this.commandes : []) manette.vider();
+  }
+
+  // À deux, chacun a sa manette : elles se lisent à chaque image affichée, comme celle du solo dans main.js.
+  lire() {
+    for (const { manette } of this.duel ? this.commandes : []) manette.lire();
+  }
+
+  // Le joueur `i` prend un autre appareil, sans quitter le combat.
+  confier(i, appareil, commandes) {
+    Object.assign(this.duel[i], { appareil, commandes });
+    this.commandes[i] = commandes;
   }
 
   replacerMannequin() {
@@ -181,18 +202,24 @@ export class Partie {
     }
 
     this.image += 1;
-    const [joueur, adversaire] = monde.combattants;
-    const intentions = this.commandes.map((c) => c?.intentions());
-    const reconnues = this.systeme.analyser(this.commandes[0].brut(), joueur, this.arene, [adversaire]);
-    this.systeme.appliquer(reconnues, intentions[0]);
-    intentions[1] = this.entrainement && this.comportement !== 'bot'
-      ? intentionsMannequin(this.comportement, adversaire, joueur, this.image)
-      : this.bot.intentions(adversaire, joueur, monde);
+    const intentions = monde.combattants.map((moi, i, [premier, second]) => this.decider(i, moi, i ? premier : second));
     const avant = monde.combattants.map((c) => [c.pourcentage, c.pvRestants]);
     const evenements = monde.avancer(intentions);
     monde.combattants.forEach((c, i) => this.compter(c, avant[i]));
     this.vider();
     for (const evenement of evenements) this.reagir(evenement);
+  }
+
+  // Ce que veut faire le combattant `i` à cette image : ce que demande la personne qui le joue, sinon le bot ou le mannequin.
+  decider(i, moi, autre) {
+    const commandes = this.commandes[i];
+    if (!commandes) {
+      return this.entrainement && this.comportement !== 'bot'
+        ? intentionsMannequin(this.comportement, moi, autre, this.image)
+        : this.bot.intentions(moi, autre, this.monde);
+    }
+    const voulues = commandes.intentions();
+    return this.systemes[i].appliquer(this.systemes[i].analyser(commandes.brut(), moi, this.arene, [autre]), voulues);
   }
 
   // Dégâts et enchaînements de chacun, pour l'écran des résultats.
@@ -286,6 +313,7 @@ export class Partie {
     this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce, this.bilan);
     this.hud.degager(combattants.filter((c) => !c.estKO).map((c) => this.camera.place(c)));
+    if (this.duel) this.hud.suivre(combattants.map((c) => (c.estKO || this.scenario ? null : this.camera.place({ x: entre(c.xPrecedent, c.x, alpha), y: entre(c.yPrecedent, c.y, alpha) }, 2.3))));
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
     rendu.render(this.scene, this.camera.camera, dt, this.vues, { trous: this.trous?.lentilles, bulles: this.lumieres?.bulles });
   }

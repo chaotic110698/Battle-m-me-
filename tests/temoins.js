@@ -90,7 +90,7 @@ const SUITES = [
   (hasard) => { const gauche = DIRECTIONS[Math.floor(hasard() * 4)]; return [[2, { boutons: [R.bouclier] }], [3, { boutons: [R.bouclier], gauche }], [18, {}]]; },
   (hasard) => [[8, { boutons: [R.saut] }], [6, {}], [3, { boutons: [R.saut] }], [4, {}], [2, { boutons: [R.bouclier], gauche: DIRECTIONS[Math.floor(hasard() * 4)] }], [22, { gauche: [0, -1] }]],
 ];
-function gestes(hasard) {
+export function gestes(hasard) {
   let reste = 0;
   let geste = {};
   let suite = [];

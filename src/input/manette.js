@@ -6,7 +6,7 @@ import { reunir } from './virtuelle.js';
 // Relâché d'un coup, un stick rebondit un instant de l'autre côté : ce n'est pas un demi-tour voulu.
 const REBOND = { fort: 0.6, lectures: 5 };
 
-// `rang` : 0 = la manette dont on se sert, 1 = une autre (futur 2e joueur).
+// `rang` : 0 = la manette dont on se sert, 1 = la suivante. À plusieurs, chacun a la sienne : voir src/multi/appareils.js.
 export class Manette {
   constructor(reglages, rang = 0, virtuelle = null) {
     this.virtuelle = virtuelle;
@@ -24,10 +24,15 @@ export class Manette {
     this.appuis = new Set();
   }
 
+  // Ce qu'on lit : la manette dont on se sert, et les doigts sur l'écran.
+  trouver() {
+    if (this.rang === 0) manettes.lire();
+    return reunir(manettes.pour(this.rang), this.virtuelle?.lire());
+  }
+
   // À appeler à chaque image affichée.
   lire() {
-    if (this.rang === 0) manettes.lire();
-    const manette = reunir(manettes.pour(this.rang), this.virtuelle?.lire());
+    const manette = this.trouver();
     const { manette: boutons, zoneMorte, sautStick } = this.reglages;
     const actives = new Set();
     this.nom = manette?.id ?? null;

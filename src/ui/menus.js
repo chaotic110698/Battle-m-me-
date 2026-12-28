@@ -76,16 +76,18 @@ export class Menus {
   menu(id, prefere) {
     const menu = MENUS[id];
     const cartes = menu.elements.map((e, i) => {
-      const actif = e.menu || e.action || e.ecran;
+      const actif = e.menu || e.action || e.ecran || e.multi;
       return `<button class="nav carte-menu${actif ? '' : ' bientot'}" type="button" data-i="${i}" style="--i:${i}">
         <i>${e.icone}${TEXTE}</i><strong>${e.nom}</strong><small>${e.desc}</small>${actif ? '' : '<em>Bientôt</em>'}</button>`;
     }).join('');
-    const parent = id === 'principal' ? () => this.accueil() : () => this.menu('principal', `[data-i="${id === 'combat' ? 0 : 1}"]`);
+    const rang = MENUS.principal.elements.findIndex((e) => e.menu === id);
+    const parent = id === 'principal' ? () => this.accueil() : () => this.menu('principal', `[data-i="${rang}"]`);
     this.afficher(`ecran menu menu-${id}`, `${this.entete(menu.titre)}<div class="grille">${cartes}</div>${this.pied()}`, parent, prefere ?? '.carte-menu');
     this.clic('.carte-menu', (bouton) => {
       const e = menu.elements[bouton.dataset.i];
       const ici = () => this.menu(id, `[data-i="${bouton.dataset.i}"]`);
       if (e.menu) this.menu(e.menu);
+      else if (e.multi) this.jeu.multi(e.multi, ici);
       else if (e.ecran === 'reglages') this.commandes('manette', ici);
       else if (e.action === 'entrainement') this.arenes(REGLES_ENTRAINEMENT, ici);
       else if (e.action === 'subite') this.arenes({ ...REGLES_ENTRAINEMENT, mode: 'vies', vies: 1, degatsDepart: 300 }, ici);
@@ -132,7 +134,8 @@ export class Menus {
     ligne.addEventListener('click', (e) => changer(Number(e.target.dataset.sens ?? 1)));
   }
 
-  arenes(regles, retour) {
+  // `suite(arène, retour)` : l'écran d'après.
+  arenes(regles, retour, suite = (arene, ici) => this.personnages(arene, regles, ici)) {
     const plan = (a) => a.plateformes.map((p) => `<rect x="${p.x - p.largeur / 2}" y="${-p.y}" width="${p.largeur}" height="${p.type === 'solide' ? p.epaisseur : 0.7}"/>`).join('');
     // Chaque carte porte aussi son image en grand, montrée derrière l'écran quand elle est choisie.
     this.afficher('ecran arenes', `${this.entete('Choix de l’arène')}
@@ -147,7 +150,7 @@ export class Menus {
       this.reglages.arene = bouton.dataset.id;
       sauverReglages(this.reglages);
       const arene = ARENES.find((a) => a.id === bouton.dataset.id);
-      this.personnages(arene, regles, () => this.arenes(regles, retour));
+      suite(arene, () => this.arenes(regles, retour, suite));
     });
   }
 
@@ -415,6 +418,15 @@ export class Menus {
     this.vivant = suivre;
     this.clic('[data-a="passer"]', () => assistant.etape && assistant.suivante(null, performance.now()));
     suivre(performance.now());
+  }
+
+  // Une nouvelle version est en ligne : cette page n'en trouve plus les fichiers.
+  relire(retour) {
+    this.afficher('ecran voile', `<div class="panneau"><h2>Mise à jour</h2>
+      <p class="info">Cet écran n’a pas pu s’ouvrir. Si une nouvelle version du jeu est en ligne, il suffit de relancer la page ; sinon, vérifiez votre connexion.</p>
+      <button class="nav gros" type="button" data-a="relire">Relancer le jeu</button>
+      <button class="nav" type="button" data-retour>Retour</button></div>`, retour);
+    this.clic('[data-a="relire"]', () => window.location.reload());
   }
 
   // `partie` : { entrainement, comportement, fiches }.

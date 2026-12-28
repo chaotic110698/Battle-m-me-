@@ -3,6 +3,8 @@ import { CORPS, CHARGE, PHYSIQUE, SAISIE } from '../data/config.js';
 import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 
+const RECUL_SAISIE = 4; // m/s : chacun s'écarte quand une prise se défait
+
 // Zones qui frappent à cette image : des cercles, ou des segments (x, y) → (x2, y2) pour une lame ou un éclair.
 // La première de la liste qui touche une cible l'emporte.
 export function zonesActives(combattant) {
@@ -67,7 +69,9 @@ function releverContacts(combattants, evenements) {
         const puissance = (action.puissance ?? 1) * (1 + (bonus * action.charge) / CHARGE.max) * elan;
         // Une lame balaie plusieurs positions par image : l'impact se dessine sur la dernière, celle qu'on voit.
         const vue = zone.x2 === undefined ? zone : zones.findLast((z) => z.detail.partie === attaque.partie && touche(z, cible));
-        contacts.push({ attaquant, cible, zone: vue, attaque, sens, puissance, action, saisie: action.saisie });
+        // Sa vitesse au contact : s'il est touché à la même image, elle aura changé quand on en aura besoin.
+        const { vx, vy } = attaquant;
+        contacts.push({ attaquant, cible, zone: vue, attaque, sens, puissance, action, saisie: action.saisie, vx, vy });
       }
     }
   }
@@ -171,8 +175,9 @@ export function frapper(contact, combattants, evenements) {
   if (attaque.aspire) {
     // Coup intermédiaire : la cible reste à portée de la suite, ou suit la zone qui la porte.
     const { x, y, porte } = attaque.aspire;
-    cible.vx = attaquant.vx + ((porte ? zone.x : attaquant.x) + attaquant.sens * x - cible.x) * 8;
-    cible.vy = attaquant.vy + ((porte ? zone.y : attaquant.y) + y - cible.y) * 8;
+    const { vx, vy } = tir ? attaquant : contact;
+    cible.vx = vx + ((porte ? zone.x : attaquant.x) + attaquant.sens * x - cible.x) * 8;
+    cible.vy = vy + ((porte ? zone.y : attaquant.y) + y - cible.y) * 8;
   }
   const niveau = niveauDe(attaque);
   evenements.push({
@@ -236,8 +241,8 @@ function gererSaisies(combattants, evenements) {
       });
     } else if (porteur.arretImpact === 0 && (porteur.imagesSaisie -= 1) <= 0) {
       porteur.relacher(victime);
-      victime.vx = porteur.sens * 4;
-      porteur.vx = -porteur.sens * 4;
+      victime.vx = porteur.sens * RECUL_SAISIE;
+      porteur.vx = -porteur.sens * RECUL_SAISIE;
     }
   }
 }
@@ -260,9 +265,17 @@ export function resoudreCoups(combattants, evenements) {
   // On relève d'abord tous les contacts : deux coups simultanés s'échangent.
   const contacts = releverContacts(combattants, evenements);
   for (const contact of contacts.filter((c) => !c.saisie)) frapper(contact, combattants, evenements);
-  for (const { attaquant, cible, saisie } of contacts) {
-    // Un coup qui arrive en même temps qu'une saisie l'emporte.
-    if (!saisie || attaquant.etourdissement > 0 || cible.tient !== null || cible.tenuPar !== null || attaquant.tenuPar !== null) continue;
+  // Un coup qui arrive en même temps qu'une saisie l'emporte.
+  const saisies = contacts.filter(({ attaquant, saisie }) => saisie && !attaquant.etourdissement);
+  for (const { attaquant, cible } of saisies) {
+    if (cible.tient !== null || cible.tenuPar !== null || attaquant.tenuPar !== null) continue;
+    if (saisies.some((s) => s.attaquant === cible && s.cible === attaquant)) {
+      // Tous les deux à la même image : aucune prise ne tient, chacun recule.
+      attaquant.action = null;
+      attaquant.vx = -attaquant.sens * RECUL_SAISIE;
+      evenements.push({ type: 'armure', id: attaquant.id, x: (attaquant.x + cible.x) / 2, y: attaquant.y + 1.1, sens: attaquant.sens, secousse: 0.05 });
+      continue;
+    }
     attaquant.saisir(cible);
     evenements.push({ type: 'saisie', id: cible.id, x: cible.x, y: cible.y + 1.1 });
   }

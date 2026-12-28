@@ -23,9 +23,10 @@ export class CameraJeu {
   }
 
   // Où un combattant se voit à l'écran : [part de la largeur, part de la hauteur], depuis le coin en haut à gauche.
-  place({ x, y }) {
+  // `hauteur` : le point visé, en mètres au-dessus de ses pieds.
+  place({ x, y }, hauteur = 0.9) {
     const { vu } = this;
-    vu.set(x, y + 0.9, 0).project(this.camera);
+    vu.set(x, y + hauteur, 0).project(this.camera);
     return [(vu.x + 1) / 2, (1 - vu.y) / 2];
   }
 

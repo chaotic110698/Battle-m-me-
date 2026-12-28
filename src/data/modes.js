@@ -1,4 +1,5 @@
-// Arborescence des menus. Un élément sans `action` ni `menu` s'affiche « Bientôt ».
+// Arborescence des menus. Un élément qui ne mène nulle part s'affiche « Bientôt ».
+// `multi` : un écran à plusieurs, dans src/multi.
 export const MENUS = {
   principal: {
     titre: 'Menu principal',
@@ -6,7 +7,7 @@ export const MENUS = {
       { nom: 'Combat', desc: 'Affrontez le bot, à vos règles', menu: 'combat', icone: '⚔' },
       { nom: 'Jeux et bonus', desc: 'Entraînement et défis', menu: 'bonus', icone: '★' },
       { nom: 'Aventure', desc: 'Campagne et collection d’âmes', icone: '✦' },
-      { nom: 'En ligne', desc: 'Affronter d’autres joueurs', icone: '◎' },
+      { nom: 'Multijoueur', desc: 'À deux, en tournoi ou en Wi-Fi', menu: 'multi', icone: '◎' },
       { nom: 'Collection', desc: 'Trophées, musiques et records', icone: '▣' },
       { nom: 'Réglages', desc: 'Manette, clavier, affichage', ecran: 'reglages', icone: '⚙' },
     ],
@@ -29,6 +30,15 @@ export const MENUS = {
       { nom: 'Mode classique', desc: 'Une série de combats', icone: '♜' },
       { nom: 'Multi-mêlée', desc: 'Seul contre une horde', icone: '⁂' },
       { nom: 'Concours de frappe', desc: 'Envoyez le mannequin au loin', icone: '➹' },
+    ],
+  },
+  multi: {
+    titre: 'Multijoueur',
+    elements: [
+      { nom: 'Deux joueurs', desc: 'Sur cet écran, chacun sa manette', multi: 'deux', icone: '⚔' },
+      { nom: 'Tournoi', desc: 'Sur cet appareil, jusqu’à 16 joueurs', icone: '♛' },
+      { nom: 'Wi-Fi', desc: 'Chacun son écran, sur le même réseau', icone: '◎' },
+      { nom: 'Tournoi en réseau', desc: 'Un appareil distribue les matchs aux autres', icone: '♜' },
     ],
   },
 };

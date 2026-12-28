@@ -21,6 +21,7 @@ export class Hud {
     this.reglages = reglages;
     this.fiches = fiches;
     this.entrainement = monde.regles.mode === 'entrainement';
+    this.aDeux = camps[1].jeton === 'J2'; // l'aide des commandes ne parle qu'à une personne : à deux, elle se tait
     const jauge = (genre, titre, texte) => `<span class="jauge jauge-${genre}" title="${titre}"><i></i><b>${texte}</b></span>`;
     racine.innerHTML = `
       <div class="ecran-cinema"></div>
@@ -36,7 +37,7 @@ export class Hud {
           <img src="${portrait(fiches[i].id, camps[i].teinte).tete}" alt="" draggable="false">
           <strong></strong>
           <div class="colonne">
-            <span class="nom"><em>${camps[i].jeton}</em> ${echapper(fiches[i].nom)}</span>
+            <span class="nom"><em>${camps[i].jeton}</em> ${echapper(camps[i].pseudo ?? fiches[i].nom)}</span>
             <span class="detail"></span>
             <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
             <span class="jauges">
@@ -54,6 +55,14 @@ export class Hud {
       carte, vu: {}, sante: null, fort: carte.querySelector('strong'), detail: carte.querySelector('.detail'), garde: carte.querySelector('.garde'),
       serie: carte.querySelector('.serie'), propre: carte.querySelector('.jauge:not(.jauge-finale, .jauge-recharge)'), finale: carte.querySelector('.jauge-finale'), recharge: carte.querySelector('.jauge-recharge'),
     }));
+    // Au-dessus de chacun, à deux : qui est qui.
+    this.etiquettes = (this.aDeux ? camps : []).map(({ cle, jeton, pseudo }) => {
+      const etiquette = document.createElement('b');
+      etiquette.className = `etiquette etiquette-${cle}`;
+      etiquette.textContent = pseudo ?? jeton;
+      racine.append(etiquette);
+      return etiquette;
+    });
     this.auxiliaires = fiches.map(auxiliaire);
     this.chrono = racine.querySelector('.chrono');
     this.annonce = racine.querySelector('.annonce');
@@ -64,7 +73,7 @@ export class Hud {
 
   afficherAide() {
     const { aide } = this;
-    aide.hidden = !this.reglages.aide;
+    aide.hidden = !this.reglages.aide || this.aDeux;
     this.cadreAide = null;
     const manette = (id) => (this.reglages.manette[id] ?? []).map((i) => `<kbd>${nomBouton(i)}</kbd>`).join(' ');
     const clavier = (id) => this.reglages.clavier[id].map((c) => `<kbd>${echapper(nomTouche(c))}</kbd>`).join(' ');
@@ -96,6 +105,18 @@ export class Hud {
     if (derriere === this.derriere) return;
     this.derriere = derriere;
     aide.classList.toggle('discrete', derriere);
+  }
+
+  // Place les étiquettes au-dessus des têtes. `lieux` : un par combattant, comme pour `degager` ; `null` : il n'est pas là.
+  // Au bord de l'écran, elles disent encore où est passé celui qu'on ne voit plus.
+  suivre(lieux) {
+    const { largeur: l, hauteur: h } = ecran;
+    this.etiquettes.forEach((etiquette, i) => {
+      etiquette.hidden = !lieux[i];
+      if (!lieux[i]) return;
+      const [x, y] = lieux[i];
+      etiquette.style.transform = `translate(${Math.round(Math.min(Math.max(x, 0.03), 0.97) * l)}px, ${Math.round(Math.min(Math.max(y, 0.08), 0.95) * h)}px) translate(-50%, -100%)`;
+    });
   }
 
   // Appelée à chaque image : la page n'est touchée que là où une valeur a changé.

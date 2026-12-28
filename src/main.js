@@ -45,6 +45,7 @@ const hud = document.querySelector('#hud');
 let partie = null;
 let enPause = false;
 let dernier = null; // { arene, regles, choix } pour « Recommencer »
+let multi = null; // les écrans à plusieurs (src/multi), lus à part quand on les ouvre : le solo n'en dépend pas
 let coupure = null; // la carte graphique nous a été retirée ('enCours'), puis rendue vide ('finie') : voir `remonter`
 
 // Modèles et textures d'une arène et de combattants : [[personnage, teinte], …]. Ce qui est déjà lu ne l'est pas deux fois.
@@ -92,6 +93,9 @@ async function animerMenus() {
   sons.placer(arene.id, 0.45);
 }
 
+// Pause et résultats : à deux, chacun doit s'y retrouver.
+const ecransDe = ({ duel }) => (duel ? multi : menus);
+
 function chargerCombat() {
   const { arene, regles, choix } = dernier;
   return charger(arene, camps(choix, regles, reglages.bot).map(({ cle, teinte }) => [choix[cle], teinte]));
@@ -111,7 +115,7 @@ const jeu = {
     const nouvelle = new Partie({
       arene, regles, choix, reglages, clavier, manette, hud, sons, rendu,
       surPause: mettreEnPause,
-      surFin: () => menus.resultats(partie),
+      surFin: () => ecransDe(partie).resultats(partie),
     });
     await rendu.preparer(nouvelle.scene, nouvelle.camera.camera, nouvelle.vues);
     await chargement.fermer();
@@ -159,8 +163,10 @@ const jeu = {
     jeu.lancer(dernier.arene, dernier.regles, dernier.choix);
   },
   changer() {
+    const { arene, regles, choix: { duel } } = dernier;
     fermerPartie();
-    menus.personnages(dernier.arene, dernier.regles, () => menus.menu('principal'));
+    if (duel) multi.choisir(arene, regles, () => menus.menu('multi'), duel);
+    else menus.personnages(arene, regles, () => menus.menu('principal'));
     animerMenus();
   },
   quitter() {
@@ -173,6 +179,19 @@ const jeu = {
   },
   qualite() {
     rendu.changerQualite();
+  },
+  // Un écran à plusieurs. Une page restée ouverte pendant une mise à jour ne trouve plus ses fichiers : on propose de la relire.
+  async multi(ecran, retour) {
+    try {
+      if (!multi) {
+        const { Multi } = await import('./multi/multi.js');
+        multi ??= new Multi({ menus, navigation, reglages, clavier, virtuelle, jeu, tactile: rendu.leger });
+      }
+      multi[ecran](retour);
+    } catch (erreur) {
+      console.error(erreur);
+      menus.relire(retour);
+    }
   },
   // Les écrans simples montrent les combattants à droite ; les plus chargés, un plan large.
   cadrer(cadre) {
@@ -226,7 +245,7 @@ async function remonter() {
 function mettreEnPause() {
   if (!partie || partie.monde.resultat) return;
   enPause = true;
-  menus.pause(partie);
+  ecransDe(partie).pause(partie);
 }
 
 const navigation = new Navigation({
@@ -243,8 +262,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && !enPause) mettreEnPause();
 });
 // Manette débranchée ou déchargée en plein combat : on ne laisse pas le joueur sans défense.
-window.addEventListener('gamepaddisconnected', (e) => {
-  if (!enPause && e.gamepad.index === manettes.active?.index) mettreEnPause();
+window.addEventListener('gamepaddisconnected', ({ gamepad: { index } }) => {
+  const sienne = index === manettes.active?.index || partie?.duel?.some(({ appareil }) => appareil.startsWith(`${index} `));
+  if (!enPause && sienne) mettreEnPause();
 });
 window.addEventListener('keydown', (e) => {
   if (e.code !== 'F2' || e.repeat) return;
@@ -262,9 +282,15 @@ let incidents = 0;
 function uneImage(maintenant) {
   const dt = Math.min(Math.max((maintenant - precedent) / 1000, 0), 0.1);
   precedent = maintenant;
-  virtuelle.montrer(Boolean(reglages.manetteVirtuelle && partie && !enPause && !partie.monde.resultat));
-  manette.lire();
-  navigation.maj(maintenant);
+  // À deux, chacun a son appareil, et toutes leurs manettes commandent la pause et les menus.
+  const duel = partie?.duel;
+  const auDoigt = duel ? duel.some(({ appareil }) => appareil === 'ecran') : reglages.manetteVirtuelle;
+  virtuelle.montrer(Boolean(auDoigt && partie && !enPause && !partie.monde.resultat));
+  if (duel) {
+    manettes.lire();
+    partie.lire();
+  } else manette.lire();
+  navigation.maj(maintenant, duel && manettes.liste.filter((m) => m === manettes.active || duel.some(({ appareil }) => appareil === m.suivi.cle)));
   menus.vivant?.(maintenant);
   chargement.maj();
   sons.maj();

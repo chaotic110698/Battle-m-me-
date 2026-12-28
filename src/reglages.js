@@ -58,6 +58,8 @@ export function reglagesParDefaut() {
     bot: NIVEAU_PAR_DEFAUT,
     regles: { ...REGLES_PAR_DEFAUT },
     arene: 'trois',
+    // Les derniers choix faits à deux : ceux du solo n'en bougent pas.
+    duel: { personnages: { joueur: 'stickman', adversaire: 'boxeur' }, teintes: { joueur: teintes(0), adversaire: teintes(0) }, regles: { ...REGLES_PAR_DEFAUT }, speciales: false },
   };
 }
 

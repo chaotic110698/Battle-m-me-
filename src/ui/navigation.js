@@ -6,7 +6,7 @@ import { ecran } from '../ecran.js';
 import { manettes } from '../input/manettes.js';
 
 const DIRECTIONS = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] };
-const TOUCHES = {
+export const TOUCHES = {
   ArrowUp: 'haut', KeyW: 'haut', ArrowDown: 'bas', KeyS: 'bas',
   ArrowLeft: 'gauche', KeyA: 'gauche', ArrowRight: 'droite', KeyD: 'droite',
   Enter: 'valider', NumpadEnter: 'valider', Space: 'valider', Escape: 'retour', Backspace: 'retour',
@@ -14,8 +14,8 @@ const TOUCHES = {
 };
 const DELAI_REPETITION = 380;
 const RYTHME_REPETITION = 130;
-const VITESSE_MAIN = 0.8; // largeurs d'écran par seconde, stick à fond
-const REPOS_STICK = 0.18;
+export const VITESSE_MAIN = 0.8; // largeurs d'écran par seconde, stick à fond
+export const REPOS_STICK = 0.18;
 const HAUTEUR_PENCHEE = 130; // px : au-delà, le cadre du curseur reste droit
 
 // Indice du rectangle le plus proche dans la direction voulue ; boucle au bout.
@@ -58,6 +58,7 @@ export class Navigation {
     this.precedent = 0;
     this.doigt = false;
     this.sourde = false; // la manette ne commande plus les menus : elle est en cours de configuration
+    this.cedee = false; // l'écran affiché lit lui-même les appareils : à plusieurs, chacun a sa main (src/multi)
 
     window.addEventListener('keydown', (e) => this.touche(e), true);
     // Un doigt déclenche aussi des évènements de souris : on retient ce qui a vraiment touché l'écran.
@@ -66,6 +67,7 @@ export class Navigation {
     window.addEventListener('mousemove', (e) => {
       this.mode(this.doigt ? 'tactile' : 'souris');
       this.position = { x: e.clientX, y: e.clientY };
+      if (this.cedee) return;
       const cible = e.target.closest?.('.nav');
       if (cible && this.racine?.contains(cible)) this.designer(cible);
       else if (this.libre) this.choisir(null);
@@ -90,12 +92,19 @@ export class Navigation {
   ouvrir(racine, prefere) {
     this.racine = racine;
     this.epaules = null;
+    this.cedee = false;
     this.capture = null;
     this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
     this.libre = Boolean(racine?.classList.contains('libre'));
     document.body.classList.toggle('main-libre', this.libre);
     this.main.hidden = !this.libre;
     if (this.libre && document.body.dataset.entree !== 'souris') this.viser(this.element);
+  }
+
+  // L'écran qui vient de s'ouvrir s'occupe seul des appareils, jusqu'au prochain : ni curseur, ni main d'ici là.
+  ceder() {
+    this.choisir(null);
+    this.cedee = true;
   }
 
   // Ce que la main transporte : un jeton, ou rien.
@@ -174,6 +183,7 @@ export class Navigation {
     if (!commande) return;
     e.preventDefault();
     this.mode('clavier');
+    if (this.cedee) return;
     if (!e.repeat || commande in DIRECTIONS) this.agir(commande);
   }
 
@@ -210,12 +220,13 @@ export class Navigation {
     }
   }
 
-  // À appeler à chaque image affichée.
-  maj(maintenant) {
-    // La même manette que le combat : la dernière utilisée.
-    const pads = manettes.active ? [manettes.active] : [];
+  // À appeler à chaque image affichée. `pads` : les manettes écoutées ; d'ordinaire la même que le combat, la dernière utilisée.
+  maj(maintenant, pads = null) {
+    pads ??= manettes.active ? [manettes.active] : [];
     if (this.capture) {
       this.lireCapture(pads, maintenant);
+    } else if (this.cedee) {
+      this.oublierAppuis(); // encore enfoncé, un bouton n'agira pas sur l'écran suivant
     } else if (!this.sourde) {
       this.lireManettes(pads, maintenant);
     }
