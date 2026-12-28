@@ -402,7 +402,53 @@ function hawking(s, o, { couleur, costume, lambeaux: [peinture], eclat }) {
   s.etoffes = [];
 }
 
-const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking };
+// ---------- Nikola Tesla ----------
+function tesla(s, o, { couleur, costume, accent, eclat }) {
+  const { toon, forme, bille, tube } = o;
+  const [peau, drap, cravate, cheveux, cuivre, acier, cuir, blanc, noir, foudre] = [couleur, costume, accent, 0x17141a, 0xb8683a, 0x8b929b, 0x15121a, 0xf4f1ea, 0x1a1030, eclat].map(toon);
+  s.lumineux = [peau, drap, cuivre];
+
+  // Veste cintrée à basques, gilet et chaîne de montre, col montant.
+  bille(0.13, drap, s.bassin).scale.set(0.9, 0.8, 1.02);
+  const basques = toon(costume);
+  basques.side = THREE.DoubleSide;
+  tube(0.128, 0.182, 0.2, basques, s.bassin, 0, -0.03, 0, true);
+  s.lumineux.push(basques);
+  tube(0.126, 0.122, 0.27, drap, s.buste, 0, 0.14, 0);
+  forme(tour(PROFIL_TORSE), drap, s.torse).scale.set(0.78, 1, 0.98);
+  forme(new THREE.BoxGeometry(0.03, 0.26, 0.1), blanc, s.torse, 0.14, 0.21, 0, false);
+  forme(new THREE.BoxGeometry(0.034, 0.22, 0.045), cravate, s.torse, 0.148, 0.2, 0, false);
+  forme(new THREE.TorusGeometry(0.045, 0.006, 6, 16, Math.PI), cuivre, s.buste, 0.125, 0.16, 0.02, false).rotation.set(0, Math.PI / 2, Math.PI);
+  tube(0.075, 0.086, 0.09, blanc, s.torse, 0, 0.36, 0);
+
+  // Visage allongé, raie sur le côté, petite moustache.
+  bille(0.24, peau, s.tete, 0, 0.24, 0).scale.set(0.96, 1.12, 0.9);
+  bille(0.245, cheveux, s.tete, -0.045, 0.33, 0).scale.set(1.0, 0.88, 0.96);
+  regard(s, o, blanc, noir);
+  for (const z of [-1, 1]) bille(0.042, cheveux, s.tete, 0.228, 0.125, z * 0.04).scale.set(0.4, 0.42, 1.05);
+
+  // La bobine miniature : un socle, un enroulement de cuivre, une sphère.
+  tube(0.055, 0.062, 0.04, acier, s.torse, -0.19, 0.12, 0);
+  tube(0.034, 0.034, 0.17, cuivre, s.torse, -0.19, 0.22, 0);
+  bille(0.05, foudre, s.torse, -0.19, 0.34, 0);
+
+  for (const [cote, z] of COTES) {
+    const { [`gant${cote}`]: main, [`botte${cote}`]: pied } = s.extremites;
+    habiller(o, s[`epaule${cote}`], s[`coude${cote}`], BRAS, [0.072, 0.056, 0.05], drap);
+    tube(0.054, 0.056, 0.05, blanc, main, 0, 0.12, 0);
+    tube(0.064, 0.064, 0.055, acier, main, 0, 0.07, 0);
+    for (const y of [0.05, 0.092]) tube(0.068, 0.068, 0.012, cuivre, main, 0, y, 0);
+    bille(0.066, peau, main, 0, -0.01, 0);
+    bille(0.03, peau, main, 0.05, 0.02, -z * 0.02);
+    habiller(o, s[`hanche${cote}`], s[`genou${cote}`], JAMBE, [0.086, 0.066, 0.056], drap);
+    const soulier = forme(new THREE.CapsuleGeometry(0.066, 0.15, 6, 14), cuir, pied, 0.068, 0.0, 0);
+    soulier.rotation.z = Math.PI / 2;
+    soulier.scale.set(0.84, 1, 0.94);
+  }
+  s.etoffes = [];
+}
+
+const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla };
 
 // Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
 export function construireSquelette(racine, { style }) {

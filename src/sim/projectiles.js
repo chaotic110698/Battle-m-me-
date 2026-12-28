@@ -1,15 +1,16 @@
-// Les tirs : ce qu'un combattant lance et qui vit ensuite sa propre vie dans l'arène. Ici, des trous noirs.
+// Les tirs : ce qu'un combattant lance et qui vit ensuite sa propre vie dans l'arène : trous noirs, sphères électriques.
 // Un coup décrit le sien dans `tir` (champs : src/data/movesets/base.js). Il file tout droit, touche une fois, puis
-// s'évapore ; celui qui `immobilise` garde d'abord sa victime en son centre. Celui qui a une `duree` reste sur place,
-// attire tout ce qui l'entoure, puis éclate.
-// Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js).
+// s'évapore ; celui qui `immobilise` garde d'abord sa victime, en son centre ou, s'il `colle`, là où elle se trouve.
+// Celui qui a une `duree` reste sur place, attire tout ce qui l'entoure, puis éclate.
+// Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js, src/render/spheres.js).
 import { CAPTIVITE, CHARGE, CORPS, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { frapper, touche } from './combat.js';
+import { palierDe, tirDe } from './moveset.js';
 
 const DT = 1 / IMAGES_PAR_SECONDE;
-// Part des dégâts d'un trou noir qui retient sa victime : au contact, peu à peu, puis quand il s'évapore.
+// Part des dégâts d'un tir qui retient sa victime : au contact, peu à peu, puis quand il s'évapore.
 const PARTS = { contact: 0.3, tenue: 0.4, fin: 0.3 };
-const EGAUX = 0.06; // m : deux trous noirs de cette différence de rayon s'annulent
+const EGAUX = 0.06; // m : deux tirs de cette différence de rayon s'annulent
 
 // Une valeur, ou deux : sans charge et à pleine charge.
 const selon = (valeur, part) => (Array.isArray(valeur) ? valeur[0] + (valeur[1] - valeur[0]) * part : valeur);
@@ -21,14 +22,14 @@ export function placeDuTir({ x, y, rayon, ecart = 0 }, part = 0, rang = 0) {
 }
 
 export function creerTir(auteur, { coup, action, rang }, id) {
-  const { tir } = coup;
+  const tir = tirDe(coup.tir, action.charge);
   const part = action.charge / CHARGE.max;
   const place = placeDuTir(tir, part, rang);
   const x = auteur.x + auteur.sens * place.x;
   const y = auteur.y + place.y;
   const degats = selon(tir.degats, part);
   return {
-    id, auteur: auteur.id, action, tir, part, rang,
+    id, auteur: auteur.id, action, tir, part, rang, palier: palierDe(coup.tir, action.charge),
     x, y, xPrecedent: x, yPrecedent: y, rayon: place.rayon, sens: auteur.sens,
     vx: auteur.sens * selon(tir.vitesse, part),
     portee: tir.portee === undefined ? Infinity : selon(tir.portee, part), // mètres qu'il peut encore parcourir
@@ -43,7 +44,7 @@ export function creerTir(auteur, { coup, action, rang }, id) {
 
 const evaporer = (p, evenements, donnees) => {
   p.fini = true;
-  evenements.push({ type: 'evaporation', x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, grand: Boolean(p.tir.immobilise), ...donnees });
+  evenements.push({ type: 'evaporation', auteur: p.auteur, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, genre: p.tir.genre, grand: Boolean(p.tir.immobilise || p.palier), ...donnees });
 };
 
 const dansUnSolide = ({ x, y }, arene) => arene.plateformes.some((s) => s.type === 'solide' && Math.abs(x - s.x) < s.largeur / 2 && y < s.y && y > s.y - s.epaisseur);
@@ -62,7 +63,7 @@ const contact = (p, cible, combattants, attaque) => ({
   sens: p.vx ? p.sens : Math.sign(cible.x - p.x) || p.sens,
 });
 
-// Il retient sa victime en son centre et la broie peu à peu, jusqu'à ce qu'il s'évapore ou qu'un autre coup l'en sorte.
+// Il retient sa victime et la broie peu à peu, jusqu'à ce qu'il s'évapore ou qu'un autre coup l'en sorte.
 function retenir(p, combattants, arene, evenements) {
   const cible = combattants[p.captif];
   if (cible.captif?.trou !== p.id) {
@@ -70,13 +71,18 @@ function retenir(p, combattants, arene, evenements) {
     return;
   }
   p.tenue += 1;
-  cible.x += (p.x - cible.x) * 0.2;
-  cible.y = Math.max(cible.y + (p.y - cible.hauteur / 2 - cible.y) * 0.2, plancher(cible, arene));
+  if (p.tir.colle) {
+    p.x += (cible.x - p.x) * 0.35;
+    p.y += (cible.y + cible.hauteur / 2 - p.y) * 0.35;
+  } else {
+    cible.x += (p.x - cible.x) * 0.2;
+    cible.y = Math.max(cible.y + (p.y - cible.hauteur / 2 - cible.y) * 0.2, plancher(cible, arene));
+  }
   if (p.tenue % CAPTIVITE.battement === 0) {
     const degats = (p.attaque.degats * PARTS.tenue * CAPTIVITE.battement) / p.attaque.immobilise;
     cible.encaisserEnSaisie(degats, p.auteur);
     combattants[p.auteur].gagnerJauge(degats, false);
-    evenements.push({ type: 'battement', id: cible.id, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, force: degats });
+    evenements.push({ type: 'battement', id: cible.id, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, genre: p.tir.genre, force: degats });
   }
   if (cible.captif.reste <= 0) eclater(p, combattants, evenements);
 }
@@ -130,7 +136,7 @@ function toucher(p, combattants, evenements) {
   p.vx = 0;
   // Sur place jusqu'au bout, ou le temps que donne sa charge.
   const surPlace = p.reste !== Infinity;
-  cible.capturer(p.id, surPlace ? p.reste : immobilise, surPlace);
+  cible.capturer(p.id, surPlace ? p.reste : immobilise, { ferme: surPlace, genre: p.tir.genre });
   cible.encaisserEnSaisie(degats * PARTS.contact, p.auteur);
   combattants[p.auteur].gagnerJauge(degats * PARTS.contact, false);
 }
@@ -160,7 +166,7 @@ export function avancerProjectiles(monde, evenements) {
     for (const depart of c.tirs.splice(0)) {
       const p = creerTir(c, depart, monde.numeroTir++);
       projectiles.push(p);
-      evenements.push({ type: 'tir', id: c.id, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, part: p.part, grand: Boolean(p.tir.immobilise) });
+      evenements.push({ type: 'tir', id: c.id, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, part: p.part, palier: p.palier, genre: p.tir.genre, grand: Boolean(p.tir.immobilise || depart.coup.charge) });
       if (depart.coup.ultime) evenements.push({ type: 'ultime', id: c.id, x: p.x, y: p.y, sens: p.sens, secousse: 0.3, ralenti: 20 });
     }
   }

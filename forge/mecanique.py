@@ -53,6 +53,7 @@ class Assemblage:
     def __init__(self, fin):
         self.fin, self.lots, self.rang = fin, {}, 0
         self.matiere, self.os = None, None
+        self.place = None  # points dessinés -> leur place sur le personnage : pour travailler dans le repère d'un poignet
 
     def ici(self, matiere=None, os_=None):
         """Matière et os des pièces suivantes. L'os peut être une fonction : points -> {os: poids}, pour ce qui s'étire."""
@@ -75,6 +76,8 @@ class Assemblage:
     def ilot(self, v, faces, uv):
         """Ajoute un morceau de patron : points, faces, et place de chaque coin sur le patron (en mètres)."""
         v = np.asarray(v, float)
+        if self.place:
+            v = self.place(v)
         w = np.zeros((len(v), len(OS)), np.float32)
         for nom, part in (self.os(v) if callable(self.os) else {self.os: 1.0}).items():
             w[:, INDICE[nom]] = part

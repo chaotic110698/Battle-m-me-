@@ -12,7 +12,9 @@ import { creerDecor } from './render/arene.js';
 import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
 import { CombattantVue } from './render/combattant.js';
+import { sceneDe } from './render/mouvement.js';
 import { liberer } from './render/rendu.js';
+import { Spheres } from './render/spheres.js';
 import { TrousNoirs } from './render/trous.js';
 import { Hud } from './ui/hud.js';
 import { PanneauDebug } from './ui/debug.js';
@@ -56,10 +58,18 @@ export class Partie {
     this.effets = new Effets(this.scene, arene, rendu);
     this.vues = this.fiches.map((f, i) => new CombattantVue(this.camps[i].variante ? f.apparenceCible : f.apparence));
     this.vues.forEach((vue) => this.scene.add(...vue.objets));
-    if (this.fiches.some(({ moveset }) => Object.values(moveset.coups).some((c) => c.tir))) {
-      this.trous = new TrousNoirs(this.vues.map((vue) => vue.eclat));
+    const genres = new Set(this.fiches.flatMap(({ moveset }) => Object.values(moveset.coups).filter((c) => c.tir).map((c) => c.tir.genre ?? 'trou')));
+    const eclats = this.vues.map((vue) => vue.eclat);
+    const sol = (x, y) => this.effets.solSous(x, y);
+    if (genres.has('trou')) {
+      this.trous = new TrousNoirs(eclats);
       this.scene.add(this.trous.objet);
     }
+    if (genres.has('foudre')) {
+      this.spheres = new Spheres(eclats, sol);
+      this.scene.add(...this.spheres.objets);
+    }
+    for (const { electricite } of this.vues) if (electricite) electricite.sol = sol;
     this.hud = new Hud(hud, this.monde, this.fiches, this.camps, reglages, surPause);
 
     // Reconnaissance des commandes du joueur 1.
@@ -77,6 +87,8 @@ export class Partie {
     this.gros = false; // plan rapproché pendant ce ralenti
     this.decompte = this.entrainement ? 0 : DUREE_DECOMPTE;
     this.apresFin = 0;
+    // Pendant le décompte, chacun joue son entrée, s'il en a une.
+    this.entrees = this.monde.combattants.map((c) => (c.moveset.animations?.entree ? doublure(c, { celebre: 'entree', imageEtat: 0 }) : c));
     this.scenario = null; // plan de victoire : { acteurs, temps }
     this.bilan = this.monde.combattants.map(() => ({ degats: 0, plusFort: 0, serie: 0, degatsSerie: 0, meilleureSerie: 0 }));
     this.vider();
@@ -100,6 +112,21 @@ export class Partie {
     this.bot.oublier();
   }
 
+  // Ceux que l'on montre : les combattants, ou leurs doublures quand ils jouent une scène.
+  get acteurs() {
+    return this.scenario?.acteurs ?? (this.decompte > 0 ? this.entrees : this.monde.combattants);
+  }
+
+  // Une image de plus dans l'entrée ou la victoire de chacun, avec ses sons.
+  jouerScenes(acteurs) {
+    for (const acteur of acteurs) {
+      const scene = sceneDe(acteur);
+      if (!scene) continue;
+      acteur.imageEtat += 1;
+      for (const [image, son] of scene.sons ?? []) if (image === acteur.imageEtat) this.sonner(acteur.id, { type: 'son', son, x: acteur.x });
+    }
+  }
+
   get annonce() {
     if (this.monde.resultat) return this.apresFin < DUREE_FIN ? 'Terminé !' : '';
     if (this.decompte > 30) return String(Math.ceil((this.decompte - 30) / 40));
@@ -116,7 +143,7 @@ export class Partie {
         this.sacrer();
         this.surFin();
       }
-      for (const acteur of this.scenario?.acteurs ?? []) acteur.imageEtat += 1;
+      if (this.scenario) this.jouerScenes(this.scenario.acteurs);
       return;
     }
     if (clavier.appuyee(this.reglages.clavier.reinitialiser) || manette.appuis.has('reinitialiser')) {
@@ -128,6 +155,7 @@ export class Partie {
     if (this.decompte > 0) {
       if (this.decompte > 30 && (this.decompte - 30) % 40 === 0) this.sons.jouer('compte');
       this.decompte -= 1;
+      this.jouerScenes(this.entrees);
       if (this.decompte === 30) this.sons.jouer('depart');
       this.vider();
       return;
@@ -166,7 +194,8 @@ export class Partie {
     const { gagnant } = this.monde.resultat;
     if (gagnant === null) return;
     const [sol] = this.arene.plateformes;
-    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, releve: 0, roulade: null, estKO: false, celebre: true, regard: FACE_CAMERA };
+    const { victoires = ['victoire'] } = this.fiches[gagnant].moveset;
+    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, releve: 0, roulade: null, estKO: false, celebre: victoires[Math.floor(Math.random() * victoires.length)], regard: FACE_CAMERA };
     this.scenario = { temps: 0, acteurs: this.monde.combattants.map((c) => doublure(c, c.id === gagnant ? place : { estKO: true, imageEtat: 0 })) };
     this.hud.sacrer();
     this.sons.jouer('victoire');
@@ -216,7 +245,7 @@ export class Partie {
       this.accumulateur -= PAS;
     }
     const alpha = this.accumulateur / PAS;
-    const combattants = this.scenario?.acteurs ?? this.monde.combattants;
+    const combattants = this.acteurs;
     const cinema = combattants.some((c) => c.action?.coup.cinema);
     if (dt > 0) {
       combattants.forEach((c, i) => {
@@ -228,8 +257,9 @@ export class Partie {
         this.effets.pas(c, vue.pas);
         this.sonner(c.id, { type: 'pas', x: c.x, echelle: vue.pas });
       });
-      this.trous?.maj(this.scenario ? [] : this.monde.projectiles, alpha, dt * regles.vitesse * tempo);
-      this.effets.maj(dt * tempo, combattants, this.vues, this.trous?.actifs);
+      const tirs = this.scenario ? [] : this.monde.projectiles;
+      for (const genre of [this.trous, this.spheres]) genre?.maj(tirs, alpha, dt * regles.vitesse * tempo);
+      this.effets.maj(dt * tempo, combattants, this.vues, this);
       this.decor.maj(dt * tempo, combattants, this.camera.centre.x);
       const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
       if (this.scenario) {
@@ -240,6 +270,7 @@ export class Partie {
     }
     this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce, this.bilan);
+    this.hud.degager(combattants.filter((c) => !c.estKO).map((c) => this.camera.place(c)));
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
     rendu.render(this.scene, this.camera.camera, dt, this.vues, this.trous?.lentilles);
   }
@@ -247,6 +278,7 @@ export class Partie {
   detruire() {
     for (const vue of this.vues) vue.detruire();
     this.trous?.detruire();
+    this.spheres?.detruire();
     this.effets.detruire();
     this.decor.detruire();
     liberer(this.scene);

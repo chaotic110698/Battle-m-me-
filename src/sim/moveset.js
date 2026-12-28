@@ -34,7 +34,9 @@ export function verifierMoveset(moveset, animations) {
     }
     if (attaque.tir) {
       const { tir, duree } = attaque;
-      for (const champ of CHAMPS_TIR) if (![tir[champ]].flat().every(Number.isFinite)) throw new Error(`Attaque « ${id} » : le tir a besoin d'un nombre pour « ${champ} ».`);
+      const departs = tir.paliers?.map(({ des = 0 }) => tirDe(tir, des)) ?? [tir];
+      for (const champ of CHAMPS_TIR) if (!departs.every((d) => [d[champ]].flat().every(Number.isFinite))) throw new Error(`Attaque « ${id} » : le tir a besoin d'un nombre pour « ${champ} ».`);
+      if (tir.paliers?.some(({ des = 0 }, i, tous) => des > CHARGE.max || (i && des <= (tous[i - 1].des ?? 0)))) throw new Error(`Attaque « ${id} » : les paliers de charge vont du plus court au plus long, jusqu'à ${CHARGE.max} images.`);
       if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
     }
     // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
@@ -68,6 +70,12 @@ export function phaseAttaque(attaque, image) {
   if (image < preparation + active) return 'active';
   return 'recuperation';
 }
+
+// Le palier de charge atteint : 0, 1, 2… Un tir sans `paliers` n'en a qu'un.
+export const palierDe = ({ paliers }, charge) => (paliers ? Math.max(0, paliers.findLastIndex(({ des = 0 }) => charge >= des)) : 0);
+
+// Le tir tel qu'il part avec cette charge : le palier atteint complète ou remplace ses valeurs.
+export const tirDe = (tir, charge) => (tir.paliers ? { ...tir, ...tir.paliers[palierDe(tir, charge)] } : tir);
 
 // Les frappes d'un coup, chacune avec ses images [début, fin[ comptées depuis le début de la phase active.
 export function frappesDe(attaque) {

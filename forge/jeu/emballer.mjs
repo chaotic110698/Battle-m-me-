@@ -1,5 +1,5 @@
 // Compresse les fichiers de la forge vers src/assets.
-// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|boxeur-robot|hawking-fauteuil|degats|trois|plate|duo|effets|portraits|photos> …
+// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|tesla|boxeur-robot|hawking-fauteuil|objets|degats|trois|plate|duo|effets|portraits|photos> …
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder } from '@gltf-transform/functions';
@@ -12,8 +12,9 @@ import { fileURLToPath } from 'node:url';
 const TRAVAIL = process.env.FORGE ?? fileURLToPath(new URL('../travail', import.meta.url));
 const source = (nom) => `${TRAVAIL}/sortie/${nom}`;
 const jeu = (nom) => fileURLToPath(new URL(`../../src/assets/${nom}`, import.meta.url));
-const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad', 'hawking'];
+const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad', 'hawking', 'tesla'];
 const ARENES = ['trois', 'plate', 'duo'];
+const OBJETS = ['bobine', 'montre'];
 
 async function webp(image, destination, options) {
   const fichier = jeu(destination);
@@ -22,10 +23,15 @@ async function webp(image, destination, options) {
   console.log(destination.padEnd(34), Math.round(statSync(fichier).size / 1024), 'Ko');
 }
 
-async function modele(nom, destination, quantizePosition) {
+// `fige` : un objet sans articulations ; ses pièces ne suivent aucun os.
+async function modele(nom, destination, quantizePosition, fige = false) {
   await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
   const document = await io.read(source(nom));
+  if (fige) {
+    for (const noeud of document.getRoot().listNodes()) noeud.setSkin(null);
+    for (const piece of document.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) for (const lien of ['JOINTS_0', 'WEIGHTS_0']) piece.setAttribute(lien, null);
+  }
   await document.transform(
     dedup(),
     prune({ keepAttributes: true, keepLeaves: true, keepExtras: true }),
@@ -86,6 +92,15 @@ const taches = {
   ...Object.fromEntries(ARENES.map((nom) => [nom, () => arene(nom)])),
   'boxeur-robot': robot,
   'hawking-fauteuil': () => perso('hawking-fauteuil'), // la machine a son propre squelette et ses propres images
+  // Ce que les personnages sortent en jeu : une bobine, une montre.
+  async objets() {
+    for (const nom of OBJETS) {
+      if (!existsSync(source(`objet-${nom}.glb`))) continue;
+      await modele(`objet-${nom}.glb`, `objets/${nom}.glb`, 14, true);
+      await matiere(`objet-${nom}`, `objets/${nom}-orm.webp`, 82);
+      for (const [entree, sortie] of [['couleur', 'couleur'], ['normal', 'normale']]) await webp(sharp(source(`objet-${nom}-${entree}.png`)).removeAlpha(), `objets/${nom}-${sortie}.webp`, { quality: 86 });
+    }
+  },
   // Où et dans quel ordre chaque corps s'abîme.
   async degats() {
     for (const nom of [...PERSOS, 'hawking-fauteuil']) {

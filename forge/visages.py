@@ -1,4 +1,4 @@
-"""Morphologies et visages. Personnages originaux, sauf un : Stephen Hawking, modelé à la main en hommage, sans photo."""
+"""Morphologies et visages. Personnages originaux, sauf les hommages (Stephen Hawking, Nikola Tesla), modelés à la main, sans photo."""
 
 
 def deux(prefixe, *reglages):
@@ -114,5 +114,31 @@ HAWKING = dict(
     },
     peau=('skin_middleage_caucasian_male_bare.jpg', 'skin_old_caucasian_male_bare.jpg', 0.55),
     yeux='eyes_blue.png',
+    sourcils='eyebrows_eyebrow001',
+)
+
+# Hommage : ni photo ni relevé, des réglages choisis à la main d'après ce qu'on raconte de lui. Très grand et mince, visage
+# long en triangle, front haut, pommettes marquées, nez droit et fin, lèvres minces, regard clair et enfoncé, menton étroit.
+TESLA = dict(
+    macro=dict(muscle=0.45, poids=0.22, taille=0.60, proportions=0.95, caucasian=1.0, age=0.64),
+    details={
+        **deux('armslegs', ('upperarm-scale-vert-incr', 0.2), ('lowerarm-scale-vert-incr', 0.2)),
+        'torso/torso-vshape-incr': 0.15,
+        'head/head-oval': 0.25, 'head/head-invertedtriangular': 0.45, 'head/head-fat-decr': 0.50, 'head/head-scale-vert-incr': 0.30, 'head/head-scale-horiz-decr': 0.20,
+        'forehead/forehead-scale-vert-incr': 0.25, 'forehead/forehead-temple-decr': 0.20,
+        'chin/chin-width-decr': 0.55, 'chin/chin-height-incr': 0.25, 'chin/chin-prominent-incr': 0.25, 'chin/chin-bones-decr': 0.10,
+        'eyebrows/eyebrows-trans-down': 0.35, 'eyebrows/eyebrows-trans-forward': 0.45, 'eyebrows/eyebrows-angle-down': 0.05,
+        **deux('eyes', ('eye-push1-in', 0.45), ('eye-height2-decr', 0.12), ('eye-bag-incr', 0.15), ('eye-corner2-down', 0.12), ('eye-eyefold-angle-down', 0.25)),
+        **deux('cheek', ('cheek-bones-incr', 0.90), ('cheek-volume-decr', 0.65), ('cheek-inner-decr', 0.50)),
+        'nose/nose-scale-vert-incr': 0.35, 'nose/nose-width1-decr': 0.30, 'nose/nose-width2-decr': 0.35, 'nose/nose-width3-decr': 0.25, 'nose/nose-scale-depth-incr': 0.15, 'nose/nose-hump-incr': 0.15,
+        'nose/nose-point-width-decr': 0.25, 'nose/nose-point-down': 0.10,
+        'mouth/mouth-scale-horiz-decr': 0.18, 'mouth/mouth-upperlip-volume-decr': 0.35, 'mouth/mouth-lowerlip-volume-decr': 0.15, 'mouth/mouth-laugh-lines-in': 0.40,
+        **deux('ears', ('ear-wing-incr', 0.15), ('ear-scale-incr', 0.10)),
+        'neck/neck-scale-horiz-decr': 0.15, 'neck/neck-scale-vert-incr': 0.20,
+        'expression/units/caucasian/eyebrows-left-down': 0.20, 'expression/units/caucasian/eyebrows-right-down': 0.20,
+        'expression/units/caucasian/mouth-corner-puller': 0.10, 'expression/units/caucasian/eye-left-slit': 0.18, 'expression/units/caucasian/eye-right-slit': 0.18,
+    },
+    peau=('skin_young_caucasian_male_bare.jpg', 'skin_middleage_caucasian_male_bare.jpg', 0.80),
+    yeux='eyes_grey.png',
     sourcils='eyebrows_eyebrow001',
 )

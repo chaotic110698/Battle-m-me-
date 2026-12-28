@@ -16,12 +16,13 @@ const POSES = {
   boxeur: { torsion: 24, buste: 12, tete: 6, epauleG: 46, coudeG: 98, epauleD: 14, coudeD: 122, hancheG: 26, genouG: 28, hancheD: -22, genouD: 18 },
   epeiste: { torsion: 6, buste: -3, tete: 5, epauleG: 108, coudeG: 100, epauleD: 34, coudeD: 22, poignet: 354, hancheG: 14, genouG: 8, hancheD: -13, genouD: 6 },
   gigachad: { buste: -4, epauleG: 20, coudeG: 30, epauleD: -10, coudeD: 30, hancheG: 12, genouG: 6, hancheD: -12, genouD: 6 },
+  tesla: { epauleG: 70, coudeG: 96, mainG: 1, hancheG: 15, genouG: 9, hancheD: -13, genouD: 8 },
   // Dans son fauteuil : la place de ses deux pinces (src/data/personnages/hawking.js).
   hawking: { gx: 0.3, gy: 1.4, gz: 0.54, gp: 0.05, dx: -0.24, dy: 1.82, dz: 0.46, dp: 0.25 },
 };
 const TROUS = { hawking: { x: 0.3, y: 1.77, z: -0.54, rayon: 0.19 } }; // le trou noir vers lequel elles se tournent
-const FIGURES = { gigachad: process.env.FIGURE ?? 'menton' }; // pose en volume, s'il en prend une (src/data/figures.js)
-const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 } }; // expression
+const FIGURES = { gigachad: process.env.FIGURE ?? 'menton', tesla: process.env.FIGURE ?? 'spherePaume' }; // pose en volume, s'il en prend une (src/data/figures.js)
+const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 }, tesla: { sourire: 0.12 } }; // expression
 
 async function ouvrir(largeur, hauteur) {
   const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -46,7 +47,7 @@ async function entrainement(page, joueur, adversaire, arene) {
     window.pas = (n) => {
       for (let i = 0; i < n; i += 1) {
         partie.uneImage();
-        const acteurs = partie.scenario?.acteurs ?? partie.monde.combattants;
+        const { acteurs } = partie;
         acteurs.forEach((c, k) => partie.vues[k].maj(c, 1, 1 / 60));
         partie.decor.maj(1 / 60, acteurs, partie.camera.centre.x);
         if (partie.scenario) partie.scenario.temps += 1 / 60;
@@ -103,6 +104,7 @@ async function poses(perso) {
       partie.monde.combattants.forEach((c, i) => c.placer({ x: i * 2 - 1, y: 0, sens: 1 - i * 2 }));
       pas(14);
       combattant.moveset.animations = { ...(combattant.moveset.animations ?? ANIMATIONS), victoire: { type: 'suite', figure, poses: [[0, trou ? { ...ANIMATIONS.repos.pose, ...pose } : ancrer(pose)]] } };
+      combattant.moveset.victoires = ['victoire'];
       partie.monde.resultat = { gagnant: camp, classement: [camp, 1 - camp] };
       partie.apresFin = 89;
       partie.surFin = () => {};
@@ -154,6 +156,20 @@ async function poses(perso) {
         lire(maille, 'bourrelet', 'etoffe');
         for (const o of maille.children) lire(o, 'broche', 'metal');
       }
+      const { foudre, plasmas } = vue.electricite ?? {};
+      if (foudre) {
+        // Les éclairs de cette image, ligne par ligne, et les boules de plasma : { x, y, z } dans le repère du portrait.
+        const { position, trait } = foudre.champs;
+        const lignes = [[]];
+        for (let i = 0; i < foudre.pris; i += 1) {
+          const [k, large] = [i * 2, trait.getY(i * 2)];
+          if (large > 0 || lignes.at(-1).length) lignes.at(-1).push([position.getX(k) - ox, position.getY(k) - oy, position.getZ(k), large, trait.getZ(k)]);
+          if (!large && lignes.at(-1).length > 1) lignes.push([]);
+        }
+        const { lieu, etat } = plasmas.champs;
+        const boules = Array.from({ length: plasmas.pris }, (_, i) => [lieu.getX(i) - ox, lieu.getY(i) - oy, lieu.getZ(i), lieu.getW(i), etat.getX(i), etat.getY(i), etat.getZ(i)]);
+        sortie.push({ nom: 'foudre', genre: 'foudre', lignes: lignes.filter((l) => l.length > 1), boules, couleur: vue.electricite.couleur.toArray() });
+      }
       if (trou) {
         const plan = vue.rotation.rotation.y + vue.biais;
         const [cos, sin] = [Math.cos(plan), Math.sin(plan)];
@@ -163,7 +179,7 @@ async function poses(perso) {
     }, { camp, pose: POSES[perso], figure: FIGURES[perso], visage: VISAGES[perso], trou: TROUS[perso] });
     const nom = `pose-${perso}${camp ? '-cible' : ''}.json`;
     fs.writeFileSync(path.join(SORTIE, nom), JSON.stringify(pieces));
-    console.log(nom, pieces.map((p) => `${p.nom} ${p.pos.length / 3}`).join(', '));
+    console.log(nom, pieces.map((p) => `${p.nom} ${p.pos ? p.pos.length / 3 : p.lignes.length}`).join(', '));
     await page.context().browser().close();
   }));
 }

@@ -39,8 +39,10 @@ class Attache {
   }
 }
 
-const arc = ({ centre: [x, y, z], rayons: [rx, rz], ouverture, monte }, nombre) => Array.from({ length: nombre }, (_, i) => {
-  const angle = (((i / (nombre - 1)) * 2 - 1) * ouverture * Math.PI) / 180;
+// `ouverture` : la même de chaque côté du dos, ou [d'un angle, à l'autre].
+const arc = ({ centre: [x, y, z], rayons: [rx, rz], ouverture, monte = 0 }, nombre) => Array.from({ length: nombre }, (_, i) => {
+  const [de, a_] = [ouverture].flat().length > 1 ? ouverture : [-ouverture, ouverture];
+  const angle = ((de + (i / (nombre - 1)) * (a_ - de)) * Math.PI) / 180;
   return [x - rx * Math.cos(angle), y + monte * Math.abs(Math.sin(angle)), z + rz * Math.sin(angle)];
 });
 const ligne = (de, vers, nombre) => Array.from({ length: nombre }, (_, i) => de.map((v, k) => v + ((vers[k] - v) * i) / Math.max(1, nombre - 1)));
@@ -82,8 +84,8 @@ class Volumes {
 
 // Grille de `n` colonnes sur `m` rangs ; le premier rang est tenu par le corps.
 class Grille {
-  constructor({ n, m, largeurHaut, largeurBas, longueur, air, vent, poids }) {
-    Object.assign(this, { n, m, air, vent, poids });
+  constructor({ n, m, largeurHaut, largeurBas, longueur, air, vent, poids, plafond }) {
+    Object.assign(this, { n, m, air, vent, poids, plafond });
     this.points = new Float32Array(n * m * 3);
     this.avant = new Float32Array(n * m * 3);
     this.tenus = new Float32Array(n * 3);
@@ -167,6 +169,9 @@ class Grille {
     b.set(1, 0, 0).applyQuaternion(orientation);
     const [fx, fy, fz] = [b.x, b.y, b.z];
     const limite = DEVANT * echelle + fx * (cx + ex) + fy * (cy + ey) + fz * (cz + ez);
+    b.set(0, 1, 0).applyQuaternion(orientation);
+    const [hx, hy, hz] = [b.x, b.y, b.z];
+    const plafond = this.plafond === undefined ? Infinity : this.plafond * echelle + hx * (cx + ex) + hy * (cy + ey) + hz * (cz + ez);
     // Brise vers l'arrière du personnage : l'étoffe reste lisible, avec des rafales.
     const rafale = 0.72 + 0.28 * Math.sin(temps * 1.7) + 0.22 * Math.sin(temps * 4.3 + 1);
     const wx = -sens * this.vent * rafale;
@@ -231,10 +236,17 @@ class Grille {
         for (let k = n * 3; k < points.length; k += 3) {
           volumes.repousser(points, k, echelle);
           const trop = points[k] * fx + points[k + 1] * fy + points[k + 2] * fz - limite;
-          if (trop <= 0) continue;
-          points[k] -= fx * trop;
-          points[k + 1] -= fy * trop;
-          points[k + 2] -= fz * trop;
+          if (trop > 0) {
+            points[k] -= fx * trop;
+            points[k + 1] -= fy * trop;
+            points[k + 2] -= fz * trop;
+          }
+          const haut = points[k] * hx + points[k + 1] * hy + points[k + 2] * hz - plafond;
+          if (haut > 0) {
+            points[k] -= hx * haut;
+            points[k + 1] -= hy * haut;
+            points[k + 2] -= hz * haut;
+          }
         }
       }
       // L'étoffe ne s'étire pas, même quand le personnage est projeté à pleine vitesse.
@@ -355,8 +367,9 @@ function motif({ teinte, galon, bandes }) {
 }
 
 // Où une étoffe cède : niveau d'usure, de 0 à 1, à partir duquel chaque point est troué (rouge) ou taché (vert).
-// `accrocs` : déchirures parties du bas ; `trous` : au milieu ; `franges` : niveau où tout le bas s'effiloche.
-function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 0 }) {
+// `accrocs` : déchirures parties du bas ; `trous` : au milieu ; `franges` : niveau où tout le bas s'effiloche ;
+// `debut` : niveau en dessous duquel l'étoffe reste intacte.
+function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 0, debut = 0 }) {
   const [l, h] = [96, 192];
   const donnees = new Uint8Array(l * h * 4).fill(255);
   let etat = graine;
@@ -366,8 +379,8 @@ function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 
   };
   const vague = Array.from({ length: 5 }, (_, i) => [alea(0, 6.3), (i + 1) * alea(3, 6), 1 / (i + 1.4)]);
   const onde = (x) => vague.reduce((t, [phase, rythme, force]) => t + force * Math.sin(x * rythme + phase), 0) / 2;
-  const fentes = Array.from({ length: accrocs }, (_, i) => ({ u: (i + alea(0.2, 0.8)) / accrocs, large: alea(0.035, 0.075), haut: alea(0.22, 0.62), niveau: alea(0.08, 0.6), penche: alea(-0.12, 0.12) }));
-  const creux = Array.from({ length: trous }, () => ({ u: alea(0.1, 0.9), v: alea(0.15, 0.85), large: alea(0.03, 0.075), haut: alea(0.02, 0.06), angle: alea(-1, 1), niveau: alea(0.12, 0.66) }));
+  const fentes = Array.from({ length: accrocs }, (_, i) => ({ u: (i + alea(0.2, 0.8)) / accrocs, large: alea(0.035, 0.075), haut: alea(0.22, 0.62), niveau: debut + alea(0.08, 0.6) * (1 - debut), penche: alea(-0.12, 0.12) }));
+  const creux = Array.from({ length: trous }, () => ({ u: alea(0.1, 0.9), v: alea(0.15, 0.85), large: alea(0.03, 0.075), haut: alea(0.02, 0.06), angle: alea(-1, 1), niveau: debut + alea(0.12, 0.66) * (1 - debut) }));
   const sang = Array.from({ length: taches }, () => ({ u: alea(0.05, 0.95), v: alea(0.05, 0.95), large: alea(0.10, 0.26), haut: alea(0.03, 0.09), niveau: alea(0.12, 0.7) }));
   for (let j = 0; j < h; j += 1) {
     for (let i = 0; i < l; i += 1) {
@@ -436,7 +449,7 @@ class Nappe {
     this.tenus = new Float32Array(n * 3);
     let haut = 0;
     for (let i = 1; i < n; i += 1) haut += a.fromArray(points[i]).distanceTo(b.fromArray(points[i - 1]));
-    this.grille = new Grille({ n, m, largeurHaut: haut, largeurBas: bas, longueur, air: reglage.air, vent: reglage.vent, poids: reglage.poids });
+    this.grille = new Grille({ n, m, largeurHaut: haut, largeurBas: bas, longueur, air: reglage.air, vent: reglage.vent, poids: reglage.poids, plafond: reglage.plafond });
     [this.N, this.M] = [n * 2 - 1, m * 2 - 1];
     const { N, M } = this;
     const uvs = [];
@@ -534,6 +547,11 @@ export class Etoffes {
 
   get objets() {
     return this.pieces.map((p) => p.maille);
+  }
+
+  // Le personnage change de place d'un coup : ses étoffes repartent au repos.
+  replacer() {
+    for (const { grille } of this.pieces) grille.pret = false;
   }
 
   // `contexte` : { sens, temps, echelle } ; `buste` : { niveau, suite }, ce qu'ont subi les épaules (blessures.js).

@@ -3,7 +3,7 @@
 ![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Cinq combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad et Stephen Hawking. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Six combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking et Nikola Tesla. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
@@ -69,6 +69,7 @@ Combattants en maillage à squelette, avec visage expressif et vêtements animé
 **Les dégâts se voient.** La partie touchée s'abîme la première, puis tout le corps à mesure que le pourcentage monte. Une nouvelle vie efface tout.
 La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste, un mousquetaire à la d'Artagnan, voit sa tenue se déchirer : casaque, manches, culotte, plumes et cape. La peau huilée du Giga Chad ternit et s'érafle.
 Stephen Hawking, lui, n'est jamais blessé : c'est son fauteuil qui se détériore. La peinture saute, le cuir se fend, l'écran se fêle, les tôles des bras se percent puis s'arrachent, une roue se voile, et la machine se met à fumer.
+Nikola Tesla, lui, est en surcharge : sa bobine jette des étincelles, puis fume ; ses gants brûlent, son costume se déchire, et les arcs finissent par partir jusqu'au sol. La force de ses coups ne change pas.
 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
@@ -171,6 +172,19 @@ Avec △, il dessine ses attaques :
 - ↑ △ *mise à feu* : le propulseur l'emporte vers le haut, avec ceux qu'il touche.
 - Smash Final, *singularité* : un trou noir énorme attire tout ce qui l'entoure, puis s'évapore d'un coup.
 
+**Nikola Tesla**, en hommage à l'ingénieur et inventeur. Des gants électromagnétiques aux poignets, une grande bobine portée comme un sac à dos : redoutable à moyenne distance, plus fragile de près contre les rapides.
+
+- □ □ □ : un poing, une petite décharge, puis ses deux mains libèrent une impulsion qui repousse.
+- → □ *arc électrique* : un éclair relie un instant sa main à l'adversaire, un peu plus loin qu'un coup ordinaire.
+- ↑ □ *décharge verticale* : un arc part de chaque main, et les deux se rejoignent au-dessus de lui. ↓ □ *champ électromagnétique* : une main vers le sol, l'impulsion court à ras de terre des deux côtés.
+- △ *bobine de Tesla*, maintenu : trois paliers. Une petite sphère rapide, une sphère entourée d'arcs qui va plus loin, puis une grosse sphère qui électrocute un instant.
+- → △ *transmission sans fil* : gardez △, de petites impulsions se suivent très vite.
+- ↓ △ *dôme électromagnétique* : il avale une attaque sans rien renvoyer. La jauge « Dôme » montre quand il est de nouveau prêt.
+- ↑ △ *ascension* : un anneau magnétique le propulse presque droit vers le haut, une colonne d'électricité sous lui.
+- Smash Final, *l'orage artificiel* : une bobine géante se dresse derrière lui et la foudre tombe partout.
+
+Il fait son entrée avant chaque combat et a trois façons de fêter une victoire. Laissé tranquille, il joue avec une étincelle ou consulte sa montre, qui donne l'heure.
+
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
 
 **Déplacements avancés** (tous sauf Stick Man) : marche, accroupi, petit saut (appui bref), chute rapide (↓ en retombant), esquive sur place (bouclier + ↓), esquive aérienne, rebord, chute au sol et relevé, réception au bouclier.
@@ -208,14 +222,15 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `commandes` indique quel coup sort pour chaque bouton et direction.
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
-- Les poses sont dans `src/data/animations.js`, celles du Giga Chad, tournées vers la caméra, dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
+- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
+- Une entrée en scène, une attente ou une victoire est une animation comme les autres ; ses champs sont décrits en tête de `animations.js`.
 - Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé, tir, absorption…) sont décrits en tête du fichier.
   Une donnée oubliée ou incohérente est signalée au lancement du combat.
 
 ### Ajouter un personnage
 
 1. Un moveset dans `src/data/personnages/` : ses coups, ses commandes, sa physique et ses `mecaniques`.
-   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame, et `hawking.js` depuis la place de ses pinces.
+   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame, `hawking.js` depuis la place de ses pinces, et `tesla.js` le long de ses éclairs.
 2. Une fiche dans `src/data/personnages.js` : il apparaît alors dans l'écran de choix, la liste des coups et les tests.
    Avec le `style` d'un personnage existant, il est déjà jouable sous cette apparence.
 3. Son propre modèle, fabriqué dans [`forge/`](forge/README.md) : `src/assets/modeles/<style>.glb` et ses textures, puis ses portraits.
@@ -253,6 +268,8 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Poids du corps : chocs, chutes, réceptions | `render/souplesse.js` |
 | Modèles, étoffes et dégâts visibles | `render/combattant.js`, `render/modele.js`, `render/tissu.js`, `render/blessures.js` |
 | Fauteuil et bras robotiques, trous noirs, flammes | `render/fauteuil.js`, `render/trous.js`, `render/flammes.js` |
+| Éclairs, sphères, dôme et bobine | `render/electricite.js`, `render/foudre.js`, `render/plasma.js`, `render/spheres.js`, `render/etincelles.js` |
+| Objets tenus en main (montre) | `render/accessoires.js`, `render/objets.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
 
@@ -272,6 +289,8 @@ Les coups entre joueurs fonctionnent déjà : la simulation traite une liste de 
 Les personnages et leurs coups sont propres à ce jeu.
 
 Stephen Hawking (1942-2018) y figure en hommage. Son visage a été sculpté pour ce jeu, sans partir d'une photo ; son fauteuil et ses pouvoirs sont inventés. Ce projet n'est lié ni à ses proches ni à ses ayants droit : pour un usage commercial, il faudrait leur accord.
+
+Nikola Tesla (1856-1943) y figure dans le même esprit. Son visage a lui aussi été sculpté pour ce jeu, sans partir d'une photo ; ses appareils et ses pouvoirs sont inventés.
 
 Les ressources de départ sont libres de droits :
 

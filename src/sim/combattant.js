@@ -1,6 +1,6 @@
 // Logique d'un combattant. Aucune dépendance à Three.js : le rendu ne fait que lire cet état.
 import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CAPTIVITE, CHARGE, ROULADE, VISEE, IMAGES_PAR_SECONDE } from '../data/config.js';
-import { aEffets, dureeTotale, frappesDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
+import { aEffets, dureeTotale, frappesDe, palierDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
@@ -16,6 +16,7 @@ const TAPIS = { duree: 90, attente: 18, reception: 12, glisse: 0.5, frein: 22 };
 const CULBUTE = 11; // éjection (m/s) à partir de laquelle on culbute : toucher le sol ainsi met à terre
 const PERTE_JAUGE = 15; // dégâts encaissés qui font retomber une jauge KO pleine
 const MARTELAGE = { ecart: 8, appuis: 3 }; // □ répété : images maximum entre deux appuis, et nombre d'appuis
+const RESTE_ABSORBE = 12; // images qu'il reste à un bouclier qui n'absorbe qu'une attaque, une fois touché : la fin de cette attaque
 
 // Part de la distance parcourue à chaque image : départ vif, élan conservé, puis léger freinage.
 const PROFIL_ROULADE = (() => {
@@ -101,8 +102,9 @@ export class Combattant {
     this.imagesDescente = 0;
     this.action = null; // { id, coup, image, touches, charge, direction, suite }
     this.tirs = []; // ce qu'il vient de lancer : le monde s'en charge à la même image (projectiles.js)
-    this.captif = null; // pris dans un trou noir : { trou, reste, ferme }
-    this.repit = 0; // images pendant lesquelles un trou noir ne peut plus le retenir
+    this.captif = null; // retenu par un trou noir ou par la foudre : { trou, reste, ferme, genre }
+    this.repit = 0; // images pendant lesquelles aucun tir ne peut plus le retenir
+    this.recharges = {}; // coup → images avant de pouvoir le refaire (`recharge`)
     this.enGarde = false;
     this.etourdi = 0; // bouclier brisé
     this.tient = null; // identifiant de la victime saisie
@@ -163,6 +165,22 @@ export class Combattant {
     return this.fenetre('armure');
   }
 
+  // Ce coup, donné par `action`, disparaîtrait-il sans l'atteindre ? Avec `absorbeUne`, une seule attaque y a droit.
+  absorbe(action) {
+    const { absorbee } = this.action ?? {};
+    return this.fenetre('absorbe') && (!absorbee || absorbee === action);
+  }
+
+  // Avale un coup. Renvoie vrai si son bouclier vient d'y passer : il ne reste que le temps de finir cette attaque.
+  avaler(action, degats) {
+    const { coup } = this.action;
+    this.action.absorbe = (this.action.absorbe ?? 0) + degats;
+    if (!coup.absorbeUne || this.action.absorbee) return false;
+    this.action.absorbee = action;
+    this.action.image = Math.max(this.action.image, coup.absorbe[1] - RESTE_ABSORBE);
+    return true;
+  }
+
   get intangible() {
     if (this.fenetre('intangible') || this.releve > 0) return true;
     if (this.rebord) return this.rebord.montee !== null || this.rebord.image < REBORD.protege;
@@ -202,7 +220,7 @@ export class Combattant {
   // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
   copie() {
     const c = Object.assign(Object.create(Combattant.prototype), this);
-    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif']) if (c[cle]) c[cle] = { ...c[cle] };
+    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges']) if (c[cle]) c[cle] = { ...c[cle] };
     if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
     if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
     c.utilises = new Set(this.utilises);
@@ -267,6 +285,7 @@ export class Combattant {
       if (this.imagesKO === 0 && !this.elimine) this.reapparaitre(evenements);
       return;
     }
+    this.recharger();
 
     // Saisi : on ne fait plus rien, le porteur décide de la position.
     if (this.tenuPar !== null) {
@@ -274,7 +293,7 @@ export class Combattant {
       this.etat = 'tenu';
       return;
     }
-    // Au centre d'un trou noir : lui seul décide de la position (projectiles.js). Se débattre abrège l'attente.
+    // Au centre d'un trou noir, lui seul décide de la position (projectiles.js). Se débattre abrège l'attente.
     if (this.captif) {
       this.seDebattre(intentions);
       this.captif.reste -= 1 + (this.captif.ferme ? 0 : this.secousses * CAPTIVITE.parSecousse);
@@ -406,12 +425,24 @@ export class Combattant {
     }
   }
 
+  // Certaines spéciales ne servent pas deux fois de suite : on annonce quand elles sont de nouveau prêtes.
+  recharger() {
+    for (const [nom, reste] of Object.entries(this.recharges)) {
+      if (reste > 1) this.recharges[nom] = reste - 1;
+      else {
+        delete this.recharges[nom];
+        this.signaux.push('rechargePrete');
+      }
+    }
+  }
+
   lancer(coup, options = {}) {
     this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
     if (coup.vise) this.action.angle = coup.vise.angle;
     if (coup.aura && this.auraPleine) this.depenserAura();
     for (const cle of ['rapide', 'puissante', 'speciale', 'saisie', 'smash']) this.memoire[cle] = 0;
     if (coup.uneFois && !this.sol) this.utilises.add(coup.nom);
+    if (coup.recharge) this.recharges[coup.nom] = coup.recharge;
     this.descenteEnAttente = 0;
   }
 
@@ -488,7 +519,10 @@ export class Combattant {
       if (action.tenue >= coup.tient) return false;
     } else {
       if (action.charge >= CHARGE.max) return false;
+      const avant = coup.tir && palierDe(coup.tir, action.charge);
       action.charge += 1;
+      const palier = coup.tir && palierDe(coup.tir, action.charge);
+      if (palier > avant) evenements.push({ type: 'palier', id: this.id, x: this.x, y: this.y, sens: this.sens, palier, force: palier });
     }
     action.tenue += 1;
     return true;
@@ -514,6 +548,7 @@ export class Combattant {
     if (!aEffets(this)) return;
     const signaler = (type, donnees) => evenements.push({ type, id: this.id, x: this.x, y: this.y, sens: this.sens, ...donnees });
     if (image === 1 && coup.concentration) signaler('concentration', { secousse: 0.12 });
+    if (coup.titre && image === coup.duree.preparation) signaler('ultime', { y: this.y + 1.2, secousse: 0.3, ralenti: 20 });
     const frappes = frappesDe(coup);
     const frappe = frappes.find(({ images: [debut] }) => image === coup.duree.preparation + debut);
     if (frappe && !coup.sansZone && (!coup.unique || frappe === frappes[0])) {
@@ -831,6 +866,10 @@ export class Combattant {
     this.memoire.speciale = 0;
     const coup = coups[speciale[cle]];
     if (this.utilises.has(coup.nom)) return;
+    if (this.recharges[coup.nom]) {
+      this.signaux.push('rechargeEnCours'); // pas encore prête : un crépitement, rien de plus
+      return;
+    }
     if (cle === 'final') this.smashFinal = false;
     if (cle === 'ko' || cle === 'koAir') this.jauge = 0;
     this.lancer(coup, { bouton: 'speciale' });
@@ -1026,8 +1065,9 @@ export class Combattant {
     return force;
   }
 
-  // Pris dans un trou noir pendant ce nombre d'images ; `ferme` : se débattre n'y change rien.
-  capturer(trou, images, ferme = false) {
+  // Retenu par un tir pendant ce nombre d'images. `ferme` : se débattre n'y change rien ; `genre` : par la foudre, ou par
+  // un trou noir si rien n'est dit.
+  capturer(trou, images, { ferme = false, genre } = {}) {
     this.figer(0);
     this.libre = false;
     this.aTerre = 0;
@@ -1039,12 +1079,12 @@ export class Combattant {
     this.sol = null;
     this.cote = 0;
     this.secousses = 0;
-    this.captif = { trou, reste: images, ferme };
+    this.captif = { trou, reste: images, ferme, genre };
     this.etat = 'captif';
     this.imageEtat = 0;
   }
 
-  // Sorti d'un trou noir, quelle qu'en soit la raison : le suivant ne le retiendra pas tout de suite.
+  // Relâché, quelle qu'en soit la raison : le tir suivant ne le retiendra pas tout de suite.
   liberer() {
     if (!this.captif) return;
     this.captif = null;

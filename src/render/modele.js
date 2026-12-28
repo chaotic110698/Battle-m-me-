@@ -22,6 +22,7 @@ const DEGATS = {
   epeiste: { corps: 'etoffe', poils: 'poils' },
   gigachad: { corps: 'huile' },
   hawking: { monture: 'fauteuil', corps: 'tole' },
+  tesla: { corps: 'etoffe', poils: 'poils' },
 };
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.
@@ -96,6 +97,7 @@ export class Modele {
     if (monture) this.posture.blessures = this.blessures;
     this.fantomes = Array.from({ length: crayon ? 5 : 3 }, () => new Fantome(this.mailles, Boolean(crayon)));
     this.expression = { cligne: 0, effort: 0, douleur: 0, sourire: 0, contracte: 0 };
+    this.mains = { G: 0, D: 0 };
     this.etat = { souffle: 0, boule: 0, course: 0, auSol: true, sol: true, membre: null, frappe: 0 };
   }
 
@@ -163,7 +165,7 @@ export class Modele {
     this.posture.appliquer(vue, p, etat, h);
   }
 
-  // Expressions, muscles bandés (`contracte`) et doigts de la pose en volume, de 0 à 1.
+  // Expressions, muscles bandés (`contracte`), mains ouvertes (`mains` : { G, D }) et doigts de la pose en volume, de 0 à 1.
   // Un modèle qui n'a pas l'une de ces déformations l'ignore.
   grimacer(voulu, h) {
     for (const nom of Object.keys(this.expression)) {
@@ -172,7 +174,12 @@ export class Modele {
     }
     const formes = { ...this.expression };
     const { figure } = this.etat;
-    if (figure) for (const cote of ['G', 'D']) for (const nom of DOIGTS) formes[nom + cote] = figure[cote].doigts[nom] * figure.part;
+    const part = figure?.part ?? 0;
+    for (const cote of ['G', 'D']) {
+      for (const nom of DOIGTS) formes[nom + cote] = part ? figure[cote].doigts[nom] * part : 0;
+      this.mains[cote] = damp(this.mains[cote], voulu.mains?.[cote] ?? 0, 26, h);
+      formes[`ouverte${cote}`] += this.mains[cote] * (1 - part);
+    }
     for (const { morphTargetDictionary: noms, morphTargetInfluences: parts } of this.mailles) {
       if (noms) for (const nom of Object.keys(noms)) parts[noms[nom]] = formes[nom] ?? 0;
     }

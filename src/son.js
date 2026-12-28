@@ -9,6 +9,17 @@ const borner = (v, min, max) => Math.min(max, Math.max(min, v));
 // Partiels [rapport, force] : ces rapports inharmoniques font tout le timbre d'une lame ou d'une cloche.
 const ACIER = [[1, 1], [2.76, 0.62], [5.4, 0.4], [8.93, 0.18]];
 const CLOCHE = [[0.5, 0.35], [1, 1], [1.19, 0.5], [1.5, 0.3], [2, 0.6], [2.74, 0.32], [4.1, 0.16]];
+const AUDIBLE = 18000; // au-dessus, un partiel ne s'entend plus : on ne le joue pas
+
+// L'électricité : le ronflement du courant, et des claquements secs, serrés, jamais réguliers.
+const ronfler = ({ t }, { f = 100, vers = f, duree, gain, clarte = 3000, ...o }) => {
+  for (const [rapport, force] of [[1, 1], [2.01, 0.6], [3.98, 0.3]]) t({ type: 'sawtooth', de: f * rapport, a: vers * rapport, duree, gain: gain * force, attaque: 0.012, voile: [clarte, clarte * 0.7, 420], ...o });
+};
+const claquer = ({ b }, nombre, duree, gain, retard = 0) => {
+  for (let i = 0; i < nombre; i += 1) {
+    b({ filtre: 'bandpass', q: alea(1, 2.6), de: alea(2400, 7600), a: alea(1300, 3400), duree: alea(0.022, 0.034), attaque: 0.001, gain: gain * alea(0.25, 1), retard: retard + (duree * (i + Math.random())) / nombre });
+  }
+};
 
 // Couches : `t` ton { type, de, a }, `b` bruit filtré { filtre, de, a, q }, `s` souffle d'un geste { de, sommet, a },
 // `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids.
@@ -253,6 +264,121 @@ const SONS = {
     s({ de: 260, sommet: 1700, a: 420, duree: 0.4, gain: 0.4, q: 1.4 });
     for (const f of [55, 82.4, 110]) t({ type: 'sawtooth', de: f * 0.8, a: f, duree: 0.6, gain: 0.1, attaque: 0.12, voile: [200, 900, 200] });
   },
+  // ---------- électricité ----------
+  crepite: (c) => {
+    c.b({ filtre: 'highpass', de: 5200, a: 2600, duree: 0.03, gain: 0.7 });
+    c.t({ type: 'triangle', de: 2300, a: 300, duree: 0.07, gain: 0.22 });
+    ronfler(c, { duree: 0.1, gain: 0.16 });
+    claquer(c, 6, 0.11, 0.6);
+  },
+  arc: (c) => {
+    c.b({ filtre: 'highpass', de: 3800, a: 1800, duree: 0.05, gain: 1 });
+    c.t({ de: 210, a: 60, duree: 0.13, gain: 0.45, grain: 1.8 });
+    ronfler(c, { f: 118, duree: 0.24, gain: 0.26 });
+    c.b({ filtre: 'bandpass', q: 0.8, de: 6200, a: 2700, duree: 0.24, gain: 0.3 });
+    claquer(c, 15, 0.26, 0.75);
+  },
+  // Deux mains qui repoussent : une poussée d'air grave, chargée de courant.
+  impulsion: (c) => {
+    c.t({ de: 190, a: 40, duree: 0.34, gain: 0.8, grain: 2.2 });
+    c.s({ de: 300, sommet: 2400, a: 380, duree: 0.34, gain: 0.55, q: 0.9 });
+    ronfler(c, { f: 150, vers: 74, duree: 0.28, gain: 0.24 });
+    claquer(c, 12, 0.24, 0.65);
+  },
+  champ: (c) => {
+    c.t({ de: 96, a: 44, duree: 0.46, gain: 0.65, grain: 2.2 });
+    ronfler(c, { f: 62, vers: 128, duree: 0.46, gain: 0.26, attaque: 0.05 });
+    c.s({ de: 500, sommet: 3600, a: 700, duree: 0.44, gain: 0.3, q: 1.1 });
+    claquer(c, 20, 0.44, 0.6);
+  },
+  foudre: (c) => {
+    c.b({ filtre: 'highpass', de: 2600, a: 1100, duree: 0.09, gain: 1 });
+    c.b({ de: 6500, a: 110, duree: 0.6, gain: 0.7, grain: 2.8 });
+    c.t({ de: 150, a: 33, duree: 0.6, gain: 0.8, grain: 2.6 });
+    ronfler(c, { f: 104, duree: 0.42, gain: 0.3, clarte: 4200 });
+    claquer(c, 26, 0.5, 0.85);
+  },
+  // Le ciel se déchire, puis roule longtemps.
+  tonnerre: (c) => {
+    SONS.foudre(c);
+    c.b({ de: 7500, a: 70, duree: 1.4, gain: 0.8, grain: 3.4 });
+    c.t({ de: 68, a: 24, duree: 1.7, gain: 0.95, grain: 2 });
+    let retard = 0.12;
+    for (let i = 0; i < 6; i += 1) {
+      c.b({ de: alea(240, 520), a: 55, duree: alea(0.5, 1), gain: alea(0.5, 0.9) * (1 - i * 0.12), attaque: 0.05, retard, grain: 2 });
+      retard += alea(0.12, 0.3);
+    }
+  },
+  ascension: (c) => {
+    c.b({ filtre: 'highpass', de: 2400, a: 5200, duree: 0.08, gain: 0.7 });
+    ronfler(c, { f: 72, vers: 230, duree: 0.6, gain: 0.3, attaque: 0.03, clarte: 3800 });
+    c.t({ de: 120, a: 46, duree: 0.36, gain: 0.65, grain: 2.2 });
+    c.s({ de: 340, sommet: 3400, a: 900, duree: 0.6, gain: 0.5, q: 0.9 });
+    claquer(c, 24, 0.56, 0.6);
+  },
+  // Les condensateurs se remplissent : un sifflement qui monte, le ronflement qui le suit.
+  charge: (c) => {
+    c.t({ type: 'triangle', de: 260, a: 2300, duree: 0.9, gain: 0.16, attaque: 0.3 });
+    c.t({ de: 392, a: 3450, duree: 0.9, gain: 0.07, attaque: 0.4 });
+    ronfler(c, { f: 50, vers: 150, duree: 0.95, gain: 0.26, attaque: 0.35 });
+    claquer(c, 10, 0.9, 0.4);
+    claquer(c, 12, 0.4, 0.6, 0.5);
+  },
+  // Un palier de charge est franchi : `force` dit lequel.
+  palier: (c) => {
+    const f = 440 * 1.5 ** c.force;
+    c.b({ filtre: 'highpass', de: 4200, a: 2400, duree: 0.05, gain: 0.8 });
+    for (const r of [1, 1.5, 2.01]) c.t({ type: 'triangle', de: f * r, a: f * r * 1.04, duree: 0.4, gain: 0.2 / r });
+    ronfler(c, { f: 80 + 24 * c.force, duree: 0.3, gain: 0.2 });
+    claquer(c, 7 + 6 * c.force, 0.24, 0.6);
+  },
+  rechargePrete: (c) => {
+    for (const [i, f] of [587, 880].entries()) c.t({ type: 'triangle', de: f, a: f * 1.01, duree: 0.36, gain: 0.2, retard: i * 0.08, attaque: 0.01 });
+    claquer(c, 5, 0.18, 0.35);
+  },
+  rechargeEnCours: (c) => { c.t({ type: 'triangle', de: 230, a: 120, duree: 0.13, gain: 0.35 }); claquer(c, 4, 0.12, 0.5); },
+  tirFoudre: (c) => {
+    c.b({ filtre: 'highpass', de: 3000, a: 1400, duree: 0.06, gain: 0.8 });
+    c.t({ de: 230, a: 44, duree: 0.42, gain: 0.75, grain: 2.2 });
+    ronfler(c, { f: 190, vers: 80, duree: 0.42, gain: 0.3, clarte: 3800 });
+    c.s({ de: 3200, sommet: 1500, a: 300, duree: 0.42, gain: 0.45, q: 1 });
+    claquer(c, 16, 0.34, 0.65);
+  },
+  microTirFoudre: (c) => {
+    c.b({ filtre: 'highpass', de: 5600, a: 3200, duree: 0.024, gain: 0.55 });
+    c.t({ type: 'triangle', de: 2700, a: 420, duree: 0.075, gain: 0.32 });
+    c.t({ de: 260, a: 90, duree: 0.08, gain: 0.3 });
+    claquer(c, 3, 0.05, 0.45);
+  },
+  // Il est traversé par le courant : le ronflement haché de ses muscles qui se tétanisent.
+  captureFoudre: (c) => {
+    SONS.arc(c);
+    for (let i = 0; i < 9; i += 1) ronfler(c, { f: 92, duree: 0.034, gain: 0.34, attaque: 0.003, clarte: 4200, retard: 0.05 + i * 0.045 });
+    claquer(c, 20, 0.42, 0.7, 0.05);
+  },
+  battementFoudre: (c) => { ronfler(c, { f: 96, duree: 0.09, gain: 0.3, clarte: 4200 }); claquer(c, 6, 0.1, 0.7); },
+  evaporationFoudre: (c) => {
+    c.b({ filtre: 'highpass', de: 2200, a: 5200, duree: 0.2, gain: 0.8 });
+    c.b({ de: 5200, a: 120, duree: 0.6, gain: 0.65, grain: 2.6 });
+    c.t({ de: 150, a: 34, duree: 0.6, gain: 0.8, grain: 2.4 });
+    ronfler(c, { f: 140, vers: 60, duree: 0.4, gain: 0.26 });
+    claquer(c, 30, 0.7, 0.75);
+  },
+  poufFoudre: (c) => claquer(c, 4, 0.07, 0.6),
+  // Le dôme se dresse en bourdonnant ; quand il a tout avalé, il se brise en une pluie d'étincelles.
+  dome: (c) => {
+    ronfler(c, { f: 58, vers: 116, duree: 0.7, gain: 0.26, attaque: 0.12, clarte: 2200 });
+    for (const f of [232, 348, 466]) c.t({ de: f * 0.94, a: f, duree: 0.7, gain: 0.09, attaque: 0.1 });
+    c.s({ de: 420, sommet: 2600, a: 1200, duree: 0.5, gain: 0.26, q: 1.6 });
+    claquer(c, 12, 0.5, 0.4);
+  },
+  domeRompu: (c) => {
+    c.b({ filtre: 'highpass', de: 3600, a: 7000, duree: 0.34, gain: 0.6 });
+    c.t({ de: 240, a: 46, duree: 0.4, gain: 0.7, grain: 2.2 });
+    ronfler(c, { f: 210, vers: 52, duree: 0.44, gain: 0.3 });
+    for (let i = 0; i < 5; i += 1) c.m({ f: alea(1500, 3200), duree: alea(0.12, 0.3), gain: 0.05, retard: 0.02 + i * 0.03 });
+    claquer(c, 34, 0.62, 0.7);
+  },
   // ---------- déplacements ----------
   pas: ({ t, b, matiere }) => {
     if (matiere === 'neige') { b({ filtre: 'bandpass', q: 0.9, de: 2600, a: 1300, duree: 0.13, gain: 0.32, attaque: 0.02 }); t({ de: 150, a: 105, duree: 0.09, gain: 0.16 }); } else { b({ filtre: 'bandpass', q: 1, de: 2100, a: 1100, duree: 0.035, gain: 0.3 }); b({ de: 700, a: 200, duree: 0.07, gain: 0.3 }); }
@@ -318,6 +444,9 @@ const MIXAGE = {
   crayon: [0.84, 0.12], gribouille: [0.67, 0.12], page: [1.37, 0.08], gomme: [0.72, 0.1], encre: [2.3, 0.3],
   verin: [0.7, 0.08], telescope: [0.75, 0.12], propulseur: [0.55, 0.2], poussee: [0.32, 0.12], roule: [0.38, 0.04],
   tir: [1, 0.45], microTir: [1.6, 0.12], capture: [0.9, 0.5], battement: [1, 0.2], evaporation: [1, 0.6], pouf: [3, 0.1], absorption: [1, 0.35], absorbeActif: [0.75, 0.3],
+  crepite: [2.4, 0.08], arc: [2.6, 0.2], impulsion: [0.82, 0.2], champ: [0.71, 0.2], foudre: [1, 0.45], tonnerre: [1, 0.8], ascension: [0.9, 0.25], charge: [0.92, 0.2], palier: [1, 0.2],
+  rechargePrete: [1.1, 0.15], rechargeEnCours: [1.35, 0.05], tirFoudre: [1, 0.3], microTirFoudre: [3.4, 0.08], captureFoudre: [2, 0.25], battementFoudre: [2.5, 0.1], evaporationFoudre: [0.86, 0.45], poufFoudre: [1, 0.05],
+  dome: [0.86, 0.25], domeRompu: [1, 0.4],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -325,8 +454,9 @@ const MIXAGE = {
 };
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
-// Quel son pour quel évènement du combat.
+// Quel son pour quel évènement du combat. Un tir électrique n'a pas les sons d'un trou noir.
 export function sonDe(e) {
+  const tir = (nom) => (e.genre === 'foudre' ? `${nom}Foudre` : nom);
   switch (e.type) {
     case 'coup': {
       const niveau = NIVEAUX.includes(e.niveau) ? e.niveau : 'moyen';
@@ -335,8 +465,9 @@ export function sonDe(e) {
     }
     case 'geste': return e.onde ? 'vague' : e.aura ? 'aura' : e.lame ? 'lame' : 'geste';
     case 'son': return e.son in SONS ? e.son : null;
-    case 'tir': return e.grand ? 'tir' : 'microTir';
-    case 'evaporation': return e.grand ? 'evaporation' : e.touche ? null : 'pouf'; // l'explosion d'un petit s'entend déjà au contact
+    case 'tir': return tir(e.grand ? 'tir' : 'microTir');
+    case 'capture': case 'battement': return tir(e.type);
+    case 'evaporation': return e.grand ? tir('evaporation') : e.touche ? null : tir('pouf'); // l'explosion d'un petit s'entend déjà au contact
     case 'bouclier': return e.perce ? 'perce' : 'bouclier';
     case 'atterrissage': return e.dur ? 'receptionDure' : 'reception';
     case 'ko': return 'ejection';
@@ -530,7 +661,9 @@ export class Sons {
       t: ton,
       b: bruit,
       s: (o) => bruit({ filtre: 'bandpass', ...o, attaque: o.duree * 0.42 }),
-      m: ({ f, timbre = ACIER, duree, gain, ...o }) => timbre.forEach(([rapport, force], i) => ton({ de: f * rapport, a: f * rapport * 0.998, duree: duree / (1 + i * 0.45), gain: gain * force, ...o })),
+      m: ({ f, timbre = ACIER, duree, gain, ...o }) => timbre.forEach(([rapport, force], i) => {
+        if (f * rapport * hauteur < AUDIBLE) ton({ de: f * rapport, a: f * rapport * 0.998, duree: duree / (1 + i * 0.45), gain: gain * force, ...o });
+      }),
     };
   }
 
@@ -571,6 +704,7 @@ export class Sons {
     this.jouer(sonDe(e), { force: e.force, pan, poids: e.echelle });
     if (matiere) this.jouer({ tissu: 'dechire', metal: 'tole', huile: 'claque' }[matiere], { pan });
     if (e.critique) this.jouer('entaille', { pan });
+    if (e.type === 'coup' && e.foudre) this.jouer('crepite', { pan });
     if (e.plaquage) this.jouer('receptionDure', { pan });
     // Le monde retient son souffle après un coup décisif.
     if (this.air && e.ralenti > 0) {

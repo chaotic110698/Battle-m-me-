@@ -70,6 +70,11 @@ export const ANIMATIONS_HAWKING = {
     type: 'cycle', periode: 44,
     poses: [pose({ ...g(-0.3, 1.9, 0.8, 0), ...d(0.5, 1.5, 0.8, 0), lie: 1 }), pose({ ...g(0.2, 2.0, 0.76, 0.3), ...d(-0.1, 1.8, 0.84, 0.3), lie: 1 })],
   },
+  // Électrocuté : les deux bras se bloquent, et toute la machine tremble.
+  electrise: {
+    type: 'cycle', periode: 7,
+    poses: [pose({ ...g(-0.3, 1.94, 0.66, 0), ...d(0.24, 1.8, 0.7, 1), bascule: -3 }), pose({ ...g(-0.12, 2.04, 0.6, 1), ...d(0.4, 1.68, 0.76, 0), bascule: 3 })],
+  },
   // Renversé sur le dossier : les bras, plantés derrière lui, l'empêchent de toucher le sol.
   aterre: { type: 'pose', pose: pose({ ...g(-1.06, 0.08, 0.52, 0), ...d(-0.98, 0.08, 0.58, 0), bascule: -46 }) },
   etourdi: {

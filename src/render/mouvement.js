@@ -4,7 +4,7 @@ import { aEffets, frappesDe, phaseAttaque } from '../sim/moveset.js';
 import { angleLame } from '../sim/lame.js';
 import { CHARGE, ROULADE } from '../data/config.js';
 
-export const ARTICULATIONS = ['buste', 'torsion', 'tete', 'epauleG', 'coudeG', 'epauleD', 'coudeD', 'hancheG', 'genouG', 'hancheD', 'genouD', 'bassin', 'avance', 'bascule', 'hauteur', 'poignet'];
+export const ARTICULATIONS = ['buste', 'torsion', 'tete', 'epauleG', 'coudeG', 'epauleD', 'coudeD', 'hancheG', 'genouG', 'hancheD', 'genouD', 'bassin', 'avance', 'bascule', 'hauteur', 'poignet', 'mainG', 'mainD', 'paumeG', 'paumeD'];
 // Celles d'un fauteuil à deux bras robotiques : src/data/personnages/hawking.js.
 export const MACHINE = ['gx', 'gy', 'gz', 'gp', 'dx', 'dy', 'dz', 'dp', 'assise', 'pousse', 'jets', 'lie'];
 const TOUTES = [...ARTICULATIONS, ...MACHINE];
@@ -19,6 +19,9 @@ const adoucir = (t) => t * t * (3 - 2 * t);
 const vif = (t) => 1 - (1 - t) ** 3;
 const borner = (t) => Math.min(1, Math.max(0, t));
 const animationsDe = (combattant) => combattant.moveset?.animations ?? ANIMATIONS;
+
+// Mise en scène hors du combat, entrée ou victoire. `celebre` : son nom, ou vrai pour la victoire habituelle.
+export const sceneDe = (c) => (c.celebre ? animationsDe(c)[c.celebre === true ? 'victoire' : c.celebre] : null);
 
 // Courbe de Catmull-Rom en boucle : passe par chaque pose sans à-coups.
 export function poseCycle(animation, image) {
@@ -38,8 +41,8 @@ export function poseCycle(animation, image) {
 
 // Suite de poses datées, [image, pose] ; la dernière est gardée.
 export function poseSuite({ poses }, image) {
-  const i = poses.findLastIndex(([debut]) => debut <= image);
-  const [debut, de] = poses[Math.max(i, 0)];
+  const i = Math.max(0, poses.findLastIndex(([debut]) => debut <= image));
+  const [debut, de] = poses[i];
   const [fin, vers] = poses[i + 1] ?? [Infinity, de];
   return interpoler(de, vers, fin === Infinity ? 0 : adoucir((image - debut) / (fin - debut)));
 }
@@ -102,7 +105,8 @@ export function poseDe(combattant) {
   }
   if (combattant.etat !== 'attaque' || !combattant.action) {
     const plonge = combattant.etat === 'chute' && combattant.chuteRapide;
-    const animation = (plonge && animations.chuteRapide) || animations[combattant.etat] || animations.repos;
+    const foudroye = combattant.captif?.genre === 'foudre' && animations.electrise;
+    const animation = (plonge && animations.chuteRapide) || foudroye || animations[combattant.etat] || animations.repos;
     return animation.type === 'cycle' ? poseCycle(animation, combattant.imageEtat) : interpoler(animation.pose, {}, 0);
   }
 

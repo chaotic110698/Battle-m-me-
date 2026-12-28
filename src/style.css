@@ -164,7 +164,7 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .case::before { background: linear-gradient(180deg, color-mix(in srgb, var(--teinte) 88%, #fff), color-mix(in srgb, var(--teinte) 45%, #06060d)); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4), 0 14px 34px rgb(0 0 0 / 0.55); }
 .case .cadre { display: block; overflow: hidden; transform: skewX(var(--biais)); }
 .case .cadre img { display: block; width: 116%; margin-left: -8%; transform: skewX(calc(var(--biais) * -1)); }
-.case strong { display: block; transform: translateX(-7%); font: italic 700 clamp(8px, var(--case) * 0.125, 19px) / 1.2 var(--police); text-transform: uppercase; }
+.case strong { display: block; padding: 0 7%; text-wrap: balance; transform: translateX(-7%); font: italic 700 clamp(8px, var(--case) * 0.125, 19px) / 1.2 var(--police); text-transform: uppercase; }
 .case.choisi { color: inherit; translate: 0 -8px; scale: 1.08; z-index: 1; }
 .case.choisi::before { background: linear-gradient(180deg, #fff, var(--teinte)); box-shadow: inset 0 0 0 4px var(--jaune), 0 0 40px 4px rgb(255 200 40 / 0.65); }
 .jeton {
@@ -246,7 +246,8 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 
 /* ---------- en combat ---------- */
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
-.aide { position: absolute; top: 14px; left: 14px; padding: 10px 14px; background: rgb(8 8 18 / 0.66); border-left: 3px solid var(--jaune); font-size: 12px; }
+.aide { position: absolute; top: 14px; left: 14px; padding: 10px 14px; background: rgb(8 8 18 / 0.66); border-left: 3px solid var(--jaune); font-size: 12px; transition: opacity 0.2s; }
+.aide.discrete { opacity: 0; }
 .aide table { border-collapse: collapse; }
 .aide :is(th, td) { text-align: left; padding: 2px 10px 2px 0; }
 .aide th { color: var(--doux); }
@@ -282,6 +283,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .jauge { position: relative; width: 84px; height: 12px; overflow: hidden; transform: skewX(var(--biais)); background: rgb(255 255 255 / 0.13); }
 .jauge-ko { width: 50px; }
 .jauge-aura { width: 66px; }
+.jauge-recharge { width: 50px; }
 .jauge i { position: absolute; inset: 0; transform: scaleX(var(--part, 0)); transform-origin: left; transition: transform 0.2s; background: linear-gradient(90deg, #a34a08, #ffa02e); }
 .jauge b { position: absolute; inset: 0; transform: skewX(calc(var(--biais) * -1)); font: italic 700 9px / 12px var(--police); text-transform: uppercase; text-align: center; white-space: nowrap; color: rgb(255 255 255 / 0.9); text-shadow: 0 1px 3px #000; }
 .jauge-finale i { background: linear-gradient(90deg, #6a2ac0, #ff5fd0); }
@@ -295,6 +297,11 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .jauge-aura i { background: linear-gradient(90deg, #43168c, #b96bff); }
 .jauge-aura.pleine i { background: linear-gradient(90deg, #9a4dff, #f1e2ff, #9a4dff); }
 .jauge-aura::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 32.5%, rgb(8 8 18 / 0.75) 32.5% 34.5%, transparent 34.5% 65.5%, rgb(8 8 18 / 0.75) 65.5% 67.5%, transparent 67.5%); }
+/* Un coup à recharger : terne en attendant, puis allumée sans battre, car il est prêt presque tout le temps. */
+.jauge-recharge i { background: linear-gradient(90deg, #23415f, #5f8fbd); }
+.jauge-recharge:is(.presque, .pleine) { animation: none; }
+.jauge-recharge.pleine { box-shadow: 0 0 6px rgb(120 195 255 / 0.55); }
+.jauge-recharge.pleine i { background: linear-gradient(90deg, #6fb4ff, #dff1ff, #6fb4ff); }
 @keyframes batement { from { box-shadow: 0 0 2px var(--lueur, #ffb400); } to { box-shadow: 0 0 16px 3px var(--lueur, #ffc21c); } }
 .serie { position: absolute; left: 112px; bottom: calc(100% + 8px); white-space: nowrap; opacity: 0; transition: opacity 0.25s; text-shadow: 0 2px 10px #000; }
 .serie.visible { opacity: 1; }
@@ -421,6 +428,7 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .jauge { width: 30px; height: 5px; }
   .jauge-ko { width: 22px; }
   .jauge-aura { width: 27px; }
+  .jauge-recharge { width: 22px; }
   .jauge b { display: none; }
   .serie { left: 48px; bottom: calc(100% + 3px); }
   .serie b { font-size: 17px; }

@@ -3,6 +3,7 @@
 // duree       : en images (60 = 1 seconde). La zone ne frappe que pendant `active`.
 // degats      : pourcentage ajouté à la cible.
 // zone        : cercle de frappe. x = devant (négatif = derrière), y = au-dessus des pieds.
+//               Avec x2 et y2, elle frappe tout le long du trait, de (x, y) à (x2, y2) : un éclair.
 // miroir      : frappe aussi la zone symétrique derrière soi.
 // ejection    : angle en degrés (0 = vers l'avant, 90 = vers le haut) ;
 //               force en m/s = base + croissance × pourcentage de la cible après le coup.
@@ -30,24 +31,30 @@
 // uneFois     : une seule fois par saut. chuteLibre : plus d'action jusqu'au sol ensuite.
 // suspend     : vitesse verticale minimale en l'air. persiste : l'atterrissage n'interrompt pas.
 // degatsBouclier, chargeBouclier : points de bouclier retirés. briseGarde : passe à travers.
-// declenche, fige, enchaine, ultime : étapes d'une attaque ultime.
+// recharge    : images avant de pouvoir refaire ce coup spécial ; `etiquette` : le nom, très court, de sa jauge à l'écran.
+// declenche, fige, enchaine, ultime : étapes d'une attaque ultime ; `titre` : son nom s'affiche quand elle commence à frapper.
 // zoneCharge  : ce que la charge ajoute à la zone d'arrivée, quand elle est complète.
 // vise        : { max, angle, portee } on garde △ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
 //               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
 // tient       : le geste reste en place tant que △ est tenu, au plus ce nombre d'images.
-// absorbe     : [début, fin[ images où les coups reçus disparaissent, sans dégâts ni riposte.
+// absorbe     : [début, fin[ images où les coups reçus disparaissent, sans dégâts ni riposte ; `absorbeUne` : une seule attaque.
 // tir         : ce que le coup lance dans l'arène (src/sim/projectiles.js). Une valeur, ou deux : sans charge et à pleine charge.
 //               `images` où il part, `x` et `y` d'où il part, `ecart` : d'un tir à l'autre, un peu plus haut puis un peu plus bas ;
 //               `rayon`, `vitesse`, `portee` (m), `degats`, `ejection`. `immobilise` : images pendant lesquelles il retient sa
-//               victime. Il peut aussi rester sur place `duree` images et attirer { portee, force }, puis éclater { rayon }.
+//               victime, en son centre ou, avec `colle`, là où elle est. Il peut aussi rester sur place `duree` images et
+//               attirer { portee, force }, puis éclater { rayon }.
+//               `paliers` : la charge ne compte que par paliers, [{ des: images de charge, … }], chacun avec ses propres valeurs.
+//               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js) ; un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où △ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
 // sons        : [[image, nom], …] sons propres au coup (src/son.js).
 // efface      : [début, fin] images où le corps est gommé (visuel ; `intangible` dit s'il peut être touché).
+// victoires, bruits : dans le moveset lui-même. Ses animations de victoire, et les sons qui remplacent les sons habituels.
 // Effets visuels : niveau ('faible', 'moyen', 'fort', 'ko'), couleur, ascendant (particules qui montent),
 //               rasant (poussière au sol), vrille (anneaux autour du corps), concentration (éclat à la
 //               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre),
-//               stand (double d'aura, avec son `echelle`), onde (vague d'aura), dessin (tracé au crayon, src/render/crayon.js).
+//               stand (double d'aura, avec son `echelle`), onde (vague d'aura), dessin (tracé au crayon, src/render/crayon.js),
+//               foudre (éclairs, src/render/foudre.js).
 
 export const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
   nom,

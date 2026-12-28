@@ -16,6 +16,7 @@ import { Rendu } from './render/rendu.js';
 import { Vitrine } from './render/vitrine.js';
 import { chargerArene } from './render/arene.js';
 import { chargerModele } from './render/modele.js';
+import { chargerObjet } from './render/objets.js';
 import { chargerEffets } from './render/nuee.js';
 import { Chargement } from './ui/chargement.js';
 import { ARENES } from './data/arena.js';
@@ -47,6 +48,7 @@ function charger(arene, ids) {
     chargerEffets(),
     chargerArene(arene.id, { max: decors }),
     ...ids.map((id) => chargerModele(personnage(id).apparence.style, { max: persos })),
+    ...ids.flatMap((id) => personnage(id).apparence.objets ?? []).map((nom) => chargerObjet(nom, { max: persos })),
   ]);
 }
 

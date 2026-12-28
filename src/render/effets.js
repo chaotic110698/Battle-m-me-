@@ -6,6 +6,7 @@ import { AMBIANCES } from '../data/ambiances.js';
 import { CHARGE, CORPS } from '../data/config.js';
 import { zonesActives } from '../sim/combat.js';
 import { aEffets } from '../sim/moveset.js';
+import { REACTIONS as ELECTRIQUES, suivreElectricite, suivreSpheres } from './etincelles.js';
 import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
 
 const BLANC = 0xffffff;
@@ -454,12 +455,21 @@ export class Effets {
     const { type, x, y, id } = evenement;
     const eclatDe = (i) => vues[i]?.eclat ?? OR;
     const propre = eclatDe(id);
+    const { dernierAttaquant } = combattants[id] ?? {};
+    // Une sphère électrique, ou un dôme, ne se dissipe pas comme un trou noir.
+    if (ELECTRIQUES[type] && (evenement.genre === 'foudre' || (evenement.genre === undefined && vues[id]?.electricite))) {
+      const frappe = type === 'capture' || type === 'battement'; // `id` est alors la victime
+      const auteur = vues[evenement.auteur ?? (frappe ? dernierAttaquant : id)];
+      ELECTRIQUES[type](this, evenement, { vue: vues[id], auteur, couleur: auteur?.eclat ?? propre });
+      return;
+    }
     const parade = vues[id]?.aura ? propre : 0x9fd8ff; // l'éclat d'un contre
     switch (type) {
       case 'coup':
-        this.impact(evenement, eclatDe(combattants[id]?.dernierAttaquant));
+        this.impact(evenement, eclatDe(dernierAttaquant));
         this.blesser(evenement, vues[id]);
-        if (evenement.eclat) { // un tir explose au contact
+        if (evenement.foudre) vues[dernierAttaquant]?.electricite?.toucher(evenement, vues[id]);
+        if (evenement.eclat && evenement.genre !== 'foudre') { // un tir explose au contact
           this.feu.poser({ x, y, z: 0.1, taille: 0.45, grossit: 1.9, duree: 0.3, angle: Math.random() * TOUR, opacite: 0.9 });
           this.bouffees(x, y, 1, { vitesse: 1.2, taille: 0.55, duree: 0.6, opacite: 0.4, couleur: SUIE, monte: 1.2, ecart: 0.08 });
         }
@@ -468,10 +478,10 @@ export class Effets {
         this.lancerTrou(evenement, propre);
         break;
       case 'capture':
-        this.capturer(evenement, eclatDe(combattants[id]?.dernierAttaquant));
+        this.capturer(evenement, eclatDe(dernierAttaquant));
         break;
       case 'battement':
-        this.eclat(ECLAT.anneau, x, y, { taille: evenement.rayon * 3, grossit: -evenement.rayon * 9, duree: 0.2, couleur: eclatDe(combattants[id]?.dernierAttaquant), force: 0.3 });
+        this.eclat(ECLAT.anneau, x, y, { taille: evenement.rayon * 3, grossit: -evenement.rayon * 9, duree: 0.2, couleur: eclatDe(dernierAttaquant), force: 0.3 });
         this.blesser({ x, y, sens: evenement.sens, niveau: 'faible', angle: Math.random() * TOUR }, vues[id]);
         break;
       case 'evaporation':
@@ -487,6 +497,22 @@ export class Effets {
         this.rendu.onde(cx, cy, 0.3, 2.2, 0.3);
         break;
       }
+      // Un palier de charge atteint, un pouvoir de nouveau prêt, ou demandé trop tôt.
+      case 'palier': {
+        const { x: cx, y: cy } = vues[id]?.foyer() ?? { x, y: y + 1.3 };
+        this.eclat(ECLAT.anneau, cx, cy, { taille: 0.5 + evenement.palier * 0.5, grossit: 5, duree: 0.18, couleur: propre, force: 1.4 });
+        this.etincelles(cx, cy, 10 + evenement.palier * 8, { couleur: propre, vitesse: 7, braise: false, duree: 0.35, taille: 0.034 });
+        this.eclairer(cx, cy, propre, 4 + evenement.palier * 4, 0.2);
+        break;
+      }
+      case 'rechargePrete':
+        this.eclat(ECLAT.anneau, x, y, { taille: 1.9, grossit: -6, duree: 0.22, couleur: propre, force: 0.8 });
+        this.etincelles(x, y, 8, { couleur: propre, vitesse: 4, vers: Math.PI / 2, ouverture: 3, braise: false, duree: 0.4, taille: 0.03 });
+        break;
+      case 'rechargeEnCours':
+        this.etincelles(x, y + 0.2, 6, { couleur: propre, vitesse: 3, braise: false, duree: 0.25, taille: 0.026 });
+        this.bouffees(x, y + 0.2, 1, { vitesse: 0.6, taille: 0.35, duree: 0.6, opacite: 0.3, monte: 1.4 });
+        break;
       case 'geste':
         if (evenement.rasant) for (const cote of evenement.miroir ? [1, -1] : [1]) this.secousseSol(x + evenement.sens * 0.7 * cote, y, 0.5);
         if (evenement.onde) this.vague(x, y, evenement.sens, propre);
@@ -627,8 +653,8 @@ export class Effets {
       // Des éclats convergent vers le poing, la lame ou le torse, de plus en plus vite.
       const t = action.charge / CHARGE.max;
       const centre = vue.aura ? { x: c.x, y: c.y + 1.2 } : vue.foyer();
-      const { tient } = vue;
-      if (tient) for (let i = 0; i < images.length * (1 + t) * this.part; i += 1) this.spirale(centre.x, centre.y, tient.rayon, tient.rayon * 1.4 + 0.5 + t, vue.eclat, 0.26, 5 + t * 5);
+      const rayon = vue.tient?.rayon ?? vue.electricite?.foyer?.rayon; // de ce qu'il tient devant lui
+      if (rayon) for (let i = 0; i < images.length * (1 + t) * this.part; i += 1) this.spirale(centre.x, centre.y, rayon, rayon * 1.4 + 0.5 + t, vue.eclat, 0.26, 5 + t * 5);
       else for (let i = 0; i < images.length; i += 1) {
         const angle = Math.random() * TOUR;
         const distance = 0.9 + t * 0.9;
@@ -640,7 +666,7 @@ export class Effets {
       if (cadence(6)) this.eclairer(centre.x, centre.y, vue.eclat, 1.5 + t * 6, 0.16);
     }
     const frappe = coup && action.image >= coup.duree.preparation && action.image < coup.duree.preparation + coup.duree.active;
-    if (frappe && coup.ascendant) {
+    if (frappe && coup.ascendant && !vue.electricite) {
       // Coup vers le haut : des filets de lumière montent avec lui.
       const couleur = coup.lame?.couleur ?? coup.frappes?.[0].lame?.couleur ?? vue.eclat;
       this.etincelles(c.x + c.sens * 0.35, c.y + 0.6, 4, { couleur, vitesse: 10, vers: Math.PI / 2, ouverture: 0.7, gravite: 6, duree: 0.35 });
@@ -686,8 +712,8 @@ export class Effets {
     }
   }
 
-  // `trous` : les trous noirs lancés dans l'arène.
-  maj(dt, combattants, vues = [], trous = []) {
+  // `trous`, `spheres` : ce qui vole dans l'arène (trous.js, spheres.js).
+  maj(dt, combattants, vues = [], { trous, spheres } = {}) {
     const avant = Math.floor(this.heure.value * 60);
     this.heure.value += dt;
     const images = Array.from({ length: Math.floor(this.heure.value * 60) - avant }, (_, i) => avant + i + 1);
@@ -695,9 +721,11 @@ export class Effets {
       if (vues[i] && (aEffets(c) || c.smashFinal)) this.suivre(c, vues[i], images);
       if (vues[i]) this.suivreBlessures(c, vues[i], images);
       if (vues[i]?.flammes && vues[i].objet.visible) this.suivreFlammes(vues[i].flammes, images, vues[i].eclat);
+      if (vues[i]?.electricite) suivreElectricite(this, c, vues[i], images);
       this.suivreEjection(c, images);
     });
-    this.suivreTrous(trous, images);
+    if (trous) this.suivreTrous(trous.actifs, images);
+    if (spheres) suivreSpheres(this, spheres.actives, images);
 
     const { eclair, lieuEclair } = this.lumieres;
     eclair.value.setScalar(0);
@@ -746,7 +774,7 @@ export class Effets {
         }
         const longueur = Math.hypot(zone.x2 - zone.x, zone.y2 - zone.y);
         const angle = Math.atan2(zone.y2 - zone.y, zone.x2 - zone.x) - Math.PI / 2;
-        filaire(new THREE.CapsuleGeometry(zone.rayon, longueur, 2, 6), PARTIES[zone.detail.partie], (zone.x + zone.x2) / 2, (zone.y + zone.y2) / 2, angle);
+        filaire(new THREE.CapsuleGeometry(zone.rayon, longueur, 2, 6), PARTIES[zone.detail.partie] ?? PARTIES.lame, (zone.x + zone.x2) / 2, (zone.y + zone.y2) / 2, angle);
       }
     }
   }

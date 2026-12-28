@@ -72,3 +72,19 @@ export function ancrer(pose, { lever = false } = {}) {
   }
   return resultat;
 }
+
+// Une foulée en huit temps : [hanche, genou] d'une jambe, du contact au retour. Le pied touche devant, pousse loin
+// derrière, puis le talon remonte sous la cuisse et le genou part haut.
+export const PAS_DE_COURSE = [[27, 16], [6, 30], [-16, 18], [-27, 26], [-16, 78], [20, 108], [56, 84], [50, 36]];
+export const PAS_DE_SPRINT = [[31, 18], [5, 33], [-21, 18], [-35, 24], [-22, 90], [25, 128], [73, 98], [67, 42]];
+
+// Les huit poses d'une foulée ; la jambe gauche suit la droite d'une demi-foulée. `envol` : hauteur gagnée entre deux
+// appuis, en mètres ; `haut(bras)` : le haut du corps, `bras` allant de −1 à 1 (1 : le bras droit est devant).
+export function foulee(jambe, envol, haut) {
+  return jambe.map(([hancheD, genouD], i) => {
+    const [hancheG, genouG] = jambe[(i + 4) % 8];
+    // La jambe droite finit de pousser quand le bras droit et son épaule arrivent devant.
+    const p = ancrer({ ...haut(Math.cos((i / 8 - 0.3) * Math.PI * 2)), hancheD, genouD, hancheG, genouG }, { lever: true });
+    return { ...p, bassin: p.bassin + envol * [0, 0, 0.35, 1][i % 4] };
+  });
+}

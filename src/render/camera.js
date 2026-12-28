@@ -19,6 +19,14 @@ export class CameraJeu {
     this.direction = new THREE.Vector2(1, 0);
     this.accent = 0; // un coup violent attire un instant l'objectif vers `point`
     this.point = new THREE.Vector2();
+    this.vu = new THREE.Vector3();
+  }
+
+  // Où un combattant se voit à l'écran : [part de la largeur, part de la hauteur], depuis le coin en haut à gauche.
+  place({ x, y }) {
+    const { vu } = this;
+    vu.set(x, y + 0.9, 0).project(this.camera);
+    return [(vu.x + 1) / 2, (1 - vu.y) / 2];
   }
 
   // `evenement` : ce qui secoue la caméra ; la secousse part dans la direction du coup.

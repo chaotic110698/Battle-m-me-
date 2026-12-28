@@ -90,6 +90,7 @@ export class Posture {
       return [c, {
         cote, bras, cuisse, pouce: versPouce,
         lBras: bras.length(), lAvant: avant.length(), lCuisse: cuisse.length(), lTibia: tibia.length(),
+        dos: main.dos && vec().fromArray(main.dos),
         lPoing: main.poing ?? 0.1,
         lPied: Math.hypot(pointe.x, pointe.z),
         lacet: Math.atan2(-pointe.z, pointe.x),
@@ -172,7 +173,7 @@ export class Posture {
     const armee = os.arme && vue.poignet;
     if (armee) this.tenirEpee(vue, etat);
     for (const [c] of COTES) {
-      this.poserBras(c, vue, etat);
+      this.poserBras(c, vue, etat, p[`paume${c}`] ?? 0);
       this.poserJambe(c, vue, etat);
     }
     if (armee) {
@@ -198,7 +199,8 @@ export class Posture {
     return cible.set(x, y, z * cote).applyQuaternion(this.q.torse);
   }
 
-  poserBras(c, vue, etat) {
+  // `paume` : la main cassée vers l'arrière au poignet, en degrés ; à 90, la paume fait face à ce que vise le bras.
+  poserBras(c, vue, etat, paume) {
     const m = this.membres[c];
     const figure = etat.figure?.part ? etat.figure[c] : null;
     const part = figure ? etat.figure.part : 0;
@@ -282,6 +284,11 @@ export class Posture {
       const serre = arme ? 1 - lache : tient;
       if (serre) pouce.lerp(etape.copy(fourreau.axe).negate(), serre);
       repere(sens, pouce, qMain).multiply(m.rMain);
+      if (paume && m.dos) {
+        etape.copy(m.dos).applyQuaternion(qMain);
+        place.copy(sens).multiplyScalar(Math.cos(paume * DEG)).addScaledVector(redresser(etape, sens).normalize(), Math.sin(paume * DEG));
+        repere(place, pouce, qMain).multiply(m.rMain);
+      }
       if (figure) {
         // Sans direction donnée, la main prolonge l'avant-bras.
         const cassure = Math.min(1, figure.main.length());

@@ -45,8 +45,10 @@ function ecarter(phi, part) {
 }
 
 export class Souplesse {
-  constructor({ arme = false } = {}) {
+  // `sac` : épaisseur, en mètres, de ce qu'il porte dans le dos ; tombé à la renverse, il est couché dessus.
+  constructor({ arme = false, sac = 0 } = {}) {
     this.arme = arme; // tient une épée dans la main droite
+    this.sac = sac;
     this.ressorts = null; // un ressort par articulation
     this.mou = 0; // 0 : se tient, 1 : abandonné
     this.vrac = false; // projeté fort : le corps tourne librement
@@ -324,7 +326,7 @@ export class Souplesse {
       angle += w * dt;
       const contacts = [];
       for (const [distance, epaisseur] of APPUIS) {
-        const creux = epaisseur - (y + distance * Math.cos(angle));
+        const creux = epaisseur + (distance > 0 ? this.dessous(angle) : 0) - (y + distance * Math.cos(angle));
         const levier = -distance * Math.sin(angle);
         const v = vy + levier * w;
         // Un bout presque arrivé au sol compte déjà : il ne le traversera pas pendant ce pas.
@@ -361,11 +363,16 @@ export class Souplesse {
     hauteur.vitesse = vy + CENTRE * Math.sin(angle) * w;
   }
 
+  // Épaisseur du sac entre son dos et le sol, selon l'inclinaison du tronc.
+  dessous(angle) {
+    return this.sac * Math.max(0, -Math.sin(angle));
+  }
+
   // Se ramasse, ramène les pieds sous lui, puis se redresse, toujours appuyé sur ce qu'il a de plus bas :
   // le dos ou le ventre, puis les genoux, puis les pieds.
   prendreAppui(p, ressorts) {
     const angle = p.bascule * RAD;
-    let appui = Math.max(0.16, 0.175 - OS.dos * Math.cos(angle + 0.45 * p.buste * RAD) - OS.epaule * Math.cos(angle + p.buste * RAD));
+    let appui = Math.max(0.16, 0.175 + this.dessous(angle + p.buste * RAD) - OS.dos * Math.cos(angle + 0.45 * p.buste * RAD) - OS.epaule * Math.cos(angle + p.buste * RAD));
     for (const cote of ['G', 'D']) {
       const cuisse = (p[`hanche${cote}`] - p.bascule) * RAD;
       const genou = OS.cuisse * Math.cos(cuisse);

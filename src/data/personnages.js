@@ -3,12 +3,16 @@
 // `aura` : couleur de son double de lumière (src/render/aura.js), s'il en a un.
 // `fauteuil` : assis dans un fauteuil à bras robotiques, il se meut autrement que les autres (src/render/fauteuil.js).
 // `crayon` : couleur des traits qu'il dessine en frappant (src/render/crayon.js), s'il en dessine.
+// `objets` : ce qu'il sort en jeu (src/render/objets.js), chargé avec son modèle.
+// `sac` : épaisseur, en mètres, de ce qu'il porte dans le dos : tombé à la renverse, il est couché dessus.
+// `electrique` : des arcs courent sur ses appareils, et ses coups lancent des éclairs (src/render/electricite.js).
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
 import { MOVESET_HAWKING } from './personnages/hawking.js';
 import { MOVESET_STICKMAN } from './personnages/stickman.js';
+import { MOVESET_TESLA } from './personnages/tesla.js';
 
 export const PERSONNAGES = [
   {
@@ -56,6 +60,15 @@ export const PERSONNAGES = [
     moveset: MOVESET_HAWKING,
     apparence: { style: 'hawking', couleur: 0xd9ab8c, accent: 0x2b313c, costume: 0x2a3040, eclat: 0xffa45c, fauteuil: true, matiere: 'metal', lambeaux: [0x123f48, 0x24282f, 0xb9bdbd, 0x123f48] },
     apparenceCible: { style: 'hawking', couleur: 0xd9ab8c, accent: 0x7a1f26, costume: 0x54483c, eclat: 0x9fc4ff, fauteuil: true, cible: true, matiere: 'metal', lambeaux: [0x5d1a22, 0x24282f, 0xa79a86, 0x5d1a22] },
+  },
+  {
+    id: 'tesla',
+    nom: 'Nikola Tesla',
+    devise: 'Maître de l’électricité, redoutable à distance',
+    teinte: '#5aa2ff',
+    moveset: MOVESET_TESLA,
+    apparence: { style: 'tesla', couleur: 0xe2b594, accent: 0x3a1f2a, costume: 0x1b1c22, doublure: 0x171a26, eclat: 0x7fbcff, electrique: true, sac: 0.22, objets: ['bobine', 'montre'], sourire: 0.15, matiere: 'tissu', lambeaux: [0x1b1c22, 0xe9e4d8, 0x1b1c22, 0x24252c] },
+    apparenceCible: { style: 'tesla', couleur: 0xe2b594, accent: 0x7d1f2b, costume: 0x4a4038, doublure: 0x2c1a16, eclat: 0xc6a0ff, electrique: true, sac: 0.22, objets: ['bobine', 'montre'], sourire: 0.15, cible: true, matiere: 'tissu', lambeaux: [0x4a4038, 0xe9e4d8, 0x4a4038, 0x5a4e44] },
   },
 ];
 

@@ -3,7 +3,7 @@
 // Champs des coups : voir src/data/movesets/base.js. La lame : voir src/sim/lame.js.
 import { coup } from '../movesets/base.js';
 import { ANIMATIONS, GROUPE } from '../animations.js';
-import { ancrer, epauleEpee, statureDe } from '../squelette.js';
+import { PAS_DE_COURSE, PAS_DE_SPRINT, ancrer, epauleEpee, foulee, statureDe } from '../squelette.js';
 
 const ROUGE = 0xff5d5d;
 const BLEU = 0x5ab8ff;
@@ -26,19 +26,10 @@ const pose = (...morceaux) => {
 };
 const marche = (p) => ancrer({ ...garde, ...p }, { lever: true });
 
-// Une foulée en huit temps : [hanche, genou] de la jambe droite, du contact au retour ; la gauche suit d'une demi-foulée.
-// Le pied touche devant, pousse loin derrière, puis le talon remonte sous la cuisse et le genou part haut.
-const PAS_DE_COURSE = [[27, 16], [6, 30], [-16, 18], [-27, 26], [-16, 78], [20, 108], [56, 84], [50, 36]];
-const PAS_DE_SPRINT = [[31, 18], [5, 33], [-21, 18], [-35, 24], [-22, 90], [25, 128], [73, 98], [67, 42]];
-function foulee(jambe, corps, { balance, coude, torsion, envol }) {
-  return jambe.map(([hancheD, genouD], i) => {
-    const [hancheG, genouG] = jambe[(i + 4) % 8];
-    // 1 quand la jambe droite finit de pousser : le bras droit et l'épaule sont alors en avant.
-    const bras = Math.cos((i / 8 - 0.3) * Math.PI * 2);
-    const p = ancrer({ ...corps, torsion: torsion * bras, epauleG: -14 - 5 * bras, coudeG: 62, epauleD: 9 + balance * bras, coudeD: coude + 13 * bras, poignet: 0, hancheD, genouD, hancheG, genouG }, { lever: true });
-    return { ...p, bassin: p.bassin + envol * [0, 0, 0.35, 1][i % 4] }; // entre deux appuis, il ne touche plus terre
-  });
-}
+// La main gauche tient le fourreau à la hanche ; le bras droit rythme la foulée.
+const courir = (corps, { balance, coude, torsion }) => (bras) => ({
+  ...corps, torsion: torsion * bras, epauleG: -14 - 5 * bras, coudeG: 62, epauleD: 9 + balance * bras, coudeD: coude + 13 * bras, poignet: 0,
+});
 
 export const ANIMATIONS_EPEISTE = {
   ...ANIMATIONS,
@@ -62,8 +53,8 @@ export const ANIMATIONS_EPEISTE = {
   },
   // Il court l'épée au fourreau (src/render/fourreau.js) : la main gauche la tient à la hanche, le bras droit rythme la foulée.
   // `tenue` : bras droit tant que la lame n'est pas rangée, pointée vers l'adversaire.
-  course: { type: 'cycle', periode: 26, poses: foulee(PAS_DE_COURSE, { buste: 15, tete: -8 }, { balance: 42, coude: 86, torsion: 11, envol: 0.03 }), tenue: { epauleD: 28, coudeD: 60, poignet: 34 } },
-  sprint: { type: 'cycle', periode: 21, poses: foulee(PAS_DE_SPRINT, { buste: 27, tete: -16 }, { balance: 58, coude: 94, torsion: 16, envol: 0.05 }), tenue: { epauleD: 34, coudeD: 60, poignet: 40 } },
+  course: { type: 'cycle', periode: 26, poses: foulee(PAS_DE_COURSE, 0.03, courir({ buste: 15, tete: -8 }, { balance: 42, coude: 86, torsion: 11 })), tenue: { epauleD: 28, coudeD: 60, poignet: 34 } },
+  sprint: { type: 'cycle', periode: 21, poses: foulee(PAS_DE_SPRINT, 0.05, courir({ buste: 27, tete: -16 }, { balance: 58, coude: 94, torsion: 16 })), tenue: { epauleD: 34, coudeD: 60, poignet: 40 } },
   saut: { type: 'pose', pose: pose({ buste: 6, tete: -10, epauleD: 26, coudeD: 84, poignet: 30, epauleG: -70, coudeG: 30, hancheD: 58, genouD: 92, hancheG: -14, genouG: 40, bassin: 0 }) },
   chute: { type: 'pose', pose: pose({ buste: 8, tete: 10, epauleD: 48, coudeD: 40, poignet: 20, epauleG: -96, coudeG: 20, hancheD: 30, genouD: 44, hancheG: -16, genouG: 30, bassin: 0 }) },
   chuteRapide: { type: 'pose', pose: pose({ buste: 30, tete: 16, epauleD: 24, coudeD: 24, poignet: -6, epauleG: -124, coudeG: 14, hancheD: 22, genouD: 50, hancheG: -20, genouG: 64, bassin: 0 }) },

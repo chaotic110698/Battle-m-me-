@@ -3,6 +3,7 @@
 // `attache` : ligne tenue par le corps, en arc (degrés, 0 = plein dos) ou entre deux points.
 // `teinte` et `doublure` : nom d'une couleur de l'apparence (personnages.js) ou valeur fixe.
 // `usure` : déchirures et taches que les dégâts font apparaître (carteUsure, tissu.js).
+// `plafond` : elle ne remonte pas plus haut que cela au-dessus de son attache (m), à cause de ce qu'il porte sur le dos.
 export const ETOFFES = {
   epeiste: {
     nappes: [
@@ -29,6 +30,14 @@ export const ETOFFES = {
     ],
     corps: 'maillot',
   },
+  // Les basques de la redingote : deux pans fendus dans le dos, cousus à la taille de la veste. Ils passent sous la bobine.
+  tesla: {
+    nappes: [[-104, 5], [-5, 104]].map((ouverture, i) => ({
+      os: 'dos1', arc: { centre: [-0.012, 1.124, 0], rayons: [0.0815, 0.1715], ouverture }, colonnes: 7, rangs: 9, longueur: 0.47, bas: 0.36,
+      teinte: 'costume', doublure: 'doublure', air: 2.2, vent: 1.5, poids: 1.35, plafond: 0.012, usure: { graine: 41 + i * 22, accrocs: 4, trous: 3, franges: 0.60, debut: 0.34 },
+    })),
+    corps: 'redingote',
+  },
 };
 
 // Volumes que les étoffes ne traversent pas : [os, point] à chaque bout, puis rayon.
@@ -43,5 +52,6 @@ const buste = (r) => [-1, 1].map((z) => [['dos1', [-0.005, 1.0, z * 0.075]], ['t
 export const VOLUMES = {
   // Le chapeau aussi : la cape ne passe pas par-dessus.
   habit: [...buste(0.112), [['tete', [0, 1.76, 0]], ['tete', [0, 1.79, 0]], 0.20], [['bassin', [0, 0.95, 0]], ['bassin', [0, 0.70, 0]], 0.185], ...jambes(0.112, 0.085)],
+  redingote: [...buste(0.092), [['bassin', [0, 0.95, 0]], ['bassin', [0, 0.72, 0]], 0.140], ...jambes(0.098, 0.080)],
   maillot: [...buste(0.098), [['bassin', [0, 0.95, 0]], ['bassin', [0, 0.72, 0]], 0.155], [['tete', [0.03, 1.62, 0]], ['tete', [0.05, 1.68, 0]], 0.135], ...jambes(0.095, 0.075)],
 };

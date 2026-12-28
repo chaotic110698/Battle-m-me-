@@ -1,5 +1,5 @@
-// Poses en volume, tournées vers la caméra : celles d'un culturiste. Elles s'ajoutent à la pose du jeu
-// (src/render/posture.js) et ne changent rien aux coups : la physique et les zones de frappe les ignorent.
+// Poses en volume, tournées vers la caméra : celles d'un culturiste, puis celles d'un gentleman. Elles s'ajoutent à la
+// pose du jeu (src/render/posture.js) et ne changent rien aux coups : la physique et les zones de frappe les ignorent.
 //
 // Une pose est écrite pour un combattant qui regarde à droite ; tourné à gauche, elle est vue dans un miroir.
 // A = le côté qui mène (à droite de l'image), B = l'autre. Mètres et degrés.
@@ -10,11 +10,19 @@
 //           `poing` : où il va ; `coude` : vers où il pointe ; `pouce` ; `main` : où pointe la main (sinon, dans
 //           le prolongement de l'avant-bras) ; `epaule` : [avancée, haussée] en degrés ; `doigts` : voir DOIGTS.
 //           `vise` : le bras se tend dans la direction choisie par le joueur.
+// tient   : { objet: 'A' ou 'B' }, ce que porte une main (voir TENUES).
 // jambes  : `pied` : [vers l'avant de l'image, hauteur, vers la caméra] sous le bassin ; `vers` : 0 = les orteils
 //           pointent vers l'avant, 90 = vers la caméra ; `pointe` : degrés, positif = orteils levés ; `genou` : direction.
 
-// Formes des mains : noms des déformations du modèle (forge/gigachad.py). Sans elles, le poing reste fermé.
-export const DOIGTS = ['index', 'menton'];
+// Formes des mains : noms des déformations du modèle (forge/). Sans elles, le poing reste fermé.
+// index : il montre du doigt ; menton : pouce et index écartés ; ouverte : doigts tendus ; pince : pouce contre index.
+export const DOIGTS = ['index', 'menton', 'ouverte', 'pince'];
+
+// Place d'un objet dans la paume, en mètres depuis le poignet : [vers le pouce, vers le bout des doigts, hors de la paume],
+// puis `tourne`, en degrés autour de ces trois axes. Les objets : forge/objets.py.
+export const TENUES = {
+  montre: { place: [0.004, 0.098, 0.030], tourne: [-6, 0, 0] },
+};
 
 const deuxBras = (bras) => ({ A: bras, B: bras });
 
@@ -30,6 +38,10 @@ const EN_L_AIR = {
 };
 
 const SUR_LA_HANCHE = { poing: [0.03, -0.42, 0.01], coude: [0.05, 0.05, 1], pouce: [-0.9, 0.3, 0.2], main: [0.45, -0.4, -0.75], epaule: [-4, 3] };
+// Un homme du monde, bien droit. DERRIERE : la main dans le dos.
+const POSE = { A: { pied: [0.12, 0, 0.04], vers: 42, genou: [0.7, 0, 0.7] }, B: { pied: [-0.11, 0, -0.03], vers: 88, genou: [0, 0, 1] } };
+const DERRIERE = { poing: [-0.17, -0.46, -0.19], coude: [-0.55, 0.05, 1], pouce: [0.1, 0.9, 0.1], main: [0, 0.1, -1], epaule: [-10, 0] };
+
 const ECART = { tourne: 34, hanches: [6, 0, 6], tronc: [-4, 0, -8], tete: [-2, 0, -10], bras: deuxBras(BICEPS) };
 
 export const FIGURES = {
@@ -169,6 +181,71 @@ export const FIGURES = {
 
   // « Rear double biceps » : le dos à la caméra.
   retroBiceps: { tourne: -72, tronc: [-6, 0, 0], tete: [-4, 0, -40], bras: deuxBras(BICEPS), jambes: EN_L_AIR },
+
+  // ---------- Nikola Tesla ----------
+  // Une main derrière le dos, l'autre à hauteur de taille, prête.
+  prestance: {
+    tourne: 40, tronc: [-3, 0, -2], tete: [2, 0, -22], jambes: POSE,
+    bras: { A: { poing: [0.27, -0.33, -0.03], coude: [-0.5, -0.7, 0.55], pouce: [0.1, 0.9, 0.35], main: [0.95, 0.2, -0.2], epaule: [2, 0], doigts: 'pince' }, B: DERRIERE },
+  },
+  // Une étincelle entre le pouce et l'index : il la regarde danser.
+  etincelle: {
+    tourne: 44, tronc: [-2, 0, 0], tete: [10, 3, -4], jambes: POSE,
+    bras: { A: { poing: [0.28, -0.07, -0.05], coude: [-0.25, -0.95, 0.4], pouce: [-0.55, 0.45, 0.4], main: [0.25, 0.95, -0.1], epaule: [6, 2], doigts: 'pince' }, B: DERRIERE },
+  },
+  // Sa montre à gousset : il la tire de son gilet (ou l'y range), et la consulte.
+  gousset: {
+    tourne: 46, tronc: [1, 0, 0], tete: [24, 3, 0], jambes: POSE, tient: { montre: 'A' },
+    bras: { A: { poing: [0.17, -0.32, -0.09], coude: [-0.35, -0.5, 0.85], pouce: [0.3, 0.85, 0.2], main: [0.35, -0.2, -0.9], epaule: [4, 0], doigts: 'pince' }, B: DERRIERE },
+  },
+  montre: {
+    tourne: 46, tronc: [1, 0, 0], tete: [25, 4, 0], jambes: POSE, tient: { montre: 'A' },
+    bras: { A: { poing: [0.27, -0.17, -0.1], coude: [-0.2, -0.85, 0.65], pouce: [-0.15, 0.66, 0.72], main: [0.92, 0.12, 0.12], epaule: [6, 0], doigts: 'ouverte' }, B: DERRIERE },
+  },
+  mainsDansLeDos: { tourne: 74, tronc: [-4, 0, 0], tete: [-2, 0, 8], jambes: POSE, bras: { A: { ...DERRIERE, poing: [-0.18, -0.42, -0.2] }, B: DERRIERE } },
+  // Il rajuste sa veste, puis ses gants.
+  veste: {
+    tourne: 58, tronc: [-3, 0, 0], tete: [10, 0, 0], jambes: POSE,
+    bras: deuxBras({ poing: [0.17, -0.17, -0.09], coude: [0.05, -0.55, 1], pouce: [0.2, 0.9, -0.1], main: [-0.2, 0.35, -0.8], epaule: [6, 4] }),
+  },
+  gants: {
+    tourne: 48, tronc: [2, 0, 0], tete: [24, 0, 0], jambes: POSE,
+    bras: deuxBras({ poing: [0.34, -0.2, -0.05], coude: [-0.35, -0.85, 0.5], pouce: [0, 0.15, 1], main: [0.9, 0.3, 0.05], epaule: [6, 0], doigts: 'ouverte' }),
+  },
+  // Une sphère au-dessus de la paume : il la contemple, puis referme les doigts.
+  spherePaume: {
+    tourne: 56, tronc: [-4, 0, 4], tete: [-2, -4, 8], jambes: POSE,
+    bras: { A: { poing: [0.3, 0.02, 0.2], coude: [-0.2, -0.95, 0.35], pouce: [-0.5, 0.1, 0.85], main: [0.8, 0.45, 0.35], epaule: [6, 4], doigts: 'ouverte' }, B: DERRIERE },
+  },
+  sphereFermee: {
+    tourne: 58, tronc: [-3, 0, 2], tete: [2, -2, 6], jambes: POSE,
+    bras: { A: { poing: [0.29, -0.03, 0.14], coude: [-0.2, -0.95, 0.4], pouce: [-0.6, 0.2, 0.75], main: [0.6, 0.75, 0.1], epaule: [4, 2] }, B: DERRIERE },
+  },
+  // Les mains autour de la petite bobine, paumes face à face.
+  bobine: {
+    tourne: 22, bassin: [0, 0.03, 0], tronc: [3, 0, 0], tete: [6, 0, -6],
+    bras: deuxBras({ poing: [0.43, -0.13, 0.0], coude: [-0.2, -0.75, 0.9], pouce: [-0.1, 0.95, 0.15], main: [0.95, 0.1, -0.12], epaule: [8, 0], doigts: 'ouverte' }),
+    jambes: { A: { pied: [0.2, 0, 0.02], vers: 22, genou: [1, 0, 0.3] }, B: { pied: [-0.2, 0, -0.02], vers: 66, genou: [0.4, 0, 0.9] } },
+  },
+  // Les paumes repoussent tout : le dôme se referme sur lui.
+  dome: {
+    tourne: 52, bassin: [0, 0.06, 0], tronc: [-2, 0, 0], tete: [2, 0, -14],
+    bras: {
+      A: { poing: [0.26, 0.12, 0.42], coude: [-0.1, -0.7, 0.7], pouce: [-0.1, 0.75, -0.6], main: [0.2, 0.75, 0.6], epaule: [6, 6], doigts: 'ouverte' },
+      B: { poing: [0.18, 0.02, 0.46], coude: [-0.2, -0.75, 0.6], pouce: [0.1, 0.75, -0.6], main: [0.1, 0.7, 0.7], epaule: [2, 4], doigts: 'ouverte' },
+    },
+    jambes: { A: { pied: [0.25, 0, 0.05], vers: 34, genou: [0.8, 0, 0.6] }, B: { pied: [-0.24, 0, -0.03], vers: 104, genou: [-0.2, 0, 1] } },
+  },
+  mainsJointes: {
+    tourne: 58, tronc: [2, 0, 0], tete: [12, 0, 0], jambes: POSE,
+    bras: deuxBras({ poing: [0.27, -0.13, -0.17], coude: [-0.05, -0.6, 1], pouce: [-0.9, 0.35, 0.1], main: [0.35, 0.95, -0.05], epaule: [10, 2], doigts: 'ouverte' }),
+  },
+  // Il appelle la foudre.
+  orage: {
+    tourne: 64, tronc: [-9, 0, 0], tete: [-14, 0, 4],
+    bras: deuxBras({ poing: [0.08, 0.5, 0.32], coude: [0.35, -0.5, 0.85], pouce: [-0.7, 0.2, 0.4], main: [0.15, 0.95, 0.25], epaule: [0, 18], doigts: 'ouverte' }),
+    jambes: { A: { pied: [0.22, 0, 0.07], vers: 52, genou: [0.5, 0, 1] }, B: { pied: [-0.2, 0, -0.03], vers: 112, genou: [-0.35, 0, 1] } },
+  },
 
   // « Hands on hips » : bien campé, les poings sur les hanches.
   hanches: {

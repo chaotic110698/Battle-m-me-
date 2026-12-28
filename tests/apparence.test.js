@@ -6,7 +6,9 @@ import { PERSONNAGES } from '../src/data/personnages.js';
 import { ARENES } from '../src/data/arena.js';
 import { AMBIANCES } from '../src/data/ambiances.js';
 import { ETOFFES } from '../src/data/etoffes.js';
-import { DOIGTS } from '../src/data/figures.js';
+import { ANIMATIONS } from '../src/data/animations.js';
+import { FIGURES, TENUES } from '../src/data/figures.js';
+import { sonDe } from '../src/son.js';
 
 const chemin = (nom) => new URL(`../src/assets/${nom}`, import.meta.url);
 const present = (nom) => assert.ok(existsSync(chemin(nom)), `${nom} manque`);
@@ -22,6 +24,13 @@ const osDe = ({ skins, nodes }) => new Set(skins.flatMap((s) => s.joints).map((i
 // Un combattant assis a un deuxième modèle : son fauteuil. C'est lui qui s'abîme.
 const modelesDe = ({ style, fauteuil }) => (fauteuil ? [style, `${style}-fauteuil`] : [style]);
 const OS_FAUTEUIL = ['chassis', 'siege', 'tuyere', ...['capot', 'roue', 'fourche', 'roulette', 'tourelle', 'bras', 'avant', 'tige1', 'tige2', 'poignet', 'doigt1', 'doigt2', 'doigt3'].flatMap((os) => [`${os}G`, `${os}D`])];
+
+// Formes de la main dont un personnage se sert : celles de ses poses en volume, et la main ouverte de ses coups.
+function doigtsDe({ animations = {} }) {
+  const texte = JSON.stringify(animations);
+  const poses = Object.keys(FIGURES).filter((nom) => texte.includes(`"${nom}"`));
+  return new Set([...poses.flatMap((nom) => Object.values(FIGURES[nom].bras).map(({ doigts }) => doigts)), /"main[GD]"/.test(texte) && 'ouverte'].filter(Boolean));
+}
 
 const COTES = ['clavicule', 'bras', 'brasV', 'avant', 'avantV', 'main', 'cuisse', 'cuisseV', 'tibia', 'pied', 'orteils'];
 const OS_ATTENDUS = ['bassin', 'dos1', 'dos2', 'torse', 'cou', 'tete', ...COTES.flatMap((os) => [`${os}G`, `${os}D`])];
@@ -51,10 +60,10 @@ test('chaque modèle a le squelette commun et les expressions du visage', () => 
     const avecLame = Object.values(moveset.coups).some((c) => c.lame);
     assert.equal(os.has('arme'), avecLame, `${apparence.style} : os de l'arme`);
     const corps = modele.meshes.find((m) => m.name === 'corps');
-    // Celui qui prend la pose sourit, bande ses muscles et ouvre les mains.
+    // Celui qui prend la pose sourit et déplie les doigts ; un culturiste bande aussi ses muscles.
     const pose = Object.values(moveset.animations ?? {}).some((a) => a.figure || a.figures);
-    const mains = DOIGTS.flatMap((forme) => ['G', 'D'].map((cote) => forme + cote));
-    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose || apparence.fauteuil ? ['sourire'] : []), ...(pose ? ['contracte', ...mains] : [])].sort(), apparence.style);
+    const mains = [...doigtsDe(moveset)].flatMap((forme) => ['G', 'D'].map((cote) => forme + cote));
+    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose || apparence.fauteuil ? ['sourire'] : []), ...(apparence.aura ? ['contracte'] : []), ...mains].sort(), apparence.style);
     // Chaque étoffe tient à un os qui existe.
     const { nappes = [], bourrelets = [] } = ETOFFES[apparence.style] ?? {};
     for (const e of [...nappes, ...bourrelets]) assert.ok(os.has(e.os), `étoffe sur « ${e.os} »`);
@@ -65,6 +74,41 @@ test('le fauteuil a toutes les pièces que le jeu fait bouger', () => {
   for (const { apparence } of PERSONNAGES.filter((p) => p.apparence.fauteuil)) {
     const os = osDe(lireGlb(`modeles/${modelesDe(apparence).at(-1)}.glb`));
     for (const nom of OS_FAUTEUIL) assert.ok(os.has(nom), `pièce « ${nom} » absente`);
+  }
+});
+
+test('les objets que sortent les personnages existent, et chaque pose qui en tient un sait comment', () => {
+  for (const { apparence, moveset } of PERSONNAGES) {
+    const { objets = [] } = apparence;
+    for (const nom of objets) for (const suite of ['.glb', '-couleur.webp', '-normale.webp', '-orm.webp']) present(`objets/${nom}${suite}`);
+    const texte = JSON.stringify(moveset.animations ?? {});
+    for (const [nom, { tient = {} }] of Object.entries(FIGURES)) {
+      if (!texte.includes(`"${nom}"`)) continue;
+      for (const [objet, main] of Object.entries(tient)) {
+        assert.ok(objets.includes(objet), `${apparence.style} : « ${objet} » de la pose « ${nom} »`);
+        assert.ok(TENUES[objet] && ['A', 'B'].includes(main), nom);
+      }
+    }
+  }
+});
+
+test('chaque mise en scène existe, avec ses poses, ses sons et ses éclairs', () => {
+  const source = readFileSync(new URL('../src/render/electricite.js', import.meta.url), 'utf8');
+  const dessinee = (nom) => assert.match(source, new RegExp(`^  ${nom}[(:]`, 'm'), `éclairs « ${nom} »`);
+  for (const { id, moveset } of PERSONNAGES) {
+    const { animations = ANIMATIONS, victoires = ['victoire'], coups, bruits = {} } = moveset;
+    for (const nom of [...victoires, ...(animations.entree ? ['entree'] : [])]) {
+      const scene = animations[nom];
+      assert.equal(scene?.type, 'suite', `${id} : ${nom}`);
+      for (const [, figure] of scene.figures ?? []) assert.ok(FIGURES[figure], `${id} : pose « ${figure} »`);
+      for (const [, son] of scene.sons ?? []) assert.ok(sonDe({ type: 'son', son }), `${id} : son « ${son} »`);
+      if (scene.foudre) dessinee(scene.foudre);
+    }
+    for (const coup of Object.values(coups)) {
+      for (const [, son] of coup.sons ?? []) assert.ok(sonDe({ type: 'son', son }), `${coup.nom} : son « ${son} »`);
+      if (coup.foudre) dessinee(coup.foudre);
+    }
+    for (const son of Object.values(bruits)) assert.ok(sonDe({ type: 'son', son }), `${id} : bruit « ${son} »`);
   }
 });
 

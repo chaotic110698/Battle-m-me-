@@ -12,7 +12,8 @@ APERCU = 'apercu' in sys.argv
 PERSO, CIBLE = QUI.replace('-cible', ''), QUI.endswith('-cible')
 # Couleur des contre-jours : à gauche et à droite de l'image.
 TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22)),
-           'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36)), 'hawking': ((0.30, 0.72, 1.0), (1.0, 0.62, 0.30))}
+           'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36)), 'hawking': ((0.30, 0.72, 1.0), (1.0, 0.62, 0.30)),
+           'tesla': ((0.32, 0.66, 1.0), (1.0, 0.66, 0.32))}
 DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b)}
 # Centre visé (x, hauteur) et hauteur cadrée, en mètres ; taille de l'image.
 CADRES = {
@@ -21,6 +22,7 @@ CADRES = {
     'stickman': {'corps': (0.08, 1.2, 1.75, 1200, 1200, 0), 'tete': (0.06, 1.54, 0.56, 512, 512, 8), 'zoom': (0.12, 0.72, 0.5, 1400, 1400, 0)},
     'gigachad': {'corps': (0.02, 1.18, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.64, 0.56, 512, 512, 8), 'zoom': (0.03, 1.45, 0.8, 1400, 1400, 0)},
     'hawking': {'corps': (0.03, 1.15, 1.85, 1200, 1200, 0), 'tete': (-0.045, 1.25, 0.51, 512, 512, 8), 'zoom': (0.0, 1.1, 0.8, 1400, 1400, 0), 'tout': (0, 1.1, 2.6, 1400, 1400, 0)},
+    'tesla': {'corps': (0.12, 1.24, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.68, 0.60, 512, 512, 8), 'zoom': (0.05, 1.45, 0.8, 1400, 1400, 0)},
 }[PERSO]
 
 
@@ -264,10 +266,106 @@ def poser_trou(a, d, cam):
     a[ay:by, ax:bx] = np.concatenate([im[..., :3] + fond[..., :3] * (1 - im[..., 3:]), voile + fond[..., 3:] * (1 - voile)], -1)
 
 
+def alea3(p):
+    p = np.modf(p * 0.1031)[0]
+    p = p - np.floor(p)
+    p = p + (p * (p[..., ::-1] + 31.32)).sum(-1, keepdims=True)
+    q = (p[..., 0] + p[..., 1]) * p[..., 2]
+    return q - np.floor(q)
+
+
+def filaments(p):
+    """Les fines lignes d'une boule de plasma, comme dans le jeu (src/render/plasma.js)."""
+    def bruit(p):
+        i = np.floor(p)
+        f = p - i
+        f = f * f * (3 - 2 * f)
+        somme = 0
+        for coin in np.ndindex(2, 2, 2):
+            c = np.array(coin, float)
+            somme = somme + alea3(i + c) * np.prod(np.where(c > 0, f, 1 - f), -1)
+        return somme
+    n = bruit(p) * 0.66 + bruit(p * 2.3 + 11.0) * 0.34
+    return (1 - np.minimum(1, np.abs(n - 0.5) * 2.4)) ** 10
+
+
+def flouter(a, rayon):
+    """Flou doux : trois moyennes glissantes de suite."""
+    for _ in range(3):
+        for axe in (0, 1):
+            b = np.pad(a, [(rayon + 1, rayon) if k == axe else (0, 0) for k in range(3)], 'constant').cumsum(axe)
+            a = (np.take(b, range(2 * rayon + 1, b.shape[axe]), axe) - np.take(b, range(0, b.shape[axe] - 2 * rayon - 1), axe)) / (2 * rayon + 1)
+    return a
+
+
+def poser_foudre(a, d, cam):
+    """Ajoute à l'image `a` les éclairs et les boules de plasma que le jeu montrait, sauf ce que le corps cache."""
+    h, l = a.shape[:2]
+    scene, graphe = bpy.context.scene, bpy.context.evaluated_depsgraph_get()
+    oeil = cam.matrix_world.translation
+    lieu = lambda p: Vector((p[0], -p[2], p[1]))
+    couleur = np.asarray(d['couleur'], float)
+
+    def projeter(p):
+        u, v, loin = world_to_camera_view(scene, cam, p)
+        return u * l, (1 - v) * h, cam.data.lens / cam.data.sensor_height * h / loin  # et pixels par mètre
+
+    def visible(p, marge):
+        vers = p - oeil
+        return not scene.ray_cast(graphe, oeil, vers.normalized(), distance=max(vers.length - marge, 0.01))[0]
+
+    def fenetre(x, y, rx, ry):
+        ax, ay, bx, by = max(int(x - rx), 0), max(int(y - ry), 0), min(int(x + rx) + 2, l), min(int(y + ry) + 2, h)
+        return None if bx <= ax or by <= ay else (slice(ay, by), slice(ax, bx), *np.mgrid[ay:by, ax:bx][::-1])
+    lignes, boules = np.zeros((h, l, 4)), np.zeros((h, l, 4))
+    for ligne in d['lignes']:
+        points = [(lieu(p), p[3], p[4]) for p in ligne]
+        for (p, e, f), (q, e2, f2) in zip(points, points[1:]):
+            if not visible((p + q) / 2, 0.06):
+                continue
+            (x, y, k), (x2, y2, _) = projeter(p), projeter(q)
+            demi, force = max((e + e2) / 4 * k, h / 1100), (f + f2) / 2
+            zone = fenetre((x + x2) / 2, (y + y2) / 2, abs(x2 - x) / 2 + demi * 7, abs(y2 - y) / 2 + demi * 7)
+            if not zone:
+                continue
+            gx, gy = zone[2] - x, zone[3] - y
+            t = np.clip((gx * (x2 - x) + gy * (y2 - y)) / max((x2 - x) ** 2 + (y2 - y) ** 2, 1e-6), 0, 1)
+            u = np.hypot(gx - t * (x2 - x), gy - t * (y2 - y)) / demi
+            coeur, halo = 1 - marche(0.55, 1.5, u), np.exp(-u * 1.1) * (1 - marche(4.5, 7, u))
+            vu = np.concatenate([((couleur * 0.3 + 0.7) * coeur[..., None] * 3.4 + couleur * halo[..., None] * 1.3) * force, (np.minimum(1, coeur * 0.85 + halo * 0.35) * min(force, 1))[..., None]], -1)
+            lignes[zone[:2]] = np.maximum(lignes[zone[:2]], vu)
+    for x, y, z, rayon, force, violence, graine in d['boules']:
+        centre = lieu((x, y, z))
+        if not visible(centre, rayon + 0.06):
+            continue
+        px, py, k = projeter(centre)
+        zone = fenetre(px, py, rayon * k * 1.8, rayon * k * 1.8)
+        if not zone:
+            continue
+        gx, gy = (zone[2] - px) / (rayon * k), (py - zone[3]) / (rayon * k)
+        r = np.hypot(gx, gy)
+        fond = np.sqrt(np.maximum(0, 1 - r * r))
+        vif = filaments(np.stack([gx, gy, fond], -1) * 1.8 + np.array([graine, 0.7, 0]))
+        loin = filaments(np.stack([gx, gy, -fond], -1) * 1.8 + np.array([graine + 9.0, 0, 0.4]))
+        net, bord = (1 - marche(0.95, 1.0, r)), np.minimum(r, 1) ** 5
+        coeur = np.exp(-r * r * (13 - 7.5 * violence))
+        halo = marche(0.8, 1.0, r) * np.exp(-np.maximum(r - 0.95, 0) * 5) * (1 - marche(1.3, 1.8, r))
+        blanc = couleur * 0.4 + 0.6
+        lum = (blanc * (vif * (2.2 + 2.6 * violence) + loin * 0.9)[..., None] + couleur * (0.30 + bord * 1.9)[..., None]) * net[..., None] * 0.62
+        lum = lum + (couleur * 0.18 + 0.82) * (coeur * (2.2 + 1.6 * violence))[..., None] + couleur * (halo * (0.9 + 0.7 * violence))[..., None]
+        voile = np.maximum(np.clip(0.34 + 0.34 * bord + 0.5 * vif, 0, 0.92) * net, np.maximum(coeur, halo * 0.22))
+        boules[zone[:2]] += np.concatenate([lum * force, (voile * min(force, 1))[..., None]], -1)
+    vu = lignes + boules
+    vu[..., :3] += flouter(np.minimum(vu[..., :3], 4), h // 60) * 0.55 + flouter(np.minimum(vu[..., :3], 4), h // 20) * 0.35
+    voile = np.clip(np.maximum(vu[..., 3], vu[..., :3].max(-1)), 0, 1)[..., None]
+    a[...] = np.concatenate([vu[..., :3] + a[..., :3] * (1 - np.clip(vu[..., 3:], 0, 1)), voile + a[..., 3:] * (1 - voile)], -1)
+
+
 vider()
 donnees = json.load(open(SORTIE + f'pose-{QUI}.json'))
 trou = next((d for d in donnees if d['genre'] == 'trou'), None)
-donnees = [d for d in donnees if d is not trou]
+foudre = next((d for d in donnees if d['genre'] == 'foudre'), None)
+donnees = [d for d in donnees if d is not trou and d is not foudre]
 corps, poils = matiere_corps(), matiere_poils() if any(d['nom'] == 'poils' for d in donnees) else None
 or_ = neuve('or')
 or_[2].inputs['Base Color'].default_value = (*lineaire((0xd9, 0xab, 0x4a)), 1)
@@ -291,6 +389,13 @@ if trou:  # la lumière de son disque
     o = bpy.data.objects.new('trou', l)
     o.location = (trou['pos'][0], -trou['pos'][2] - 0.05, trou['pos'][1])
     bpy.context.scene.collection.objects.link(o)
+if foudre:  # la lumière de la plus grosse boule
+    x, y, z, rayon = max(foudre['boules'], key=lambda b: b[3])[:4]
+    l = bpy.data.lights.new('foudre', 'POINT')
+    l.energy, l.color, l.shadow_soft_size = 9 + 60 * rayon, foudre['couleur'], 0.08
+    o = bpy.data.objects.new('foudre', l)
+    o.location = (x, -z - 0.05, y)
+    bpy.context.scene.collection.objects.link(o)
 x, z, haut, l, h, tourne = CADRES[CADRE]
 if APERCU:
     l, h = l // 2, h // 2
@@ -311,6 +416,10 @@ if trou:
     a = np.array(a)
     bpy.context.view_layer.update()
     poser_trou(a, trou, o)
+if foudre:
+    a = np.array(a)
+    bpy.context.view_layer.update()
+    poser_foudre(a, foudre, o)
 al = np.clip(a[..., 3:], 0, 1)
 rgb = np.asarray(filmique(a[..., :3] / np.maximum(al, 1e-4), 1.12))
 im = Image.fromarray(np.concatenate([rgb, (al * 255).round().astype(np.uint8)], -1), 'RGBA')

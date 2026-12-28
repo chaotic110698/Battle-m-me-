@@ -6,6 +6,7 @@ import { nomTouche, nomBouton, echapper } from './libelles.js';
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
 const JAUGES = { ko: 'K.O.', aura: 'Aura' }; // jauge propre à un personnage : son étiquette
+const auxiliaire = ({ moveset: { coups, commandes } }) => Object.values(commandes.speciale ?? {}).map((id) => coups[id]).find((coup) => coup?.recharge); // coup à attendre avant de le refaire
 
 // Du blanc au rouge sombre, `t` de 0 à 1.
 const chaleur = (t) => `hsl(${Math.round(52 - 52 * t)} 100% ${Math.round(t < 0.75 ? 96 - 52 * t : 57 - 60 * (t - 0.75))}%)`;
@@ -38,6 +39,7 @@ export class Hud {
             <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
             <span class="jauges">
               ${fiches[i].moveset.jauge ? jauge(fiches[i].moveset.jauge.genre, fiches[i].moveset.jauge.nom, JAUGES[fiches[i].moveset.jauge.genre]) : ''}
+              ${auxiliaire(fiches[i]) ? jauge('recharge', `${auxiliaire(fiches[i]).nom} : recharge`, auxiliaire(fiches[i]).etiquette) : ''}
               ${fiches[i].moveset.commandes.speciale?.final ? jauge('finale', 'Smash Final', 'Smash Final') : ''}
             </span>
           </div>
@@ -48,17 +50,20 @@ export class Hud {
     pause.addEventListener('click', surPause);
     this.cartes = [...racine.querySelectorAll('.carte')].map((carte) => ({
       carte, vu: {}, sante: null, fort: carte.querySelector('strong'), detail: carte.querySelector('.detail'), garde: carte.querySelector('.garde'),
-      serie: carte.querySelector('.serie'), propre: carte.querySelector('.jauge:not(.jauge-finale)'), finale: carte.querySelector('.jauge-finale'),
+      serie: carte.querySelector('.serie'), propre: carte.querySelector('.jauge:not(.jauge-finale, .jauge-recharge)'), finale: carte.querySelector('.jauge-finale'), recharge: carte.querySelector('.jauge-recharge'),
     }));
+    this.auxiliaires = fiches.map(auxiliaire);
     this.chrono = racine.querySelector('.chrono');
     this.annonce = racine.querySelector('.annonce');
     this.voileCinema = racine.querySelector('.ecran-cinema');
+    this.aide = racine.querySelector('.aide');
     this.afficherAide();
   }
 
   afficherAide() {
-    const aide = this.racine.querySelector('.aide');
+    const { aide } = this;
     aide.hidden = !this.reglages.aide;
+    this.cadreAide = null;
     const manette = (id) => (this.reglages.manette[id] ?? []).map((i) => `<kbd>${nomBouton(i)}</kbd>`).join(' ');
     const clavier = (id) => this.reglages.clavier[id].map((c) => `<kbd>${echapper(nomTouche(c))}</kbd>`).join(' ');
     const { commandes } = this.fiches[0].moveset;
@@ -73,6 +78,22 @@ export class Hud {
     if (this.entrainement) lignes.push('<tr><td>Zones de frappe</td><td><kbd>H</kbd></td><td></td></tr>');
     lignes.push('<tr><td colspan="3">Tous les coups : Pause, puis « Liste des coups »</td></tr>');
     aide.innerHTML = `<table><tr><th></th><th>Clavier</th><th>Manette</th></tr>${lignes.join('')}</table>`;
+  }
+
+  // L'aide s'efface quand un combattant passe derrière. `lieux` : leur place à l'écran, voir CameraJeu.place.
+  degager(lieux) {
+    const { aide } = this;
+    if (aide.hidden) return;
+    const [l, h] = [window.innerWidth, window.innerHeight];
+    if (this.cadreAide?.l !== l || this.cadreAide.h !== h) {
+      const { right, bottom } = aide.getBoundingClientRect();
+      this.cadreAide = { l, h, droite: right / l + 0.03, bas: bottom / h + 0.07 };
+    }
+    const { droite, bas } = this.cadreAide;
+    const derriere = lieux.some(([x, y]) => x < droite && y < bas);
+    if (derriere === this.derriere) return;
+    this.derriere = derriere;
+    aide.classList.toggle('discrete', derriere);
   }
 
   // Appelée à chaque image : la page n'est touchée que là où une valeur a changé.
@@ -100,6 +121,7 @@ export class Hud {
       }
       this.majJauge(e.propre, c.jauge, c.auraPleine);
       this.majJauge(e.finale, c.smashFinal ? 100 : c.jaugeFinale);
+      if (e.recharge) this.majJauge(e.recharge, 100 * (1 - (c.recharges[this.auxiliaires[i].nom] ?? 0) / this.auxiliaires[i].recharge));
       this.majSerie(e, bilan?.[i]);
     });
     const s = monde.imagesRestantes === null ? null : Math.max(0, Math.ceil(monde.imagesRestantes / 60));

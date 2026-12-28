@@ -3,17 +3,19 @@ import { CORPS, CHARGE, SAISIE } from '../data/config.js';
 import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 
-// Zones qui frappent à cette image : des cercles, ou des segments (x, y) → (x2, y2) pour une lame.
+// Zones qui frappent à cette image : des cercles, ou des segments (x, y) → (x2, y2) pour une lame ou un éclair.
 // La première de la liste qui touche une cible l'emporte.
 export function zonesActives(combattant) {
   const frappe = combattant.action && frappeEnCours(combattant.action);
   if (!frappe) return [];
   const { detail, numero } = frappe;
   const regard = combattant.sens * (detail.dos ? -1 : 1);
-  const cercle = ({ x, y, rayon }, donnees, cote = 1) => ({
+  const cercle = ({ x, y, rayon, x2, y2 }, donnees, cote = 1) => ({
     x: combattant.x + x * cote * regard,
     y: combattant.y + y,
     rayon,
+    // Un éclair frappe tout le long de son trait.
+    ...(x2 !== undefined && { x2: combattant.x + x2 * cote * regard, y2: combattant.y + y2 }),
     numero,
     detail: donnees,
     // Un coup dans le dos (zone derrière soi) envoie vers l'arrière.
@@ -101,10 +103,10 @@ export function frapper(contact, combattants, evenements) {
     return 'contre';
   }
   if (!tir) attaquant.arretImpact = attaque.arretImpact;
-  // Le coup disparaît dans un trou noir : ni dégâts, ni recul, ni riposte.
-  if (cible.fenetre('absorbe') && !attaque.briseGarde && !attaque.fige) {
-    cible.action.absorbe = (cible.action.absorbe ?? 0) + degats;
-    evenements.push({ type: 'absorption', ...position, force: degats, secousse: 0.04 });
+  // Le coup disparaît dans un trou noir ou sur un dôme électrique : ni dégâts, ni recul, ni riposte.
+  if (cible.absorbe(action) && !attaque.briseGarde && !attaque.fige) {
+    const rompu = cible.avaler(action, degats);
+    evenements.push({ type: 'absorption', ...position, force: degats, rompu, secousse: rompu ? 0.12 : 0.04 });
     return 'absorbe';
   }
   cible.arretImpact = attaque.arretImpact;
@@ -114,7 +116,7 @@ export function frapper(contact, combattants, evenements) {
   if (attaque.fige) {
     cible.encaisserEnSaisie(degats, attaquant.id);
     cible.figer(14);
-    evenements.push({ type: 'coup', ...position, y: cible.y + 0.5 + ((zone.numero * 7) % 10) / 9, force: 4, niveau: 'moyen', secousse: attaque.secousse });
+    evenements.push({ type: 'coup', ...position, y: cible.y + 0.5 + ((zone.numero * 7) % 10) / 9, force: 4, niveau: 'moyen', foudre: attaque.foudre, secousse: attaque.secousse });
     return 'fige';
   }
 
@@ -149,9 +151,9 @@ export function frapper(contact, combattants, evenements) {
     return 'ultime';
   }
 
-  // Un trou noir qui immobilise : la suite se passe en son centre (projectiles.js).
+  // Un tir qui immobilise : la suite se passe dans projectiles.js.
   if (tir && attaque.immobilise && !cible.enArmure && !cible.captif && !cible.repit) {
-    evenements.push({ type: 'capture', ...position, x: tir.x, y: tir.y, rayon: tir.rayon, secousse: attaque.secousse });
+    evenements.push({ type: 'capture', ...position, x: tir.x, y: tir.y, rayon: tir.rayon, genre: tir.tir.genre, secousse: attaque.secousse });
     return 'captif';
   }
 
@@ -172,7 +174,8 @@ export function frapper(contact, combattants, evenements) {
     echelle: 1 + (0.45 * action.charge) / CHARGE.max, // un coup chargé éclate plus fort
     // Les coups sans effets propres gardent l'impact d'origine.
     simple: !aEffets({ moveset: attaquant.moveset, action }),
-    eclat: Boolean(tir), // une petite explosion, là où le tir a touché
+    eclat: Boolean(tir), genre: tir?.tir.genre, // une petite explosion, là où le tir a touché
+    foudre: attaque.foudre, // un éclair relie celui qui frappe à sa cible
     secousse: attaque.secousse * puissance,
     ralenti: attaque.ralenti ?? 0,
   });
@@ -198,10 +201,10 @@ function gererSaisies(combattants, evenements) {
 
     if (porteur.coupDonne) {
       porteur.coupDonne = false;
-      const { degats } = porteur.moveset.coupSaisie;
+      const { degats, foudre } = porteur.moveset.coupSaisie;
       victime.encaisserEnSaisie(degats, porteur.id);
       porteur.gagnerJauge(degats, false);
-      evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1.2, sens: porteur.sens, force: 2, niveau: 'faible', simple, secousse: 0.05 });
+      evenements.push({ type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1.2, sens: porteur.sens, force: 2, niveau: 'faible', simple, foudre, secousse: 0.05 });
     }
 
     const visee = porteur.projection;
@@ -219,7 +222,7 @@ function gererSaisies(combattants, evenements) {
       const sens = cote ? sensVise : porteur.sens;
       const force = victime.subirCoup(projection, sens, porteur.id);
       evenements.push({
-        type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1, sens, force, niveau: 'moyen', simple, secousse: projection.secousse,
+        type: 'coup', id: victime.id, x: victime.x, y: victime.y + 1, sens, force, niveau: 'moyen', simple, foudre: projection.foudre, secousse: projection.secousse,
         // Plaquage : un peu de poussière au sol.
         plaquage: nom === 'bas' && !simple,
       });

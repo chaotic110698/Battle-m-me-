@@ -261,7 +261,7 @@ def stickman(C, pieces):
 
 # ---------- Épéiste : la tenue se déchire ----------
 # Ce qu'on voit par une déchirure : rien du tout, la chemise, la chemise puis la peau, la peau éraflée, une simple griffure, le cuir à vif.
-VIDE, CHEMISE, CHEMISE_PEAU, PEAU, GRIFFURE, CUIR = 0.0, 0.2, 0.4, 0.6, 0.8, 1.0
+VIDE, CHEMISE, CHEMISE_PEAU, PEAU, GRIFFURE, BRULURE, CUIR = 0.0, 0.2, 0.4, 0.6, 0.78, 0.87, 1.0
 DESSOUS = {
     'peau': GRIFFURE, 'casaque': CHEMISE_PEAU, 'lin': PEAU, 'culotte': CHEMISE,
     **dict.fromkeys(('basques', 'doublure', 'mancheron', 'doublurem', 'col', 'chapeau'), VIDE),
@@ -384,6 +384,80 @@ def epeiste(C, pieces):
         sol = marche(0.75, 0.05, p[:, 2]) * 0.30 + np.exp(-((p[:, 2] - 0.55) / 0.10) ** 2) * 0.15
         poussiere = 0.42 - sol + fbm3(p, 9, 5, 0.6, 90) * 0.75 + (0.25 if cle in ('peau', 'poing') else 0)
         return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, dessous), np.clip(poussiere, 0.02, 1)], 1)
+    return peindre
+
+
+# ---------- Nikola Tesla : la surcharge électrique brûle ses gants, noircit ses appareils, puis son costume se déchire ----------
+# Mêmes colonnes que DECHIRURES. Rien ne cède avant 0,4 : aux dégâts faibles, le costume est intact.
+DECHIRURES_TESLA = {
+    'veste': [
+        ((-0.32, -0.02, 1.420), (-0.5, -0.5, -0.7), 0.075, 0.020, 0.41, (0.2, 0.7, -0.5)), ((0.28, -0.02, 1.480), (0.6, 0.4, -0.7), 0.065, 0.019, 0.46, (0, -0.8, -0.4)),
+        ((-0.41, 0.03, 1.300), (-0.4, -0.6, -0.5), 0.055, 0.018, 0.50, (0.2, 0.6, -0.6)), ((0.41, 0.03, 1.300), (0.4, -0.6, -0.5), 0.055, 0.018, 0.56, None),
+        ((-0.185, 0.00, 1.270), (0.1, 0.75, 0.6), 0.080, 0.023, 0.43, (0, 0.4, -0.9)), ((0.185, 0.00, 1.250), (0.1, -0.75, 0.6), 0.080, 0.023, 0.48, (0, -0.4, -0.9)),
+        ((0.10, 0.13, 1.230), (0.75, 0, -0.6), 0.090, 0.024, 0.45, (0.3, 0, 0.9)), ((-0.12, 0.13, 1.250), (0.6, 0, 0.8), 0.070, 0.020, 0.53, None),
+        ((-0.12, 0.12, 1.520), (0.8, 0, 0.4), 0.060, 0.018, 0.60, None), ((0.13, 0.12, 1.480), (0.8, 0, -0.5), 0.055, 0.017, 0.66, None),
+        ((-0.145, -0.12, 1.290), (0.3, 0, -0.95), 0.065, 0.019, 0.52, (-0.8, 0.2, 0.2)), ((0.145, -0.12, 1.370), (-0.4, 0, -0.9), 0.055, 0.017, 0.60, None),
+        ((-0.47, -0.11, 1.250), (-0.3, 0.7, 0.4), 0.050, 0.015, 0.58, None), ((0.47, -0.11, 1.250), (0.3, 0.7, 0.4), 0.050, 0.015, 0.47, None),
+        ((-0.25, 0.06, 1.470), (-0.7, 0.2, -0.6), 0.055, 0.017, 0.68, None), ((0.35, 0.05, 1.380), (0.6, 0.2, -0.7), 0.055, 0.017, 0.62, None),
+    ],
+    'gilet': [((0.035, -0.17, 1.150), (0.7, 0, 0.7), 0.055, 0.016, 0.58, None), ((-0.040, -0.17, 1.290), (0.6, 0, -0.7), 0.050, 0.015, 0.68, None)],
+    'pantalon': [
+        ((-0.17, -0.10, 0.570), (0.9, 0, 0.3), 0.060, 0.023, 0.44, (0.1, -0.2, -0.9)), ((0.17, -0.10, 0.585), (0.9, 0, -0.3), 0.060, 0.022, 0.52, (0.1, -0.2, 0.9)),
+        ((-0.22, 0.00, 0.760), (0.1, -0.7, 0.6), 0.080, 0.023, 0.48, None), ((0.22, 0.00, 0.740), (0.1, 0.7, 0.6), 0.080, 0.023, 0.56, None),
+        ((-0.24, 0.02, 0.370), (0.1, -0.6, 0.7), 0.065, 0.019, 0.60, None), ((0.24, 0.02, 0.360), (0.1, 0.6, 0.7), 0.065, 0.019, 0.50, None),
+        ((-0.10, -0.12, 0.800), (0.7, 0, -0.7), 0.055, 0.018, 0.64, None), ((0.15, 0.09, 0.640), (0.8, 0, 0.5), 0.055, 0.019, 0.66, None), ((-0.15, 0.09, 0.660), (0.8, 0, -0.5), 0.055, 0.019, 0.58, None),
+    ],
+    'peau': [((-0.054, -0.130, 1.762), (0.5, -0.5, -0.6), 0.019, 0.0014, 0.46, None), ((0.050, -0.135, 1.745), (-0.6, -0.5, -0.4), 0.017, 0.0014, 0.60, None), ((-0.046, -0.135, 1.772), (0.5, -0.5, -0.6), 0.012, 0.0011, 0.66, None)],
+}
+DESSOUS_TESLA = {'veste': CHEMISE, 'gilet': CHEMISE, 'pantalon': PEAU, 'peau': GRIFFURE, 'col': CUIR, 'cravate': CUIR, 'chaussures': CUIR, 'cuir': CUIR, 'bois': CUIR}
+APPAREILS_TESLA = ('mains', 'acier', 'laiton', 'cuivre', 'bobinage', 'porcelaine', 'verre', 'cable')
+
+
+def tesla(C, pieces):
+    """Mêmes valeurs que `epeiste` ; là où l'électricité brûle (BRULURE), la troisième est le niveau de la suie."""
+    E = Enveloppe(C, [p for p in pieces if p.nom in DECHIRURES_TESLA])
+    rng = np.random.default_rng(12)
+    traits = {}
+    for nom, liste in DECHIRURES_TESLA.items():
+        traits[nom] = []
+        for centre, sens, demi, large, niveau, equerre in liste:
+            tremble = 0.04 if nom == 'peau' else 0.12
+            trait = np.concatenate([E.tracer(centre, demi, rng, -np.asarray(sens, float), tremble)[:0:-1], E.tracer(centre, demi, rng, sens, tremble)])
+            traits[nom].append((trait, large, niveau, 1.0))
+            if equerre:
+                traits[nom].append((E.tracer(trait[int(len(trait) * 0.62)], demi * 0.9, rng, equerre, 0.12), large * 0.8, niveau + 0.07, 0.0))
+    poignets = [C.j['main' + c] for c in 'GD']
+
+    def peindre(p, nom):
+        n = len(p)
+        pres = np.min([np.linalg.norm(p - q, axis=1) for q in poignets], 0)  # distance au poignet le plus proche
+        grain = fbm3(p, 60, 4, 0.6, 21)
+        if nom in APPAREILS_TESLA:
+            tache = fbm3(p, 34, 3, 0.6, 9, crete=True)
+            au_poignet = marche(0.14, 0.05, pres)
+            suie = 0.36 - 0.14 * au_poignet + grain * 0.85
+            ouvre = 0.62 - 0.18 * au_poignet + tache * 0.55
+            if nom == 'mains':  # rougeurs noircies autour du dispositif, puis au bout des doigts
+                suie = 0.20 + pres * 3.2 + grain * 0.75
+                ouvre = np.full(n, 1.0)
+            return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, BRULURE), np.clip(suie, 0.2, 1)], 1)
+        dessous = DESSOUS_TESLA.get(nom)
+        if dessous is None:  # yeux, dents, chaîne de montre : intacts
+            return np.stack([np.ones(n), np.full(n, CUIR), np.ones(n)], 1)
+        ouvre = np.full(n, 1.4)
+        flou = np.stack([fbm3(p, 70, 3, 0.6, 5 + k * 7) for k in range(3)], 1)
+        gros = np.stack([fbm3(p, 24, 2, 0.5, 50 + k * 7) for k in range(3)], 1)
+        q = p + (flou * 0.0055 + gros * 0.006 if dessous < GRIFFURE else flou * 0.0010)
+        for trait, large, niveau, deux in traits.get(nom, []):
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(q, trait, large * 3.5)
+            u, w = np.abs(s / l * (1 + deux) - deux) ** 1.7, d / large
+            ouvre[i] = np.minimum(ouvre[i], niveau + OUVRE * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+        if nom == 'pantalon':  # le bas des jambes s'effiloche
+            ouvre = np.minimum(ouvre, 0.62 + (p[:, 2] - 0.085) * 6.0 + fbm3(p, 45, 3, 0.6, 77) * 0.60)
+        sol = marche(0.75, 0.05, p[:, 2]) * 0.22
+        poussiere = 0.50 - sol - 0.16 * marche(0.20, 0.06, pres) + fbm3(p, 9, 5, 0.6, 90) * 0.75 + (0.22 if nom == 'peau' else 0)
+        return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, dessous), np.clip(poussiere, 0.25, 1)], 1)
     return peindre
 
 

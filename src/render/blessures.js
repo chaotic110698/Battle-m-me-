@@ -210,6 +210,7 @@ const COUCHES = {
         hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici));`,
   },
   // Étoffe : elle se déchire sur ce qu'elle cachait, s'effiloche au bord, et la poussière s'y dépose.
+  // Ce que l'électricité brûle se couvre de suie au lieu de poussière, et le bord des brûlures rougeoie.
   // Carte : niveau où elle s'ouvre (rouge), ce qu'on voit dessous (vert, voir DESSOUS dans forge/blessures.py), niveau de la poussière (bleu).
   etoffe: {
     tete: `${OUTILS}
@@ -226,11 +227,11 @@ const COUCHES = {
       float dedans = smoothstep(0.0, net, ouvert);
       float use = smoothstep(0.0, 0.35, vPlaie.x - plaie.b);`,
     matiere: `
-      float cuir = step(0.9, plaie.g), griffe = step(0.7, plaie.g) * (1.0 - cuir);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.13, 0.095), use * 0.42);
+      float cuir = step(0.93, plaie.g), brulure = step(0.83, plaie.g) * (1.0 - cuir), griffe = step(0.7, plaie.g) * (1.0 - cuir) * (1.0 - brulure);
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.17, 0.13, 0.095), vec3(0.016, 0.012, 0.010), brulure), use * mix(0.42, 0.80, brulure));
       roughnessFactor = mix(roughnessFactor, 0.95, use * 0.6);
       // Bord effiloché : les fils cassés accrochent la lumière.
-      float frange = smoothstep(-0.055, 0.0, ouvert) * (1.0 - griffe);
+      float frange = smoothstep(-0.055, 0.0, ouvert) * (1.0 - griffe) * (1.0 - brulure);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.035, frange * 0.7);
       // Dessous : du lin froissé, puis la peau éraflée quand la chemise cède à son tour.
       float froisse = 0.5 + 0.5 * sin(vMapUv.x * 520.0 + 2.6 * sin(vMapUv.y * 210.0) + 1.7 * sin(vMapUv.x * 130.0 + vMapUv.y * 90.0));
@@ -242,6 +243,7 @@ const COUCHES = {
       vec3 fond = mix(lin, chair, peau) * mix(0.26, 1.0, smoothstep(0.0, 0.15, ouvert));
       fond = mix(fond, vec3(0.26, 0.018, 0.014), griffe);
       fond = mix(fond, diffuseColor.rgb * 0.55 + vec3(0.13, 0.085, 0.05), cuir);
+      fond = mix(fond, vec3(0.012, 0.009, 0.008), brulure);
       diffuseColor.rgb = mix(diffuseColor.rgb, fond, dedans);
       roughnessFactor = mix(roughnessFactor, mix(0.88, 0.42, max(griffe, peau * erafle)), dedans);
       metalnessFactor *= 1.0 - max(dedans, use * 0.5);`,
@@ -251,6 +253,7 @@ const COUCHES = {
       normal = incliner(normal, vec2(
         hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
         hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici));`,
+    lumiere: 'totalEmissiveRadiance += vec3(1.6, 0.28, 0.03) * brulure * smoothstep(-0.02, 0.0, ouvert) * (1.0 - smoothstep(0.0, 0.05, ouvert));',
   },
   // Peau huilée : elle se ternit par plaques, des bleus la marquent, puis elle s'érafle.
   // Carte : niveau où elle s'érafle (rouge), où elle perd son huile (vert), où un bleu apparaît (bleu).

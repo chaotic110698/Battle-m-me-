@@ -3,6 +3,7 @@
 import { CHARGE, SAISIE } from '../data/config.js';
 import { intentionsVides } from '../sim/intentions.js';
 import { touche } from '../sim/combat.js';
+import { palierDe, tirDe } from '../sim/moveset.js';
 import { commandesDe, gesteDe } from './connaissances.js';
 import { atterrirait, sortirait, trajectoire } from './prevision.js';
 
@@ -11,6 +12,8 @@ const MEMOIRE = 48; // images vues gardées
 const HORS = 0.05; // au-delà du bord, il n'y a plus de sol sous les pieds
 const RAD = Math.PI / 180;
 const DANGER = 3.6; // plus près, l'adversaire interrompt celui qui accumule son aura
+const MUR = 110; // % : au-delà, un bon coup suffit à éjecter
+const LOIN = 5.5; // m : il a le temps de charger un tir
 const TROP_PRES = 2.6; // plus près, il lâche le tir qu'il chargeait
 const borner = (v, a, b) => Math.min(Math.max(v, a), b);
 
@@ -72,12 +75,25 @@ const enHaut = (vers) => ({ speciale: true, axeX: 0.35 * vers, axeY: 0.8 });
 
 // Sa parade, s'il en a une : { cle, debut, tient }. Smash Final prêt, △ seul ne la donne plus.
 // Elle renvoie le coup, ou l'avale ; `tient` : elle dure tant que △ reste appuyé.
-function paradeDe({ moveset, smashFinal }) {
+function paradeDe({ moveset, smashFinal, recharges }) {
   const { speciale } = moveset.commandes;
   const cle = speciale && ['bas', 'neutre'].find((k) => moveset.coups[speciale[k]].contre || moveset.coups[speciale[k]].absorbe);
   if (!cle || (cle === 'neutre' && smashFinal)) return null;
-  const { contre, absorbe, tient } = moveset.coups[speciale[cle]];
+  const { contre, absorbe, tient, nom } = moveset.coups[speciale[cle]];
+  if (recharges[nom]) return null;
   return { cle, debut: contre?.debut ?? absorbe[0], tient: Boolean(tient) };
+}
+
+// Combien d'images charger un tir contre un adversaire à `loin` mètres. Rien si c'est inutile, ou s'il est hors d'atteinte.
+function chargePour({ tir }, loin) {
+  if (tir.paliers) {
+    // Le plus fort des paliers qu'il a le temps d'atteindre avant d'être rejoint ; à défaut, le premier qui porte assez loin.
+    const temps = (loin - TROP_PRES) * 7;
+    const possibles = tir.paliers.map(({ des = 0 }) => des).filter((des) => tirDe(tir, des).portee >= loin);
+    return possibles.findLast((des) => des <= temps) ?? possibles[0] ?? 0;
+  }
+  const [court, long] = tir.portee;
+  return loin < court + 2 || loin > long * 0.9 + 1.2 ? 0 : borner((loin - court) / (long - court), 0.1, 1) * CHARGE.max;
 }
 
 // Une spéciale qu'on oriente : le stick montre la direction tant que le corps n'est pas parti.
@@ -524,6 +540,8 @@ export class Bot {
     }
     if (!enchaine && this.image < this.repos) return false;
     if (!enchaine && this.image % 2) return false; // chercher coûte : une image sur deux suffit
+    // De très loin, un tir bien chargé vaut mieux qu'une rafale.
+    if (!enchaine && Math.abs(vu.x - moi.x) > LOIN && this.chargerDeLoin(i, moi, vu)) return true;
     const choix = this.coupsPossibles(moi, autre, vu, monde);
     if (!choix.length) return this.chargerDeLoin(i, moi, vu);
     const meilleur = choix.reduce((a, b) => (b.note > a.note ? b : a));
@@ -543,13 +561,12 @@ export class Bot {
   chargerDeLoin(i, moi, vu) {
     if (!moi.sol || !this.plan || this.plan.vise || vu.estKO || Math.abs(vu.y - moi.y) > 1) return false;
     const loin = Math.abs(vu.x - moi.x);
-    const option = commandesDe(moi.moveset).sol.find(({ coup, cle }) => cle && coup.charge && Array.isArray(coup.tir?.portee));
+    const option = commandesDe(moi.moveset).sol.find(({ coup, cle }) => cle && coup.charge && coup.tir);
     if (!option || moi.smashFinal) return false;
-    const [court, long] = option.coup.tir.portee;
-    if (loin < court + 0.8 || loin > long * 0.9) return false;
+    const tenue = chargePour(option.coup, loin + 1.2);
+    if (!tenue) return false;
     this.plan.vise = true;
     if (!this.chance(0.3 + 0.4 * this.niveau.justesse)) return false;
-    const tenue = borner((loin + 1.2 - court) / (long - court), 0.1, 1) * CHARGE.max;
     this.lancer(i, { option, cote: Math.sign(vu.x - moi.x) || moi.sens, impact: { k: option.geste.total } }, vu);
     this.charge = { fin: this.image + option.coup.duree.preparation + tenue, champs: option.tenir() };
     Object.assign(i, this.charge.champs);
@@ -575,7 +592,7 @@ export class Bot {
       if (!geste.images.length || (option.reserve && !option.reserve(moi))) continue;
       const remplace = moi.smashFinal || (moi.jauge >= 100 && moi.moveset.commandes.speciale?.ko); // △ seul donne alors autre chose
       if (genre === 'speciale' && cle === 'neutre' && remplace) continue;
-      if (coup.uneFois && moi.utilises.has(coup.nom)) continue;
+      if ((coup.uneFois && moi.utilises.has(coup.nom)) || moi.recharges[coup.nom]) continue;
       const cote = option.tourne ? vers : moi.sens;
       if (option.lance && moi.vx * cote < moi.physique.vitesseCourse * 0.8) continue;
       // Un coup qui emporte dans le vide ne vaut pas la chute.
@@ -602,6 +619,7 @@ export class Bot {
       const direction = attaque.ejection.angle > 90 ? cote : (zone.sens * cote || Math.sign(ou.x - moi.x) || cote);
       gain = Math.max(attaque.degats, geste.degats) * puissance + (coup.suite ? 7 * this.niveau.enchainer : 0) + (attaque.immobilise ?? 0) * 0.12;
       if (sortirait(attaque, direction, { x: ou.x, y: ou.y, sol: ou.sol, pourcentage: autre.pourcentage, pvRestants: autre.pvRestants, physique: autre.physique }, monde, puissance)) gain += 22;
+      else if (autre.pourcentage > MUR) gain *= 0.6; // autant chercher le coup qui le fera sortir
       if (vu.enGarde) gain = coup.briseGarde || (coup.degatsBouclier ?? 1) > 1 ? gain + 8 : gain * 0.15;
       if (genre === 'final' || genre === 'jauge') gain += 10;
     }
@@ -624,6 +642,8 @@ export class Bot {
       let tenue = 0;
       if (vu.occupe - impact.k > 12) tenue = Math.min(CHARGE.max, (vu.occupe - impact.k - 6) * this.niveau.justesse);
       else if (this.chance(0.12)) tenue = this.entre([8, 45]);
+      const { paliers } = coup.tir ?? {};
+      if (paliers) tenue = paliers[palierDe(coup.tir, tenue)].des ?? 0; // entre deux paliers, attendre ne sert à rien
       if (tenue > 0) {
         this.charge = { fin: this.image + coup.duree.preparation + tenue, champs: option.tenir(cote) };
         Object.assign(i, this.charge.champs);

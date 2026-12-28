@@ -6,8 +6,12 @@
 // poignet : angle d'une arme par rapport à l'avant-bras (0 = dans le prolongement)
 // membre : extrémité qui laisse une traînée (gantG, gantD, botteG, botteD)
 // avance : bassin porté vers l'avant (m)         bascule : tout le corps penche (salto)
+// mainG/D : 0 = poing fermé, 1 = main ouverte     paumeG/D : paume relevée vers l'avant
 // Une animation d'attaque peut aussi faire `tour` (toupie) ou `salto` degrés en frappant.
-// `victoire` : suite de poses datées, [image, pose], jouée par le gagnant à la fin du combat.
+// `victoire` : suite de poses datées, [image, pose], jouée par le gagnant à la fin du combat ; un moveset peut en proposer
+// plusieurs (`victoires`, une liste de noms), tirées au sort. `entree`, s'il y en a une : la même chose pendant le décompte.
+// Ces mises en scène ont aussi, au choix : `sons` [[image, nom], …] ; `apparait` : image avant laquelle on ne le voit pas ;
+// `tourne` [[image, degrés], …] : 0 = de profil, 90 = face à la caméra ; `sourire`, de 0 à 1 ; `foudre` (src/render/electricite.js).
 // Toute animation peut montrer une pose en volume (src/data/figures.js) : `figure` la garde du début à la fin,
 // `figures` les date, [[image, nom], …], et recommence au bout de `periodeFigures` images.
 // `actives` : plusieurs poses de frappe, une toutes les `alterne` images.
@@ -102,6 +106,15 @@ export const ANIMATIONS = {
     poses: [
       { bascule: -16, buste: -20, tete: -22, torsion: -12, epauleG: 142, coudeG: 30, epauleD: -58, coudeD: 40, hancheG: 52, genouG: 74, hancheD: 4, genouD: 52 },
       { bascule: 12, buste: 14, tete: 10, torsion: 14, epauleG: 84, coudeG: 52, epauleD: 62, coudeD: 34, hancheG: 12, genouG: 46, hancheD: 44, genouD: 80 },
+    ],
+  },
+  // Électrocuté : tous les muscles se crispent, et il tremble.
+  electrise: {
+    type: 'cycle',
+    periode: 7,
+    poses: [
+      { buste: -14, tete: -26, torsion: -7, epauleG: 62, coudeG: 84, epauleD: -26, coudeD: 74, hancheG: 20, genouG: 22, hancheD: -14, genouD: 20, bassin: 0 },
+      { buste: -6, tete: -14, torsion: 7, epauleG: 48, coudeG: 104, epauleD: -12, coudeD: 96, hancheG: 26, genouG: 34, hancheD: -20, genouD: 32, bassin: 0 },
     ],
   },
   etourdi: {
