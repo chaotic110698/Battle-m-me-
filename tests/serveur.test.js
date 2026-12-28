@@ -4,7 +4,10 @@ import assert from 'node:assert/strict';
 import { CODE } from '../src/multi/code.js';
 import { FauxServeur, SIGNES, LONGUEUR } from './serveur.js';
 
-const instant = () => new Promise((fin) => { setTimeout(fin, 4); });
+// Tout ce qui était en route est arrivé, et les réponses aussi.
+async function instant() {
+  for (let i = 0; i < 12; i += 1) await new Promise(setImmediate);
+}
 
 // Une page : ce qu'elle a reçu, et de quoi parler.
 function page(serveur, demande) {

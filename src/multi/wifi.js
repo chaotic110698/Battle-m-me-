@@ -16,7 +16,8 @@ import { Saisie } from './saisie.js';
 const CLE = 'battle-meme-mon-pseudo';
 const TEXTE = '\uFE0E'; // force le dessin en texte d'un symbole, au lieu d'un émoji
 const SILENCE = 4000; // ms sans rien entendre de l'autre pendant une pause : on le dit
-const PATIENCE = 12000; // ms pour faire connaissance avec l'hôte
+const PATIENCE = 20000; // ms pour faire connaissance avec l'hôte
+const HOQUET = 100; // ms : au-delà, entre deux images, c'est cette page qui était figée
 
 const REFUS = {
   code: 'Ce code n’est pas le bon, ou il vient de changer.',
@@ -104,8 +105,12 @@ export class Wifi {
   entrer(code, retour) {
     this.commencer({ role: 'invite', code }, retour);
     this.panneau('Connexion…', `Partie ${code}`, [['annuler', 'Annuler', () => this.raccrocher()]]);
-    const limite = performance.now() + PATIENCE;
-    this.menus.vivant = () => { if (performance.now() > limite) this.rencontre?.finir('muet'); };
+    let [reste, avant] = [PATIENCE, performance.now()];
+    this.menus.vivant = (maintenant) => {
+      reste -= Math.min(maintenant - avant, HOQUET); // figée, elle n'a pas pu entendre la réponse
+      avant = maintenant;
+      if (reste < 0) this.rencontre?.finir('muet');
+    };
   }
 
   // Le QR code d'une partie a ouvert le jeu : son code est dans l'adresse de la page.

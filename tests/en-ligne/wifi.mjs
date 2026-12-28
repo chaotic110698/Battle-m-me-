@@ -6,7 +6,12 @@ import { preview } from 'vite';
 import { terminer, verifier } from './bilan.mjs';
 
 const OPTIONS = { args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] };
+const PATIENCE = 60000; // ms
 const attendre = (ms) => new Promise((fin) => { setTimeout(fin, ms); });
+async function jusqua(condition, quoi) {
+  for (const limite = Date.now() + PATIENCE; Date.now() < limite; await attendre(60)) if (await condition()) return;
+  throw new Error(await quoi());
+}
 
 const ouverts = [];
 
@@ -17,7 +22,7 @@ class Appareil {
     const page = await navigateur.newPage({ viewport: { width: 640, height: 360 } });
     const erreurs = [];
     const journal = [];
-    page.setDefaultTimeout(45000);
+    page.setDefaultTimeout(PATIENCE);
     page.on('pageerror', (e) => erreurs.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
     page.on('websocket', (prise) => {
@@ -30,6 +35,8 @@ class Appareil {
       prise.on('close', () => noter('fermée'));
     });
     await page.addInitScript((possible) => {
+      // Sans carte graphique, tout est lent : le décor animé des menus figerait la page des secondes entières.
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
       localStorage.setItem('battle-meme-reglages', JSON.stringify({ qualite: 'basse' }));
       if (!possible) window.RTCPeerConnection = undefined;
       else {
@@ -59,7 +66,7 @@ class Appareil {
   }
 
   async voir(titre) {
-    for (const limite = Date.now() + 45000; (await this.titre()) !== titre; await attendre(60)) if (Date.now() > limite) throw new Error(`${this.nom} attend « ${titre} », et voit « ${await this.titre()} »`);
+    await jusqua(async () => await this.titre() === titre, async () => `${this.nom} attend « ${titre} », et voit « ${await this.titre()} »`);
     await attendre(300); // l'écran finit d'entrer
   }
 
@@ -110,21 +117,26 @@ async function jouer(adresse, direct) {
   await attendre(400);
   for (const a of deux) await a.toucher('.depart');
   await Promise.all(deux.map(async ({ page }) => {
-    await page.waitForFunction(() => /GO/.test(document.querySelector('.annonce')?.textContent), null, { polling: 30, timeout: 90000 });
+    await page.waitForFunction(() => /GO/.test(document.querySelector('.annonce')?.textContent), null, { polling: 30, timeout: 2 * PATIENCE });
     await page.waitForFunction(() => !document.querySelector('.annonce').textContent, null, { polling: 30 });
   }));
   verifier('le combat commence sur les deux écrans', true);
   if (direct) verifier('d’un appareil à l’autre, sans passer par le serveur', await max.page.evaluate(() => window.liaisons.some((l) => l.connectionState === 'connected')));
 
-  const avant = await Promise.all(deux.map((a) => a.lire()));
-  await max.page.keyboard.press('KeyD', { delay: 500 });
-  await attendre(1500);
-  await lea.page.keyboard.press('KeyU', { delay: 120 }); // un éclair de Tesla
-  await attendre(3000);
-  const apres = await Promise.all(deux.map((a) => a.lire()));
+  const lire = () => Promise.all(deux.map((a) => a.lire()));
   const ecart = ({ x: [a, b] }) => b - a;
-  verifier('Max avance sur les deux écrans', [0, 1].every((i) => ecart(apres[i]) < ecart(avant[i]) - 10), [avant, apres]);
-  verifier(`Léa le touche : ${apres[0].degats[0]} % sur les deux écrans`, apres[0].degats[0] > 0 && String(apres[0].degats) === String(apres[1].degats), apres);
+  const avant = await lire();
+  await max.page.keyboard.down('KeyD');
+  await jusqua(async () => (await lire()).every((vue, i) => ecart(vue) < ecart(avant[i]) - 10), () => 'Max n’avance pas sur les deux écrans');
+  await max.page.keyboard.up('KeyD');
+  verifier('Max avance sur les deux écrans', true);
+  // Les éclairs de Tesla : les dégâts sont les mêmes partout.
+  for (let i = 0; i < 12 && !(await max.lire()).degats[0]; i += 1) {
+    await lea.page.keyboard.press('KeyU', { delay: 150 });
+    await attendre(1500);
+  }
+  await jusqua(async () => { const [a, b] = await lire(); return a.degats[0] > 0 && String(a.degats) === String(b.degats); }, async () => `les dégâts diffèrent : ${JSON.stringify(await lire())}`);
+  verifier(`Léa le touche : ${(await max.lire()).degats[0]} % sur les deux écrans`, true);
 
   await lea.page.keyboard.press('Escape', { delay: 60 });
   await Promise.all(deux.map((a) => a.voir('Pause')));
