@@ -129,7 +129,8 @@ export class Posture {
   }
 
   // `vue` : squelette simple du jeu, déjà posé. `p` : la pose.
-  // `etat` : { souffle, boule, course, auSol, sol, membre, frappe, figure } — ce qui nuance l'attitude.
+  // `etat` : { souffle, boule, course, auSol, sol, membre, frappe, figure, craie } — ce qui nuance l'attitude ;
+  // `craie` : où mener la main qui écrit, dans le monde, et de quel côté : { x, y, z, cote }.
   appliquer(vue, p, etat) {
     const { figure } = etat;
     const part = figure?.part ?? 0;
@@ -252,6 +253,7 @@ export class Posture {
       this.dansLeTronc(figure.poing, m.cote, place).multiplyScalar(this.envergure);
       if (figure.vise) place.lerp(etape.copy(etat.figure.visee).applyQuaternion(qImage).multiplyScalar((m.lBras + l2) * 0.985), figure.vise);
       but.lerp(place.add(epaule), part);
+      if (etat.craie?.cote === c) but.lerp(place.copy(etat.craie).applyMatrix4(this.inverse), part); // la main qui écrit suit sa craie
     }
 
     // Un bras un peu court avance l'épaule plutôt que de manquer sa cible.

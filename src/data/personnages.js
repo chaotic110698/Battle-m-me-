@@ -6,8 +6,10 @@
 // `objets` : ce qu'il sort en jeu (src/render/objets.js), chargé avec son modèle.
 // `sac` : épaisseur, en mètres, de ce qu'il porte dans le dos : tombé à la renverse, il est couché dessus.
 // `electrique` : des arcs courent sur ses appareils, et ses coups lancent des éclairs (src/render/electricite.js).
+// `savant` : l'espace, le temps et la lumière répondent à ses gestes (src/render/phenomenes.js).
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
+import { MOVESET_EINSTEIN } from './personnages/einstein.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
 import { MOVESET_HAWKING } from './personnages/hawking.js';
@@ -69,6 +71,15 @@ export const PERSONNAGES = [
     moveset: MOVESET_TESLA,
     apparence: { style: 'tesla', couleur: 0xe2b594, accent: 0x3a1f2a, costume: 0x1b1c22, doublure: 0x171a26, eclat: 0x7fbcff, electrique: true, sac: 0.22, objets: ['bobine', 'montre'], sourire: 0.15, matiere: 'tissu', lambeaux: [0x1b1c22, 0xe9e4d8, 0x1b1c22, 0x24252c] },
     apparenceCible: { style: 'tesla', couleur: 0xe2b594, accent: 0x7d1f2b, costume: 0x4a4038, doublure: 0x2c1a16, eclat: 0xc6a0ff, electrique: true, sac: 0.22, objets: ['bobine', 'montre'], sourire: 0.15, cible: true, matiere: 'tissu', lambeaux: [0x4a4038, 0xe9e4d8, 0x4a4038, 0x5a4e44] },
+  },
+  {
+    id: 'einstein',
+    nom: 'Albert Einstein',
+    devise: 'Plie l’espace, ralentit le temps, exige de l’anticipation',
+    teinte: '#d9b45a',
+    moveset: MOVESET_EINSTEIN,
+    apparence: { style: 'einstein', couleur: 0xe6bd9f, accent: 0x9a9384, costume: 0x624935, doublure: 0x2f231b, fils: 0xa88f6c, eclat: 0xffd07a, savant: true, objets: ['montre', 'livre', 'violon', 'tableau', 'ampoule'], sourire: 0.25, matiere: 'tissu', lambeaux: [0x624935, 0xa39c8c, 0xe9e4d8, 0x624935] },
+    apparenceCible: { style: 'einstein', couleur: 0xe6bd9f, accent: 0x5a1f26, costume: 0x3f4650, doublure: 0x1f2329, fils: 0x7d8794, eclat: 0xa9d2ff, savant: true, objets: ['montre', 'livre', 'violon', 'tableau', 'ampoule'], sourire: 0.25, cible: true, matiere: 'tissu', lambeaux: [0x3f4650, 0x5a1f26, 0xe9e4d8, 0x3f4650] },
   },
 ];
 

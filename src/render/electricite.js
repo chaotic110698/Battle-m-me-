@@ -2,30 +2,20 @@
 // ses coups (`foudre` dans son moveset, une fonction du même nom dans DESSINS), ses poses et ses entrées en scène.
 // Purement visuel : c'est la zone du coup, ou son tir, qui touche. Les éclairs vacillent même pendant l'arrêt à l'impact.
 import * as THREE from 'three';
-import { CHARGE } from '../data/config.js';
-import { palierDe, tirDe, zoneDe } from '../sim/moveset.js';
+import { palierDe, tirDe } from '../sim/moveset.js';
 import { placeDuTir } from '../sim/projectiles.js';
 import { Foudre } from './foudre.js';
 import { portion, sceneDe } from './mouvement.js';
 import { Objet } from './objets.js';
 import { Cercle, Plasmas, creerDome } from './plasma.js';
+import { COTES, PROFONDEUR, Pouvoir, TOUR, alea, angle, decaler, entre, vec } from './pouvoir.js';
 import { VIOLENCE, arcsAutour } from './spheres.js';
 
 const { clamp, damp, lerp } = THREE.MathUtils;
-const TOUR = Math.PI * 2;
-const COTES = ['G', 'D'];
-const RELACHE = 6; // images que met un éclair à s'éteindre après la frappe
-const PROFONDEUR = { solide: 1.45, traversable: 0.8 }; // m : du milieu d'une plateforme à son bord
 const DOME = { rayon: 1.24, y: 0.92 };
 const HAUTEUR_BOBINE = 0.306; // m : celle que ses mains font apparaître
 const GEANTE = 13; // fois plus grande : celle du Smash Final
 const SURCHARGE = 75; // dégâts qui rendent sa bobine instable aux deux tiers
-
-const alea = (min, max) => min + Math.random() * (max - min);
-const vec = () => new THREE.Vector3();
-const entre = (a, b, t = 0.5) => ({ x: lerp(a.x, b.x, t), y: lerp(a.y, b.y, t), z: lerp(a.z, b.z, t) });
-const angle = (de, a) => Math.atan2(a.y - de.y, a.x - de.x);
-const decaler = ({ x, y, z = 0 }, dx, dy = 0, dz = 0) => ({ x: x + dx, y: y + dy, z: z + dz });
 
 // Un point du modèle au repos, porté par une articulation.
 class Attache extends THREE.Vector3 {
@@ -42,7 +32,7 @@ class Attache extends THREE.Vector3 {
 }
 
 // ---------- ce que montrent les coups ----------
-// `e` : l'électricité ; `i` : l'instant, voir `lire`. Chacun trace pour cette image seulement.
+// `e` : l'électricité ; `i` : l'instant, voir `lire` (pouvoir.js). Chacun trace pour cette image seulement.
 
 // Le courant passe d'une main à l'autre, et une boule de lumière grossit entre elles.
 function entreMains(e, { G, D }, force, rayon = 0.1) {
@@ -344,7 +334,7 @@ const POSES = {
   },
 };
 
-// Entrée et victoires : `foudre` dans leur animation. `image` : depuis le début ; `passe(n)` : vrai à l'image `n` seulement.
+// Entrée et victoires : `foudre` dans leur animation. L'instant : voir `suivreScene` (pouvoir.js).
 const SCENES = {
   // Un cercle s'allume au sol, les étincelles se multiplient, et la foudre le dépose.
   apparition(e, { image, passe, x, y, sol }) {
@@ -395,11 +385,9 @@ const SCENES = {
 const EFFORT = { gants: 0.25, paume: 0.45, main: 0.6, cage: 0.65, tempete: 1.4, foudroiement: 1.6 };
 const EFFORT_POSE = { etincelle: 0.12, spherePaume: 0.35, gants: 0.4, triomphe: 1.1, apparition: 0.8 };
 
-export class Electricite {
-  // `vue` : le combattant tel qu'on le voit (combattant.js) ; `eclat` : la couleur de ses éclairs.
+export class Electricite extends Pouvoir {
   constructor(vue, eclat) {
-    this.vue = vue;
-    this.couleur = new THREE.Color(eclat);
+    super(vue, eclat);
     this.foudre = new Foudre(1700, this.couleur);
     this.plasmas = new Plasmas(10);
     this.cercle = new Cercle(this.couleur);
@@ -408,23 +396,16 @@ export class Electricite {
     this.prop = { ...this.installer(1), sommet: vec() };
     this.geante = this.installer(GEANTE);
     this.objets = [this.foudre.maille, this.plasmas.maille, this.cercle.objet, this.dome, this.prop.objet.objet, this.geante.objet.objet]; // à placer dans la scène
-    this.sol = () => -100; // hauteur du sol sous un point ; donnée par le combat
-    this.temps = 0;
-    this.h = 0;
     this.puissance = 0; // ce que ses pouvoirs demandent à la bobine
     this.surcharge = 0; // de 0, intacte, à 1, très instable
     this.lueur = 0; // force de la lumière du bobinage
     this.vacille = 0;
     this.pause = 0.5; // s avant le prochain petit arc
     this.averse = 0;
-    this.contact = null; // là où son éclair vient de toucher
     this.victimes = [];
     this.chocs = []; // là où la foudre vient de frapper le décor (effets.js)
     this.tient = 0; // rayon de la sphère qu'il charge
-    this.foyer = null; // où elle se trouve : { x, y, z, rayon }
     this.choc = 0; // onde sur le dôme
-    this.pose = { nom: null, depuis: 0 }; // pose en volume du moment
-    this.scene = { nom: null, image: 0 }; // mise en scène du moment
 
     const { modele } = vue;
     const infos = modele?.os.bassin.userData;
@@ -441,16 +422,6 @@ export class Electricite {
         return [cote, { boules: boules.map((b) => attacher(`avantV${cote}`, b)), ampoule: attacher(`avantV${cote}`, ampoule), contact: attacher(`main${cote}`, contact) }];
       }));
     }
-    for (const cote of COTES) {
-      // pince : là où le pouce et l'index se touchent.
-      this[cote] = { cote, paume: vec(), doigts: vec(), pince: vec(), coude: vec(), vers: 0 };
-      if (!infos?.mains) continue;
-      const [axe, dos, pouce] = [infos.mains[cote].axe, infos.mains[cote].dos, infos.mains[cote].pouce].map((v) => vec().fromArray(v));
-      Object.assign(this[cote], {
-        versPaume: axe.clone().multiplyScalar(0.085).addScaledVector(dos, -0.03), versDoigts: axe.clone().multiplyScalar(0.17),
-        versPince: axe.clone().multiplyScalar(0.145).addScaledVector(pouce, 0.04).addScaledVector(dos, -0.035),
-      });
-    }
   }
 
   installer(echelle) {
@@ -458,37 +429,29 @@ export class Electricite {
   }
 
   // ---------- à chaque image ----------
-  // `h` : secondes écoulées, même pendant un arrêt à l'impact ; `coup` : l'attaque en cours, s'il y en a une.
   maj(c, coup, alpha, h) {
     const { foudre, plasmas, vue } = this;
     const visible = vue.objet.visible;
-    this.h = h;
-    this.sens = c.sens;
-    this.temps += h;
-    this.foyer = null;
+    this.suivre(c, coup, h);
     this.chocs = [];
     this.prop.voulue = this.geante.voulue = 0;
     this.dome.visible = false;
     this.cercle.objet.visible = false;
     for (const attache of this.attaches) attache.suivre();
-    for (const cote of COTES) this.suivreMain(this[cote]);
     foudre.commencer(h);
     plasmas.commencer(h);
-    if (this.contact && (this.contact.reste -= h) <= 0) this.contact = null;
-    if (coup !== this.coup) this.commencerCoup(coup);
 
     const instant = coup?.foudre && this.lire(c, coup, alpha);
     this.surcharge = 1 - Math.exp(-(vue.modele?.blessures?.total ?? 0) / SURCHARGE);
     const scene = sceneDe(c);
-    const { figure } = vue;
-    const pose = !coup && visible && figure.part > 0.5 && figure.nom in POSES ? figure.nom : null;
-    this.pose = { nom: pose, depuis: pose === this.pose.nom ? this.pose.depuis + h : 0 };
+    const pose = this.suivrePose(coup, POSES);
     const effort = instant ? (EFFORT[coup.foudre] ?? 0.8) * Math.max(instant.force, instant.avant * (0.4 + 0.6 * instant.charge)) : Math.max(EFFORT_POSE[pose] ?? 0, EFFORT_POSE[scene?.foudre] ?? 0);
     this.puissance = damp(this.puissance, effort, effort > this.puissance ? 16 : 1.9, h);
     if (visible) this.crepiter(c);
     if (instant && visible) DESSINS[coup.foudre](this, instant);
-    if (pose) POSES[pose](this, { A: this[c.sens > 0 ? 'G' : 'D'], depuis: this.pose.depuis });
-    this.jouer(c, scene);
+    if (pose) POSES[pose](this, { A: this.meneuse, depuis: this.pose.depuis });
+    const enScene = this.suivreScene(c, scene?.foudre);
+    if (enScene) SCENES[scene.foudre](this, enScene);
     if (!this.foyer) this.tient = 0;
     this.electriser(h);
     this.montrerBobines(h);
@@ -496,64 +459,9 @@ export class Electricite {
     plasmas.finir(visible || Boolean(scene));
   }
 
-  // Entrée ou victoire. Elle peut commencer avant qu'on ne le voie.
-  jouer(c, scene) {
-    if (!scene?.foudre) {
-      this.scene = { nom: null, image: 0 };
-      return;
-    }
-    const avant = this.scene.nom === scene.foudre ? this.scene.image : -1;
-    const image = c.imageEtat;
-    this.scene = { nom: scene.foudre, image };
-    const { x, y } = this.vue.objet.position;
-    const sol = this.sol(x, y + 0.1);
-    SCENES[scene.foudre](this, { image, passe: (n) => avant < n && image >= n, x, y, sens: c.sens, sol: sol > -50 ? sol : y });
-  }
-
-  commencerCoup(coup) {
-    this.coup = coup;
-    this.contact = null;
+  commencerCoup() {
     this.depart = null;
     this.averse = 0;
-  }
-
-  // Tout ce qu'un dessin a besoin de savoir de cet instant.
-  // avant : de 0 à 1 pendant la préparation ; t : de 0 à 1 pendant la frappe ; force : 1 pendant la frappe, puis s'éteint.
-  lire(c, coup, alpha) {
-    const { x, y } = this.vue.objet.position;
-    const image = Math.max(0, c.action.image - 1 + (c.arretImpact > 0 ? 1 : alpha));
-    const { preparation, active } = coup.duree;
-    const lieu = (dx, dy, z = 0) => ({ x: x + dx * c.sens, y: y + dy, z });
-    const zone = coup.zone && zoneDe(coup, { ...c.action, image });
-    const { membre, membre2 } = c.moveset.animations[coup.animation];
-    const sol = this.sol(x, y + 0.1);
-    const but = this.contact ?? (zone && lieu(zone.x2 ?? zone.x, zone.y2 ?? zone.y));
-    // Un éclair ne traverse pas le sol.
-    if (but && zone?.y2 < 0 && but.y < sol) but.y = sol;
-    return {
-      c, coup, x, y, sens: c.sens, image, lieu, zone, but, sol, G: this.G, D: this.D,
-      mains: [membre ?? 'gantD', membre2].filter(Boolean).map((m) => this[this.vue.coteVu(m, c.sens)]),
-      avant: portion(image, 0, preparation), t: clamp((image - preparation) / Math.max(1, active), 0, 1), charge: c.action.charge / CHARGE.max,
-      force: image < preparation - 0.5 ? 0 : clamp(1 - (image - preparation - active) / RELACHE, 0, 1),
-    };
-  }
-
-  suivreMain(main) {
-    const { os } = this.vue.modele ?? {};
-    const { cote, paume, doigts, pince, coude } = main;
-    if (main.versPaume) {
-      const { matrixWorld } = os[`main${cote}`];
-      paume.copy(main.versPaume).applyMatrix4(matrixWorld);
-      doigts.copy(main.versDoigts).applyMatrix4(matrixWorld);
-      pince.copy(main.versPince).applyMatrix4(matrixWorld);
-      os[`avant${cote}`].getWorldPosition(coude);
-    } else {
-      this.vue.extremites[`gant${cote}`].getWorldPosition(paume);
-      doigts.copy(paume);
-      pince.copy(paume);
-      this.vue[`coude${cote}`].getWorldPosition(coude);
-    }
-    main.vers = angle(coude, paume);
   }
 
   // ---------- la bobine qu'il porte, ses gants ----------
@@ -614,7 +522,7 @@ export class Electricite {
   // ---------- le cercle, le dôme, les bobines qu'il fait apparaître ----------
   // Un cercle au sol, aplati s'il déborderait de la plateforme. Renvoie cet aplatissement.
   auSol({ x, sol, c }, rayon, reglages) {
-    const plat = Math.min(1, (PROFONDEUR[c.sol?.type] ?? PROFONDEUR.solide) / rayon);
+    const plat = this.aplatir(c, rayon);
     if (sol > -50) this.cercle.poser({ x, y: sol, rayon, plat, ...reglages }, this.h);
     return plat;
   }

@@ -10,6 +10,7 @@ const rapprocher = (v, cible, pas) => (v < cible ? Math.min(v + pas, cible) : Ma
 // `elan` : images pendant lesquelles il continue de courir ; `geste` : le coup en cours, qui le déplace, depuis l'image `k`.
 export function trajectoire(c, monde, images, { elan = 0, geste = null, k = 0 } = {}) {
   const { arene, regles } = monde;
+  const temps = c.temps ?? 1; // là où il est, le temps passe peut-être moins vite
   const [principale] = arene.plateformes;
   const bout = principale.largeur / 2;
   const corps = {
@@ -23,8 +24,8 @@ export function trajectoire(c, monde, images, { elan = 0, geste = null, k = 0 } 
     const porte = geste && !geste.libre && k + i < geste.dx.length;
     if (arret > 0) arret -= 1;
     else if (porte) {
-      corps.x = c.x + c.sens * (geste.dx[k + i] - geste.dx[k]);
-      corps.y = Math.max(c.sol ? c.y : -Infinity, c.y + geste.dy[k + i] - geste.dy[k]);
+      corps.x = c.x + c.sens * (geste.dx[k + i] - geste.dx[k]) * temps;
+      corps.y = Math.max(c.sol ? c.y : -Infinity, c.y + (geste.dy[k + i] - geste.dy[k]) * temps);
       corps.vx = 0;
       corps.vy = 0;
     } else {
@@ -33,7 +34,7 @@ export function trajectoire(c, monde, images, { elan = 0, geste = null, k = 0 } 
         corps.vx = rapprocher(corps.vx, 0, COMBAT.freinAirEjection * DT);
       } else if (corps.sol && i > elan) corps.vx = rapprocher(corps.vx, 0, PHYSIQUE.frictionSol * DT);
       const surLeGrandSol = corps.sol === principale;
-      deplacer(corps, arene, DT, regles.gravite);
+      deplacer(corps, arene, DT * temps, regles.gravite);
       // Quelqu'un qui court s'arrête en général au bord.
       if (surLeGrandSol && Math.abs(corps.x - principale.x) > bout) {
         corps.x = principale.x + Math.sign(corps.x - principale.x) * bout;

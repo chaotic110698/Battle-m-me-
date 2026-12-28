@@ -170,7 +170,7 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .case::before { background: linear-gradient(180deg, color-mix(in srgb, var(--teinte) 88%, #fff), color-mix(in srgb, var(--teinte) 45%, #06060d)); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4), 0 14px 34px rgb(0 0 0 / 0.55); }
 .case .cadre { display: block; overflow: hidden; transform: skewX(var(--biais)); }
 .case .cadre img { display: block; width: 116%; margin-left: -8%; transform: skewX(calc(var(--biais) * -1)); }
-.case strong { display: block; padding: 0 7%; text-wrap: balance; transform: translateX(-7%); font: italic 700 clamp(8px, var(--case) * 0.125, 19px) / 1.2 var(--police); text-transform: uppercase; }
+.case strong { display: block; padding: 0 10%; text-wrap: balance; transform: translateX(-7%); font: italic 700 clamp(8px, var(--case) * 0.125, 19px) / 1.2 var(--police); text-transform: uppercase; }
 .case.choisi { color: inherit; translate: 0 -8px; scale: 1.08; z-index: 1; }
 .case.choisi::before { background: linear-gradient(180deg, #fff, var(--teinte)); box-shadow: inset 0 0 0 4px var(--jaune), 0 0 40px 4px rgb(255 200 40 / 0.65); }
 .jeton {

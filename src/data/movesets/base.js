@@ -17,13 +17,16 @@
 //               depuis le début de la phase active, et ses propres dégâts, zone, éjection.
 //               `unique` : elles comptent comme un seul coup. `dos` : donnée en se retournant.
 // rehit       : frappe de nouveau toutes les N images ; `dernier` remplace la dernière frappe ;
-//               `aspire` garde la cible à portée entre deux frappes.
+//               `aspire` { x, y } garde la cible à portée entre deux frappes ; avec `porte`, elle suit la zone qui bouge.
 // zoneFin     : la zone glisse de `zone` à `zoneFin` pendant le coup.
 // avance, stature : de combien le corps se penche en avant, et sa taille ; la zone vulnérable les suit.
 // etourdissement : durée minimale, en images, pendant laquelle la cible ne peut pas agir.
 // armure, intangible : [début, fin[ images où l'on n'est pas interrompu, ou pas touché.
 // contre      : { debut, fin, riposte, facteur }.
 // trajet      : { debut, duree, vx, vy, vxFin, vyFin } déplacement imposé, et vitesse gardée en sortant.
+// prolonge    : { max, gain, puissance } l'élan dure tant que le stick reste poussé vers l'avant, au plus `max` images ; il
+//               gagne alors jusqu'à `gain` en vitesse et `puissance` en force ; toucher quelqu'un y met fin. `glisse` : freinage (m/s²) après l'élan.
+// transport   : { image, x, y, vy } à cette image, il est d'un coup `y` m plus haut, et jusqu'à `x` m du côté du stick.
 // boucle      : { max, sortie } recommence tant que □ est tenu ou martelé (△ tenu, pour une spéciale).
 // maintien, martele : coup lancé si □ reste tenu, ou s'il est appuyé très vite plusieurs fois.
 // suite       : peut dépendre de la direction { neutre, haut, bas } ; fenetreSuite : [début, fin[.
@@ -37,6 +40,12 @@
 // vise        : { max, angle, portee } on garde △ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
 //               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
 // tient       : le geste reste en place tant que △ est tenu, au plus ce nombre d'images.
+// trebuche    : celui qui est touché debout sur le sol tombe. pesanteur : { portee, force } ceux qui sont en l'air autour
+//               de lui tombent plus vite (m/s de plus à chaque image) pendant qu'il frappe.
+// devie       : { rayon, parImage, max } les tirs adverses, jusqu'à ce rayon, s'inclinent vers le haut en passant dans la
+//               zone, de tant de degrés par image ; ils ne sont pas renvoyés.
+// ralentit    : { image, rayon, duree, part } ouvre autour de lui une zone où l'adversaire et ses tirs ne gardent que
+//               cette part de leur vitesse (src/sim/temps.js).
 // absorbe     : [début, fin[ images où les coups reçus disparaissent, sans dégâts ni riposte ; `absorbeUne` : une seule attaque.
 // tir         : ce que le coup lance dans l'arène (src/sim/projectiles.js). Une valeur, ou deux : sans charge et à pleine charge.
 //               `images` où il part, `x` et `y` d'où il part, `ecart` : d'un tir à l'autre, un peu plus haut puis un peu plus bas ;
@@ -44,17 +53,20 @@
 //               victime, en son centre ou, avec `colle`, là où elle est. Il peut aussi rester sur place `duree` images et
 //               attirer { portee, force }, puis éclater { rayon }.
 //               `paliers` : la charge ne compte que par paliers, [{ des: images de charge, … }], chacun avec ses propres valeurs.
-//               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js) ; un trou noir si rien n'est dit.
+//               `explose` : il éclate dès qu'il touche. `longueur` : un faisceau, qui touche sur toute sa longueur ;
+//               `traverse` : il passe au travers des tirs jusqu'à ce rayon. `lumiere` : le temps ralenti ne le freine pas.
+//               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js) ;
+//               un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où △ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
 // sons        : [[image, nom], …] sons propres au coup (src/son.js).
 // efface      : [début, fin] images où le corps est gommé (visuel ; `intangible` dit s'il peut être touché).
-// victoires, bruits : dans le moveset lui-même. Ses animations de victoire, et les sons qui remplacent les sons habituels.
+// victoires, accueil, bruits : dans le moveset lui-même. Ses animations de victoire, celle qu'il joue derrière les menus, et les sons qui remplacent les sons habituels.
 // Effets visuels : niveau ('faible', 'moyen', 'fort', 'ko'), couleur, ascendant (particules qui montent),
 //               rasant (poussière au sol), vrille (anneaux autour du corps), concentration (éclat à la
 //               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre),
 //               stand (double d'aura, avec son `echelle`), onde (vague d'aura), dessin (tracé au crayon, src/render/crayon.js),
-//               foudre (éclairs, src/render/foudre.js).
+//               foudre (éclairs, src/render/foudre.js), phenomene (lois de la physique, src/render/phenomenes.js).
 
 export const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
   nom,

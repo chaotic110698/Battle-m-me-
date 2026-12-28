@@ -84,7 +84,7 @@ export class Combattant {
     this.sautsRestants = PHYSIQUE.nombreSauts;
     this.libre = false; // chute libre après l'uppercut ascendant
     this.utilises = new Set(); // coups déjà faits depuis le dernier contact avec le sol
-    this.esquive = null; // { air, image }
+    this.esquive = null; // { air, image, depart }
     this.rebord = null; // { cote, image, bord, plateforme, montee }
     this.sansRebord = 0;
     this.aTerre = 0;
@@ -102,6 +102,9 @@ export class Combattant {
     this.imagesDescente = 0;
     this.action = null; // { id, coup, image, touches, charge, direction, suite }
     this.tirs = []; // ce qu'il vient de lancer : le monde s'en charge à la même image (projectiles.js)
+    this.zones = []; // les zones de temps ralenti qu'il vient d'ouvrir (temps.js)
+    this.temps = 1; // part de sa vitesse que lui laisse la zone d'un adversaire
+    this.reflet = null; // image de lui restée derrière une esquive parfaite : { x, y, sens, reste, duree }
     this.captif = null; // retenu par un trou noir ou par la foudre : { trou, reste, ferme, genre }
     this.repit = 0; // images pendant lesquelles aucun tir ne peut plus le retenir
     this.recharges = {}; // coup → images avant de pouvoir le refaire (`recharge`)
@@ -117,7 +120,7 @@ export class Combattant {
     this.secousses = 0; // changements de côté pas encore pris en compte
     this.agitation = 0;
     this.descenteEnAttente = 0;
-    this.roulade = null; // { image, direction, sensDepart }
+    this.roulade = null; // { image, direction, sensDepart, depart }
     this.nouvelleImpulsion = 0; // direction tout juste inclinée
     this.sprint = 0; // -1 ou 1 pendant un sprint
     this.sprintLance = false; // pour ne soulever la poussière qu'une fois
@@ -220,12 +223,13 @@ export class Combattant {
   // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
   copie() {
     const c = Object.assign(Object.create(Combattant.prototype), this);
-    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges']) if (c[cle]) c[cle] = { ...c[cle] };
+    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges', 'reflet']) if (c[cle]) c[cle] = { ...c[cle] };
     if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
     if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
     c.utilises = new Set(this.utilises);
     c.signaux = [];
     c.tirs = [];
+    c.zones = [];
     return c;
   }
 
@@ -357,8 +361,10 @@ export class Combattant {
       this.chuteRapide = true;
       this.vy = -24;
     }
+    const { transport } = this.action?.coup ?? {};
+    if (transport && this.action.image === transport.image) this.changerDeLieu(transport, intentions, arene, evenements);
     const vitesseChute = this.vy;
-    deplacer(this, arene, DT, this.regles.gravite);
+    deplacer(this, arene, DT * this.temps, this.regles.gravite);
     if ((this.roulade || this.aTerre > 0) && appui) this.resterSurLeSol(appui);
     if (this.sol) {
       this.sautsRestants = PHYSIQUE.nombreSauts;
@@ -425,8 +431,9 @@ export class Combattant {
     }
   }
 
-  // Certaines spéciales ne servent pas deux fois de suite : on annonce quand elles sont de nouveau prêtes.
+  // Certaines spéciales ne servent pas deux fois de suite : on annonce quand elles sont de nouveau prêtes. Un reflet s'efface.
   recharger() {
+    if (this.reflet && (this.reflet.reste -= 1) <= 0) this.reflet = null;
     for (const [nom, reste] of Object.entries(this.recharges)) {
       if (reste > 1) this.recharges[nom] = reste - 1;
       else {
@@ -437,7 +444,7 @@ export class Combattant {
   }
 
   lancer(coup, options = {}) {
-    this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
+    this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, prolonge: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
     if (coup.vise) this.action.angle = coup.vise.angle;
     if (coup.aura && this.auraPleine) this.depenserAura();
     for (const cle of ['rapide', 'puissante', 'speciale', 'saisie', 'smash']) this.memoire[cle] = 0;
@@ -452,6 +459,7 @@ export class Combattant {
     const { preparation, active } = coup.duree;
     if (coup.vise && action.image < preparation) this.viser(intentions);
     if (action.image === preparation - 1 && this.tenirPose(intentions, evenements)) return;
+    if (coup.prolonge && action.image === preparation + active - 1 && this.prolongerElan(intentions)) return;
     action.image += 1;
     if (action.image === preparation) {
       if (coup.elan && this.sol) this.vx = coup.elan * this.sens;
@@ -466,6 +474,7 @@ export class Combattant {
       action.rang = (action.rang ?? -1) + 1;
       this.tirs.push({ coup, action, rang: action.rang });
     }
+    if (action.image === coup.ralentit?.image) this.zones.push(coup.ralentit);
     this.annoncerAction(evenements);
     if (!intentions.rapideTenu) action.relache = true;
     // □ jamais relâché : la rafale prend le relais.
@@ -528,6 +537,36 @@ export class Combattant {
     return true;
   }
 
+  // Tant que le stick reste poussé vers l'avant, l'élan dure et la vitesse monte. Toucher quelqu'un y met fin.
+  prolongerElan({ axeX }) {
+    const { action } = this;
+    if (axeX * this.sens < 0.5 || action.touches.size || action.prolonge >= action.coup.prolonge.max) return false;
+    action.prolonge += 1;
+    return true;
+  }
+
+  // L'espace se replie : d'une image à l'autre il est ailleurs, plus haut, un peu du côté où penche le stick.
+  // Il traverse ce qui le séparait de là ; s'il devait arriver dans le sol, il se retrouve dessus, ou juste dessous.
+  changerDeLieu({ x, y, vy = 0 }, { axeX }, arene, evenements) {
+    const [deX, deY] = [this.x, this.y];
+    this.x += x * axeX;
+    this.y += y;
+    for (const p of arene.plateformes) {
+      if (p.type !== 'solide' || Math.abs(this.x - p.x) >= p.largeur / 2 + CORPS.rayon || this.y >= p.y || this.y + CORPS.hauteur <= p.y - p.epaisseur) continue;
+      if (this.y < p.y - p.epaisseur - 0.5) this.y = p.y - p.epaisseur - CORPS.hauteur;
+      else {
+        this.y = p.y;
+        this.x = Math.min(Math.max(this.x, p.x - p.largeur / 2), p.x + p.largeur / 2);
+      }
+    }
+    this.xPrecedent = this.x;
+    this.yPrecedent = this.y;
+    this.vx = 0;
+    this.vy = vy;
+    this.sol = null;
+    evenements.push({ type: 'transport', id: this.id, x: this.x, y: this.y, deX, deY, sens: this.sens });
+  }
+
   // Le bras se tourne vers la direction du joystick. L'angle se compte depuis l'avant, positif vers le haut.
   viser({ axeX, axeY, versX, versY }) {
     const { action } = this;
@@ -578,7 +617,7 @@ export class Combattant {
   suivreTrajet() {
     const trajet = this.action?.coup.trajet;
     if (!trajet) return false;
-    const { image, charge, coup } = this.action;
+    const { image, charge, coup, prolonge, touches } = this.action;
     const fin = trajet.debut + trajet.duree;
     if (coup.vise) return this.suivreVisee(trajet, fin);
     if (image === fin) {
@@ -586,7 +625,7 @@ export class Combattant {
       if (trajet.vxFin !== undefined) this.vx = trajet.vxFin * this.sens;
     }
     if (image < trajet.debut || image >= fin) return false;
-    const elan = coup.charge ? 0.6 + (0.8 * charge) / CHARGE.max : 1;
+    const elan = coup.charge ? 0.6 + (0.8 * charge) / CHARGE.max : coup.prolonge ? (touches.size ? 0.4 : 1 + (coup.prolonge.gain * prolonge) / coup.prolonge.max) : 1;
     this.vx = trajet.vx * elan * this.sens;
     if (trajet.vy !== undefined) {
       this.vy = trajet.vy;
@@ -614,6 +653,21 @@ export class Combattant {
   }
 
   // ---------- esquives, rebord, mise au sol ----------
+  get lieu() {
+    return { x: this.x, y: this.y, sens: this.sens };
+  }
+
+  // Un coup vient de passer au travers de lui pendant une esquive. Avec `paradoxe`, une image de lui reste là où il
+  // était : elle ne frappe pas, ne gêne personne, et trompe parfois l'adversaire. Une seule à la fois.
+  dedoubler(evenements) {
+    const { paradoxe } = this.mecaniques;
+    const geste = this.esquive ?? this.roulade;
+    if (!paradoxe || !geste || geste.parfaite) return;
+    geste.parfaite = true;
+    this.reflet = { ...geste.depart, reste: paradoxe, duree: paradoxe };
+    evenements.push({ type: 'paradoxe', id: this.id, x: this.reflet.x, y: this.reflet.y, sens: this.reflet.sens });
+  }
+
   esquiver() {
     const { esquive } = this;
     const { duree, elan, vitesse } = ESQUIVE[esquive.air ? 'air' : 'sol'];
@@ -776,7 +830,7 @@ export class Combattant {
   }
 
   commencerRoulade(direction, evenements) {
-    this.roulade = { image: 0, direction, sensDepart: this.sens };
+    this.roulade = { image: 0, direction, sensDepart: this.sens, depart: this.lieu };
     this.enGarde = false;
     this.sprint = 0;
     this.descenteEnAttente = 0;
@@ -890,7 +944,10 @@ export class Combattant {
     if (this.action) {
       // Pendant une attaque : on freine au sol, on garde un peu de contrôle en l'air.
       if (this.suivreTrajet()) return;
-      if (this.sol) this.vx = rapprocher(this.vx, 0, physique.frictionSol * DT);
+      const { coup: { glisse }, touches } = this.action;
+      // Lancé à toute allure, il s'arrête quand il peut ; un choc l'aide.
+      if (glisse) this.vx = rapprocher(this.vx, 0, glisse * (touches.size ? 3 : 1) * DT);
+      else if (this.sol) this.vx = rapprocher(this.vx, 0, physique.frictionSol * DT);
       else if (axe) this.vx = rapprocher(this.vx, axe * physique.vitesseCourse, enLAir.acceleration * DT);
       return;
     }
@@ -906,7 +963,7 @@ export class Combattant {
       return;
     }
     if (mecaniques.esquives && this.enGarde && nouveauBas) {
-      this.esquive = { air: false, image: 0 };
+      this.esquive = { air: false, image: 0, depart: this.lieu };
       this.enGarde = false;
       evenements.push({ type: 'esquive', id: this.id, x: this.x, y: this.y + 1 });
       return;
@@ -917,7 +974,7 @@ export class Combattant {
       this.utilises.add('esquive');
       this.chuteRapide = false;
       this.culbute = false;
-      this.esquive = { air: true, image: 0, dx: incline ? intentions.axeX / norme : 0, dy: incline ? intentions.axeY / norme : 0 };
+      this.esquive = { air: true, image: 0, depart: this.lieu, dx: incline ? intentions.axeX / norme : 0, dy: incline ? intentions.axeY / norme : 0 };
       evenements.push({ type: 'esquive', id: this.id, x: this.x, y: this.y + 1 });
       return;
     }
@@ -1034,6 +1091,7 @@ export class Combattant {
     this.gagnerJauge(degats, true);
     // Super-armure : les dégâts comptent, mais rien n'interrompt.
     if (this.enArmure) return 0;
+    const debout = Boolean(this.sol);
     this.liberer();
     this.rebord = null;
     this.aTerre = 0;
@@ -1046,7 +1104,7 @@ export class Combattant {
     // En mode PV, l'éjection reste faible : on gagne en vidant la jauge.
     const cumul = this.regles.mode === 'pv' ? 0 : this.pourcentage;
     const force = ((base + croissance * cumul) * puissance * this.regles.ratio) / this.physique.poids;
-    this.culbute = Boolean(this.mecaniques.miseAuSol && force >= CULBUTE);
+    this.culbute = Boolean(this.mecaniques.miseAuSol && (force >= CULBUTE || (attaque.trebuche && debout)));
     this.projete = true;
     const radians = (angle * Math.PI) / 180;
     this.vx = Math.cos(radians) * force * sensAttaquant;
@@ -1145,6 +1203,7 @@ export class Combattant {
     evenements.push({ type: 'ko', id: this.id, x: this.x, y: this.y });
     this.imagesKO = COMBAT.imagesAvantReapparition;
     this.captif = null;
+    this.reflet = null;
     this.vx = 0;
     this.vy = 0;
     this.action = null;

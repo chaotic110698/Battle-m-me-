@@ -65,7 +65,7 @@ async function charger(arene, ids, variante = false) {
     chargerEffets(),
     chargerArene(arene.id, { max: decors, lointain }),
     ...fiches.map(({ style }, i) => chargerModele(style, { max: persos, variante: variante && i === 1 })),
-    ...objets.map((nom) => chargerObjet(nom, { max: persos })),
+    ...objets.map((nom) => chargerObjet(nom, { max: persos / 2 })), // toujours petits à l'écran
   ]);
   // Une lecture commencée plus tôt a pu finir entre-temps.
   if (rendu.leger && celleCi === demande) alleger();

@@ -1,5 +1,5 @@
 // Détection et résolution des coups, saisies et projections.
-import { CORPS, CHARGE, SAISIE } from '../data/config.js';
+import { CORPS, CHARGE, PHYSIQUE, SAISIE } from '../data/config.js';
 import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 
@@ -43,22 +43,28 @@ export function touche(zone, cible) {
   return Math.hypot(zone.x - x, zone.y - procheY) <= portee;
 }
 
-function releverContacts(combattants) {
+function releverContacts(combattants, evenements) {
   const contacts = [];
   for (const attaquant of combattants) {
     if (attaquant.estKO) continue;
     const zones = zonesActives(attaquant);
     for (const zone of zones) {
       for (const cible of combattants) {
-        if (cible === attaquant || cible.estKO || cible.invincibilite > 0 || cible.intangible || cible.tenuPar !== null) continue;
+        if (cible === attaquant || cible.estKO || cible.invincibilite > 0 || cible.tenuPar !== null) continue;
         const cle = `${cible.id}:${zone.numero}`;
         if (attaquant.action.touches.has(cle) || !touche(zone, cible)) continue;
+        if (cible.intangible) {
+          cible.dedoubler(evenements);
+          continue;
+        }
         attaquant.action.touches.add(cle);
         const { action } = attaquant;
         const attaque = zone.detail;
         const sens = zone.sens || Math.sign(cible.x - attaquant.x) || attaquant.sens;
         const bonus = attaque.bonusCharge ?? CHARGE.bonus;
-        const puissance = (action.puissance ?? 1) * (1 + (bonus * action.charge) / CHARGE.max);
+        const { prolonge } = action.coup;
+        const elan = prolonge ? 1 + ((prolonge.puissance ?? 0) * action.prolonge) / prolonge.max : 1; // plus vite, plus fort
+        const puissance = (action.puissance ?? 1) * (1 + (bonus * action.charge) / CHARGE.max) * elan;
         // Une lame balaie plusieurs positions par image : l'impact se dessine sur la dernière, celle qu'on voit.
         const vue = zone.x2 === undefined ? zone : zones.findLast((z) => z.detail.partie === attaque.partie && touche(z, cible));
         contacts.push({ attaquant, cible, zone: vue, attaque, sens, puissance, action, saisie: action.saisie });
@@ -163,9 +169,10 @@ export function frapper(contact, combattants, evenements) {
     return 'armure';
   }
   if (attaque.aspire) {
-    // Coup intermédiaire : la cible reste à portée de la suite.
-    cible.vx = attaquant.vx + (attaquant.x + attaquant.sens * attaque.aspire.x - cible.x) * 8;
-    cible.vy = attaquant.vy + (attaquant.y + attaque.aspire.y - cible.y) * 8;
+    // Coup intermédiaire : la cible reste à portée de la suite, ou suit la zone qui la porte.
+    const { x, y, porte } = attaque.aspire;
+    cible.vx = attaquant.vx + ((porte ? zone.x : attaquant.x) + attaquant.sens * x - cible.x) * 8;
+    cible.vy = attaquant.vy + ((porte ? zone.y : attaquant.y) + y - cible.y) * 8;
   }
   const niveau = niveauDe(attaque);
   evenements.push({
@@ -176,6 +183,7 @@ export function frapper(contact, combattants, evenements) {
     simple: !aEffets({ moveset: attaquant.moveset, action }),
     eclat: Boolean(tir), genre: tir?.tir.genre, // une petite explosion, là où le tir a touché
     foudre: attaque.foudre, // un éclair relie celui qui frappe à sa cible
+    phenomene: attaque.phenomene, // quelques symboles s'échappent de l'impact
     secousse: attaque.secousse * puissance,
     ralenti: attaque.ralenti ?? 0,
   });
@@ -234,9 +242,23 @@ function gererSaisies(combattants, evenements) {
   }
 }
 
+// Un coup qui pèse (`pesanteur`) fait tomber plus vite ceux qui sont en l'air autour de lui, qu'il les touche ou non.
+function peser(combattants) {
+  for (const c of combattants) {
+    const { pesanteur } = c.action?.coup ?? {};
+    if (!pesanteur || c.estKO || c.arretImpact > 0 || !frappeEnCours(c.action)) continue;
+    for (const cible of combattants) {
+      if (cible === c || cible.sol || cible.estKO || cible.invincibilite > 0 || cible.intangible || cible.captif || cible.tenuPar !== null) continue;
+      if (Math.hypot(cible.x - c.x, (cible.y - c.y) * 0.7) > pesanteur.portee) continue; // il porte plus haut que loin
+      cible.vy = Math.max(cible.vy - pesanteur.force, -PHYSIQUE.chuteMax * 1.2);
+    }
+  }
+}
+
 export function resoudreCoups(combattants, evenements) {
+  peser(combattants);
   // On relève d'abord tous les contacts : deux coups simultanés s'échangent.
-  const contacts = releverContacts(combattants);
+  const contacts = releverContacts(combattants, evenements);
   for (const contact of contacts.filter((c) => !c.saisie)) frapper(contact, combattants, evenements);
   for (const { attaquant, cible, saisie } of contacts) {
     // Un coup qui arrive en même temps qu'une saisie l'emporte.

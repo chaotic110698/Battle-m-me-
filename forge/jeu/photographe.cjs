@@ -17,12 +17,18 @@ const POSES = {
   epeiste: { torsion: 6, buste: -3, tete: 5, epauleG: 108, coudeG: 100, epauleD: 34, coudeD: 22, poignet: 354, hancheG: 14, genouG: 8, hancheD: -13, genouD: 6 },
   gigachad: { buste: -4, epauleG: 20, coudeG: 30, epauleD: -10, coudeD: 30, hancheG: 12, genouG: 6, hancheD: -12, genouD: 6 },
   tesla: { epauleG: 70, coudeG: 96, mainG: 1, hancheG: 15, genouG: 9, hancheD: -13, genouD: 8 },
+  einstein: { epauleG: 60, coudeG: 90, mainG: 1, hancheG: 14, genouG: 10, hancheD: -12, genouD: 8 },
   // Dans son fauteuil : la place de ses deux pinces (src/data/personnages/hawking.js).
   hawking: { gx: 0.3, gy: 1.4, gz: 0.54, gp: 0.05, dx: -0.24, dy: 1.82, dz: 0.46, dp: 0.25 },
 };
 const TROUS = { hawking: { x: 0.3, y: 1.77, z: -0.54, rayon: 0.19 } }; // le trou noir vers lequel elles se tournent
-const FIGURES = { gigachad: process.env.FIGURE ?? 'menton', tesla: process.env.FIGURE ?? 'spherePaume' }; // pose en volume, s'il en prend une (src/data/figures.js)
-const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 }, tesla: { sourire: 0.12 } }; // expression
+// Pose en volume, s'il en prend une (src/data/figures.js) : son nom, ou `de` pour partir d'une autre et la retoucher.
+const FIGURES = {
+  gigachad: process.env.FIGURE ?? 'menton', tesla: process.env.FIGURE ?? 'spherePaume',
+  einstein: { de: 'savant', tourne: 58, tronc: [5, 0, 3], tete: [-3, 4, 4], bras: { A: { poing: [0.31, -0.07, 0.19], coude: [-0.2, -0.95, 0.4], pouce: [-0.45, 0.2, 0.85], main: [0.85, 0.3, 0.35], epaule: [6, 4], doigts: 'ouverte' } } },
+};
+const PUITS = { einstein: { hauteur: 0.25, rayon: 0.33, astre: 0.05 } }; // la trame de l'espace, creusée par un astre au-dessus de sa main
+const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 }, tesla: { sourire: 0.12 }, einstein: { sourire: 0.55 } }; // expression
 
 async function ouvrir(largeur, hauteur) {
   const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
@@ -95,9 +101,15 @@ async function poses(perso) {
   await Promise.all([0, 1].map(async (camp) => {
     const page = await ouvrir(640, 360);
     await entrainement(page, perso, perso, 'trois');
-    const pieces = await page.evaluate(async ({ camp, pose, figure, visage, trou }) => {
+    const pieces = await page.evaluate(async ({ camp, pose, figure, visage, trou, puits }) => {
       const { ancrer } = await import('/src/data/squelette.js');
       const { ANIMATIONS } = await import('/src/data/animations.js');
+      if (figure?.de) {
+        const { FIGURES } = await import('/src/data/figures.js');
+        const base = FIGURES[figure.de];
+        FIGURES.studio = { ...base, ...figure, bras: { ...base.bras, ...figure.bras } };
+        figure = 'studio';
+      }
       const { partie } = window.__jeu;
       const vue = partie.vues[camp];
       const combattant = partie.monde.combattants[camp];
@@ -170,13 +182,30 @@ async function poses(perso) {
         const boules = Array.from({ length: plasmas.pris }, (_, i) => [lieu.getX(i) - ox, lieu.getY(i) - oy, lieu.getZ(i), lieu.getW(i), etat.getX(i), etat.getY(i), etat.getZ(i)]);
         sortie.push({ nom: 'foudre', genre: 'foudre', lignes: lignes.filter((l) => l.length > 1), boules, couleur: vue.electricite.couleur.toArray() });
       }
+      if (puits) {
+        // Une nappe de cercles et de rayons, penchée vers l'objectif, que l'astre creuse en son milieu.
+        const main = vue.modele.os.mainG.getWorldPosition(vue.objet.position.clone());
+        const [mx, my, mz] = [main.x - ox + 0.12, main.y - oy + puits.hauteur, main.z + 0.04];
+        const creux = (r) => -0.17 / Math.hypot(1, r / 0.075);
+        const penche = 0.42;
+        const lieu = (r, a) => {
+          const [x, y, z] = [Math.cos(a) * r, creux(r), Math.sin(a) * r];
+          const part = 1 - r / puits.rayon;
+          return [mx + x, my + y * Math.cos(penche) - z * Math.sin(penche), mz + y * Math.sin(penche) + z * Math.cos(penche), 0.0036 + 0.0014 * part, 0.10 + 0.72 * part];
+        };
+        const suite = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n));
+        const lignes = [0.085, 0.135, 0.195, 0.26, puits.rayon].map((r) => suite(72, (t) => lieu(r, t * Math.PI * 2)));
+        for (let k = 0; k < 14; k += 1) lignes.push(suite(18, (t) => lieu(0.05 + (puits.rayon - 0.05) * t, (k / 14) * Math.PI * 2)));
+        const y = creux(0) + puits.astre * 1.5;
+        sortie.push({ nom: 'puits', genre: 'foudre', calme: true, lignes, boules: [[mx, my + y * Math.cos(penche), mz + y * Math.sin(penche), puits.astre, 1, 1, 0]], couleur: vue.energie.toArray() });
+      }
       if (trou) {
         const plan = vue.rotation.rotation.y + vue.biais;
         const [cos, sin] = [Math.cos(plan), Math.sin(plan)];
         sortie.push({ nom: 'trou', genre: 'trou', pos: [trou.x * cos + trou.z * sin, trou.y, trou.z * cos - trou.x * sin], rayon: trou.rayon, couleur: vue.trou.uniforms.couleur.value.toArray() });
       }
       return sortie;
-    }, { camp, pose: POSES[perso], figure: FIGURES[perso], visage: VISAGES[perso], trou: TROUS[perso] });
+    }, { camp, pose: POSES[perso], figure: FIGURES[perso], visage: VISAGES[perso], trou: TROUS[perso], puits: PUITS[perso] });
     const nom = `pose-${perso}${camp ? '-cible' : ''}.json`;
     fs.writeFileSync(path.join(SORTIE, nom), JSON.stringify(pieces));
     console.log(nom, pieces.map((p) => `${p.nom} ${p.pos ? p.pos.length / 3 : p.lignes.length}`).join(', '));

@@ -2,6 +2,7 @@
 // soumise au poids, au vent et aux mouvements du corps, puis lissée pour l'affichage. Purement visuel.
 import * as THREE from 'three';
 import { ETOFFES, VOLUMES } from '../data/etoffes.js';
+import { LAINE_USEE } from './blessures.js';
 import { Fourreau } from './fourreau.js';
 import { preparerMatiere } from './matiere.js';
 
@@ -14,7 +15,7 @@ const SOUFFLE_MAX = 5.5; // m/s : à pleine course, la cape flotte sans se dress
 // trois fois plus vite qu'en vrai : sans cela, l'étoffe resterait en l'air et couvrirait la tête.
 const PORTEE = [0.62, 0.86, 0.62];
 const TOURNE = 0.88; // de même quand il pivote : l'étoffe reste dans son dos
-const DEVANT = 0.09; // m : elle ne passe pas devant la poitrine
+const DEVANT = 0.09; // m : elle ne passe pas devant la poitrine, sauf si son réglage le permet
 const CALME = 3.6; // amortissement des balancements, par seconde
 const SAUT = 1.6; // au-delà, le personnage a été replacé : l'étoffe repart au repos
 const a = new THREE.Vector3();
@@ -84,8 +85,8 @@ class Volumes {
 
 // Grille de `n` colonnes sur `m` rangs ; le premier rang est tenu par le corps.
 class Grille {
-  constructor({ n, m, largeurHaut, largeurBas, longueur, air, vent, poids, plafond }) {
-    Object.assign(this, { n, m, air, vent, poids, plafond });
+  constructor({ n, m, largeurHaut, largeurBas, longueur, air, vent, poids, plafond, devant = DEVANT }) {
+    Object.assign(this, { n, m, air, vent, poids, plafond, devant });
     this.points = new Float32Array(n * m * 3);
     this.avant = new Float32Array(n * m * 3);
     this.tenus = new Float32Array(n * 3);
@@ -168,7 +169,7 @@ class Grille {
     const [bx, by, bz] = [ex, ey, ez].map((v, c) => (v * PORTEE[c]) / pas);
     b.set(1, 0, 0).applyQuaternion(orientation);
     const [fx, fy, fz] = [b.x, b.y, b.z];
-    const limite = DEVANT * echelle + fx * (cx + ex) + fy * (cy + ey) + fz * (cz + ez);
+    const limite = this.devant * echelle + fx * (cx + ex) + fy * (cy + ey) + fz * (cz + ez);
     b.set(0, 1, 0).applyQuaternion(orientation);
     const [hx, hy, hz] = [b.x, b.y, b.z];
     const plafond = this.plafond === undefined ? Infinity : this.plafond * echelle + hx * (cx + ex) + hy * (cy + ey) + hz * (cz + ez);
@@ -333,8 +334,50 @@ function cordon(d, couleur, x, y, longueur, largeur, angle = 0) {
   d.restore();
 }
 
-// Dessin de l'étoffe : laine croisée de couleur unie, galon brodé ou bandes au bout.
-function motif({ teinte, galon, bandes }) {
+// Tweed à chevrons, comme celui que la forge a cuit sur la veste (forge/einstein.py) : bords piqués, et la poche plaquée
+// dont le rabat est resté au-dessus de la couture. `large`, `haut` : le pan, en mètres ; `poche` : [de, à], en part de sa largeur.
+function tweed(d, l, h, { fils, large, haut, poche }) {
+  const image = d.getImageData(0, 0, l, h);
+  const [passe, chine] = [ondee(l, h, l / 6, 11), ondee(l, h, 1.7, 29)];
+  const clair = [16, 8, 0].map((k) => (fils >> k) & 255);
+  const pique = (distance) => Math.max(0, 1 - Math.abs(distance - 0.0065) / 0.0012);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < l; x += 1) {
+      const [a, b] = [(x / l) * large, (y / h) * haut];
+      const rayure = (a * 46) % 1;
+      const chevron = Math.sin(b * 620 + Math.abs(rayure - 0.5) * 26) * 0.5 + 0.5;
+      const bord = Math.min(a, large - a, haut - b);
+      const dedans = poche ? Math.min(a - poche[0] * large, poche[1] * large - a, 0.118 - b) : -1;
+      const couture = Math.max(pique(bord), pique(dedans), Math.max(0, 1 - Math.abs(dedans + 0.0008) / 0.0016));
+      const nuance = (0.86 + 0.30 * chevron + 0.06 * passe(x, y)) * (1 - 0.34 * couture);
+      const fil = Math.max(0, chine(x, y * 0.35) - 0.5) * 0.34;
+      for (let c = 0; c < 3; c += 1) {
+        const k = (y * l + x) * 4 + c;
+        image.data[k] = (image.data[k] + (clair[c] - image.data[k]) * fil) * nuance;
+      }
+    }
+  }
+  d.putImageData(image, 0, 0);
+}
+
+function peindre(toile) {
+  const texture = new THREE.CanvasTexture(toile);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+// Dessin de l'étoffe : laine croisée de couleur unie, galon brodé ou bandes au bout ; ou tweed.
+function motif({ teinte, galon, bandes, tissage }) {
+  if (tissage) {
+    const { large, haut } = tissage;
+    const toile = Object.assign(document.createElement('canvas'), { width: Math.round(large * 1100), height: Math.round(haut * 1100) });
+    const d = toile.getContext('2d');
+    d.fillStyle = css(teinte);
+    d.fillRect(0, 0, toile.width, toile.height);
+    tweed(d, toile.width, toile.height, tissage);
+    return peindre(toile);
+  }
   const [l, h] = galon ? [256, 512] : [128, 256];
   const toile = Object.assign(document.createElement('canvas'), { width: l, height: h });
   const d = toile.getContext('2d');
@@ -360,16 +403,31 @@ function motif({ teinte, galon, bandes }) {
       for (const x of [marge, l - marge]) cordon(d, galon, x, 0, h - marge + large / 2, large, Math.PI / 2);
     }
   }
-  const texture = new THREE.CanvasTexture(toile);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
+  return peindre(toile);
+}
+
+// Niveau d'usure où chaque point se couvre de poussière. Même à la fin, la moitié de l'étoffe reste propre.
+function nuages(l, h, alea) {
+  const valeurs = new Float32Array(l * h);
+  for (let octave = 0, maille = 4, force = 1; octave < 4; octave += 1, maille *= 2, force *= 0.6) {
+    const grille = Array.from({ length: (maille + 1) ** 2 }, () => alea(0, force));
+    for (let k = 0; k < valeurs.length; k += 1) {
+      const [x, y] = [((k % l) / l) * maille, (Math.floor(k / l) / h) * maille * 0.7];
+      const [i, j] = [Math.floor(x), Math.floor(y)];
+      const [a, b] = [x - i, y - j].map((t) => t * t * (3 - 2 * t));
+      const n = j * (maille + 1) + i;
+      valeurs[k] += (grille[n] * (1 - a) + grille[n + 1] * a) * (1 - b) + (grille[n + maille + 1] * (1 - a) + grille[n + maille + 2] * a) * b;
+    }
+  }
+  const niveaux = new Float32Array(valeurs.length);
+  [...valeurs.keys()].sort((a, b) => valeurs[a] - valeurs[b]).forEach((k, rang) => { niveaux[k] = 0.2 + 1.35 * (rang / valeurs.length); });
+  return niveaux;
 }
 
 // Où une étoffe cède : niveau d'usure, de 0 à 1, à partir duquel chaque point est troué (rouge) ou taché (vert).
 // `accrocs` : déchirures parties du bas ; `trous` : au milieu ; `franges` : niveau où tout le bas s'effiloche ;
-// `debut` : niveau en dessous duquel l'étoffe reste intacte.
-function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 0, debut = 0 }) {
+// `debut` : niveau en dessous duquel l'étoffe reste intacte ; `poussiere` : au lieu de taches, des nuages de poussière.
+function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 0, debut = 0, poussiere = false }) {
   const [l, h] = [96, 192];
   const donnees = new Uint8Array(l * h * 4).fill(255);
   let etat = graine;
@@ -381,6 +439,7 @@ function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 
   const onde = (x) => vague.reduce((t, [phase, rythme, force]) => t + force * Math.sin(x * rythme + phase), 0) / 2;
   const fentes = Array.from({ length: accrocs }, (_, i) => ({ u: (i + alea(0.2, 0.8)) / accrocs, large: alea(0.035, 0.075), haut: alea(0.22, 0.62), niveau: debut + alea(0.08, 0.6) * (1 - debut), penche: alea(-0.12, 0.12) }));
   const creux = Array.from({ length: trous }, () => ({ u: alea(0.1, 0.9), v: alea(0.15, 0.85), large: alea(0.03, 0.075), haut: alea(0.02, 0.06), angle: alea(-1, 1), niveau: debut + alea(0.12, 0.66) * (1 - debut) }));
+  const nuage = poussiere && nuages(l, h, alea);
   const sang = Array.from({ length: taches }, () => ({ u: alea(0.05, 0.95), v: alea(0.05, 0.95), large: alea(0.10, 0.26), haut: alea(0.03, 0.09), niveau: alea(0.12, 0.7) }));
   for (let j = 0; j < h; j += 1) {
     for (let i = 0; i < l; i += 1) {
@@ -400,7 +459,7 @@ function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 
       for (const t of sang) tache = Math.min(tache, t.niveau + 0.28 * Math.hypot((u + dent * 2 - t.u) / t.large, (v + dent - t.v) / t.haut) ** 2);
       const k = (j * l + i) * 4;
       donnees[k] = Math.round(Math.min(1, Math.max(0.03, ouvre)) * 255);
-      donnees[k + 1] = Math.round(Math.min(1, Math.max(0.03, tache)) * 255);
+      donnees[k + 1] = Math.round(Math.min(1, Math.max(0.03, nuage ? nuage[j * l + i] : tache)) * 255);
     }
   }
   const texture = new THREE.DataTexture(donnees, l, h);
@@ -409,14 +468,17 @@ function carteUsure({ graine = 1, accrocs = 0, trous = 0, franges = 1, taches = 
   return texture;
 }
 
-function matiereEtoffe(dessin, uniforms, { usure = null, doublure } = {}) {
-  const materiau = preparerMatiere(new THREE.MeshStandardMaterial({ map: dessin, side: THREE.DoubleSide, roughness: 0.82 }), uniforms);
+// `relief` : hauteur de son grain, en mètres, lue dans le dessin ; `laine` : ses dimensions, si en s'usant elle se froisse et prend
+// la poussière comme le vêtement qu'elle prolonge, au lieu de se tacher de sang.
+function matiereEtoffe(dessin, uniforms, { usure = null, doublure, laine = null, relief = 0 } = {}) {
+  const materiau = preparerMatiere(new THREE.MeshStandardMaterial({ map: dessin, side: THREE.DoubleSide, roughness: relief ? 0.95 : 0.82, ...(relief && { bumpMap: dessin, bumpScale: relief }) }), uniforms);
   const preparer = materiau.onBeforeCompile;
   const envers = { value: doublure === undefined ? null : new THREE.Color(doublure) };
   materiau.onBeforeCompile = (shader) => {
     preparer(shader);
     let entete = '';
     let couleur = '';
+    let forme = '';
     if (doublure !== undefined) {
       shader.uniforms.envers = envers;
       entete += '\nuniform vec3 envers;';
@@ -430,26 +492,37 @@ function matiereEtoffe(dessin, uniforms, { usure = null, doublure } = {}) {
         float ouvert = usure.x - cede.r;
         if (ouvert > 0.0) discard;
         diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(-0.07, 0.0, ouvert);
-        float tache = smoothstep(0.0, 0.05, usure.y - cede.g);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.002, 0.003), tache * 0.85);`;
+        ${laine ? `vec2 pli = froisser(vec3(vMapUv * etendue, 0.0), usure.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb * ombrePlis(pli), POUDRE, voile(usure.x - cede.g) * depot(diffuseColor.rgb));` : `float tache = smoothstep(0.0, 0.05, usure.y - cede.g);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.002, 0.003), tache * 0.85);`}`;
+      if (laine) {
+        shader.uniforms.etendue = { value: new THREE.Vector2(laine.large, laine.haut) };
+        entete += '\nuniform vec2 etendue;';
+        forme = '\nnormal = incliner(normal, creuxPlis(pli));';
+      }
     }
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>${entete}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>${couleur}`);
+      .replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>${usure && laine ? LAINE_USEE : ''}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>${couleur}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>${forme}`);
   };
-  materiau.customProgramCacheKey = () => `etoffe-${doublure !== undefined}-${Boolean(usure)}`;
+  materiau.customProgramCacheKey = () => `etoffe-${doublure !== undefined}-${Boolean(usure)}-${Boolean(laine)}-${relief > 0}`;
   return materiau;
 }
 
 class Nappe {
   constructor(modele, reglage, couleurs, uniforms) {
-    const { colonnes: n, rangs: m, longueur, bas } = reglage;
-    const points = reglage.arc ? arc(reglage.arc, n) : ligne(reglage.de, reglage.a, n);
+    const { rangs: m, longueur, bas } = reglage;
+    // `basque` : cousue au bas d'un vêtement, sur des points mesurés par la forge.
+    const couture = modele.os.bassin.userData.basques?.[reglage.basque];
+    const n = couture?.length ?? reglage.colonnes;
+    const points = couture ?? (reglage.arc ? arc(reglage.arc, n) : ligne(reglage.de, reglage.a, n));
     this.attache = new Attache(modele, reglage.os, points);
     this.tenus = new Float32Array(n * 3);
     let haut = 0;
     for (let i = 1; i < n; i += 1) haut += a.fromArray(points[i]).distanceTo(b.fromArray(points[i - 1]));
-    this.grille = new Grille({ n, m, largeurHaut: haut, largeurBas: bas, longueur, air: reglage.air, vent: reglage.vent, poids: reglage.poids, plafond: reglage.plafond });
+    this.grille = new Grille({ n, m, largeurHaut: haut, largeurBas: bas, longueur, air: reglage.air, vent: reglage.vent, poids: reglage.poids, plafond: reglage.plafond, devant: reglage.devant });
     [this.N, this.M] = [n * 2 - 1, m * 2 - 1];
     const { N, M } = this;
     const uvs = [];
@@ -468,10 +541,11 @@ class Nappe {
     geometrie.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N * M * 3), 3).setUsage(THREE.DynamicDrawUsage));
     geometrie.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometrie.setIndex(index);
-    this.dessin = motif({ ...reglage, teinte: couleurs(reglage.teinte) });
+    const tissage = reglage.tissage && { ...reglage.tissage, fils: couleurs(reglage.tissage.fils), large: (haut + bas) / 2, haut: longueur };
+    this.dessin = motif({ ...reglage, teinte: couleurs(reglage.teinte), tissage });
     this.usure = reglage.usure ? carteUsure(reglage.usure) : null;
     const doublure = reglage.doublure === undefined ? undefined : couleurs(reglage.doublure);
-    this.maille = new THREE.Mesh(geometrie, matiereEtoffe(this.dessin, uniforms, { usure: this.usure, doublure }));
+    this.maille = new THREE.Mesh(geometrie, matiereEtoffe(this.dessin, uniforms, { usure: this.usure, doublure, laine: reglage.usure?.poussiere ? tissage : null, relief: tissage ? 0.006 : 0 }));
   }
 
   maj(h, volumes, contexte) {

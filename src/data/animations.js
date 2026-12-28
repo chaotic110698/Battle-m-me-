@@ -11,10 +11,14 @@
 // `victoire` : suite de poses datées, [image, pose], jouée par le gagnant à la fin du combat ; un moveset peut en proposer
 // plusieurs (`victoires`, une liste de noms), tirées au sort. `entree`, s'il y en a une : la même chose pendant le décompte.
 // Ces mises en scène ont aussi, au choix : `sons` [[image, nom], …] ; `apparait` : image avant laquelle on ne le voit pas ;
-// `tourne` [[image, degrés], …] : 0 = de profil, 90 = face à la caméra ; `sourire`, de 0 à 1 ; `foudre` (src/render/electricite.js).
+// `tourne` [[image, degrés], …] : 0 = de profil, 90 = face à la caméra ; `sourire`, de 0 à 1 ; `foudre` (src/render/electricite.js) ;
+// `phenomene` (src/render/phenomenes.js) ; `photo` [image, durée] : tout se fige, comme une photographie ; `plan` : la caméra
+// s'approche pendant `avance` et repart pendant `recule` ([de, à]), à `distance` m et en visant `hauteur` m ; son `cote` laisse voir
+// un décor à droite du gagnant.
 // Toute animation peut montrer une pose en volume (src/data/figures.js) : `figure` la garde du début à la fin,
 // `figures` les date, [[image, nom], …], et recommence au bout de `periodeFigures` images.
-// `actives` : plusieurs poses de frappe, une toutes les `alterne` images.
+// `actives` : plusieurs poses de frappe, une toutes les `alterne` images. `tient` : ce qu'il a en main, { tenue: 'G' ou 'D' }.
+// `selonDegats` : ce qui change dans son attente ou sa marche quand il fatigue, [{ des: pourcentage, figures, souffle, voute }].
 //
 // G = côté éloigné de la caméra quand le combattant regarde à droite, D = côté proche.
 

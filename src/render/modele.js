@@ -13,7 +13,7 @@ import { adresse, alleger, chargerGlb, chargerTexture } from './ressources.js';
 const { clamp, damp } = THREE.MathUtils;
 const prets = new Map();
 const DUREE_FANTOME = 0.3; // secondes
-// Ce que chacun montre en s'abîmant : la couche dessinée pour le corps et pour les poils (blessures.js).
+// Ce que chacun montre en s'abîmant : la couche dessinée pour le corps et, s'ils partent avec la peau, pour les poils (blessures.js).
 // `dessous` : deuxième modèle, caché sous la peau et porté par le même squelette. `monture` : la machine qui porte le
 // personnage ; elle a son propre squelette et ses propres images, et c'est elle qui s'abîme à sa place.
 const DEGATS = {
@@ -22,7 +22,8 @@ const DEGATS = {
   epeiste: { corps: 'etoffe', poils: 'poils' },
   gigachad: { corps: 'huile' },
   hawking: { monture: 'fauteuil', corps: 'tole' },
-  tesla: { corps: 'etoffe', poils: 'poils' },
+  tesla: { corps: 'etoffe' },
+  einstein: { corps: 'laine' },
 };
 
 // Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt. `variante` : il portera sa seconde tenue, qui sinon n'est pas lue.
@@ -56,7 +57,7 @@ export const modelePret = (id) => prets.get(id);
 export const oublierModeles = (sauf = []) => alleger(prets, sauf.flatMap((id) => [id, `${id}-${DEGATS[id]?.monture}`]));
 
 export class Modele {
-  constructor(charge, { cible = false, matiere, crayon } = {}) {
+  constructor(charge, { cible = false, matiere, crayon, accent = 0 } = {}) {
     this.objet = clone(charge.glb.scene);
     this.energie = { value: new THREE.Color(0) };
     this.flash = { value: new THREE.Color(0) };
@@ -67,7 +68,7 @@ export class Modele {
     const abime = monture ?? charge; // ce qui s'abîme : le corps, ou la machine qui le porte
     const degats = abime.degats && DEGATS[charge.id];
     const plaies = { value: null }; // une valeur par os, partagée par toutes les matières
-    const marques = degats ? { plaies, carteDegats: { value: abime.degats } } : {};
+    const marques = degats ? { plaies, carteDegats: { value: abime.degats }, tricot: { value: new THREE.Color(accent) } } : {};
     if (!monture) Object.assign(uniforms, marques);
     const enveloppe = (map, normalMap, orm) => new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 });
     const corps = enveloppe((cible && charge.cible) || charge.couleur, charge.normale, charge.orm);
@@ -105,7 +106,8 @@ export class Modele {
     this.posture = monture ? new Fauteuil(this.machine, os) : new Posture(os, charge.glb.scene.getObjectByName('bassin').userData, this.fourreau);
     if (monture) this.posture.blessures = this.blessures;
     this.fantomes = Array.from({ length: crayon ? 5 : 3 }, () => new Fantome(this.mailles, Boolean(crayon)));
-    this.expression = { cligne: 0, effort: 0, douleur: 0, sourire: 0, contracte: 0 };
+    // Einstein tire la langue et hausse un sourcil ; ses cheveux se dressent, et sa chemise sort de son pantalon (`pan`).
+    this.expression = { cligne: 0, effort: 0, douleur: 0, sourire: 0, contracte: 0, langue: 0, sourcil: 0, ebouriffe: 0, pan: 0 };
     this.mains = { G: 0, D: 0 };
     this.etat = { souffle: 0, boule: 0, course: 0, auSol: true, sol: true, membre: null, frappe: 0 };
   }

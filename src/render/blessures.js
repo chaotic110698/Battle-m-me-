@@ -123,6 +123,17 @@ const SOMMETS = `
   varying vec2 vPlaie;`;
 const SELON_OS = ['x', 'y', 'z', 'w'].map((c) => `plaies[int(skinIndex.${c})] * skinWeight.${c}`).join(' + ');
 
+const INCLINER = `
+  // Incline la surface ; \`dh\` : variation du relief, en mètres, d'un pixel au suivant.
+  vec3 incliner(vec3 n, vec2 dh) {
+    vec3 p = -vViewPosition;
+    vec3 px = dFdx(p), py = dFdy(p);
+    vec3 r1 = cross(py, n), r2 = cross(n, px);
+    float det = dot(px, r1);
+    dh = clamp(dh, -0.01, 0.01);
+    return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
+  }`;
+
 const OUTILS = `
   varying vec2 vPlaie;
   uniform sampler2D carteDegats;
@@ -136,15 +147,35 @@ const OUTILS = `
     vec3 r1 = cross(py, n), r2 = cross(n, px);
     return clamp((dot(pas, r1) * dFdx(vMapUv) + dot(pas, r2) * dFdy(vMapUv)) / dot(px, r1), -0.02, 0.02);
   }
-  // Incline la surface ; \`dh\` : variation du relief, en mètres, d'un pixel au suivant.
-  vec3 incliner(vec3 n, vec2 dh) {
-    vec3 p = -vViewPosition;
-    vec3 px = dFdx(p), py = dFdy(p);
-    vec3 r1 = cross(py, n), r2 = cross(n, px);
-    float det = dot(px, r1);
-    dh = clamp(dh, -0.01, 0.01);
-    return normalize(abs(det) * n - sign(det) * (dh.x * r1 + dh.y * r2));
-  }`;
+  ${INCLINER}`;
+
+// Laine usée. La poussière y fait un voile sans bord net, plus discret quand l'étoffe est sombre (`avance` : de combien l'usure
+// dépasse le niveau où le point se salit), et elle se froisse : `froisser` rend sa force et le creux des plis au point `p`, en mètres.
+const LAINE = `
+  const vec3 POUDRE = vec3(0.36, 0.31, 0.24);
+  float voile(float avance) { return smoothstep(0.0, 0.6, avance); }
+  float depot(vec3 couleur) { return min(0.24, 0.06 + 1.1 * couleur.g); }
+  float hasard(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+  float bruit(vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec2 e = vec2(0.0, 1.0);
+    return mix(mix(mix(hasard(i), hasard(i + e.yxx), f.x), mix(hasard(i + e.xyx), hasard(i + e.yyx), f.x), f.y),
+      mix(mix(hasard(i + e.xxy), hasard(i + e.yxy), f.x), mix(hasard(i + e.xyy), hasard(i + e.yyy), f.x), f.y), f.z);
+  }
+  // Creux des faux plis, de 0 à 1 : des sillons qui se croisent.
+  float faussePliure(vec3 p) {
+    p += 0.035 * vec3(bruit(p * 11.0), bruit(p * 11.0 + 5.0), bruit(p * 11.0 + 9.0));
+    float large = 1.0 - abs(bruit(p * vec3(13.0, 21.0, 13.0)) * 2.0 - 1.0), fin = 1.0 - abs(bruit(p * vec3(29.0, 40.0, 29.0) + 3.0) * 2.0 - 1.0);
+    return large * large * 0.72 + fin * fin * 0.28;
+  }
+  vec2 froisser(vec3 p, float usure) {
+    float fripe = smoothstep(0.03, 0.72, usure);
+    return vec2(fripe, fripe > 0.0 ? faussePliure(p) : 0.0);
+  }
+  float ombrePlis(vec2 pli) { return 1.0 + pli.x * (0.14 - 0.58 * pli.y); }
+  vec2 creuxPlis(vec2 pli) { return vec2(dFdx(pli.y), dFdy(pli.y)) * -0.0065 * pli.x; }`;
+export const LAINE_USEE = `${INCLINER}${LAINE}`;
 
 // Morceaux ajoutés au dessin de la matière : \`debut\` décide si le point existe, \`matiere\` change sa couleur,
 // \`relief\` son inclinaison, \`lumiere\` ce qu'il émet.
@@ -214,6 +245,12 @@ const COUCHES = {
   // Carte : niveau où elle s'ouvre (rouge), ce qu'on voit dessous (vert, voir DESSOUS dans forge/blessures.py), niveau de la poussière (bleu).
   etoffe: {
     tete: `${OUTILS}
+  #ifndef TERRE
+    #define TERRE vec3(0.17, 0.13, 0.095)
+    #define DEPOT 0.42
+    #define VOILE(avance) smoothstep(0.0, 0.35, avance)
+    #define DESSOUS(nature) vec3(0.66, 0.63, 0.57)
+  #endif
   float hauteur(vec3 plaie) {
     float ouvert = vPlaie.x - plaie.r;
     float fin = step(0.7, plaie.g); // cuir et visage : la marque reste en surface
@@ -225,17 +262,17 @@ const COUCHES = {
       float net = 0.010 + fwidth(ouvert);
       if (ouvert > 0.0 && plaie.g < 0.1) discard;
       float dedans = smoothstep(0.0, net, ouvert);
-      float use = smoothstep(0.0, 0.35, vPlaie.x - plaie.b);`,
+      float use = VOILE(vPlaie.x - plaie.b);`,
     matiere: `
       float cuir = step(0.93, plaie.g), brulure = step(0.83, plaie.g) * (1.0 - cuir), griffe = step(0.7, plaie.g) * (1.0 - cuir) * (1.0 - brulure);
-      diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.17, 0.13, 0.095), vec3(0.016, 0.012, 0.010), brulure), use * mix(0.42, 0.80, brulure));
+      diffuseColor.rgb = mix(diffuseColor.rgb, mix(TERRE, vec3(0.016, 0.012, 0.010), brulure), use * mix(DEPOT, 0.80, brulure));
       roughnessFactor = mix(roughnessFactor, 0.95, use * 0.6);
       // Bord effiloché : les fils cassés accrochent la lumière.
       float frange = smoothstep(-0.055, 0.0, ouvert) * (1.0 - griffe) * (1.0 - brulure);
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.035, frange * 0.7);
       // Dessous : du lin froissé, puis la peau éraflée quand la chemise cède à son tour.
       float froisse = 0.5 + 0.5 * sin(vMapUv.x * 520.0 + 2.6 * sin(vMapUv.y * 210.0) + 1.7 * sin(vMapUv.x * 130.0 + vMapUv.y * 90.0));
-      vec3 lin = vec3(0.66, 0.63, 0.57) * (0.70 + 0.30 * froisse);
+      vec3 lin = DESSOUS(plaie.g) * (0.70 + 0.30 * froisse);
       float perce = plaie.g < 0.3 ? 9.0 : plaie.g < 0.5 ? 0.30 : -1.0; // profondeur où l'on arrive à la peau
       float peau = smoothstep(perce, perce + net, ouvert);
       float erafle = smoothstep(max(perce, 0.0) + 0.16, max(perce, 0.0) + 0.24, ouvert);
@@ -348,6 +385,30 @@ const COUCHES = {
       totalEmissiveRadiance += diffuseColor.rgb * brille * 5.0;
       totalEmissiveRadiance += vec3(1.6, 0.22, 0.02) * vPlaie.y * vPlaie.y * (1.0 - smoothstep(0.0, 0.16, abs(ouvert)));`,
   },
+};
+
+// Costume de laine : il se froisse bien avant de craquer, la poussière y laisse des traces claires, et les accrocs de la veste
+// montrent le pull (`tricot`, sa couleur) plutôt que la chemise.
+COUCHES.laine = {
+  ...COUCHES.etoffe,
+  sommets: 'varying vec3 vRepos;',
+  corps: 'vRepos = position;', // au repos, une unité vaut à peu près un mètre
+  tete: `
+  ${LAINE}
+  // Claire sur la laine, la poussière est sombre sur la peau.
+  #define TERRE mix(POUDRE, vec3(0.12, 0.09, 0.075), griffe)
+  #define DEPOT mix(depot(diffuseColor.rgb), 0.38, griffe)
+  #define VOILE(avance) voile(avance)
+  #define DESSOUS(nature) (nature < 0.168 ? tricot : vec3(0.66, 0.63, 0.57))
+  uniform vec3 tricot;
+  varying vec3 vRepos;
+  ${COUCHES.etoffe.tete}`,
+  matiere: `
+      vec2 pli = froisser(vRepos, vPlaie.x * (1.0 - step(0.7, plaie.g)));
+      diffuseColor.rgb *= ombrePlis(pli);
+      ${COUCHES.etoffe.matiere}`,
+  relief: `${COUCHES.etoffe.relief}
+      normal = incliner(normal, creuxPlis(pli));`,
 };
 
 // Ajoute à un programme graphique déjà préparé (modele.js) ce que montre une couche du corps.

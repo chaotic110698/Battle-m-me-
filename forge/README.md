@@ -30,10 +30,10 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 
 | Quoi | Commandes |
 |---|---|
-| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`, `hawking`, `tesla`) |
-| Les plaies, déchirures ou éraflures d'un personnage, sans refaire ses textures | `python stickman.py export` (ou `epeiste.py`, `gigachad.py`), puis `node jeu/emballer.mjs stickman degats` |
+| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`, `hawking`, `tesla`, `einstein`) |
+| Les plaies, déchirures ou éraflures d'un personnage, sans refaire ses textures | `python stickman.py export` (ou `epeiste.py`, `gigachad.py`, `einstein.py`), puis `node jeu/emballer.mjs stickman degats` |
 | Le fauteuil de Stephen Hawking et ses bras | `python fauteuil.py`, puis `node jeu/emballer.mjs hawking-fauteuil degats` |
-| La bobine et la montre de Nikola Tesla, quand il les sort | `python objets.py`, puis `node jeu/emballer.mjs objets` |
+| Les objets que les personnages sortent : bobine et montre de Nikola Tesla ; livre, violon, tableau noir et ampoule d'Albert Einstein | `python objets.py livre` (de même : `bobine`, `montre`, `violon`, `tableau`, `ampoule`), puis `node jeu/emballer.mjs objets` |
 | Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |
@@ -50,10 +50,10 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Fichier | Rôle |
 |---|---|
 | `visages.py` | morphologie, traits, peau et yeux de chaque personnage |
-| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py`, `hawking.py`, `tesla.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
+| `boxeur.py`, `epeiste.py`, `stickman.py`, `gigachad.py`, `hawking.py`, `tesla.py`, `einstein.py` | vêtements, équipement, coiffure, matières et couleurs des deux tenues |
 | `fauteuil.py`, `mecanique.py` | le fauteuil de Stephen Hawking, ses bras robotiques et son propulseur ; outils pour assembler des pièces mécaniques |
 | `appareils.py`, `objets.py` | la bobine que Nikola Tesla porte sur le dos et ses gants ; les objets que les personnages sortent en jeu |
-| `civils.py` | ce que partagent Hawking et Tesla : sourcils, cils, coiffure, costume, chaussures de ville |
+| `civils.py` | ce que partagent Hawking, Tesla et Einstein : sourcils, cils, coiffure, costume, chaussures de ville |
 | `poses.py` | la position assise, dans laquelle son corps et ses vêtements sont fabriqués |
 | `tenues.py`, `poils.py`, `muscles.py` | patrons de vêtements, cheveux et barbe, relief des muscles |
 | `blessures.py` | où et dans quel ordre chaque corps s'abîme |

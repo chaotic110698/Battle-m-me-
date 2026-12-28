@@ -3,7 +3,7 @@
 ![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Six combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking et Nikola Tesla. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Sept combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla et Albert Einstein. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
@@ -70,10 +70,11 @@ Combattants en maillage à squelette, avec visage expressif et vêtements animé
 La peau du Boxeur, qui est un robot, se déchire sur son squelette de métal. Stick Man se couvre de plaies d'où le sang coule jusqu'au sol, et son casque se fêle. L'Épéiste, un mousquetaire à la d'Artagnan, voit sa tenue se déchirer : casaque, manches, culotte, plumes et cape. La peau huilée du Giga Chad ternit et s'érafle.
 Stephen Hawking, lui, n'est jamais blessé : c'est son fauteuil qui se détériore. La peinture saute, le cuir se fend, l'écran se fêle, les tôles des bras se percent puis s'arrachent, une roue se voile, et la machine se met à fumer.
 Nikola Tesla, lui, est en surcharge : sa bobine jette des étincelles, puis fume ; ses gants brûlent, son costume se déchire, et les arcs finissent par partir jusqu'au sol. La force de ses coups ne change pas.
+Albert Einstein se débraille : ses cheveux s'ébouriffent, sa veste se froisse et se couvre de poussière, un pan de chemise sort du pantalon, puis le pull et la veste s'accrochent. Très touché, il souffle entre deux coups, mais ses pouvoirs restent les mêmes.
 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
-Le premier combat charge une vingtaine de mégaoctets, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
+Le premier combat charge environ 18 Mo sur téléphone et 25 Mo sur ordinateur, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
 
 ## Commandes par défaut
 
@@ -185,7 +186,19 @@ Avec △, il dessine ses attaques :
 - ↑ △ *ascension* : un anneau magnétique le propulse presque droit vers le haut, une colonne d'électricité sous lui.
 - Smash Final, *l'orage artificiel* : une bobine géante se dresse derrière lui et la foudre tombe partout.
 
-Il fait son entrée avant chaque combat et a trois façons de fêter une victoire. Laissé tranquille, il joue avec une étincelle ou consulte sa montre, qui donne l'heure.
+**Albert Einstein**, en hommage au physicien. Le plus léger et le plus insaisissable : il courbe l'espace, ralentit le temps et disparaît. Ses poings ne font pas grand mal ; tout est dans le bon moment. Difficile pour débuter.
+
+- □ □ □ *la démonstration* : un coup de coude, un coup de livre, puis le livre s'ouvre d'un coup et ses pages repoussent l'adversaire.
+- → □ *la courbure de l'espace* : une lentille d'espace pousse devant lui. Elle dévie aussi les petits tirs, sans les renvoyer.
+- ↑ □ *l'ascenseur* : une cabine transparente monte devant lui et soulève l'adversaire. ↓ □ *le principe d'équivalence* : il tape du pied, l'onde touche des deux côtés et fait retomber plus vite ceux qui sont en l'air.
+- △ *l'effet photoélectrique*, maintenu : trois comportements. Un photon très rapide, un faisceau qui traverse les petits tirs, puis une impulsion qui explose et touche tout autour.
+- → △ *la relativité restreinte* : une ruée. Gardez la direction pour aller plus loin, mais il s'arrêtera plus difficilement : gare au bord.
+- ↓ △ *la dilatation du temps* : pendant deux secondes, les adversaires et leurs tirs ralentissent dans un cercle autour de sa montre. On peut s'y défendre, et en sortir. La jauge « Temps » montre quand il peut recommencer.
+- ↑ △ *la courbure de l'espace-temps* : il disparaît et réapparaît plus haut ; le stick l'oriente un peu.
+- **Paradoxe temporel** : une esquive réussie au dernier moment laisse sa silhouette sur place pendant une seconde. Elle ne frappe pas, elle trompe, même le bot.
+- Smash Final, *E = mc²* : il écrit l'équation dans l'air, une sphère attire tout ce qui l'entoure, puis libère son énergie.
+
+Tesla et Einstein font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, l'un joue avec une étincelle ou consulte sa montre, qui donne l'heure ; l'autre a une idée, ou regarde la sienne tourner à l'envers.
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
 
@@ -224,7 +237,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `commandes` indique quel coup sort pour chaque bouton et direction.
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
-- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
+- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla, Einstein) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
 - Une entrée en scène, une attente ou une victoire est une animation comme les autres ; ses champs sont décrits en tête de `animations.js`.
 - Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé, tir, absorption…) sont décrits en tête du fichier.
   Une donnée oubliée ou incohérente est signalée au lancement du combat.
@@ -232,7 +245,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 ### Ajouter un personnage
 
 1. Un moveset dans `src/data/personnages/` : ses coups, ses commandes, sa physique et ses `mecaniques`.
-   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame, `hawking.js` depuis la place de ses pinces, et `tesla.js` le long de ses éclairs.
+   `boxeur.js` calcule ses zones de frappe depuis les poses ; `epeiste.js` les calcule depuis la lame, `hawking.js` depuis la place de ses pinces, et `tesla.js` le long de ses éclairs. `einstein.js` donne ses effets par leur nom (`phenomene`).
 2. Une fiche dans `src/data/personnages.js` : il apparaît alors dans l'écran de choix, la liste des coups et les tests.
    Avec le `style` d'un personnage existant, il est déjà jouable sous cette apparence.
 3. Son propre modèle, fabriqué dans [`forge/`](forge/README.md) : `src/assets/modeles/<style>.glb` et ses textures, puis ses portraits.
@@ -264,7 +277,8 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Entrées, états, reconnaissance | `commandes/entrees.js`, `commandes/etats.js`, `commandes/reconnaissance.js` |
 | Movesets et enchaînements | `data/movesets/`, `data/personnages/`, `sim/moveset.js` |
 | Zones de frappe et zones vulnérables | `sim/combat.js`, `sim/lame.js` (épée et pointe) |
-| Tirs : vol, contact, immobilisation, absorption | `sim/projectiles.js` |
+| Tirs : vol, contact, immobilisation, absorption, déviation | `sim/projectiles.js` |
+| Zones où le temps ralentit | `sim/temps.js` |
 | Dégâts, éjection, armure, jauges | `sim/combattant.js` |
 | Bot et niveaux de difficulté | `ia/bot.js`, `ia/prevision.js`, `ia/connaissances.js`, `data/bots.js` |
 | Animations | `data/animations.js`, `data/squelette.js`, `render/mouvement.js`, `render/posture.js` |
@@ -272,7 +286,9 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Modèles, étoffes et dégâts visibles | `render/combattant.js`, `render/modele.js`, `render/tissu.js`, `render/blessures.js` |
 | Fauteuil et bras robotiques, trous noirs, flammes | `render/fauteuil.js`, `render/trous.js`, `render/flammes.js` |
 | Éclairs, sphères, dôme et bobine | `render/electricite.js`, `render/foudre.js`, `render/plasma.js`, `render/spheres.js`, `render/etincelles.js` |
-| Objets tenus en main (montre) | `render/accessoires.js`, `render/objets.js` |
+| Lentilles, lumière, temps ralenti, images laissées derrière lui | `render/phenomenes.js`, `render/espace.js`, `render/lumiere.js`, `render/rayonnement.js`, `render/reflet.js` |
+| Formules tracées à la main | `data/ecriture.js` (les signes et les formules), `render/ecriture.js` |
+| Objets tenus en main (montre, livre, craie, violon) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Fichiers lourds et mémoire | `render/ressources.js`, `charger` et `remonter` dans `main.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
@@ -295,6 +311,9 @@ Les personnages et leurs coups sont propres à ce jeu.
 Stephen Hawking (1942-2018) y figure en hommage. Son visage a été sculpté pour ce jeu, sans partir d'une photo ; son fauteuil et ses pouvoirs sont inventés. Ce projet n'est lié ni à ses proches ni à ses ayants droit : pour un usage commercial, il faudrait leur accord.
 
 Nikola Tesla (1856-1943) y figure dans le même esprit. Son visage a lui aussi été sculpté pour ce jeu, sans partir d'une photo ; ses appareils et ses pouvoirs sont inventés.
+
+Albert Einstein (1879-1955) aussi. Son visage a été sculpté pour ce jeu, sans partir d'une photo, et la victoire où il tire la langue est un clin d'œil, dans une pose propre au jeu. Son image est gérée par des ayants droit, sans lien avec ce projet : tout usage commercial demande leur accord.
+Les formules sont des lois de la physique, dans une écriture dessinée pour ce jeu. L'air de violon a été composé pour lui.
 
 Les ressources de départ sont libres de droits :
 

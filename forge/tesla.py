@@ -184,36 +184,18 @@ pieces = [
     Piece('dents', copie(dents, 'dents-detail'), dents, seul(dents, tete=1), 0.8, peau=0, uv_source=True, saillie=0.002, ombre=0.3),
 ]
 poils_p = [Piece(o.name, o, o, seul(o, tete=1)) for o in objs]
-# Les dents se devinent à peine : allégées, chaque point se souvient de celui dont il suit les mouvements.
-toutes = KDTree(len(dents.data.vertices))
-for i, q in enumerate(points(dents)):
-    toutes.insert(q, i)
-toutes.balance()
-modifier(dents, 'DECIMATE', ratio=0.16)
+dent_de = alleger_dents(dents)
 pieces[2].poids = seul(dents, tete=1)
-dent_de = np.array([toutes.find(q)[1] for q in points(dents)])
 
 
 # ---------- costume ----------
-def distance_corps(ang, z, axe=0.012):
-    """Distance de l'axe du buste à la peau, dans la direction `ang` (0 devant, positif vers sa gauche), à la hauteur z.
-    Le rayon part de l'intérieur : les bras ne l'arrêtent pas."""
-    d = np.stack([np.sin(ang), -np.cos(ang), 0 * ang], 1)
-    return np.array([C.arbre.ray_cast(Vector((0, axe, h)), Vector(a), 0.5)[3] or 0.12 for a, h in zip(d, z)])
-
-
-def devant_corps(x, z):
-    """Profondeur de la peau, vue de face."""
-    return np.array([C.arbre.ray_cast(Vector((a, -0.6, b)), Vector((0, 1, 0)))[0].y for a, b in zip(np.ravel(x), np.ravel(z))])
-
-
 COUTURE = 1.118  # taille de la redingote ; plus bas, ses pans sont une étoffe animée par le jeu
-costume = Costume(C)
+costume = Costume(C, 'tesla')
 costume.decoudre('devant_d', 'devant_g')
 # Bord de chaque devant selon la hauteur (angle depuis le milieu, en radians), et où il va quand la veste s'ouvre.
 BORD_Z = [COUTURE, 1.26, 1.32, 1.40, 1.50, 1.58]
 BORDS = {'devant_g': [-0.10, -0.08, -0.02, 0.07, 0.29, 0.67], 'devant_d': [0.11, 0.10, 0.01, 0.09, 0.29, 0.67]}
-OUVERT, FLANC = [0.50, 0.44, 0.40, 0.36, 0.43, 0.67], 1.35
+OUVERT = [0.50, 0.44, 0.40, 0.36, 0.43, 0.67]
 
 
 def reculer_manches(ob):
@@ -230,40 +212,6 @@ def reculer_manches(ob):
     deplacer(ob, v)
 
 
-def ouvrir(ob):
-    """La veste, taillée fermée, s'ouvre sur le gilet : ses devants glissent vers les côtés, surtout à la taille."""
-    v = points(ob)
-    for nom, cote in (('devant_g', 1), ('devant_d', -1)):
-        ang = np.arctan2(v[:, 0] * cote, -(v[:, 1] - 0.012))
-        k = np.flatnonzero((lire_attribut(ob, nom) > 0.5) & (ang < FLANC) & (v[:, 2] < 1.585))
-        q, a = v[k], ang[k]
-        bord, cible = np.interp(q[:, 2], BORD_Z, BORDS[nom]), np.interp(q[:, 2], BORD_Z, OUVERT)
-        neuf = np.where(a < bord, a + cible - bord, cible + (a - bord) * (FLANC - cible) / (FLANC - bord))
-        r0, r1 = distance_corps(a * cote, q[:, 2]), distance_corps(neuf * cote, q[:, 2])
-        r_ = np.hypot(q[:, 0], q[:, 1] - 0.012)
-        # Écart de la couche du dessous (le devant sous son revers) : les couches avancent ensemble, sans s'écraser.
-        arbre = KDTree(len(q))
-        for i, (h, x) in enumerate(zip(q[:, 2], a)):
-            arbre.insert((h, x * 0.17, 0), i)
-        arbre.balance()
-        dessous = np.array([min(r_[i] - r0[i] for _, i, _ in arbre.find_range((h, x * 0.17, 0), 0.022)) for h, x in zip(q[:, 2], a)])
-        r2 = r_ + np.where((a < 0.80) | (q[:, 2] < 1.33), r1 - r0 + np.maximum(0, 0.0165 - dessous), np.clip(r1 - r0, -0.03, 0.03))
-        r2 = r_ + (r2 - r_) * marche(FLANC, FLANC - 0.45, a)
-        v[k] = np.stack([np.sin(neuf) * cote * r2, 0.012 - np.cos(neuf) * r2, q[:, 2]], 1)
-    deplacer(ob, v)
-
-
-def serrer(ob, z0, z1, marge):
-    """Resserre un vêtement sur la taille, de plus en plus de la hauteur z0 à z1, sans changer d'angle ni de hauteur."""
-    v = points(ob)
-    k = np.flatnonzero((np.minimum(z0, z1) < v[:, 2]) & (v[:, 2] < max(z0, z1, 1.09 if z1 > z0 else 0)) & (np.abs(v[:, 0]) < 0.30))
-    q = v[k]
-    ang, r_ = np.arctan2(q[:, 0], -(q[:, 1] - 0.012)), np.hypot(q[:, 0], q[:, 1] - 0.012)
-    r2 = r_ + (np.minimum(r_, distance_corps(ang, q[:, 2]) + marge) - r_) * marche(z0, z1, q[:, 2])
-    v[k, 0], v[k, 1] = np.sin(ang) * r2, 0.012 - np.cos(ang) * r2
-    deplacer(ob, v)
-
-
 def tailler_veste():
     ob = costume.morceaux(['devant_g', 'devant_d', 'dos', 'manches', 'boutons_manches', 'bouton_devant', 'poignets'], 'veste', costume.hauteurs(np.mean) > COUTURE)
     attribut(ob, 'devant_g', np.maximum(lire_attribut(ob, 'devant_g'), lire_attribut(ob, 'bouton_devant')))
@@ -272,63 +220,13 @@ def tailler_veste():
     bas = tenues.bords(ob) & (v[:, 2] < COUTURE + 0.022) & (np.abs(v[:, 0]) < 0.30)
     v[bas, 2] = COUTURE
     deplacer(ob, lisser(v, voisins(ob), 2, 0.4, 1 - marche(COUTURE + 0.03, COUTURE, v[:, 2]) * (np.abs(v[:, 0]) < 0.30) * ~bas))
-    marquer_revers(ob)
-    ouvrir(ob)
-    serrer(ob, 1.24, COUTURE - 0.001, 0.0215)  # taille marquée
+    au_bord, dessus = revers(ob, points(ob))
+    attribut(ob, 'revers', au_bord > 0)  # garnis de soie
+    deplacer(ob, points(ob) + normales_ob(ob) * (0.0016 * dessus)[:, None])  # un peu relevés, pour que leur ombre se voie
+    costume.ouvrir(ob, BORD_Z, BORDS, OUVERT, 1.585, 1.33)
+    costume.serrer(ob, 1.24, COUTURE - 0.001, 0.0215)  # taille marquée
     reculer_manches(ob)
     return ob
-
-
-REVERS = (np.array([1.243, 1.275, 1.305, 1.355, 1.405, 1.447, 1.479, 1.512]), np.array([0.002, 0.0125, 0.026, 0.047, 0.063, 0.082, 0.100, 0.1245]))  # bord du revers, à peu près
-
-
-def marquer_revers(ob):
-    """Attribut `revers` : 1 sur les revers, garnis de soie. Leur bord est une bande de faces étroites dans la coupe d'origine ;
-    on la retrouve, on la suit, et on relève un peu revers et col pour que leur ombre se voie."""
-    v = points(ob)
-    faces = [list(p.vertices) for p in ob.data.polygons]
-    centre = np.array([v[f].mean(0) for f in faces])
-    etroite = np.array([min(np.linalg.norm(v[a] - v[b]) for a, b in zip(f, f[1:] + f[:1])) for f in faces]) < 0.0048
-    x, z = np.abs(v[:, 0]), v[:, 2]
-    soie, dessus = np.zeros(len(v)), np.zeros(len(v))
-    for nom in ('devant_g', 'devant_d'):
-        ici = lire_attribut(ob, nom) > 0.5
-        bande = etroite & np.array([ici[f].all() for f in faces]) & (centre[:, 2] > 1.25) & (centre[:, 2] < 1.505) & (np.abs(np.abs(centre[:, 0]) - np.interp(centre[:, 2], *REVERS)) < 0.016)
-        c = centre[bande][np.argsort(centre[bande][:, 2])]
-        limite = np.interp(z, [1.243, *c[:, 2], 1.512, 1.5395, 1.557, 1.560], [0.0, *np.abs(c[:, 0]), 0.1245, 0.094, 0.067, -1])
-        col = np.interp(z, [1.5390, 1.5395, 1.544, 1.575, 1.603, 1.612, 1.613], [-1, 0.094, 0.1175, 0.1255, 0.1260, 0.119, -1])
-        soie[ici & (z > 1.243) & (x < limite)] = 1
-        dessus[ici & (z > 1.243) & (x < np.maximum(limite, col))] = 1
-    attribut(ob, 'revers', soie)
-    deplacer(ob, v + normales_ob(ob) * (0.0016 * dessus)[:, None])
-
-
-def retomber(ob, niveaux, epingle, tenue, gonfle, sans_bras, passes=10, **reglages):
-    """Vêtement posé sur le corps, qui retombe un peu : il plisse là où il a de l'aisance. Gardé d'une fois sur l'autre.
-    `epingle` : ce que la simulation retient ; `tenue` : où l'on garde la coupe d'origine (0 à 1)."""
-    w = lisser(C.poids_proches(points(ob)), voisins(ob), passes, 0.5)
-    w /= w.sum(1, keepdims=True)
-    leger_ = copie(ob, ob.name + '-leger')
-    subdiviser(ob, niveaux)
-    v = points(ob)
-    fichier = SORTIE + f'tesla-{ob.name}.npz'
-    if os.path.exists(fichier) and not {'simuler', 'simuler-' + ob.name} & set(sys.argv) and len(np.load(fichier)['v']) == len(v):
-        deplacer(ob, np.load(fichier)['v'])
-    else:
-        corps_, _ = C.region(np.ones(len(C.faces), bool), 'obstacle')
-        deplacer(corps_, points(corps_) + normales_ob(corps_) * gonfle)
-        if sans_bras:
-            retirer_faces(corps_, part(*[n + c for n in ('avantV', 'main') for c in 'GD']) > 0.35)
-        tenues.simuler(ob, epingle(v), 32, corps_, qualite=7, **reglages)
-        bpy.data.objects.remove(corps_)
-        apres = lisser(points(ob), voisins(ob), 2, 0.4)
-        manche = marche(0.26, 0.30, np.abs(apres[:, 0])) * (apres[:, 2] > 1.0)
-        apres = lisser(apres, voisins(ob), 5, 0.5, 1 - manche)
-        deplacer(ob, apres + (v - apres) * tenue(v)[:, None])
-        np.savez(fichier, v=points(ob))
-        dit(ob.name, 'simulé', len(v))
-    deplacer(leger_, points(ob)[:len(leger_.data.vertices)])
-    return leger_, w
 
 
 # Gilet et plastron de chemise : la peau du buste, lissée et écartée.
@@ -341,18 +239,6 @@ def bas_gilet(x, y):
     """Bas du gilet : deux pointes devant, de part et d'autre du milieu ; droit derrière."""
     devant = np.interp(np.abs(x), [0.0, 0.012, 0.045, 0.075, 0.12, 0.17, 0.25], [1.040, 1.026, 0.992, 1.004, 1.024, 1.036, 1.044])
     return devant + (1.038 - devant) * marche(-0.02, 0.03, y)
-
-
-def suivre_bord(ob, distance, portee, epaisseur):
-    """Glisse les points voisins d'un bord dessiné jusque sur ce bord : il devient une ligne nette au lieu d'un escalier."""
-    v, n = points(ob), normales_ob(ob)
-    avant, d = epaisseur(v), distance(v)
-    k = np.abs(d) < portee
-    g = np.stack([(distance(v + a * 1e-4) - distance(v - a * 1e-4)) / 2e-4 for a in (X, Z)], 1)
-    g /= np.maximum((g ** 2).sum(1, keepdims=True), 1e-6)
-    v[k, 0] -= (d * g[:, 0])[k]
-    v[k, 2] -= (d * g[:, 1])[k]
-    deplacer(ob, v + n * (epaisseur(v) - avant)[:, None])
 
 
 def bord_gilet(v):
@@ -402,8 +288,8 @@ def tailler_gilet():
         z = np.where(z0 < 1.085, b + (z0 - 0.985) * (1.085 - b) / 0.100, z0)
         ang, r_ = np.arctan2(v[:, 0], -(v[:, 1] - 0.012)), np.hypot(v[:, 0], v[:, 1] - 0.012)
         k = np.flatnonzero(z < 1.16)
-        aise = r_[k] - distance_corps(ang[k], v[k, 2])
-        r_[k] = distance_corps(ang[k], z[k]) + aise + np.maximum(0, 0.0105 - aise) * marche(1.16, 1.10, z[k])
+        aise = r_[k] - costume.distance(ang[k], v[k, 2])
+        r_[k] = costume.distance(ang[k], z[k]) + aise + np.maximum(0, 0.0105 - aise) * marche(1.16, 1.10, z[k])
         # Sous la veste, l'emmanchure se creuse : elle percerait l'étoffe dès que le bras recule.
         r_ -= 0.018 * marche(0.100, 0.135, np.abs(v[:, 0])) * marche(1.20, 1.27, z)
         deplacer(ob, np.stack([np.sin(ang) * r_, 0.012 - np.cos(ang) * r_, z], 1))
@@ -477,7 +363,7 @@ def cravate(gilet):
             l = arbre.ray_cast(Vector((x, -0.6, z)), Vector((0, 1, 0)))[0]
             g[i, k] = l.y + ampleur_gilet(np.array([[x, l.y, z]]))[0] - 0.0030 if l is not None else np.nan
     for i in np.flatnonzero(np.isnan(g).any(1)):  # au-dessus du col du plastron : le cou
-        g[i] = devant_corps(xs, np.full(len(xs), zs[i])) - 0.003
+        g[i] = costume.devant(xs, np.full(len(xs), zs[i])) - 0.003
     g = lisser(g.reshape(-1, 1), grille_voisins(*g.shape), 6, 0.5).reshape(g.shape)
 
     def fond(x, z):
@@ -515,10 +401,10 @@ if not VISAGE:
     epingle_veste = lambda v: np.clip(np.maximum.reduce([
         marche(1.40, 1.50, v[:, 2]) * (np.abs(v[:, 0]) < 0.30), marche(COUTURE + 0.03, COUTURE, v[:, 2]) * (np.abs(v[:, 0]) < 0.30),
         marche(0.478, 0.498, np.abs(v[:, 0])), 0.85 * marche(0.115, 0.085, np.abs(v[:, 0])) * (v[:, 1] < 0)]), 0.02, 1)
-    ves_l, ves_w = retomber(veste, 1, epingle_veste, lambda v: marche(COUTURE + 0.05, COUTURE + 0.004, v[:, 2]) * (np.abs(v[:, 0]) < 0.30), 0.006, True, 8, retrait=-0.035, pliure=0.55, raideur=15, masse=0.20)
+    ves_l, ves_w = costume.retomber(veste, 1, epingle_veste, lambda v: marche(COUTURE + 0.05, COUTURE + 0.004, v[:, 2]) * (np.abs(v[:, 0]) < 0.30), 0.006, True, 8, retrait=-0.035, pliure=0.55, raideur=15, masse=0.20)
     pantalon = costume.morceaux(['pantalon'], 'pantalon', costume.hauteurs(np.max) < 1.085)
-    serrer(pantalon, 0.900, 1.010, 0.0040)
-    pan_l, pan_w = retomber(pantalon, 2, lambda v: marche(0.90, 0.95, v[:, 2]), lambda v: marche(0.80, 0.945, v[:, 2]), 0.0, False, 10, retrait=-0.018, pliure=0.30, raideur=14, masse=0.18)
+    costume.serrer(pantalon, 0.900, 1.010, 0.0040, 1.09)
+    pan_l, pan_w = costume.retomber(pantalon, 2, lambda v: marche(0.90, 0.95, v[:, 2]), lambda v: marche(0.80, 0.945, v[:, 2]), 0.0, False, 10, retrait=-0.018, pliure=0.30, raideur=14, masse=0.18)
     for ob in (veste, pantalon):
         subdiviser(ob, 1)
     chaussures = chaussures_de_ville(C)
@@ -718,10 +604,6 @@ infos['bobine'] = {k: place(q) if np.ndim(q) == 1 else [place(x) for x in q] for
 accroches = {'sourcils': F['sourcils'], 'cils': 'eyelashes_eyelashes01', 'dents': DENTS}
 SOURIRE = {'mouth-corner-puller': 0.60, 'mouth-part-later': 0.10, 'mouth-upward-retraction': 0.05, 'eye-left-slit': 0.25, 'eye-right-slit': 0.25}
 morphes = {k: (lambda d, f=f: f(dict(d, ids=dent_de[d['ids']]) if d['nom'] == 'dents' else d)) for k, f in expressions_visage(C, ids, accroches, ('moustache',), {'sourire': SOURIRE}).items()}
-
-
-def forme_main(delta):
-    return lambda d: delta[d['ids']] if d['nom'] == 'mains' else np.zeros((len(d['p']), 3))
 
 
 for nom in ('ouverte', 'pince'):  # au repos, les poings sont fermés ; les textures sont cuites mains ouvertes

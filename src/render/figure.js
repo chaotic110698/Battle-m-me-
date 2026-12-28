@@ -57,7 +57,7 @@ export class Figure {
     const voulue = nom ? pose(nom, sens) : null;
     if (voulue && (!this.valeurs || this.part < 0.02)) this.valeurs = [...voulue];
     else if (voulue) {
-      const k = 1 - Math.exp(-VITESSE * h);
+      const k = 1 - Math.exp(-(FIGURES[nom].vitesse ?? VITESSE) * h);
       for (let i = 0; i < voulue.length; i += 1) this.valeurs[i] += (voulue[i] - this.valeurs[i]) * k;
     }
     this.nom = nom ?? this.nom;

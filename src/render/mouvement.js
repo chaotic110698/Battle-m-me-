@@ -23,6 +23,13 @@ const animationsDe = (combattant) => combattant.moveset?.animations ?? ANIMATION
 // Mise en scène hors du combat, entrée ou victoire. `celebre` : son nom, ou vrai pour la victoire habituelle.
 export const sceneDe = (c) => (c.celebre ? animationsDe(c)[c.celebre === true ? 'victoire' : c.celebre] : null);
 
+// L'animation qu'il joue : celle de sa mise en scène, de son coup ou de son état.
+export function animationDe(c) {
+  const animations = animationsDe(c);
+  if (c.etat === 'attaque' && c.attaqueEnCours) return animations[c.attaqueEnCours.animation];
+  return sceneDe(c) ?? animations[c.etat === 'porte' && c.coupSaisie > 0 ? 'coupEnSaisie' : c.etat];
+}
+
 // Courbe de Catmull-Rom en boucle : passe par chaque pose sans à-coups.
 export function poseCycle(animation, image) {
   const { poses, periode } = animation;

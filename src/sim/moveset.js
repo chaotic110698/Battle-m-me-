@@ -39,6 +39,11 @@ export function verifierMoveset(moveset, animations) {
       if (tir.paliers?.some(({ des = 0 }, i, tous) => des > CHARGE.max || (i && des <= (tous[i - 1].des ?? 0)))) throw new Error(`Attaque « ${id} » : les paliers de charge vont du plus court au plus long, jusqu'à ${CHARGE.max} images.`);
       if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
     }
+    for (const champ of ['ralentit', 'transport']) {
+      const { image } = attaque[champ] ?? { image: 1 };
+      if (!(image >= 1 && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : « ${champ} » a lieu en dehors du geste.`);
+    }
+    if (attaque.prolonge && attaque.trajet?.debut + attaque.trajet?.duree !== attaque.duree.preparation + attaque.duree.active) throw new Error(`Attaque « ${id} » : un élan qui se prolonge s'arrête avec la phase active.`);
     // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
     if (attaque.charge && attaque.trajet?.debut < attaque.duree.preparation) throw new Error(`Attaque « ${id} » : l'élan commence pendant la charge.`);
     const suites = typeof attaque.suite === 'object' ? ['neutre', 'haut', 'bas'].map((d) => attaque.suite[d]) : [attaque.suite];

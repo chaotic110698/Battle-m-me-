@@ -21,8 +21,28 @@ const claquer = ({ b }, nombre, duree, gain, retard = 0) => {
   }
 };
 
+// La lumière et l'espace : du verre que l'on effleure, une note élastique qui plonge et remonte, le tic d'une montre, une corde frottée.
+const VERRE = [[1, 1], [2.32, 0.3], [4.25, 0.14], [6.63, 0.06]];
+const tinter = ({ m }, notes, { ecart = 0.05, duree = 0.7, gain = 0.1, retard = 0 } = {}) => notes.forEach((f, i) => m({ f, timbre: VERRE, duree, gain, retard: retard + i * ecart }));
+const courber = ({ t, s }, { f = 300, duree = 0.42, gain = 0.3, souffle = 0.5 } = {}) => {
+  s({ de: 300, sommet: 1900, a: 240, duree, gain: souffle, q: 1.5 });
+  for (const ecart of [0.994, 1.006]) {
+    t({ type: 'triangle', de: f * 1.6 * ecart, a: f * 0.5, duree: duree * 0.55, gain });
+    t({ type: 'triangle', de: f * 0.5 * ecart, a: f * 1.25, duree: duree * 0.7, gain: gain * 0.8, retard: duree * 0.38, attaque: duree * 0.2 });
+  }
+};
+const tic = ({ b, m }, retard = 0, hauteur = 1, gain = 1) => {
+  b({ filtre: 'bandpass', q: 5, de: 3600 * hauteur, a: 2700 * hauteur, duree: 0.018, gain: 0.7 * gain, retard });
+  m({ f: 2300 * hauteur, duree: 0.06, gain: 0.05 * gain, retard });
+};
+const frotter = ({ t, b }, f, retard, tenue, gain = 0.2) => {
+  for (const ecart of [0.9985, 1.0015]) t({ type: 'sawtooth', de: f * ecart, a: f * ecart, duree: tenue + 0.3, tenue, gain, attaque: 0.055, retard, voile: [1500, 3800, 1400], vibrato: [5.6, 15] });
+  b({ filtre: 'bandpass', q: 1.4, de: 3900, a: 3200, duree: tenue + 0.1, tenue, gain: gain * 0.16, attaque: 0.04, retard });
+};
+
 // Couches : `t` ton { type, de, a }, `b` bruit filtré { filtre, de, a, q }, `s` souffle d'un geste { de, sommet, a },
-// `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids.
+// `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids ;
+// `tenue` : temps où le son garde sa force avant de s'éteindre ; `vibrato` d'un ton : [battements par seconde, centièmes de demi-ton].
 const SONS = {
   // ---------- impacts ----------
   faible: ({ t, b }) => {
@@ -379,6 +399,178 @@ const SONS = {
     for (let i = 0; i < 5; i += 1) c.m({ f: alea(1500, 3200), duree: alea(0.12, 0.3), gain: 0.05, retard: 0.02 + i * 0.03 });
     claquer(c, 34, 0.62, 0.7);
   },
+  // ---------- lumière, espace et temps ----------
+  livre: ({ t, b }) => {
+    b({ filtre: 'bandpass', q: 1.1, de: 2700, a: 1200, duree: 0.045, gain: 0.6 });
+    b({ de: 1300, a: 220, duree: 0.1, gain: 0.8 });
+    t({ de: 165, a: 78, duree: 0.12, gain: 0.5, grain: 1.8 });
+    b({ filtre: 'highpass', de: 3800, a: 5200, duree: 0.04, gain: 0.25, retard: 0.05 });
+  },
+  // Le livre s'ouvre d'un coup : l'air est chassé, les pages défilent, une onde claire en sort.
+  pages: (c) => {
+    c.t({ de: 190, a: 66, duree: 0.16, gain: 0.45, grain: 1.6 });
+    c.s({ de: 420, sommet: 2600, a: 700, duree: 0.3, gain: 0.5, q: 0.9 });
+    for (let i = 0; i < 11; i += 1) c.b({ filtre: 'bandpass', q: 1.4, de: 2400 + i * 210, a: 3600 + i * 160, duree: 0.024, gain: alea(0.25, 0.6), retard: 0.02 + 0.024 * i * (1 - i * 0.03) });
+    tinter(c, [1318, 1760, 2637], { ecart: 0.04, duree: 0.7, gain: 0.07, retard: 0.03 });
+  },
+  courbure: (c) => { courber(c); tinter(c, [1318, 1976], { duree: 0.5, gain: 0.05, retard: 0.04 }); },
+  grandeCourbure: (c) => {
+    courber(c, { f: 210, duree: 0.62, gain: 0.34, souffle: 0.7 });
+    c.t({ de: 105, a: 34, duree: 0.6, gain: 0.8, grain: 2.2 });
+    c.b({ de: 3600, a: 130, duree: 0.46, gain: 0.5, grain: 2 });
+    tinter(c, [784, 1175, 1568, 2349], { ecart: 0.028, duree: 1, gain: 0.07 });
+  },
+  // Tout devient plus lourd.
+  gravite: ({ t, b }) => {
+    t({ de: 150, a: 31, duree: 0.55, gain: 0.9, grain: 2.4 });
+    t({ de: 66, a: 27, duree: 0.9, gain: 0.7 });
+    b({ de: 950, a: 70, duree: 0.42, gain: 0.7, grain: 1.8 });
+    for (let i = 0; i < 5; i += 1) b({ filtre: 'bandpass', q: 3, de: alea(700, 2200), a: 500, duree: 0.05, gain: alea(0.08, 0.24), retard: 0.07 + i * alea(0.03, 0.06) });
+  },
+  // Les câbles tirent, la cabine monte ; un timbre : on est arrivé.
+  ascenseur: ({ t, s, m }) => {
+    t({ type: 'triangle', de: 104, a: 330, duree: 0.42, gain: 0.3, attaque: 0.03 });
+    t({ type: 'sawtooth', de: 52, a: 165, duree: 0.42, gain: 0.16, attaque: 0.03, voile: [420, 1500, 500] });
+    s({ de: 320, sommet: 2400, a: 900, duree: 0.42, gain: 0.35, q: 1.1 });
+    m({ f: 1318, timbre: CLOCHE, duree: 1.1, gain: 0.16, retard: 0.3 });
+  },
+  // Des grains de poussière, bousculés au hasard.
+  grains: ({ t, b }) => {
+    for (let i = 0; i < 15; i += 1) {
+      const f = alea(1300, 4300);
+      const retard = alea(0, 0.3);
+      t({ type: 'triangle', de: f, a: f * alea(0.88, 1.12), duree: 0.055, gain: 0.16, retard });
+      b({ filtre: 'highpass', de: 5200, a: 4200, duree: 0.012, gain: 0.2, retard });
+    }
+  },
+  // Il file presque aussi vite que la lumière : le son monte à son approche, et retombe derrière lui.
+  relativite: (c) => {
+    c.s({ de: 500, sommet: 6200, a: 240, duree: 0.6, gain: 0.7, q: 0.9 });
+    for (const ecart of [0.993, 1.007]) {
+      c.t({ type: 'sawtooth', de: 180 * ecart, a: 1500 * ecart, duree: 0.24, gain: 0.12, attaque: 0.14, voile: [900, 5200, 3000] });
+      c.t({ type: 'sawtooth', de: 1400 * ecart, a: 150, duree: 0.44, gain: 0.14, retard: 0.17, voile: [4200, 1600, 300] });
+    }
+    c.t({ de: 130, a: 40, duree: 0.42, gain: 0.6, grain: 2 });
+    tinter(c, [1568, 2093, 2637, 3136], { ecart: 0.03, duree: 0.8, gain: 0.05, retard: 0.1 });
+  },
+  // L'espace se plie : tout est aspiré, puis plus rien. Il se déplie ailleurs.
+  repli: ({ t, b }) => {
+    b({ filtre: 'bandpass', q: 1.1, de: 240, sommet: 900, a: 5200, duree: 0.42, attaque: 0.35, gain: 0.55 });
+    for (const r of [1, 1.5, 2.01]) t({ type: 'triangle', de: 110 * r, a: 980 * r, duree: 0.4, attaque: 0.34, gain: 0.2 / r });
+  },
+  deplie: (c) => {
+    c.b({ filtre: 'highpass', de: 3600, a: 1800, duree: 0.04, gain: 0.7 });
+    c.t({ de: 760, a: 60, duree: 0.26, gain: 0.7, grain: 1.6 });
+    c.s({ de: 3800, sommet: 1400, a: 260, duree: 0.3, gain: 0.5, q: 1 });
+    tinter(c, [2093, 1568, 1318], { ecart: 0.04, duree: 0.7, gain: 0.07 });
+  },
+  // Le couvercle s'ouvre, et le tic-tac s'entend ; `montreVide` : le ressort n'est pas encore remonté.
+  montre: (c) => {
+    c.b({ filtre: 'highpass', de: 4200, a: 2600, duree: 0.022, gain: 0.6 });
+    c.m({ f: 3100, duree: 0.14, gain: 0.06 });
+    for (let i = 0; i < 3; i += 1) tic(c, 0.13 + i * 0.13, i % 2 ? 0.86 : 1);
+  },
+  montreVide: (c) => { tic(c, 0, 0.6); tic(c, 0.09, 0.5, 0.8); c.t({ type: 'triangle', de: 210, a: 110, duree: 0.12, gain: 0.3 }); },
+  // Le temps s'étire : chaque battement vient plus tard et plus grave que le précédent.
+  temps: (c) => {
+    let retard = 0.02;
+    for (let i = 0; i < 8; i += 1) {
+      tic(c, retard, 0.91 ** i, 1.1);
+      retard += 0.07 * 1.42 ** i;
+    }
+    c.t({ type: 'triangle', de: 520, a: 98, duree: 1.5, gain: 0.2, attaque: 0.04 });
+    c.t({ type: 'sawtooth', de: 261, a: 49, duree: 1.5, gain: 0.12, attaque: 0.04, voile: [1800, 700, 160] });
+    c.m({ f: 147, timbre: CLOCHE, duree: 2.4, gain: 0.3, retard: 0.04 });
+    c.s({ de: 3000, sommet: 900, a: 160, duree: 0.9, gain: 0.35, q: 1.1 });
+  },
+  // Une formule s'écrit en lettres de lumière ; ou à la craie, sur l'ardoise.
+  formule: (c) => {
+    const gamme = [523, 587, 659, 784, 880, 1046, 1175, 1318, 1568];
+    for (let i = 0; i < 10; i += 1) tinter(c, [gamme[Math.floor(Math.random() * gamme.length)] * (i > 6 ? 2 : 1)], { duree: 0.5, gain: 0.05, retard: 0.02 + i * 0.052 + alea(0, 0.02) });
+    c.b({ filtre: 'bandpass', q: 2.4, de: 5200, a: 7200, duree: 0.55, gain: 0.14, attaque: 0.08 });
+  },
+  craie: ({ t, b }) => {
+    let retard = 0;
+    for (let i = 0; i < 6; i += 1) {
+      const trait = alea(0.05, 0.11);
+      b({ filtre: 'bandpass', q: 2.8, de: alea(2300, 3300), a: alea(3000, 4300), duree: trait, gain: alea(0.35, 0.6), attaque: 0.012, retard });
+      if (i % 2 === 0) {
+        b({ filtre: 'bandpass', q: 3, de: 1500, a: 900, duree: 0.018, gain: 0.8, retard });
+        t({ de: 620, a: 380, duree: 0.022, gain: 0.22, retard });
+      }
+      retard += trait + alea(0.015, 0.05);
+    }
+  },
+  // Quelques mesures au violon, un coup d'archet après l'autre (voir `victoireViolon`).
+  violon: (c) => {
+    for (const [f, debut, tenue] of [[493.9, 0.07, 0.26], [587.3, 0.37, 0.27], [784, 0.67, 0.58], [740, 1.3, 0.22], [659.3, 1.55, 0.22], [587.3, 1.8, 0.24], [523.3, 2.07, 0.2], [659.3, 2.3, 0.2], [587.3, 2.53, 0.2], [440, 2.76, 0.21], [493.9, 3, 0.34], [392, 3.36, 0.56], [246.9, 3.36, 0.56]]) frotter(c, f, debut, tenue);
+  },
+  // L'obturateur, puis l'ampoule du flash.
+  declic: ({ t, b }) => {
+    b({ filtre: 'highpass', de: 3000, a: 1800, duree: 0.018, gain: 0.9 });
+    t({ de: 420, a: 180, duree: 0.03, gain: 0.4 });
+    b({ filtre: 'bandpass', q: 2, de: 2200, a: 1400, duree: 0.03, gain: 0.8, retard: 0.07 });
+    t({ de: 300, a: 140, duree: 0.04, gain: 0.35, retard: 0.07 });
+    b({ de: 6000, a: 300, duree: 0.24, gain: 0.5, retard: 0.012 });
+    t({ type: 'triangle', de: 3800, a: 9500, duree: 0.7, gain: 0.03, retard: 0.1, attaque: 0.2 });
+  },
+  // Son image du passé reste là où il n'est plus.
+  paradoxe: (c) => {
+    c.s({ de: 3600, sommet: 1400, a: 3800, duree: 0.5, gain: 0.3, q: 3 });
+    for (const f of [740, 1109, 1480]) c.m({ f, timbre: CLOCHE, duree: 1.2, gain: 0.07, attaque: 0.09 });
+    tic(c, 0.02, 0.8);
+    tic(c, 0.3, 0.7);
+  },
+  deviation: (c) => {
+    c.t({ type: 'triangle', de: 1250, a: 2300, duree: 0.16, gain: 0.3 });
+    c.s({ de: 900, sommet: 3200, a: 1400, duree: 0.2, gain: 0.4, q: 2 });
+    tinter(c, [2637], { duree: 0.4, gain: 0.08 });
+  },
+  tinte: (c) => { tinter(c, [[1568, 2093], [1760, 2637], [1318, 1976]][Math.floor(Math.random() * 3)], { ecart: 0.025, duree: 0.5, gain: 0.09 }); c.b({ filtre: 'highpass', de: 5200, a: 7600, duree: 0.12, gain: 0.2 }); },
+  palierLumiere: (c) => {
+    const f = 523 * 1.5 ** c.force;
+    tinter(c, [f, f * 1.5, f * 2], { ecart: 0.045, duree: 0.6, gain: 0.14 });
+    c.s({ de: 700, sommet: 3800, a: 1500, duree: 0.24, gain: 0.3, q: 1.2 });
+  },
+  microTirLumiere: (c) => {
+    c.t({ type: 'triangle', de: 3100, a: 1200, duree: 0.09, gain: 0.35 });
+    c.t({ de: 330, a: 110, duree: 0.09, gain: 0.35 });
+    tinter(c, [2637], { duree: 0.3, gain: 0.07 });
+  },
+  tirLumiere: (c) => {
+    c.t({ de: 260, a: 52, duree: 0.4, gain: 0.7, grain: 2 });
+    c.s({ de: 5200, sommet: 2200, a: 500, duree: 0.45, gain: 0.4, q: 1 });
+    for (const f of [523, 784, 1046, 1568]) for (const ecart of [0.996, 1.004]) c.t({ type: 'sawtooth', de: f * ecart * 1.02, a: f * ecart, duree: 0.5, gain: 0.05, voile: [5200, 3000, 600] });
+    tinter(c, [2093, 3136], { duree: 0.6, gain: 0.07 });
+  },
+  // L'impulsion se disperse en grains de lumière.
+  evaporationLumiere: (c) => {
+    c.b({ filtre: 'highpass', de: 2400, a: 6800, duree: 0.3, gain: 0.7 });
+    c.b({ de: 6200, a: 130, duree: 0.55, gain: 0.6, grain: 2.2 });
+    c.t({ de: 170, a: 36, duree: 0.55, gain: 0.8, grain: 2.2 });
+    tinter(c, [1046, 1568, 2093, 2637, 3136, 4186], { ecart: 0.022, duree: 0.8, gain: 0.07, retard: 0.02 });
+  },
+  poufLumiere: (c) => tinter(c, [alea(2600, 4200)], { duree: 0.18, gain: 0.2 }),
+  // La masse devient énergie : la sphère enfle pendant une seconde et demie, puis tout est rendu d'un coup.
+  tirEnergie: ({ t, b }) => {
+    for (const r of [1, 1.5, 2, 3]) t({ type: 'sawtooth', de: 55 * r, a: 110 * r, duree: 1.75, attaque: 1.45, gain: 0.16 / Math.sqrt(r), voile: [160, 900, 4200] });
+    for (const f of [523, 659, 784, 1046]) t({ de: f * 0.5, a: f, duree: 1.7, attaque: 1.4, gain: 0.07 });
+    b({ filtre: 'bandpass', q: 1, de: 300, sommet: 900, a: 3600, duree: 1.7, attaque: 1.45, gain: 0.35 });
+  },
+  captureEnergie: (c) => {
+    c.s({ de: 5200, sommet: 1600, a: 300, duree: 0.6, gain: 0.5, q: 1.4 });
+    c.t({ de: 180, a: 52, duree: 0.5, gain: 0.6, grain: 1.8 });
+    tinter(c, [1046, 784], { ecart: 0.07, gain: 0.07 });
+  },
+  battementEnergie: (c) => { c.t({ de: 96, a: 48, duree: 0.2, gain: 0.6, grain: 1.8 }); tinter(c, [alea(1200, 2600)], { duree: 0.3, gain: 0.08 }); },
+  evaporationEnergie: (c) => {
+    c.b({ filtre: 'highpass', de: 2200, a: 7800, duree: 0.45, gain: 0.7 });
+    c.b({ de: 9000, a: 80, duree: 1.7, gain: 0.8, grain: 3 });
+    c.t({ de: 120, a: 23, duree: 1.9, gain: 1, grain: 2.6 });
+    c.t({ de: 48, a: 22, duree: 2.4, gain: 0.8 });
+    for (const f of [261.6, 392, 523, 659, 784, 1046]) for (const ecart of [0.997, 1.003]) c.t({ type: 'sawtooth', de: f * ecart, a: f * ecart, duree: 2.8, gain: 0.05, retard: 0.06, attaque: 0.05, voile: [900, 5200, 300] });
+    tinter(c, [1046, 1318, 1568, 2093, 2637, 3136], { ecart: 0.06, duree: 2, gain: 0.07, retard: 0.1 });
+  },
   // ---------- déplacements ----------
   pas: ({ t, b, matiere }) => {
     if (matiere === 'neige') { b({ filtre: 'bandpass', q: 0.9, de: 2600, a: 1300, duree: 0.13, gain: 0.32, attaque: 0.02 }); t({ de: 150, a: 105, duree: 0.09, gain: 0.16 }); } else { b({ filtre: 'bandpass', q: 1, de: 2100, a: 1100, duree: 0.035, gain: 0.3 }); b({ de: 700, a: 200, duree: 0.07, gain: 0.3 }); }
@@ -447,6 +639,9 @@ const MIXAGE = {
   crepite: [2.4, 0.08], arc: [2.6, 0.2], impulsion: [0.82, 0.2], champ: [0.71, 0.2], foudre: [1, 0.45], tonnerre: [1, 0.8], ascension: [0.9, 0.25], charge: [0.92, 0.2], palier: [1, 0.2],
   rechargePrete: [1.1, 0.15], rechargeEnCours: [1.35, 0.05], tirFoudre: [1, 0.3], microTirFoudre: [3.4, 0.08], captureFoudre: [2, 0.25], battementFoudre: [2.5, 0.1], evaporationFoudre: [0.86, 0.45], poufFoudre: [1, 0.05],
   dome: [0.86, 0.25], domeRompu: [1, 0.4],
+  livre: [1.84, 0.08], pages: [0.68, 0.2], courbure: [0.64, 0.25], grandeCourbure: [1, 0.4], gravite: [0.56, 0.25], ascenseur: [0.89, 0.25], grains: [1.38, 0.2], relativite: [0.68, 0.35], repli: [0.28, 0.3], deplie: [1.12, 0.35],
+  montre: [0.72, 0.08], montreVide: [1.22, 0.05], temps: [0.94, 0.55], formule: [1.7, 0.4], craie: [0.67, 0.1], violon: [0.68, 0.5], declic: [1.8, 0.12], paradoxe: [0.91, 0.5], deviation: [0.73, 0.3], tinte: [2.16, 0.3], palierLumiere: [1.1, 0.3],
+  microTirLumiere: [3.55, 0.15], tirLumiere: [1.08, 0.35], evaporationLumiere: [1, 0.45], poufLumiere: [1.8, 0.2], tirEnergie: [0.72, 0.4], captureEnergie: [1, 0.35], battementEnergie: [1.46, 0.2], evaporationEnergie: [1.04, 0.85],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -454,9 +649,10 @@ const MIXAGE = {
 };
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
-// Quel son pour quel évènement du combat. Un tir électrique n'a pas les sons d'un trou noir.
+// Quel son pour quel évènement du combat. Un tir électrique ou lumineux n'a pas les sons d'un trou noir.
+const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie' };
 export function sonDe(e) {
-  const tir = (nom) => (e.genre === 'foudre' ? `${nom}Foudre` : nom);
+  const tir = (nom) => (`${nom}${PROPRES[e.genre]}` in SONS ? `${nom}${PROPRES[e.genre]}` : nom);
   switch (e.type) {
     case 'coup': {
       const niveau = NIVEAUX.includes(e.niveau) ? e.niveau : 'moyen';
@@ -601,14 +797,15 @@ export class Sons {
 
   // ---------- les couches d'un son ----------
   // Relie `noeud` à la voie : attaque, extinction, puis saturation si on la demande.
-  enveloppe(source, noeud, { gain, duree, retard = 0, attaque = 0.002, grain = 0 }, voie, compense = 1) {
+  enveloppe(source, noeud, { gain, duree, retard = 0, attaque = 0.002, tenue = 0, grain = 0 }, voie, compense = 1) {
     const { contexte } = this;
     const debut = contexte.currentTime + retard;
     const sommet = compense * (grain ? grain / 4 : gain);
     const volume = contexte.createGain();
     volume.gain.setValueAtTime(0, debut);
     volume.gain.linearRampToValueAtTime(sommet, debut + attaque);
-    volume.gain.exponentialRampToValueAtTime(sommet * 0.001, debut + Math.max(duree, attaque + 0.02));
+    if (tenue) volume.gain.setValueAtTime(sommet, debut + attaque + tenue);
+    volume.gain.exponentialRampToValueAtTime(sommet * 0.001, debut + Math.max(duree, attaque + tenue + 0.02));
     noeud.connect(volume);
     let fin = volume;
     if (grain) {
@@ -631,6 +828,17 @@ export class Sons {
     });
   }
 
+  vibrer(parametre, [rythme, ampleur], { duree, retard = 0 }) {
+    const debut = this.contexte.currentTime + retard;
+    const onde = this.contexte.createOscillator();
+    const force = this.contexte.createGain();
+    onde.frequency.value = rythme;
+    force.gain.value = ampleur;
+    onde.connect(force).connect(parametre);
+    onde.start(debut);
+    onde.stop(debut + duree);
+  }
+
   filtre(type, q, etapes, duree, retard) {
     const filtre = this.contexte.createBiquadFilter();
     filtre.type = type;
@@ -640,10 +848,11 @@ export class Sons {
   }
 
   couches(voie, hauteur) {
-    const ton = ({ type = 'sine', de, a, voile, ...o }) => {
+    const ton = ({ type = 'sine', de, a, voile, vibrato, ...o }) => {
       const oscillateur = this.contexte.createOscillator();
       oscillateur.type = type;
       this.glisser(oscillateur.frequency, [de * hauteur, a * hauteur], o.duree, o.retard);
+      if (vibrato) this.vibrer(oscillateur.detune, vibrato, o);
       this.enveloppe(oscillateur, voile ? oscillateur.connect(this.filtre('lowpass', 0.7, voile, o.duree, o.retard)) : oscillateur, o, voie);
     };
     const bruit = ({ filtre = 'lowpass', q = 0.7, de, sommet, a, ...o }) => {
@@ -705,6 +914,7 @@ export class Sons {
     if (matiere) this.jouer({ tissu: 'dechire', metal: 'tole', huile: 'claque' }[matiere], { pan });
     if (e.critique) this.jouer('entaille', { pan });
     if (e.type === 'coup' && e.foudre) this.jouer('crepite', { pan });
+    if (e.type === 'coup' && e.phenomene) this.jouer('tinte', { pan });
     if (e.plaquage) this.jouer('receptionDure', { pan });
     // Le monde retient son souffle après un coup décisif.
     if (this.air && e.ralenti > 0) {

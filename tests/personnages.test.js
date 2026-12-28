@@ -13,12 +13,12 @@ import { Sons, sonDe } from '../src/son.js';
 import { PHYSIQUE } from '../src/data/config.js';
 import { banc, BORD } from './banc.js';
 
-const NOUVEAUX = ['boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla'];
+const NOUVEAUX = ['boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla', 'einstein'];
 const nomDe = (id, coup) => personnage(id).moveset.coups[coup].nom;
 const commandesDe = (id) => personnage(id).moveset.commandes;
 
 test('chaque personnage est complet : moveset valide, nom, apparence', () => {
-  assert.deepEqual(PERSONNAGES.map((p) => p.id), ['stickman', 'boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla']);
+  assert.deepEqual(PERSONNAGES.map((p) => p.id), ['stickman', 'boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla', 'einstein']);
   for (const p of PERSONNAGES) {
     assert.doesNotThrow(() => verifierMoveset(p.moveset, p.moveset.animations ?? ANIMATIONS), p.nom);
     assert.ok(p.nom && p.devise && p.teinte && p.apparence.style && p.apparenceCible.cible);
@@ -36,15 +36,15 @@ test('un moveset mal écrit est refusé au démarrage', () => {
 
 // Commande → coup, pour tous les personnages au jeu complet.
 const AU_SOL = [
-  ['□', 'carre', [0, 0], { boxeur: 'jab1', epeiste: 'taille1', gigachad: 'jab1', hawking: 'bras1', tesla: 'direct' }, 'JAB'],
-  ['→ léger + □', 'carre', [0.5, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc' }, 'FORWARD_TILT'],
-  ['↑ léger + □', 'carre', [0, 0.5], { boxeur: 'tiltHaut', epeiste: 'hautTilt', gigachad: 'doubleBiceps', hawking: 'crunch', tesla: 'verticale' }, 'UP_TILT'],
-  ['↓ léger + □', 'carre', [0, -0.5], { boxeur: 'tiltBas', epeiste: 'basTilt', gigachad: 'grandEcart', hawking: 'decollage', tesla: 'champ' }, 'DOWN_TILT'],
-  ['L1', 'l1', [0, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc' }],
-  ['△', 'triangle', [0, 0], { boxeur: 'ruee', epeiste: 'perce', gigachad: 'arnold', hawking: 'trouNoir', tesla: 'bobine' }, 'NEUTRAL_SPECIAL'],
-  ['→ + △', 'triangle', [1, 0], { boxeur: 'bondi', epeiste: 'danse1', gigachad: 'poitrine', hawking: 'rafale', tesla: 'impulsions' }, 'SIDE_SPECIAL'],
-  ['↑ + △', 'triangle', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension' }, 'UP_SPECIAL'],
-  ['↓ + △', 'triangle', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome' }, 'DOWN_SPECIAL'],
+  ['□', 'carre', [0, 0], { boxeur: 'jab1', epeiste: 'taille1', gigachad: 'jab1', hawking: 'bras1', tesla: 'direct', einstein: 'coude' }, 'JAB'],
+  ['→ léger + □', 'carre', [0.5, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }, 'FORWARD_TILT'],
+  ['↑ léger + □', 'carre', [0, 0.5], { boxeur: 'tiltHaut', epeiste: 'hautTilt', gigachad: 'doubleBiceps', hawking: 'crunch', tesla: 'verticale', einstein: 'ascenseur' }, 'UP_TILT'],
+  ['↓ léger + □', 'carre', [0, -0.5], { boxeur: 'tiltBas', epeiste: 'basTilt', gigachad: 'grandEcart', hawking: 'decollage', tesla: 'champ', einstein: 'equivalence' }, 'DOWN_TILT'],
+  ['L1', 'l1', [0, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }],
+  ['△', 'triangle', [0, 0], { boxeur: 'ruee', epeiste: 'perce', gigachad: 'arnold', hawking: 'trouNoir', tesla: 'bobine', einstein: 'photoelectrique' }, 'NEUTRAL_SPECIAL'],
+  ['→ + △', 'triangle', [1, 0], { boxeur: 'bondi', epeiste: 'danse1', gigachad: 'poitrine', hawking: 'rafale', tesla: 'impulsions', einstein: 'relativite' }, 'SIDE_SPECIAL'],
+  ['↑ + △', 'triangle', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension', einstein: 'repli' }, 'UP_SPECIAL'],
+  ['↓ + △', 'triangle', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome', einstein: 'dilatation' }, 'DOWN_SPECIAL'],
 ];
 for (const id of NOUVEAUX) {
   test(`${id} : chaque commande au sol donne le bon coup`, () => {

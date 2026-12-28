@@ -13,7 +13,8 @@ import { creerDecor } from './render/arene.js';
 import { CameraJeu } from './render/camera.js';
 import { Effets } from './render/effets.js';
 import { CombattantVue } from './render/combattant.js';
-import { sceneDe } from './render/mouvement.js';
+import { Lumieres } from './render/lumiere.js';
+import { portion, sceneDe } from './render/mouvement.js';
 import { liberer } from './render/rendu.js';
 import { Spheres } from './render/spheres.js';
 import { TrousNoirs } from './render/trous.js';
@@ -75,6 +76,7 @@ export class Partie {
     // Pendant le décompte, chacun joue son entrée, s'il en a une.
     this.entrees = this.monde.combattants.map((c) => (c.moveset.animations?.entree ? doublure(c, { celebre: 'entree', imageEtat: 0 }) : c));
     this.scenario = null; // plan de victoire : { acteurs, temps }
+    this.photo = null; // l'image est figée comme une photographie : { image, duree }
     this.bilan = this.monde.combattants.map(() => ({ degats: 0, plusFort: 0, serie: 0, degatsSerie: 0, meilleureSerie: 0 }));
     this.vider();
   }
@@ -97,7 +99,14 @@ export class Partie {
       this.spheres = new Spheres(eclats, sol);
       scene.add(...this.spheres.objets);
     }
-    for (const { electricite } of this.vues) if (electricite) electricite.sol = sol;
+    if (genres.has('lumiere') || genres.has('energie')) {
+      this.lumieres = new Lumieres(eclats);
+      scene.add(...this.lumieres.objets);
+    }
+    this.vues.forEach(({ electricite, phenomenes }, i) => {
+      if (electricite) electricite.sol = sol;
+      if (phenomenes) Object.assign(phenomenes, { sol, zones: () => this.monde.zones.filter((z) => z.auteur === i) });
+    });
   }
 
   appliquerReglages() {
@@ -123,12 +132,15 @@ export class Partie {
     return this.scenario?.acteurs ?? (this.decompte > 0 ? this.entrees : this.monde.combattants);
   }
 
-  // Une image de plus dans l'entrée ou la victoire de chacun, avec ses sons.
+  // Une image de plus dans l'entrée ou la victoire de chacun, avec ses sons. `photo` : [image, durée], l'instant où tout se fige.
   jouerScenes(acteurs) {
+    if (this.photo && (this.photo.image += 1) >= this.photo.duree) this.photo = null;
+    if (this.photo) return;
     for (const acteur of acteurs) {
       const scene = sceneDe(acteur);
       if (!scene) continue;
       acteur.imageEtat += 1;
+      if (scene.photo?.[0] === acteur.imageEtat) this.photo = { image: 0, duree: scene.photo[1] };
       for (const [image, son] of scene.sons ?? []) if (image === acteur.imageEtat) this.sonner(acteur.id, { type: 'son', son, x: acteur.x });
     }
   }
@@ -253,7 +265,8 @@ export class Partie {
     const alpha = this.accumulateur / PAS;
     const combattants = this.acteurs;
     const cinema = combattants.some((c) => c.action?.coup.cinema);
-    if (dt > 0) {
+    this.photographier(rendu, alpha);
+    if (dt > 0 && !this.photo) {
       combattants.forEach((c, i) => {
         const vue = this.vues[i];
         vue.maj(c, alpha, dt * regles.vitesse * tempo);
@@ -264,27 +277,48 @@ export class Partie {
         this.sonner(c.id, { type: 'pas', x: c.x, echelle: vue.pas });
       });
       const tirs = this.scenario ? [] : this.monde.projectiles;
-      for (const genre of [this.trous, this.spheres]) genre?.maj(tirs, alpha, dt * regles.vitesse * tempo);
+      for (const genre of [this.trous, this.spheres, this.lumieres]) genre?.maj(tirs, alpha, dt * regles.vitesse * tempo);
       this.effets.maj(dt * tempo, combattants, this.vues, this);
       this.decor.maj(dt * tempo, combattants, this.camera.centre.x);
-      const gros = cinema || (this.gros && this.ralenti > 0) ? combattants.filter((c) => !c.estKO) : null;
-      if (this.scenario) {
-        this.scenario.temps += dt;
-        this.camera.celebrer(this.arene.plateformes[0], this.scenario.temps);
-      } else this.camera.maj(combattants, this.arene, dt, gros?.length ? gros : null);
-      this.decor.flou(THREE.MathUtils.clamp((15.2 - this.camera.distance) / 2.6, 0, 3));
+      this.filmer(dt, alpha, combattants.filter((c) => !c.estKO), cinema);
     }
     this.hud.cinema(cinema);
     this.hud.maj(this.monde, this.annonce, this.bilan);
     this.hud.degager(combattants.filter((c) => !c.estKO).map((c) => this.camera.place(c)));
     this.debug.maj(this.systeme, this.manette.nom, this.reglages.debug);
-    rendu.render(this.scene, this.camera.camera, dt, this.vues, this.trous?.lentilles);
+    rendu.render(this.scene, this.camera.camera, dt, this.vues, { trous: this.trous?.lentilles, bulles: this.lumieres?.bulles });
+  }
+
+  // La caméra suit ceux qui sont encore là, de plus près pendant une attaque ultime ; ou elle tourne autour du gagnant,
+  // et s'approche si sa mise en scène le demande (`plan`).
+  filmer(dt, alpha, presents, cinema) {
+    if (this.scenario) {
+      this.scenario.temps += dt;
+      const [heros] = presents;
+      const plan = sceneDe(heros)?.plan;
+      const image = heros.imageEtat + alpha;
+      const pres = plan?.avance ? portion(image, ...plan.avance) * (1 - portion(image, ...plan.recule)) : 0;
+      this.camera.celebrer(this.arene.plateformes[0], this.scenario.temps, pres, plan);
+    } else this.camera.maj(this.acteurs, this.arene, dt, presents.length && (cinema || (this.gros && this.ralenti > 0)) ? presents : null);
+    this.decor.flou(THREE.MathUtils.clamp((15.2 - this.camera.distance) / 2.6, 0, 3));
+  }
+
+  // Un éclair, puis un vieux tirage que l'on garde un instant sous les yeux ; ses couleurs reviennent doucement.
+  photographier(rendu, alpha) {
+    if (!this.photo) {
+      rendu.tirer(0, 0);
+      return;
+    }
+    const { image, duree } = this.photo;
+    const t = image + alpha;
+    rendu.tirer(Math.min(1, (duree - t) / 22), 0.9 * Math.max(0, 1 - t / 13) ** 2);
   }
 
   demonter() {
     for (const vue of this.vues) vue.detruire();
     this.trous?.detruire();
     this.spheres?.detruire();
+    this.lumieres?.detruire();
     this.effets.detruire();
     this.decor.detruire();
     liberer(this.scene);

@@ -8,10 +8,11 @@ import tenues
 
 
 class Piece:
-    def __init__(self, nom, detail, leger, poids, densite=1.0, peau=0, uv_source=False, source=None, saillie=0.012, ombre=1.0):
+    def __init__(self, nom, detail, leger, poids, densite=1.0, peau=0, uv_source=False, source=None, saillie=0.012, ombre=1.0, seule=False):
         self.nom, self.detail, self.leger, self.poids = nom, detail if isinstance(detail, list) else [detail], leger, poids
         self.densite, self.peau, self.uv_source, self.source, self.saillie = densite, peau, uv_source, source, saillie
         self.ombre = ombre  # part gardée des ombres de contact : les dents, cuites bouche fermée, seraient noires
+        self.seule = seule  # cachée d'ordinaire : elle ne jette pas d'ombre sur les autres
 
 
 def densite_peau(p, j):
@@ -187,9 +188,9 @@ def aplanir(chemin, tailles=3):
 
 
 def couverture(pieces, taille):
-    """Texels dont le centre tombe sur une pièce, dans le sens de l'image enregistrée."""
-    plein = np.zeros((taille, taille), bool)
-    for p in pieces:
+    """Numéro de la pièce sur laquelle tombe le centre de chaque texel (−1 : aucune), dans le sens de l'image enregistrée."""
+    qui = np.full((taille, taille), -1)
+    for k, p in enumerate(pieces):
         me = p.leger.data
         me.calc_loop_triangles()
         uv = np.empty(len(me.loops) * 2, np.float32)
@@ -207,8 +208,8 @@ def couverture(pieces, taille):
             v = ((x - A[0]) * (C_[1] - A[1]) - (C_[0] - A[0]) * (y - A[1])) / det
             w = ((B[0] - A[0]) * (y - A[1]) - (x - A[0]) * (B[1] - A[1])) / det
             m = (v >= 0) & (w >= 0) & (v + w <= 1)
-            plein[y[m], x[m]] = True
-    return plein
+            qui[y[m], x[m]] = k
+    return qui
 
 
 def prolonger(im, plein, marge):
@@ -226,6 +227,28 @@ def prolonger(im, plein, marge):
     return im, plein
 
 
+RATE = (255, 0, 255)  # ce qui n'a rien reçu : la version détaillée était trop loin de la légère
+
+
+def reboucher(im, qui, rate, passes=60):
+    """Remplit, de proche en proche, les texels d'une pièce que la cuisson a manqués.
+    Un morceau manqué en entier, sans voisin à qui ressembler, prend la couleur courante de sa pièce."""
+    im, plein = im.copy(), qui >= 0
+    garde = plein.copy()
+    garde[rate] = False
+    for _ in range(passes):
+        if not (plein & ~garde).any():
+            break
+        neuf, atteint = prolonger(im, garde, 1)
+        ici = plein & atteint & ~garde
+        im[ici] = neuf[ici]
+        garde |= ici
+    for k in np.unique(qui[plein & ~garde]):
+        if (garde & (qui == k)).any():
+            im[plein & ~garde & (qui == k)] = np.median(im[garde & (qui == k)], 0)
+    return im
+
+
 def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'), echantillons=6, base='couleur'):
     s = bpy.context.scene
     s.render.engine = 'CYCLES'
@@ -238,7 +261,9 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
         bpy.context.scene.world = bpy.data.worlds.new('monde')
     s.world.light_settings.distance = 0.35
     fichiers = {}
-    plein = couverture(pieces, taille)
+    qui = couverture(pieces, taille)
+    plein = qui >= 0
+    rate = np.zeros_like(plein)
     for p in pieces:
         for d in p.detail:
             d.hide_render = False
@@ -246,7 +271,7 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
     for nom in canaux:
         im = bpy.data.images.new(nom, taille, taille, alpha=False, float_buffer=False)
         im.colorspace_settings.name = 'sRGB' if nom == 'couleur' else 'Non-Color'
-        im.generated_color = {'normal': (0.5, 0.5, 1, 1), 'ao': (1, 1, 1, 1), 'orm': (1, 0.6, 0, 1)}.get(nom, (0.2, 0.2, 0.2, 1))
+        im.generated_color = {'normal': (0.5, 0.5, 1, 1), 'ao': (1, 1, 1, 1), 'orm': (1, 0.6, 0, 1)}.get(nom, (*[k / 255 for k in RATE], 1))
         canal({'couleur': 'couleur', 'orm': 'orm'}.get(nom, 'rendu'))
         s.cycles.samples = 48 if nom == 'ao' else echantillons
         for p in pieces:
@@ -261,6 +286,9 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
             bpy.ops.object.select_all(action='DESELECT')
             for d in p.detail:
                 d.select_set(True)
+            for autre in pieces:
+                for d in autre.detail:
+                    d.hide_render = autre.seule and autre is not p
             p.leger.select_set(True)
             bpy.context.view_layer.objects.active = p.leger
             genre = {'couleur': 'EMIT', 'orm': 'EMIT', 'normal': 'NORMAL', 'ao': 'AO'}[nom]
@@ -280,7 +308,12 @@ def cuire(pieces, prefixe, taille=2048, canaux=('couleur', 'orm', 'normal', 'ao'
         bpy.data.images.remove(im)
         if nom == 'normal':
             aplanir(chemin)
-        a = prolonger(np.array(Image.open(chemin).convert('RGB')).astype(float), plein, 10)[0]
+        a = np.array(Image.open(chemin).convert('RGB')).astype(float)
+        if nom == 'couleur':  # les mêmes points manquent aux images suivantes
+            rate = plein & (a == RATE).all(-1)
+            print('  manqués :', int(rate.sum()), 'texels')
+            a[~plein] = 51
+        a = prolonger(reboucher(a, qui, rate), plein, 10)[0]
         Image.fromarray(np.round(a).astype(np.uint8)).save(chemin)
     canal('rendu')
     return fichiers
@@ -325,9 +358,21 @@ def carte(lots, taille, peindre, fichier, marge=14):
 
 
 # ---------- export ----------
+def couper_en_triangles(me):
+    """Une découpe laisse des faces à cinq côtés ou plus, pour lesquelles Blender ne sait pas calculer de tangentes."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    larges = [f for f in bm.faces if len(f.verts) > 4]
+    if larges:
+        bmesh.ops.triangulate(bm, faces=larges)
+        bm.to_mesh(me)
+    bm.free()
+
+
 def donnees(piece):
     """Sommets dédoublés aux coutures UV, normales, tangentes, poids."""
     me = piece.leger.data
+    couper_en_triangles(me)
     me.calc_loop_triangles()
     me.calc_tangents(uvmap='atlas')
     nl = len(me.loops)
@@ -461,12 +506,13 @@ def exporter(chemin, j, groupes, infos, morphes=None):
             attributs['_SEUIL'] = g.acces(c('seuil')[:, None], 'SCALAR', 5126)
         idx = np.concatenate([d['i'] + b for d, b in zip(lots, base)])
         prim = dict(attributes=attributs, indices=g.acces(idx.ravel()[:, None], 'SCALAR', 5123 if base[-1] < 65536 else 5125, cible=34963), material=len(g.j['materials']))
-        if morphes:
-            formes = [[f(d) for d in lots] for f in morphes.values()]
+        formes = {k: [f(d) for d in lots] for k, f in (morphes or {}).items()}
+        formes = {k: f for k, f in formes.items() if any(np.abs(x).max() > 1e-6 for x in f)}  # une chevelure n'a que faire des doigts
+        if formes:
             prim['targets'] = [dict(POSITION=g.acces(jeu(np.concatenate(f)), 'VEC3', 5126, bornes=True),
-                                    NORMAL=g.acces(jeu(np.concatenate([tourner_normales(d, x) for d, x in zip(lots, f)])), 'VEC3', 5126)) for f in formes]
+                                    NORMAL=g.acces(jeu(np.concatenate([tourner_normales(d, x) for d, x in zip(lots, f)])), 'VEC3', 5126)) for f in formes.values()]
         g.j['materials'].append(dict(name=nom))
-        g.j['meshes'].append(dict(name=nom, primitives=[prim], **(dict(weights=[0] * len(morphes), extras=dict(targetNames=list(morphes))) if morphes else {})))
+        g.j['meshes'].append(dict(name=nom, primitives=[prim], **(dict(weights=[0] * len(formes), extras=dict(targetNames=list(formes))) if formes else {})))
         g.j['nodes'].append(dict(name=nom, mesh=len(g.j['meshes']) - 1, skin=0))
         primitives.append(len(g.j['nodes']) - 1)
         print(f'  {nom}: {base[-1]} sommets, {len(idx)} triangles')

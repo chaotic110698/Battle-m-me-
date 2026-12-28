@@ -11,8 +11,9 @@ const { lerp } = THREE.MathUtils;
 
 const SOMMETS = `
   attribute vec3 tangente; attribute vec3 trait; attribute vec3 teinte;
-  uniform float hauteur; varying float vTravers; varying float vForce; varying vec3 vTeinte;
+  uniform float hauteur; varying float vTravers; varying float vForce; varying vec3 vTeinte; varying vec3 vLieu;
   void main() {
+    vLieu = position;
     vec4 vue = modelViewMatrix * vec4(position, 1.0);
     vec3 vers = normalize(vue.xyz);
     vec3 travers = cross((modelViewMatrix * vec4(tangente, 0.0)).xyz, vers);
@@ -47,8 +48,8 @@ export function suite(graine) {
 
 export class Foudre {
   // `points` : combien de points de lignes il peut montrer à la fois ; au-delà, les derniers éclairs demandés manquent.
-  // `couleur` : celle des éclairs qui n'en demandent pas une autre.
-  constructor(points = 1500, couleur = new THREE.Color(0x7fbcff)) {
+  // `couleur` : celle des éclairs qui n'en demandent pas une autre ; `pixels` : une autre façon de peindre le ruban (ecriture.js).
+  constructor(points = 1500, couleur = new THREE.Color(0x7fbcff), pixels = PIXELS) {
     this.max = points;
     this.couleur = couleur;
     this.pris = 0;
@@ -63,7 +64,7 @@ export class Foudre {
     for (let i = 0; i < points - 1; i += 1) index.set([i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3], i * 6);
     geometrie.setIndex(new THREE.BufferAttribute(index, 1));
     const materiau = new THREE.ShaderMaterial({
-      uniforms: { hauteur: { value: 720 } }, vertexShader: SOMMETS, fragmentShader: PIXELS, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { hauteur: { value: 720 } }, vertexShader: SOMMETS, fragmentShader: pixels, transparent: true, premultipliedAlpha: true, depthWrite: false, side: THREE.DoubleSide,
     });
     this.maille = new THREE.Mesh(geometrie, materiau); // à placer directement dans la scène
     Object.assign(this.maille, { frustumCulled: false, renderOrder: 9, visible: false });

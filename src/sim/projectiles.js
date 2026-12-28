@@ -1,16 +1,20 @@
-// Les tirs : ce qu'un combattant lance et qui vit ensuite sa propre vie dans l'arène : trous noirs, sphères électriques.
+// Les tirs : ce qu'un combattant lance et qui vit ensuite sa propre vie dans l'arène : trous noirs, sphères électriques, lumière.
 // Un coup décrit le sien dans `tir` (champs : src/data/movesets/base.js). Il file tout droit, touche une fois, puis
 // s'évapore ; celui qui `immobilise` garde d'abord sa victime, en son centre ou, s'il `colle`, là où elle se trouve.
-// Celui qui a une `duree` reste sur place, attire tout ce qui l'entoure, puis éclate.
-// Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js, src/render/spheres.js).
+// Celui qui a une `duree` reste sur place, attire tout ce qui l'entoure, puis éclate ; celui qui `explose` éclate dès qu'il
+// touche. Un espace courbé (`devie`) fait dévier les petits, une zone de temps ralenti (temps.js) les freine.
+// Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js, spheres.js, lumiere.js).
 import { CAPTIVITE, CHARGE, CORPS, IMAGES_PAR_SECONDE } from '../data/config.js';
-import { frapper, touche } from './combat.js';
+import { frapper, touche, zonesActives } from './combat.js';
 import { palierDe, tirDe } from './moveset.js';
+import { tempsEn } from './temps.js';
 
 const DT = 1 / IMAGES_PAR_SECONDE;
 // Part des dégâts d'un tir qui retient sa victime : au contact, peu à peu, puis quand il s'évapore.
 const PARTS = { contact: 0.3, tenue: 0.4, fin: 0.3 };
 const EGAUX = 0.06; // m : deux tirs de cette différence de rayon s'annulent
+const BORD_COURBE = 0.4; // m : l'espace se courbe un peu au-delà de la zone qui frappe
+const RAD = Math.PI / 180;
 
 // Une valeur, ou deux : sans charge et à pleine charge.
 const selon = (valeur, part) => (Array.isArray(valeur) ? valeur[0] + (valeur[1] - valeur[0]) * part : valeur);
@@ -32,6 +36,8 @@ export function creerTir(auteur, { coup, action, rang }, id) {
     id, auteur: auteur.id, action, tir, part, rang, palier: palierDe(coup.tir, action.charge),
     x, y, xPrecedent: x, yPrecedent: y, rayon: place.rayon, sens: auteur.sens,
     vx: auteur.sens * selon(tir.vitesse, part),
+    vy: 0,
+    ...(tir.longueur && { parcouru: 0, x2: x, y2: y }), // un faisceau : (x2, y2) est l'autre bout
     portee: tir.portee === undefined ? Infinity : selon(tir.portee, part), // mètres qu'il peut encore parcourir
     age: 0,
     reste: tir.duree ?? Infinity, // images, pour celui qui reste sur place
@@ -55,7 +61,8 @@ function plancher(cible, arene) {
   return Math.max(-Infinity, ...sous.map((s) => s.y));
 }
 
-const atteignable = (c, p) => c.id !== p.auteur && !c.estKO && !(c.invincibilite > 0) && !c.intangible && c.tenuPar === null;
+const visible = (c, p) => c.id !== p.auteur && !c.estKO && !(c.invincibilite > 0) && c.tenuPar === null;
+const atteignable = (c, p) => visible(c, p) && !c.intangible;
 
 // Le coup que donne un tir, vu par les règles de contact (combat.js).
 const contact = (p, cible, combattants, attaque) => ({
@@ -87,11 +94,12 @@ function retenir(p, combattants, arene, evenements) {
   if (cible.captif.reste <= 0) eclater(p, combattants, evenements);
 }
 
-// Fin d'un trou noir qui retenait quelqu'un, ou qui attirait tout : ce qui lui reste d'énergie part d'un coup.
-function eclater(p, combattants, evenements) {
+// Fin d'un trou noir qui retenait quelqu'un, d'une sphère qui attirait tout, d'une impulsion qui touche : ce qui lui reste
+// d'énergie part d'un coup. `touchee` : celui qu'il vient de heurter, s'il y en a un.
+function eclater(p, combattants, evenements, touchee = null) {
   const { eclatement } = p.tir;
   const attaque = eclatement ? { ...p.attaque, ...eclatement, immobilise: 0 } : { ...p.attaque, degats: p.attaque.degats * PARTS.fin, immobilise: 0 };
-  const touches = combattants.filter((c) => c.id === p.captif || (eclatement && atteignable(c, p) && Math.hypot(c.x - p.x, c.y + c.hauteur / 2 - p.y) < eclatement.rayon));
+  const touches = combattants.filter((c) => c.id === p.captif || c === touchee || (eclatement && atteignable(c, p) && Math.hypot(c.x - p.x, c.y + c.hauteur / 2 - p.y) < eclatement.rayon));
   evaporer(p, evenements, { eclate: true, secousse: attaque.secousse, ralenti: attaque.ralenti });
   for (const cible of touches) frapper({ ...contact(p, cible, combattants, attaque), sens: Math.sign(cible.x - p.x) || p.sens }, combattants, evenements);
 }
@@ -110,12 +118,39 @@ function attirer(p, combattants) {
   }
 }
 
+// Là où un coup courbe l'espace, la course des petits tirs adverses se plie peu à peu vers le haut : ils passent au-dessus
+// de lui et continuent, à la même vitesse. Rien n'est renvoyé.
+function devier(p, combattants, evenements) {
+  for (const c of combattants) {
+    const { devie } = c.action?.coup ?? {};
+    if (!devie || c.id === p.auteur || !p.vx || p.rayon > devie.rayon) continue;
+    if (!zonesActives(c).some((z) => Math.hypot(z.x - p.x, z.y - p.y) < z.rayon + p.rayon + BORD_COURBE)) continue;
+    const vitesse = Math.hypot(p.vx, p.vy);
+    const angle = Math.min(Math.asin(p.vy / vitesse) + devie.parImage * RAD, devie.max * RAD);
+    if (!p.devie) evenements.push({ type: 'deviation', id: c.id, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, genre: p.tir.genre });
+    p.devie = true;
+    p.vx = Math.sign(p.vx) * Math.cos(angle) * vitesse;
+    p.vy = Math.sin(angle) * vitesse;
+  }
+}
+
+// La plus petite distance entre deux tirs pendant cette image : les plus rapides ne se croisent pas sans se voir.
+function ecartMinimal(a, b) {
+  const [x, y] = [a.xPrecedent - b.xPrecedent, a.yPrecedent - b.yPrecedent];
+  const [dx, dy] = [a.x - b.x - x, a.y - b.y - y];
+  const t = Math.min(1, Math.max(0, -(x * dx + y * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x + dx * t, y + dy * t);
+}
+
+// Un faisceau passe au travers des petits tirs, sans les détruire ; un gros trou noir l'avale quand même.
+const seTraversent = (a, b) => (a.tir.traverse ?? 0) >= b.rayon || (b.tir.traverse ?? 0) >= a.rayon;
+
 // Le plus gros avale le plus petit ; à taille égale, ils disparaissent tous les deux.
 function seRencontrer(projectiles, evenements) {
   for (const [i, a] of projectiles.entries()) {
     for (const b of projectiles.slice(i + 1)) {
-      if (a.fini || b.fini || a.auteur === b.auteur || a.captif !== null || b.captif !== null) continue;
-      if (Math.hypot(a.x - b.x, a.y - b.y) > a.rayon + b.rayon) continue;
+      if (a.fini || b.fini || a.auteur === b.auteur || a.captif !== null || b.captif !== null || seTraversent(a, b)) continue;
+      if (ecartMinimal(a, b) > a.rayon + b.rayon) continue;
       const ecart = a.rayon - b.rayon;
       if (ecart < EGAUX) evaporer(a, evenements);
       if (ecart > -EGAUX) evaporer(b, evenements);
@@ -124,8 +159,13 @@ function seRencontrer(projectiles, evenements) {
 }
 
 function toucher(p, combattants, evenements) {
+  for (const c of combattants) if (c.intangible && visible(c, p) && touche(p, c)) c.dedoubler(evenements);
   const cible = combattants.find((c) => atteignable(c, p) && touche(p, c));
   if (!cible) return;
+  if (p.tir.explose) {
+    eclater(p, combattants, evenements, cible);
+    return;
+  }
   const { degats, immobilise } = p.attaque;
   const issue = frapper(contact(p, cible, combattants, p.attaque), combattants, evenements);
   if (issue !== 'captif') {
@@ -143,7 +183,7 @@ function toucher(p, combattants, evenements) {
 
 // Une image de la vie de tous les tirs, puis départ de ceux que les combattants viennent de lancer.
 export function avancerProjectiles(monde, evenements) {
-  const { combattants, projectiles, arene } = monde;
+  const { combattants, projectiles, zones, arene } = monde;
   for (const p of projectiles) {
     p.xPrecedent = p.x;
     p.yPrecedent = p.y;
@@ -158,9 +198,22 @@ export function avancerProjectiles(monde, evenements) {
       eclater(p, combattants, evenements);
       continue;
     }
-    p.x += p.vx * DT;
-    p.portee -= Math.abs(p.vx) * DT;
-    if (p.portee <= 0 || dansUnSolide(p, arene)) evaporer(p, evenements);
+    devier(p, combattants, evenements);
+    const dt = DT * (p.tir.lumiere ? 1 : tempsEn(zones, p.x, p.y, p.auteur));
+    const pas = Math.hypot(p.vx, p.vy) * dt;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.portee -= pas;
+    if (p.tir.longueur) {
+      p.parcouru += pas;
+      const part = pas ? (Math.min(p.tir.longueur, p.parcouru) / pas) * dt : 0;
+      p.x2 = p.x - p.vx * part;
+      p.y2 = p.y - p.vy * part;
+    }
+    if (p.portee <= 0 || dansUnSolide(p, arene)) {
+      if (p.tir.explose) eclater(p, combattants, evenements);
+      else evaporer(p, evenements);
+    }
   }
   for (const c of combattants) {
     for (const depart of c.tirs.splice(0)) {
@@ -172,6 +225,6 @@ export function avancerProjectiles(monde, evenements) {
   }
   seRencontrer(projectiles, evenements);
   for (const p of projectiles) if (!p.fini && p.captif === null) toucher(p, combattants, evenements);
-  const { gauche, droite } = arene.limites;
-  monde.projectiles = projectiles.filter((p) => !p.fini && p.x > gauche - 2 && p.x < droite + 2);
+  const { gauche, droite, haut } = arene.limites;
+  monde.projectiles = projectiles.filter((p) => !p.fini && p.x > gauche - 2 && p.x < droite + 2 && p.y < haut + 4);
 }

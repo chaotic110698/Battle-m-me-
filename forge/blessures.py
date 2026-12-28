@@ -262,6 +262,7 @@ def stickman(C, pieces):
 # ---------- Épéiste : la tenue se déchire ----------
 # Ce qu'on voit par une déchirure : rien du tout, la chemise, la chemise puis la peau, la peau éraflée, une simple griffure, le cuir à vif.
 VIDE, CHEMISE, CHEMISE_PEAU, PEAU, GRIFFURE, BRULURE, CUIR = 0.0, 0.2, 0.4, 0.6, 0.78, 0.87, 1.0
+TRICOT = 0.135  # le pull porté sous la veste
 DESSOUS = {
     'peau': GRIFFURE, 'casaque': CHEMISE_PEAU, 'lin': PEAU, 'culotte': CHEMISE,
     **dict.fromkeys(('basques', 'doublure', 'mancheron', 'doublurem', 'col', 'chapeau'), VIDE),
@@ -458,6 +459,66 @@ def tesla(C, pieces):
         sol = marche(0.75, 0.05, p[:, 2]) * 0.22
         poussiere = 0.50 - sol - 0.16 * marche(0.20, 0.06, pres) + fbm3(p, 9, 5, 0.6, 90) * 0.75 + (0.22 if nom == 'peau' else 0)
         return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, dessous), np.clip(poussiere, 0.25, 1)], 1)
+    return peindre
+
+
+# ---------- Albert Einstein : le scientifique désordonné. Tout se froisse, puis la poussière s'en mêle ; la veste ne craque qu'à la fin ----------
+# Mêmes colonnes que DECHIRURES. Une emmanchure qui se découd, une poche arrachée, quelques accrocs au pull : jamais de blessure.
+DECHIRURES_EINSTEIN = {
+    'veste': [
+        ((-0.205, -0.055, 1.385), (-0.15, -0.35, -0.9), 0.052, 0.017, 0.55, None), ((0.205, -0.050, 1.390), (0.15, -0.35, -0.9), 0.052, 0.017, 0.63, None),
+        ((-0.300, -0.050, 1.235), (-0.5, 0.35, -0.75), 0.045, 0.015, 0.62, (0.3, -0.7, -0.3)), ((0.300, -0.045, 1.250), (0.5, 0.35, -0.75), 0.045, 0.015, 0.70, None),
+        ((-0.415, -0.150, 1.130), (-0.35, -0.65, -0.5), 0.045, 0.014, 0.69, None), ((0.415, -0.150, 1.130), (0.35, -0.65, -0.5), 0.045, 0.014, 0.58, (-0.2, 0.7, -0.6)),
+        ((-0.175, -0.020, 1.130), (0.1, -0.6, 0.75), 0.060, 0.019, 0.58, (0.1, 0.7, 0.4)), ((0.175, -0.010, 1.110), (0.1, 0.6, 0.75), 0.060, 0.019, 0.65, (0.1, -0.7, 0.4)),
+        ((0.070, 0.140, 1.200), (0.75, 0, -0.6), 0.070, 0.020, 0.60, (0.3, 0, 0.9)), ((-0.080, 0.140, 1.330), (0.7, 0, 0.6), 0.055, 0.017, 0.71, None),
+        ((-0.130, -0.120, 1.200), (0.3, 0, -0.95), 0.045, 0.015, 0.73, None), ((0.130, -0.120, 1.060), (0.8, 0, -0.5), 0.045, 0.015, 0.68, None),
+    ],
+    'pull': [
+        ((0.028, -0.150, 1.150), (0.7, 0, 0.55), 0.024, 0.011, 0.57, None), ((-0.045, -0.150, 1.070), (0.6, 0, -0.75), 0.026, 0.011, 0.62, None),
+        ((-0.020, -0.150, 1.235), (0.9, 0, 0.2), 0.020, 0.010, 0.68, None), ((0.050, -0.145, 1.010), (0.8, 0, -0.4), 0.028, 0.012, 0.72, None),
+    ],
+    'pantalon': [((-0.150, -0.090, 0.505), (0.9, 0, 0.25), 0.040, 0.017, 0.66, (0.1, -0.2, -0.9)), ((0.152, -0.090, 0.480), (0.9, 0, -0.25), 0.036, 0.016, 0.74, None)],
+}
+DESSOUS_EINSTEIN = {
+    'veste': TRICOT, 'pull': CHEMISE, 'encolure': CHEMISE, 'pantalon': PEAU, **dict.fromkeys(('col', 'ganse', 'pan'), CHEMISE_PEAU),
+    **dict.fromkeys(('peau', 'mains'), GRIFFURE), 'chaussures': CUIR,
+}
+
+
+def einstein(C, pieces):
+    """Mêmes valeurs que `epeiste`."""
+    E = Enveloppe(C, [p for p in pieces if p.nom in DECHIRURES_EINSTEIN])
+    rng = np.random.default_rng(1905)
+    traits = {}
+    for nom, liste in DECHIRURES_EINSTEIN.items():
+        traits[nom] = []
+        for centre, sens, demi, large, niveau, equerre in liste:
+            trait = np.concatenate([E.tracer(centre, demi, rng, -np.asarray(sens, float), 0.12)[:0:-1], E.tracer(centre, demi, rng, sens, 0.12)])
+            traits[nom].append((trait, large, niveau, 1.0))
+            if equerre:
+                traits[nom].append((E.tracer(trait[int(len(trait) * 0.62)], demi * 0.9, rng, equerre, 0.12), large * 0.8, niveau + 0.06, 0.0))
+
+    def peindre(p, nom):
+        n = len(p)
+        dessous = DESSOUS_EINSTEIN.get(nom)
+        if dessous is None:  # yeux, dents, langue : intacts
+            return np.stack([np.ones(n), np.full(n, CUIR), np.ones(n)], 1)
+        ouvre = np.full(n, 1.4)
+        flou = np.stack([fbm3(p, 70, 3, 0.6, 5 + k * 7) for k in range(3)], 1)
+        gros = np.stack([fbm3(p, 24, 2, 0.5, 50 + k * 7) for k in range(3)], 1)
+        q = p + flou * 0.0050 + gros * 0.005
+        for trait, large, niveau, deux in traits.get(nom, []):
+            l = max(np.linalg.norm(np.diff(trait, axis=0), axis=1).sum(), 1e-6)
+            i, d, s = mesurer(q, trait, large * 3.5)
+            u, w = np.abs(s / l * (1 + deux) - deux) ** 1.7, d / large
+            ouvre[i] = np.minimum(ouvre[i], niveau + OUVRE * (w + np.sqrt(w ** 2 + 4 * u ** 2)) / 2)
+        # La poussière prend d'abord les genoux, les coudes et le bas ; même à la fin, elle n'en couvre que la moitié.
+        coudes = np.min([np.linalg.norm(p - C.j['avant' + c], axis=1) for c in 'GD'], 0)
+        propre = fbm3(p, 9, 5, 0.6, 90) - marche(0.35, 0.03, p[:, 2]) * 0.12 - np.exp(-((p[:, 2] - 0.51) / 0.08) ** 2) * 0.20 - 0.18 * marche(0.14, 0.05, coudes)
+        rang = np.argsort(np.argsort(propre)) / n
+        ceinture = np.exp(-((p[:, 2] - 0.86) / 0.09) ** 2) * (nom == 'pantalon')  # pas de tache là où elle prêterait à rire
+        poussiere = np.interp(rang, [0, 0.15, 0.35, 0.5, 1], [0.20, 0.38, 0.62, 0.86, 1.6]) + ceinture + {'peau': 0.12, 'mains': 0.08, 'pantalon': 0, 'veste': 0, 'chaussures': -0.05}.get(nom, 0.10)
+        return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, dessous), np.clip(poussiere, 0.03, 1)], 1)
     return peindre
 
 

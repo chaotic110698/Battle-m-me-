@@ -2,11 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { PERSONNAGES } from '../src/data/personnages.js';
 import { ARENES } from '../src/data/arena.js';
 import { AMBIANCES } from '../src/data/ambiances.js';
 import { ETOFFES } from '../src/data/etoffes.js';
 import { ANIMATIONS } from '../src/data/animations.js';
+import { DEJA_ECRIT, FORMULES, LECON, SIGNES, SYMBOLES } from '../src/data/ecriture.js';
 import { FIGURES, TENUES } from '../src/data/figures.js';
 import { sonDe } from '../src/son.js';
 
@@ -60,10 +62,12 @@ test('chaque modèle a le squelette commun et les expressions du visage', () => 
     const avecLame = Object.values(moveset.coups).some((c) => c.lame);
     assert.equal(os.has('arme'), avecLame, `${apparence.style} : os de l'arme`);
     const corps = modele.meshes.find((m) => m.name === 'corps');
-    // Celui qui prend la pose sourit et déplie les doigts ; un culturiste bande aussi ses muscles.
+    // Celui qui prend la pose sourit et déplie les doigts ; un culturiste bande aussi ses muscles ; un savant tire la langue,
+    // hausse les sourcils, et finit débraillé.
     const pose = Object.values(moveset.animations ?? {}).some((a) => a.figure || a.figures);
     const mains = [...doigtsDe(moveset)].flatMap((forme) => ['G', 'D'].map((cote) => forme + cote));
-    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose || apparence.fauteuil ? ['sourire'] : []), ...(apparence.aura ? ['contracte'] : []), ...mains].sort(), apparence.style);
+    assert.deepEqual([...corps.extras.targetNames].sort(), ['cligne', 'effort', 'douleur', ...(pose || apparence.fauteuil ? ['sourire'] : []), ...(apparence.aura ? ['contracte'] : []), ...(apparence.savant ? ['langue', 'sourcil', 'pan'] : []), ...mains].sort(), apparence.style);
+    if (apparence.savant) assert.ok(modele.meshes.find((m) => m.name === 'poils').extras.targetNames.includes('ebouriffe'), 'cheveux ébouriffés');
     // Chaque étoffe tient à un os qui existe.
     const { nappes = [], bourrelets = [] } = ETOFFES[apparence.style] ?? {};
     for (const e of [...nappes, ...bourrelets]) assert.ok(os.has(e.os), `étoffe sur « ${e.os} »`);
@@ -84,17 +88,24 @@ test('les objets que sortent les personnages existent, et chaque pose qui en tie
     const texte = JSON.stringify(moveset.animations ?? {});
     for (const [nom, { tient = {} }] of Object.entries(FIGURES)) {
       if (!texte.includes(`"${nom}"`)) continue;
-      for (const [objet, main] of Object.entries(tient)) {
-        assert.ok(objets.includes(objet), `${apparence.style} : « ${objet} » de la pose « ${nom} »`);
-        assert.ok(TENUES[objet] && ['A', 'B'].includes(main), nom);
+      for (const [tenue, main] of Object.entries(tient)) {
+        assert.ok(TENUES[tenue] && ['A', 'B'].includes(main), nom);
+        assert.ok(objets.includes(TENUES[tenue].objet ?? tenue), `${apparence.style} : « ${tenue} » de la pose « ${nom} »`);
       }
+    }
+    // Un coup ordinaire peut aussi se donner avec un objet.
+    for (const [nom, { tient = {} }] of Object.entries(moveset.animations ?? {})) {
+      for (const [tenue, main] of Object.entries(tient)) assert.ok(TENUES[tenue] && objets.includes(TENUES[tenue].objet ?? tenue) && ['G', 'D'].includes(main), `${apparence.style} : « ${tenue} » du geste « ${nom} »`);
     }
   }
 });
 
-test('chaque mise en scène existe, avec ses poses, ses sons et ses éclairs', () => {
-  const source = readFileSync(new URL('../src/render/electricite.js', import.meta.url), 'utf8');
-  const dessinee = (nom) => assert.match(source, new RegExp(`^  ${nom}[(:]`, 'm'), `éclairs « ${nom} »`);
+test('chaque mise en scène existe, avec ses poses, ses sons et ses effets', () => {
+  const dessins = (fichier) => {
+    const source = readFileSync(new URL(`../src/render/${fichier}.js`, import.meta.url), 'utf8');
+    return (nom) => assert.match(source, new RegExp(`^  ${nom}[(:]`, 'm'), `${fichier} : « ${nom} »`);
+  };
+  const [dessinee, montre] = [dessins('electricite'), dessins('phenomenes')];
   for (const { id, moveset } of PERSONNAGES) {
     const { animations = ANIMATIONS, victoires = ['victoire'], coups, bruits = {} } = moveset;
     for (const nom of [...victoires, ...(animations.entree ? ['entree'] : [])]) {
@@ -103,12 +114,50 @@ test('chaque mise en scène existe, avec ses poses, ses sons et ses éclairs', (
       for (const [, figure] of scene.figures ?? []) assert.ok(FIGURES[figure], `${id} : pose « ${figure} »`);
       for (const [, son] of scene.sons ?? []) assert.ok(sonDe({ type: 'son', son }), `${id} : son « ${son} »`);
       if (scene.foudre) dessinee(scene.foudre);
+      if (scene.phenomene) montre(scene.phenomene);
+    }
+    // Les poses de ses gestes, et celles qu'il prend quand il fatigue.
+    for (const [nom, animation] of Object.entries(animations)) {
+      for (const { figures = [] } of [animation, ...(animation.selonDegats ?? [])]) for (const [, figure] of figures) assert.ok(figure === null || FIGURES[figure], `${id}, ${nom} : pose « ${figure} »`);
     }
     for (const coup of Object.values(coups)) {
       for (const [, son] of coup.sons ?? []) assert.ok(sonDe({ type: 'son', son }), `${coup.nom} : son « ${son} »`);
       if (coup.foudre) dessinee(coup.foudre);
+      if (coup.phenomene) {
+        montre(coup.phenomene);
+        assert.ok(SYMBOLES[coup.phenomene]?.length, `${coup.nom} : aucun symbole`);
+      }
     }
     for (const son of Object.values(bruits)) assert.ok(sonDe({ type: 'son', son }), `${id} : bruit « ${son} »`);
+  }
+});
+
+test('chaque formule ne se sert que de signes que la main sait tracer', () => {
+  const textes = [...Object.values(FORMULES), ...Object.values(SYMBOLES).flat(), ...[...DEJA_ECRIT, ...LECON].map(([texte]) => texte)];
+  for (const texte of textes) {
+    for (const signe of texte.replaceAll(/\\(frac|sqrt)|[\s^_{}]/g, '')) assert.ok(SIGNES[signe], `« ${signe} » de « ${texte} »`);
+  }
+});
+
+// Une chevelure qui part avec la peau porte, point par point, le niveau de dégâts où elle disparaît ; à zéro, on ne la verrait jamais.
+test('les cheveux qui tombent avec les dégâts sont là au début du combat', async () => {
+  const source = readFileSync(new URL('../src/render/modele.js', import.meta.url), 'utf8');
+  const concernes = [...source.matchAll(/^  (\w+): \{[^}\n]*poils: 'poils'/gm)].map(([, id]) => id);
+  assert.ok(concernes.length);
+  await MeshoptDecoder.ready;
+  for (const id of concernes) {
+    const octets = readFileSync(chemin(`modeles/${id}.glb`));
+    const { accessors, bufferViews, meshes } = lireGlb(`modeles/${id}.glb`);
+    const { count, bufferView, byteOffset = 0, componentType } = accessors[meshes.find((m) => m.name === 'poils').primitives[0].attributes._PEAU];
+    const vue = bufferViews[bufferView];
+    const { byteOffset: debut = 0, byteLength, byteStride, mode, filter } = vue.extensions?.EXT_meshopt_compression ?? vue;
+    const binaire = 28 + octets.readUInt32LE(12);
+    const lus = new Uint8Array(count * byteStride);
+    MeshoptDecoder.decodeGltfBuffer(lus, count, byteStride, octets.subarray(binaire + debut, binaire + debut + byteLength), mode, filter);
+    const donnees = new DataView(lus.buffer);
+    assert.equal(componentType, 5123, `${id} : nombres de 16 bits`);
+    const seuils = Array.from({ length: count }, (_, i) => donnees.getUint16(i * byteStride + byteOffset, true) / 65535);
+    assert.ok(seuils.filter((s) => s > 0.05).length > count * 0.9, `${id} : des cheveux invisibles`);
   }
 });
 

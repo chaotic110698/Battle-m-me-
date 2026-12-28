@@ -13,8 +13,9 @@ PERSO, CIBLE = QUI.replace('-cible', ''), QUI.endswith('-cible')
 # Couleur des contre-jours : à gauche et à droite de l'image.
 TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22)),
            'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36)), 'hawking': ((0.30, 0.72, 1.0), (1.0, 0.62, 0.30)),
-           'tesla': ((0.32, 0.66, 1.0), (1.0, 0.66, 0.32))}
-DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b)}
+           'tesla': ((0.32, 0.66, 1.0), (1.0, 0.66, 0.32)), 'einstein': ((0.46, 0.66, 1.0), (1.0, 0.78, 0.42))}
+DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b), 'einstein': (0x2f, 0x23, 0x1b)}
+BLANCS = {'einstein'}  # cheveux blancs
 # Centre visé (x, hauteur) et hauteur cadrée, en mètres ; taille de l'image.
 CADRES = {
     'epeiste': {'corps': (0.08, 1.27, 1.75, 1200, 1200, 0), 'tete': (0.05, 1.63, 0.62, 512, 512, 8), 'zoom': (0.12, 0.75, 0.5, 1400, 1400, 0)},
@@ -22,6 +23,7 @@ CADRES = {
     'stickman': {'corps': (0.08, 1.2, 1.75, 1200, 1200, 0), 'tete': (0.06, 1.54, 0.56, 512, 512, 8), 'zoom': (0.12, 0.72, 0.5, 1400, 1400, 0)},
     'gigachad': {'corps': (0.02, 1.18, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.64, 0.56, 512, 512, 8), 'zoom': (0.03, 1.45, 0.8, 1400, 1400, 0)},
     'hawking': {'corps': (0.03, 1.15, 1.85, 1200, 1200, 0), 'tete': (-0.045, 1.25, 0.51, 512, 512, 8), 'zoom': (0.0, 1.1, 0.8, 1400, 1400, 0), 'tout': (0, 1.1, 2.6, 1400, 1400, 0)},
+    'einstein': {'corps': (0.10, 1.13, 1.75, 1200, 1200, 0), 'tete': (0.02, 1.56, 0.62, 512, 512, 8), 'zoom': (0.05, 1.40, 0.8, 1400, 1400, 0)},
     'tesla': {'corps': (0.12, 1.24, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.68, 0.60, 512, 512, 8), 'zoom': (0.05, 1.45, 0.8, 1400, 1400, 0)},
 }[PERSO]
 
@@ -129,12 +131,25 @@ def matiere_verre():
 def matiere_poils():
     m, nt, bsdf = neuve('poils')
     c = image(m, MODELES + PERSO + '-poils.webp')
-    nt.links.new(c.outputs[0], bsdf.inputs['Base Color'])
+    teinte = nt.nodes.new('ShaderNodeHueSaturation')
+    teinte.inputs['Value'].default_value = 1.6 if PERSO in BLANCS else 1
+    nt.links.new(c.outputs[0], teinte.inputs['Color'])
+    nt.links.new(teinte.outputs[0], bsdf.inputs['Base Color'])
     seuil = nt.nodes.new('ShaderNodeMapRange')
     seuil.inputs['From Min'].default_value, seuil.inputs['From Max'].default_value = 0.22, 0.62
     nt.links.new(c.outputs[1], seuil.inputs['Value'])
     nt.links.new(seuil.outputs[0], bsdf.inputs['Alpha'])
     bsdf.inputs['Roughness'].default_value = 0.46
+    if PERSO in BLANCS:  # la lumière traverse des mèches blanches, au lieu de noircir celles de dessous
+        clair, melange, trou, coupe = (nt.nodes.new(f'ShaderNode{n}') for n in ('BsdfTranslucent', 'MixShader', 'BsdfTransparent', 'MixShader'))
+        nt.links.new(teinte.outputs[0], clair.inputs[0])
+        nt.links.new(seuil.outputs[0], coupe.inputs[0])
+        nt.links.new(trou.outputs[0], coupe.inputs[1])
+        nt.links.new(clair.outputs[0], coupe.inputs[2])
+        melange.inputs[0].default_value = 0.5
+        nt.links.new(bsdf.outputs[0], melange.inputs[1])
+        nt.links.new(coupe.outputs[0], melange.inputs[2])
+        nt.links.new(melange.outputs[0], nt.nodes['Material Output'].inputs[0])
     return m
 
 
@@ -345,8 +360,8 @@ def poser_foudre(a, d, cam):
         gx, gy = (zone[2] - px) / (rayon * k), (py - zone[3]) / (rayon * k)
         r = np.hypot(gx, gy)
         fond = np.sqrt(np.maximum(0, 1 - r * r))
-        vif = filaments(np.stack([gx, gy, fond], -1) * 1.8 + np.array([graine, 0.7, 0]))
-        loin = filaments(np.stack([gx, gy, -fond], -1) * 1.8 + np.array([graine + 9.0, 0, 0.4]))
+        vif = 0 * r if d.get('calme') else filaments(np.stack([gx, gy, fond], -1) * 1.8 + np.array([graine, 0.7, 0]))
+        loin = 0 * r if d.get('calme') else filaments(np.stack([gx, gy, -fond], -1) * 1.8 + np.array([graine + 9.0, 0, 0.4]))
         net, bord = (1 - marche(0.95, 1.0, r)), np.minimum(r, 1) ** 5
         coeur = np.exp(-r * r * (13 - 7.5 * violence))
         halo = marche(0.8, 1.0, r) * np.exp(-np.maximum(r - 0.95, 0) * 5) * (1 - marche(1.3, 1.8, r))
@@ -416,7 +431,7 @@ if trou:
     a = np.array(a)
     bpy.context.view_layer.update()
     poser_trou(a, trou, o)
-if foudre:
+if foudre and not (foudre.get('calme') and CADRE == 'tete'):  # rien de fin devant un visage en petit
     a = np.array(a)
     bpy.context.view_layer.update()
     poser_foudre(a, foudre, o)

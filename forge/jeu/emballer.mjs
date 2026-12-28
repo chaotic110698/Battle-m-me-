@@ -1,5 +1,5 @@
 // Compresse les fichiers de la forge vers src/assets.
-// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|tesla|boxeur-robot|hawking-fauteuil|objets|degats|trois|plate|duo|effets|portraits|photos> …
+// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|tesla|einstein|boxeur-robot|hawking-fauteuil|objets|degats|trois|plate|duo|effets|portraits|photos> …
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder } from '@gltf-transform/functions';
@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 const TRAVAIL = process.env.FORGE ?? fileURLToPath(new URL('../travail', import.meta.url));
 const source = (nom) => `${TRAVAIL}/sortie/${nom}`;
 const jeu = (nom) => fileURLToPath(new URL(`../../src/assets/${nom}`, import.meta.url));
-const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad', 'hawking', 'tesla'];
+const PERSOS = ['boxeur', 'epeiste', 'stickman', 'gigachad', 'hawking', 'tesla', 'einstein'];
 const ARENES = ['trois', 'plate', 'duo'];
-const OBJETS = ['bobine', 'montre'];
+const OBJETS = ['bobine', 'montre', 'livre', 'violon', 'tableau', 'ampoule'];
 
 async function webp(image, destination, options) {
   const fichier = jeu(destination);

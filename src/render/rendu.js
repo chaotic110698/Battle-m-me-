@@ -50,12 +50,38 @@ void main() {
   gl_FragColor = vec4(c / 16.0 * force, 1.0);
 }`;
 
+// L'image devient un vieux tirage : noir et blanc chaud, papier jauni, griffures, et une marge claire tout autour.
+// `photo` : part, éclair du flash, et de quoi rendre chaque tirage différent.
+const TIRAGE = `
+float hasard(float n) { return fract(sin(n * 91.345 + photo.z) * 47453.5453); }
+vec3 tirage(vec3 c, float grain) {
+  float gris = dot(c, vec3(0.02, 0.62, 0.36)); // les vieilles pellicules ne voyaient presque pas le rouge
+  gris = clamp(mix(gris, gris * gris * (3.0 - 2.0 * gris), 0.8) * 1.12 + grain * 0.07, 0.0, 1.0);
+  vec2 centre = (vUv - 0.5) * vec2(aspect, 1.0);
+  vec2 demi = vec2(aspect, 1.0) * 0.5 - 0.034;
+  // Quelques griffures presque droites, et des taches pâles.
+  for (int i = 0; i < 5; i++) {
+    float n = float(i);
+    float x = (hasard(n) - 0.5) * aspect + 0.02 * sin(vUv.y * (3.0 + 5.0 * hasard(n + 7.0)) + n);
+    float griffe = smoothstep(0.0, 0.1, vUv.y - hasard(n + 3.0) * 0.7) * (1.0 - smoothstep(0.0, 0.2, vUv.y - 0.25 - hasard(n + 5.0) * 0.8));
+    gris += 0.30 * griffe * (1.0 - smoothstep(0.0, 0.0014, abs(centre.x - x)));
+  }
+  gris = mix(gris, 0.62, 0.22 * smoothstep(0.25, 0.9, dot(centre, centre) * 1.1)); // les bords ont pâli
+  vec3 papier = mix(vec3(0.095, 0.070, 0.052), vec3(0.965, 0.905, 0.780), clamp(gris, 0.0, 1.0));
+  float ondule = 0.0025 * sin(vUv.x * 71.0 + photo.z) + 0.002 * sin(vUv.y * 53.0 + photo.z * 2.0);
+  vec2 hors = abs(centre) - demi;
+  float marge = smoothstep(-0.0015, 0.0015, max(hors.x, hors.y) + ondule);
+  papier = mix(papier, vec3(0.93, 0.89, 0.79) + grain * 0.05, marge);
+  return mix(c, papier, photo.x) + photo.y;
+}`;
+
 const FINIR = `
 uniform sampler2D carte; uniform sampler2D halo;
 uniform float forceHalo; uniform float saturation; uniform float contraste; uniform float vignette; uniform float temps; uniform float aspect;
-uniform vec3 ombres; uniform vec3 clartes; uniform vec3 choc; uniform vec4 ondes[3]; uniform vec4 lentilles[3];
+uniform vec3 ombres; uniform vec3 clartes; uniform vec3 choc; uniform vec4 ondes[3]; uniform vec4 lentilles[3]; uniform vec4 bulles[3]; uniform vec3 photo;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
+${TIRAGE}
 void main() {
   vec3 c;
   // Ondes de choc : un anneau d'air qui dévie ce que l'on voit au travers.
@@ -78,6 +104,13 @@ void main() {
     float dehors = (loin - 1.0) / 4.0;
     uv -= d / r * bord * lentilles[i].w * 1.5 * dehors * pow(1.0 - dehors, 3.0) * 2.4 * vec2(1.0 / aspect, 1.0);
   }
+  // Loupes et puits : à l'intérieur d'un cercle, l'image grossit (force > 0) ou se pince (force < 0), sans jamais se replier sur elle-même.
+  for (int i = 0; i < 3; i++) {
+    if (bulles[i].w == 0.0) continue;
+    vec2 d = (vUv - bulles[i].xy) * vec2(aspect, 1.0);
+    float k = 1.0 - dot(d, d) / (bulles[i].z * bulles[i].z);
+    if (k > 0.0) uv -= d * bulles[i].w * k * k * vec2(1.0 / aspect, 1.0);
+  }
   if (choc.z > 0.002) {
     // Choc violent : l'image file vers le point d'impact et ses couleurs se séparent un instant.
     vec2 vers = (choc.xy - uv) * choc.z;
@@ -99,6 +132,7 @@ void main() {
   c = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0)).rgb;
   c = mix(c, c * c * (3.0 - 2.0 * c), contraste);
   float grain = fract(sin(dot(gl_FragCoord.xy + fract(temps) * 61.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  if (photo.x > 0.0) c = tirage(c, grain);
   gl_FragColor = vec4(c + grain * (0.010 + 0.014 * (1.0 - l)), 1.0);
 }`;
 
@@ -149,7 +183,8 @@ export class Rendu {
       carte: { value: null }, halo: { value: null }, toneMappingExposure: { value: 1 }, forceHalo: { value: 0 }, saturation: { value: 1 }, contraste: { value: 0 },
       vignette: { value: 0 }, temps: { value: 0 }, aspect: { value: 1 }, ombres: { value: new THREE.Vector3(1, 1, 1) }, clartes: { value: new THREE.Vector3(1, 1, 1) },
       choc: { value: new THREE.Vector3() }, ondes: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
-      lentilles: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
+      lentilles: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) }, bulles: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
+      photo: { value: new THREE.Vector3() },
     }, FINIR);
     this.ondes = Array.from({ length: 3 }, () => ({ lieu: new THREE.Vector3(), age: 1, duree: 1, force: 0, rayon: 0 }));
     this.lieuChoc = new THREE.Vector3();
@@ -229,9 +264,17 @@ export class Rendu {
     Object.assign(place, { age: 0, force, rayon, duree });
   }
 
+  // L'image devient une photographie ancienne. `part` et `flash` : de 0 à 1.
+  tirer(part, flash) {
+    const { value } = this.finir.uniforms.photo;
+    if (part > 0 && value.x === 0) value.z = Math.random() * 50;
+    value.x = part;
+    value.y = flash;
+  }
+
   // Place les déformations dans l'image, d'après la caméra du moment.
-  situer(camera, dt, trous) {
-    const { choc, ondes, lentilles } = this.finir.uniforms;
+  situer(camera, dt, trous, bulles) {
+    const { choc, ondes, lentilles, bulles: loupes } = this.finir.uniforms;
     const point = new THREE.Vector3();
     const demi = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     this.ondes.forEach((o, i) => {
@@ -246,14 +289,15 @@ export class Rendu {
       const ouvert = 1 - (1 - t) ** 3;
       ondes.value[i].set(point.x / 2 + 0.5, point.y / 2 + 0.5, (o.rayon * ouvert) / (2 * demi * Math.max(loin, 0.1)), 0.032 * o.force * (1 - t) ** 1.5);
     });
-    const gros = trous.toSorted((a, b) => b.rayon - a.rayon);
-    lentilles.value.forEach((l, i) => {
+    const placer = (places, liste, taille) => places.forEach((l, i) => {
       l.w = 0;
-      if (!gros[i]) return;
-      const loin = -point.copy(gros[i]).applyMatrix4(camera.matrixWorldInverse).z;
-      point.copy(gros[i]).project(camera);
-      l.set(point.x / 2 + 0.5, point.y / 2 + 0.5, (gros[i].rayon * 0.72) / (2 * demi * Math.max(loin, 0.1)), gros[i].force);
+      if (!liste[i]) return;
+      const loin = -point.copy(liste[i]).applyMatrix4(camera.matrixWorldInverse).z;
+      point.copy(liste[i]).project(camera);
+      l.set(point.x / 2 + 0.5, point.y / 2 + 0.5, (liste[i].rayon * taille) / (2 * demi * Math.max(loin, 0.1)), liste[i].force);
     });
+    placer(lentilles.value, trous.toSorted((a, b) => b.rayon - a.rayon), 0.72);
+    placer(loupes.value, bulles.toSorted((a, b) => Math.abs(b.force * b.rayon) - Math.abs(a.force * a.rayon)), 1);
     if (choc.value.z > 0) {
       point.copy(this.lieuChoc).project(camera);
       choc.value.x = point.x / 2 + 0.5;
@@ -270,8 +314,9 @@ export class Rendu {
   }
 
   // `dt` : durée réelle de cette image, en secondes (0 en pause) ; `vues` : les combattants à l'écran ;
-  // `trous` : les trous noirs lancés dans l'arène (trous.js), en plus de ceux que tiennent les combattants.
-  render(scene, camera, dt = 0, vues = [], trous = []) {
+  // `trous` : les trous noirs lancés dans l'arène (trous.js), en plus de ceux que tiennent les combattants ; `bulles` : ce qui
+  // grossit ou pince l'image (lumiere.js, phenomenes.js), { x, y, z, rayon, force }.
+  render(scene, camera, dt = 0, vues = [], { trous = [], bulles = [] } = {}) {
     if (this.moteur.getContext().isContextLost()) return;
     if (this.taille[0] !== ecran.largeur || this.taille[1] !== ecran.hauteur) this.redimensionner();
     const { moteur, etages, reduire, agrandir, finir, cible } = this;
@@ -299,7 +344,7 @@ export class Rendu {
     u.carte.value = cible.texture;
     u.halo.value = etages.length ? etages[0].texture : this.noir;
     u.temps.value = (u.temps.value + dt) % 100;
-    this.situer(camera, dt, [...trous, ...vues.flatMap((vue) => vue.lentilles ?? [])]);
+    this.situer(camera, dt, [...trous, ...vues.flatMap((vue) => vue.lentilles ?? [])], [...bulles, ...vues.flatMap((vue) => vue.bulles ?? [])]);
     this.dessiner(finir, null);
     moteur.autoClear = true;
     this.mesurer(dt);

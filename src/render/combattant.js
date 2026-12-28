@@ -1,12 +1,13 @@
 // Vue 3D d'un combattant. Interface : `objets` (à placer dans la scène), `maj(combattant, alpha, dt)`, `flash()`,
 // `encaisser(evenement)`, `encaisserBouclier()`, `laisserFantome(couleur)`, `eclat` (couleur de son énergie), `foyer()`,
 // `pas` (force du pas posé à cette image, 0 sinon), `lame` (son de l'épée rangée ou tirée à cette image), `heurt` (vitesse à laquelle son corps vient de heurter le sol)
-// et `lentilles` (ce que le trou noir qu'il tient dévie de l'image).
+// `lentilles` (ce que le trou noir qu'il tient dévie de l'image) et `bulles` (ce que l'espace qu'il plie grossit ou pince).
 // La pose du jeu, à laquelle s'ajoute le poids du corps (souplesse.js), est appliquée à un squelette simple ;
 // le modèle réaliste le suit (modele.js, posture.js).
 import * as THREE from 'three';
 import { ANIMATIONS } from '../data/animations.js';
 import { CHARGE, ROULADE } from '../data/config.js';
+import { FIGURES } from '../data/figures.js';
 import { OS } from '../data/squelette.js';
 import { EPEE } from '../sim/lame.js';
 import { aEffets, dosTourne, zoneDe } from '../sim/moveset.js';
@@ -21,6 +22,8 @@ import { construireCorps, construireSquelette } from './costumes.js';
 import { Electricite } from './electricite.js';
 import { creerBulle, creerLueur, creerTrainee } from './lueurs.js';
 import { Modele, modelePret } from './modele.js';
+import { Phenomenes } from './phenomenes.js';
+import { Reflet } from './reflet.js';
 import { Sillage } from './sillage.js';
 import { Figure } from './figure.js';
 import { Souplesse } from './souplesse.js';
@@ -56,6 +59,9 @@ const animationsDe = (c) => c.moveset.animations ?? ANIMATIONS;
 // Orientation du plan du jeu quand le corps, de trois quarts, regarde vers `face`.
 const planDe = (face) => -Math.PI * THREE.MathUtils.clamp((-face - BIAIS) / (Math.PI - 2 * BIAIS), 0, 1);
 
+// Une valeur fixe, ou datée : [[image, valeur], …].
+const aLImage = (valeur, image) => (Array.isArray(valeur) ? valeur.findLast(([debut]) => debut <= image)?.[1] : valeur);
+
 // Les pinces s'écartent, au-dessus et au-dessous, à mesure que le trou noir grossit entre elles.
 function ecarter(pose, { x, y, rayon, part }) {
   const ecart = rayon + 0.12;
@@ -79,6 +85,8 @@ export class CombattantVue {
     this.taille = new Ressort(1);
     this.capture = new Ressort(0);
     this.temps = 0;
+    this.phaseSouffle = 0;
+    this.voute = 0;
     this.etaitAuSol = true;
     this.souplesse = 1; // de la mèche ou de la plume
     this.yeux = [];
@@ -96,7 +104,11 @@ export class CombattantVue {
     if (apparence.crayon) this.crayon = new Crayon(apparence.crayon);
     if (apparence.electrique) this.electricite = new Electricite(this, apparence.eclat);
     if (apparence.objets) this.accessoires = new Accessoires(this, apparence.objets);
-    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires].flatMap((o) => o?.objets ?? [])];
+    if (apparence.savant) {
+      this.phenomenes = new Phenomenes(this, apparence.eclat);
+      if (this.modele) this.reflet = new Reflet(this.modele.mailles, this.energie);
+    }
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.reflet].flatMap((o) => o?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
     this.trainees = [this.creerTrainee()];
@@ -158,7 +170,11 @@ export class CombattantVue {
   }
 
   get lentilles() {
-    return [this.trou?.lentille].filter(Boolean);
+    return [this.trou?.lentille, ...(this.phenomenes?.lentilles ?? [])].filter(Boolean);
+  }
+
+  get bulles() {
+    return this.phenomenes?.bulles ?? [];
   }
 
   flash(force = 8) {
@@ -177,7 +193,8 @@ export class CombattantVue {
 
   // D'où part son énergie, dans le monde.
   foyer() {
-    if (this.electricite?.foyer) return new THREE.Vector3().copy(this.electricite.foyer);
+    const { foyer } = this.electricite ?? this.phenomenes ?? {};
+    if (foyer) return new THREE.Vector3().copy(foyer);
     return (this.tient ? this.trou.objet : this.halo).getWorldPosition(new THREE.Vector3());
   }
 
@@ -201,7 +218,8 @@ export class CombattantVue {
     const scene = sceneDe(c);
     if (scene && scene !== this.scene) this.tissus?.replacer();
     this.scene = scene;
-    this.objet.visible = !c.estKO && !(c.invincibilite > 0 && Math.floor(c.invincibilite / 5) % 2 === 1) && !(c.imageEtat < this.scene?.apparait);
+    this.reflet?.retenir(c); // tant qu'il a encore la pose d'avant
+    this.objet.visible = !c.estKO && !(c.invincibilite > 0 && Math.floor(c.invincibilite / 5) % 2 === 1) && !(c.imageEtat < this.scene?.apparait) && !this.ailleurs(c);
     this.objet.position.set(
       c.xPrecedent + (c.x - c.xPrecedent) * alpha,
       c.yPrecedent + (c.y - c.yPrecedent) * alpha,
@@ -222,6 +240,7 @@ export class CombattantVue {
     if (c.etat !== 'touche') this.tremblement = 0;
     else if (c.arretImpact > 0) this.objet.position.x += Math.sin(c.arretImpact * 2.5) * this.tremblement;
     this.majSecousses(c, attaque, h);
+    this.craie = this.phenomenes?.craieDe(c, attaque, alpha) ?? null;
     if (this.fauteuil) {
       this.majTrou(c, attaque, animationsDe(c), alpha, h);
       this.rouler(c);
@@ -231,7 +250,9 @@ export class CombattantVue {
     this.majEnergie(c, attaque);
     this.objet.updateMatrixWorld(true);
     this.electricite?.maj(c, attaque, alpha, Math.min(dt, 0.05));
-    this.accessoires?.maj(c.sens, h);
+    this.accessoires?.maj(c, h);
+    this.phenomenes?.maj(c, attaque, alpha, Math.min(dt, 0.05));
+    this.reflet?.maj(c, Math.min(dt, 0.05));
     this.flammes?.maj(h, this.pose, this.fauteuil, this.objet.visible, this.taille.valeur);
     this.modele?.abimer(c, Math.min(dt, 0.05));
     this.aura?.maj(h, this.auraDe(c, attaque, alpha));
@@ -241,6 +262,12 @@ export class CombattantVue {
     this.majTrainee(c, attaque, h);
     this.sillage?.maj(c, attaque, h, this.objet.position);
     for (const fantome of this.modele?.fantomes ?? []) fantome.maj(dt);
+  }
+
+  // Il a plié l'espace, et n'est plus ici : on ne le voit pas passer. Un personnage dessiné, lui, s'efface (dessiner).
+  ailleurs({ etat, action }) {
+    const { efface, transport } = (etat === 'attaque' && action?.coup) || {};
+    return Boolean(transport && efface) && !this.crayon && action.image > efface[0] && action.image < efface[1];
   }
 
   // Écrasement à l'atterrissage, étirement au saut.
@@ -257,7 +284,8 @@ export class CombattantVue {
     // Au bord d'un trou noir, les corps s'étirent.
     e *= 1 + this.capture.suivre(c.etat === 'captif' && c.captif.genre !== 'foudre' ? 0.09 + 0.045 * Math.sin(this.temps * 11) : 0, 14, h, 0.7);
     const t = this.taille.suivre(attaque?.geant ? TAILLE_GEANT : 1, 16, h, 0.6);
-    this.rotation.scale.set(t / Math.sqrt(e), t * e, t / Math.sqrt(e));
+    const { x = 1, y = 1 } = this.phenomenes?.forme ?? {}; // comment l'espace l'étire
+    this.rotation.scale.set((t * x) / Math.sqrt(e), t * e * y, (t * x) / Math.sqrt(e));
   }
 
   // Le trou noir qu'il forme entre ses pinces : il grossit pendant la charge, avale les coups, ou célèbre la victoire.
@@ -311,8 +339,13 @@ export class CombattantVue {
     if (!attaque) p.torsion += THREE.MathUtils.clamp(this.orientation.vitesse * 1.3, -26, 26);
     if (fourreau && !attaque) p.torsion += fourreau.torsion;
 
-    const respiration = c.etat === 'repos' ? Math.sin(this.temps * 3.2) : 0;
-    this.bassin.position.set(p.avance, p.bassin + respiration * 0.012, 0);
+    const { souffle = 1, voute = 0 } = scene ? {} : this.selonDegats(animations[c.etat]);
+    this.voute = THREE.MathUtils.damp(this.voute, attaque ? 0 : voute, 8, h);
+    p.buste += this.voute;
+    p.tete -= this.voute * 0.6;
+    this.phaseSouffle += h * (2.2 + souffle);
+    const respiration = c.etat === 'repos' ? Math.sin(this.phaseSouffle) * souffle : 0;
+    this.bassin.position.set(p.avance, p.bassin + THREE.MathUtils.clamp(respiration, -1.4, 1.4) * 0.012, 0);
     this.buste.rotation.set(0, p.torsion * 0.4 * DEG, -p.buste * 0.45 * DEG);
     this.torse.rotation.set(0, p.torsion * 0.6 * DEG, -p.buste * 0.55 * DEG);
     this.torse.scale.setScalar(1 + respiration * 0.012);
@@ -390,6 +423,7 @@ export class CombattantVue {
 
   // Pose en volume que demande l'animation en cours : un nom de src/data/figures.js, ou rien.
   // `figure` : la même du début à la fin ; `figures` : datées, et reprises au début après `periodeFigures` images.
+  // `selonDegats` : à partir de `des` % de dégâts, d'autres poses datées, un `souffle` plus ample, un dos plus voûté (`voute`).
   figureDe(c, attaque, animations) {
     const { scene } = this;
     const animation = scene ?? animations[attaque ? attaque.animation : c.etat];
@@ -401,7 +435,13 @@ export class CombattantVue {
       if (image > preparation + active + recuperation * 0.55) return null; // elle se relâche avant la fin du geste
     }
     if (animation.figure) return animation.figure;
-    return animation.figures.findLast(([debut]) => debut <= image % (animation.periodeFigures ?? Infinity))?.[1];
+    const { figures, periodeFigures = Infinity } = this.selonDegats(animation);
+    return figures.findLast(([debut]) => debut <= image % periodeFigures)?.[1];
+  }
+
+  selonDegats(animation) {
+    const degats = this.modele?.blessures?.total ?? 0;
+    return animation?.selonDegats?.findLast(({ des }) => degats >= des) ?? animation ?? {};
   }
 
   // Ce que montre son aura à cet instant : le double qui frappe pour lui, et les flammes qui l'entourent.
@@ -466,6 +506,7 @@ export class CombattantVue {
       course: c.etat === 'sprint' ? 1 : c.etat === 'course' ? 0.8 : 0,
       membre: animation?.membre,
       frappe: frappe ? 1 : 0,
+      craie: this.craie,
     }, h);
     for (const [cote, altitude] of Object.entries(this.modele.posture.altitudes)) {
       // Le pied se pose quand il touche le sol ou, sur la pointe, quand il cesse de descendre.
@@ -481,11 +522,19 @@ export class CombattantVue {
     const force = Boolean(attaque) && (frappe || (c.action.charge ?? 0) > 0);
     const pose = this.figure.part;
     const calme = Boolean(this.fauteuil); // ce sont ses bras qui forcent : lui garde son léger sourire
+    const { mimique } = FIGURES[this.figure.nom] ?? {};
+    const joie = this.scene ? aLImage(this.scene.sourire ?? 1, c.imageEtat) : aLImage(animation?.sourire, image) ?? this.sourire;
+    const degats = this.modele.blessures?.total ?? 0;
     this.modele.grimacer({
       cligne: this.temps % 3.4 < 0.12 ? 1 : 0,
       douleur: blesse ? (calme ? 0.3 : 1) : 0,
       effort: calme ? 0 : force ? 1 - pose : c.etat === 'porte' ? 0.6 : 0,
-      sourire: blesse ? 0 : calme ? (this.scene ? 1 : 0.45) : (0.2 + 0.8 * pose) * (this.scene ? this.scene.sourire ?? 1 : this.sourire),
+      sourire: blesse ? 0 : calme ? (this.scene ? 1 : 0.45) : (0.2 + 0.8 * pose) * (joie ?? 0),
+      langue: (mimique?.langue ?? 0) * pose,
+      sourcil: (mimique?.sourcil ?? 0) * pose,
+      // Plus il encaisse, plus il a l'air d'un savant sorti d'une explosion.
+      ebouriffe: Math.min(1, degats / 90) ** 0.8,
+      pan: degats > 38 ? 1 : 0, // jamais à moitié sorti
       mains: { G: p.mainG, D: p.mainD },
       contracte: Math.max(force ? 1 : 0, attaque || this.scene ? pose : pose * 0.4),
     }, h);
@@ -534,12 +583,12 @@ export class CombattantVue {
     const image = c.action?.image ?? 0;
     const part = (c.action?.charge ?? 0) / CHARGE.max;
     let niveau = 0;
-    if (attaque && aEffets(c) && !this.aura && !this.tient && !this.electricite) {
+    if (attaque && aEffets(c) && !this.aura && !this.tient && !this.electricite && !this.phenomenes) {
       if (attaque.charge && image < attaque.duree.preparation && (attaque.chargeTouche || part > 0)) niveau = 0.2 + 0.8 * part;
       else if (attaque.contre && image >= attaque.contre.debut && image < attaque.contre.fin) niveau = 0.15;
       else if (attaque.concentration || attaque.ultime) niveau = 0.6;
     }
-    const pleine = (c.jauge >= 100 && !c.auraPleine) || attaque?.niveau === 'ko';
+    const pleine = this.phenomenes && attaque ? false : (c.jauge >= 100 && !c.auraPleine) || attaque?.niveau === 'ko'; // ses phénomènes parlent d'eux-mêmes
     const teinte = pleine ? OR : this.energie;
     const vibre = 1 + 0.12 * Math.sin(this.temps * (pleine ? 14 : 30));
     this.halo.visible = niveau > 0 || pleine;
@@ -566,7 +615,7 @@ export class CombattantVue {
   majSillage(trainee, membre, c, attaque, h) {
     const { ruban } = trainee;
     const image = c.action?.image ?? 0;
-    const active = membre && image >= attaque.duree.preparation - 2 && image <= attaque.duree.preparation + attaque.duree.active + 3;
+    const active = membre && !attaque.phenomene && image >= attaque.duree.preparation - 2 && image <= attaque.duree.preparation + attaque.duree.active + 3;
     if (h > 0) {
       for (const point of trainee.points) point.age += active ? h : h * 2;
       if (active) this.tracer(trainee, membre, c.sens, h);
@@ -678,6 +727,8 @@ export class CombattantVue {
     this.crayon?.detruire();
     this.electricite?.detruire();
     this.accessoires?.detruire();
+    this.phenomenes?.detruire();
+    this.reflet?.detruire();
     this.tissus?.detruire();
     this.modele?.detruire();
   }
