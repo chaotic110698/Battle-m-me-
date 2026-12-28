@@ -4,7 +4,7 @@
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
 Sept combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla et Albert Einstein. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
-On joue seul contre un bot, à cinq niveaux de difficulté, ou à deux sur le même écran.
+On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
 
@@ -47,9 +47,10 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Jeux et bonus → Entraînement | sans limite, zones de frappe (H), mannequin réglable, Smash Final à volonté |
 | Multijoueur → Deux joueurs | sur cet écran, chacun son appareil, avec ses propres règles |
 | Multijoueur → Tournoi | sur cet appareil, de 3 à 16 joueurs, en élimination directe ou en poules |
+| Multijoueur → Wi-Fi | deux appareils, chacun son écran, reliés par un code ou un QR code |
 | Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
-Les autres modes sont affichés « Bientôt ». Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
+Les autres modes sont affichés « Bientôt », comme le Wi-Fi tant que [son serveur](serveur/README.md) n'est pas en ligne. Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
 Les réglages sont conservés dans le navigateur.
 
 **Trois arènes** de 34 m de long : *Champ des ruines* a sept plateformes sur deux étages, *Double pont* en a six, *Terrain nu* n'en a aucune.
@@ -73,6 +74,20 @@ Chacun prend un appareil : deux manettes, une manette et le clavier, ou une mane
 - Les résultats comptent les victoires de chacun, de revanche en revanche.
 
 Le joueur du clavier choisit aussi à la souris. Les choix faits à deux sont retenus à part : ceux du solo ne changent pas.
+
+### Chacun son écran, en Wi-Fi
+
+1. Sur le premier appareil : **Multijoueur → Wi-Fi → Créer une partie**. Un code de quatre signes et un QR code s'affichent.
+2. Sur le second : photographiez le QR code, ou **Multijoueur → Wi-Fi → Rejoindre une partie**, puis tapez le code.
+3. Chacun choisit son combattant sur son écran. Le combat commence quand les deux sont prêts.
+
+- **Le code change toutes les minutes**, sans déconnecter personne : il ne sert qu'à entrer.
+- **Le combat passe directement d'un appareil à l'autre.** Si le réseau l'interdit (hôtel, école), il passe par le serveur. Internet reste nécessaire pour se trouver, même sur le même Wi-Fi.
+- **La pause vaut pour les deux**, et l'on repart quand les deux sont prêts. Une revanche se veut à deux ; un seul suffit pour changer de combattants.
+- **Un appareil qui se coupe revient tout seul**, et le combat reprend là où il en était. S'il a fermé le jeu, le code affiché par l'hôte lui rend sa place.
+- Sur un téléphone sans manette, la manette virtuelle s'affiche d'elle-même.
+- Les deux appareils doivent avoir la même version du jeu. Sinon, ils le disent et proposent de le relancer.
+- Sur iPhone, le QR code ouvre Safari. Si le jeu est sur votre écran d'accueil, ouvrez-le et tapez plutôt le code.
 
 ### Un tournoi sur un seul appareil
 
@@ -294,12 +309,14 @@ src/
   render/    arène, combattants, étoffes, caméra, effets, image finale
   ui/        menus, curseur et navigation, informations en combat
   multi/     écrans à plusieurs, chargés seulement quand on les ouvre
+  reseau/    ce qui relie deux appareils, et leur fait jouer le même combat
   assets/    modèles, textures, arènes, portraits
   partie.js  un combat : simulation à 60 images par seconde et affichage
   ecran.js   taille de l'écran, et zoom interdit sur téléphone
   son.js     sons synthétisés, aucun fichier audio
   reglages.js préférences sauvegardées
   main.js    relie menus, combat et commandes
+serveur/     met deux appareils en relation ; tourne chez Cloudflare
 forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jouer)
 ```
 
@@ -344,6 +361,16 @@ Tout est dans `src/multi/`. Le solo n'en charge rien : une erreur là-bas ne peu
 - `partie.js` reçoit `duel`, la liste des personnes et de leurs commandes. Sans elle, le second combattant est le bot ou le mannequin.
 - `tests/multi.test.js` vérifie que chaque appareil ne commande que son joueur, et qu'aucun camp n'est avantagé : deux joueurs aux gestes en miroir obtiennent toujours le même résultat. `tests/tournoi.test.js` joue des tournois entiers, de 3 à 16 joueurs.
 
+### En Wi-Fi
+
+Chaque appareil a son propre combat, et n'envoie à l'autre que ses commandes. Quand celles de l'autre tardent, le jeu suppose qu'il continue ce qu'il faisait ; s'il s'est trompé, il revient en arrière et rejoue les dernières images avant de les afficher.
+
+- `reseau/ligne.js` parle au [serveur](serveur/README.md), `lien.js` à l'autre appareil, en direct dès que possible. `courrier.js` garantit que les messages arrivent tous, dans l'ordre. `salon.js` réunit le tout.
+- `reseau/session.js` : le combat partagé. `photo.js` note l'état du monde et le remet comme il était ; `paquets.js` range les commandes en quelques octets.
+- `sim/calcul.js` : Safari et Chrome n'ont pas tout à fait le même sinus. Pendant ces combats, et seulement là, le jeu utilise le sien.
+- `multi/rencontre.js` : qui est là, qui est prêt, qui a mis en pause, sans rien afficher. `wifi.js` et `choix-reseau.js` : les écrans. `partie-reseau.js` : le combat affiché.
+- `tests/reseau.test.js` joue des combats entiers entre deux mondes séparés par un réseau lent qui perd des paquets : ils doivent finir identiques. `salon.test.js`, `rencontre.test.js` et `serveur.test.js` coupent les lignes, relisent les pages et tapent de faux codes.
+
 ## Crédits
 
 Les personnages et leurs coups sont propres à ce jeu.
@@ -363,3 +390,4 @@ Les ressources de départ sont libres de droits :
 | Photos de ciels et de matières | [Poly Haven](https://polyhaven.com/) et [ambientCG](https://ambientcg.com/), via [aframe-enviropacks](https://www.npmjs.com/package/aframe-enviropacks) | CC0 |
 | Polices Chakra Petch et Press Start 2P | [Fontsource](https://fontsource.org/) | OFL 1.1 |
 | Moteur 3D | [Three.js](https://threejs.org/) | MIT |
+| QR codes | [uqr](https://www.npmjs.com/package/uqr) | MIT |

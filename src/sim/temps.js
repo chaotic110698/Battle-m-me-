@@ -2,11 +2,12 @@
 // auteur ; elle reste là où elle est née. Dedans, l'adversaire court, saute, tombe et tire moins vite, mais ses gestes gardent
 // leur cadence : il peut frapper, se protéger, et sortir. La lumière, elle, va toujours à la même vitesse (`tir.lumiere`).
 // Aucune dépendance au rendu, qui ne fait que lire `monde.zones` (src/render/phenomenes.js).
+import { hypot } from './calcul.js';
 
 // Part de sa vitesse que garde ce qui se trouve en (x, y). `id` : à qui il appartient ; nul n'est ralenti par sa propre zone.
 export function tempsEn(zones, x, y, id) {
   let part = 1;
-  for (const z of zones) if (z.auteur !== id && Math.hypot(x - z.x, y - z.y) <= z.rayon) part = Math.min(part, z.part);
+  for (const z of zones) if (z.auteur !== id && hypot(x - z.x, y - z.y) <= z.rayon) part = Math.min(part, z.part);
   return part;
 }
 

@@ -8,6 +8,7 @@ import { Appareils } from './appareils.js';
 import { Appel } from './appel.js';
 import { Choix } from './choix.js';
 import { Tournois } from './tournois.js';
+import { Wifi } from './wifi.js';
 
 export class Multi {
   // `tactile` : cet appareil se joue au doigt.
@@ -16,6 +17,17 @@ export class Multi {
     this.appareils = new Appareils({ clavier, virtuelle, reglages, tactile });
     this.manches = [0, 0]; // victoires de chacun depuis que ces deux-là jouent ensemble
     this.tournois = new Tournois(this);
+    this.reseau = new Wifi(this);
+  }
+
+  // Chacun son écran. Pendant ces combats, `partie.rencontre` relie les deux appareils.
+  wifi(retour) {
+    this.reseau.ouvrir(retour);
+  }
+
+  // Le même, quand un QR code a donné le `code` de la partie.
+  rejoindre(retour, code) {
+    this.reseau.rejoindre(retour, code);
   }
 
   // Un tournoi sur cet appareil. Pendant ses matchs, `duel` porte des pseudos : les écrans d'un combat s'y reconnaissent.
@@ -35,9 +47,8 @@ export class Multi {
     return speciales ? { ...regles } : { ...regles, ...Object.fromEntries(OPTIONS_SPECIALES.map(({ cle }) => [cle, REGLES_ENTRAINEMENT[cle]])) };
   }
 
-  // Les mêmes en deux mots : « 3 vies », « Chrono 2:00 »…
-  resumeRegles() {
-    const { regles } = this.reglages.duel;
+  // Des règles en deux mots : « 3 vies », « Chrono 2:00 »…
+  resumeRegles(regles = this.reglages.duel.regles) {
     const texte = (cle) => { const o = OPTIONS_REGLES.find((x) => x.cle === cle); return (o.texte ?? String)(regles[cle]); };
     if (regles.mode === 'temps') return `${texte('mode')} ${texte('duree')}`;
     return `${regles.mode === 'vies' ? `${regles.vies} vie${regles.vies > 1 ? 's' : ''}` : `${regles.pv} PV`}${regles.limiteTemps ? ` · ${texte('duree')}` : ''}`;
@@ -79,6 +90,7 @@ export class Multi {
   }
 
   pause(partie, prefere) {
+    if (partie.rencontre) return void this.reseau.pause(partie);
     const { menus, jeu, tournois } = this;
     const { duel, fiches, camps } = partie;
     const enTournoi = Boolean(duel[0].pseudo);
@@ -119,16 +131,24 @@ export class Multi {
     });
   }
 
-  // Les résultats du solo, où l'on nomme d'abord la personne qui a gagné, avec le score depuis le premier combat.
   resultats(partie) {
-    const { menus: { racine } } = this;
+    if (partie.rencontre) this.reseau.resultats(partie);
+    else if (partie.duel[0].pseudo) this.bilan(partie, this.tournois.resultats(partie));
+    else {
+      const { gagnant } = partie.monde.resultat;
+      if (gagnant !== null) this.manches[gagnant] += 1;
+      this.bilan(partie, { manches: this.manches });
+    }
+  }
+
+  // Les résultats du solo, où l'on nomme d'abord la personne qui a gagné, avec le score depuis le premier combat.
+  // `titre` : celui du match, dans un tournoi. `reste` : les boutons, voir ui/menus.js.
+  bilan(partie, { manches, titre: match, ...reste }) {
+    const { menus, menus: { racine } } = this;
     const { gagnant } = partie.monde.resultat;
-    const tournoi = partie.duel[0].pseudo ? this.tournois.resultats(partie) : null;
-    if (!tournoi && gagnant !== null) this.manches[gagnant] += 1;
-    const { manches } = tournoi ?? this;
-    this.menus.resultats(partie, tournoi ?? undefined);
+    menus.resultats(partie, reste);
     racine.classList.add('commun');
-    if (tournoi) racine.querySelector('.bilan').insertAdjacentHTML('afterbegin', `<p class="nom-match">${tournoi.titre}</p>`);
+    if (match) racine.querySelector('.bilan').insertAdjacentHTML('afterbegin', `<p class="nom-match">${match}</p>`);
     const [titre, sousTitre] = [racine.querySelector('.bilan h2'), racine.querySelector('.bilan .de')];
     if (titre) [titre.textContent, sousTitre.textContent] = [partie.camps[gagnant].nom, partie.fiches[gagnant].nom];
     const [premier, second] = partie.camps.map(({ nom }) => echapper(nom));

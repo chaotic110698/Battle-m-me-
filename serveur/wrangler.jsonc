@@ -1,0 +1,17 @@
+{
+  // Le serveur du jeu en réseau (voir README.md, dans ce dossier).
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "battle-meme",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": {
+    // Les sites qui ont le droit d'utiliser ce serveur, séparés par des espaces.
+    "SITES": "https://chaotic110698.github.io"
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "SALONS", "class_name": "Salons" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Salons"] }]
+}

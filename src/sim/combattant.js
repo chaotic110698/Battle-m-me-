@@ -1,5 +1,6 @@
 // Logique d'un combattant. Aucune dépendance à Three.js : le rendu ne fait que lire cet état.
 import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CAPTIVITE, CHARGE, ROULADE, VISEE, IMAGES_PAR_SECONDE } from '../data/config.js';
+import { asin, atan2, cos, hypot, sin } from './calcul.js';
 import { aEffets, dureeTotale, frappesDe, palierDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
@@ -571,12 +572,12 @@ export class Combattant {
   viser({ axeX, axeY, versX, versY }) {
     const { action } = this;
     const [x, y] = versX || versY ? [versX, versY] : [axeX, axeY];
-    if (Math.hypot(x, y) > 0.35) {
+    if (hypot(x, y) > 0.35) {
       const monde = this.sens > 0 ? action.angle : 180 - action.angle;
-      const ecart = ((Math.atan2(y, x) / RAD - monde + 540) % 360 + 360) % 360 - 180;
+      const ecart = ((atan2(y, x) / RAD - monde + 540) % 360 + 360) % 360 - 180;
       const vers = (monde + Math.min(VISEE.rotation, Math.max(-VISEE.rotation, ecart))) * RAD;
-      if (Math.abs(Math.cos(vers)) > 0.02) this.sens = Math.sign(Math.cos(vers));
-      action.angle = Math.asin(Math.sin(vers)) / RAD;
+      if (Math.abs(cos(vers)) > 0.02) this.sens = Math.sign(cos(vers));
+      action.angle = asin(sin(vers)) / RAD;
     }
     if (this.sol) action.angle = Math.max(action.angle, 0); // on ne s'élance pas dans le sol
   }
@@ -604,7 +605,7 @@ export class Combattant {
     }
     if (image === (coup.trajet?.debut ?? (coup.elan >= 9 ? coup.duree.preparation : -1))) {
       const { angle } = this.action;
-      const vers = coup.vise && Math.atan2(Math.sin(angle * RAD), Math.cos(angle * RAD) * this.sens); // direction choisie
+      const vers = coup.vise && atan2(sin(angle * RAD), cos(angle * RAD) * this.sens); // direction choisie
       signaler('elan', { haut: (coup.trajet?.vy ?? 0) > 6, sol: Boolean(this.sol), ...(coup.vise && { vers }) });
     }
     for (const [debut, son] of coup.sons ?? []) if (image === debut) signaler('son', { son });
@@ -644,9 +645,9 @@ export class Combattant {
       return true;
     }
     const elan = vitesse * (1 + (VISEE.elan * charge) / CHARGE.max) * (image === fin ? frein : 1);
-    this.vx = Math.cos(angle * RAD) * elan * this.sens;
+    this.vx = cos(angle * RAD) * elan * this.sens;
     if (!this.sol || angle > 5) {
-      this.vy = Math.sin(angle * RAD) * elan;
+      this.vy = sin(angle * RAD) * elan;
       if (this.vy > 0) this.sol = null;
     }
     return image < fin;
@@ -969,8 +970,8 @@ export class Combattant {
       return;
     }
     if (mecaniques.esquives && !this.sol && nouveauBouclier && !this.utilises.has('esquive')) {
-      const norme = Math.max(1, Math.hypot(intentions.axeX, intentions.axeY));
-      const incline = Math.hypot(intentions.axeX, intentions.axeY) > 0.3;
+      const norme = Math.max(1, hypot(intentions.axeX, intentions.axeY));
+      const incline = hypot(intentions.axeX, intentions.axeY) > 0.3;
       this.utilises.add('esquive');
       this.chuteRapide = false;
       this.culbute = false;
@@ -1107,8 +1108,8 @@ export class Combattant {
     this.culbute = Boolean(this.mecaniques.miseAuSol && (force >= CULBUTE || (attaque.trebuche && debout)));
     this.projete = true;
     const radians = (angle * Math.PI) / 180;
-    this.vx = Math.cos(radians) * force * sensAttaquant;
-    this.vy = Math.sin(radians) * force;
+    this.vx = cos(radians) * force * sensAttaquant;
+    this.vy = sin(radians) * force;
     if (this.sol && this.vy < 0) this.vy = -this.vy; // frappé vers le bas au sol : on rebondit
     this.sens = -sensAttaquant;
     this.sol = null;

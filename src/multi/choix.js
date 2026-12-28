@@ -2,17 +2,15 @@
 // La souris suit le joueur du clavier, le doigt celui de l'écran tactile : tous les deux choisissent en même temps.
 import { ecran } from '../ecran.js';
 import { PERSONNAGES, personnage } from '../data/personnages.js';
-import { NOMBRE_TEINTES, TEINTES, couleurDe } from '../data/teintes.js';
 import { sauverReglages } from '../reglages.js';
-import { portrait } from '../render/portraits.js';
 import { camps } from '../ui/camps.js';
 import { echapper } from '../ui/libelles.js';
 import { VITESSE_MAIN } from '../ui/navigation.js';
 import { CLAVIER, ECRAN } from './appareils.js';
+import { dessinerCamp, palette, roster, saluer, voisine } from './estrade.js';
 
 const CAMPS = ['joueur', 'adversaire'];
 const DELAI_DEPART = 350; // ms : un double appui sur un personnage ne lance pas le combat
-const hexa = (couleur) => `#${couleur.toString(16).padStart(6, '0')}`;
 
 export class Choix {
   // `duel` : [{ nom, pseudo, appareil }, …], déjà installés ; sinon le premier est celui qui a ouvert cet écran.
@@ -54,10 +52,8 @@ export class Choix {
         <div class="invite"><b>Appuyez sur ✕</b><small>${echapper(nom)} : prenez une manette</small><button class="nav prendre" type="button" data-place="${i}" data-muet>${auto}</button></div>
         <div class="fiche"><button class="nav avec" type="button" data-place="${i}" title="Laisser cette place" data-muet></button>
           <span><em class="jeton jeton-${cle}">${jeton}</em> <b>${echapper(nom)}</b></span><strong></strong><small></small></div></div>`).join('')}</div>
-      ${CAMPS.map((cle, i) => `<div class="teintes teintes-${cle}"><output></output>
-        <div class="palette">${Array.from({ length: NOMBRE_TEINTES }, (_, n) => `<button class="nav teinte" type="button" data-place="${i}" data-teinte="${n}" data-muet></button>`).join('')}</div></div>`).join('')}
-      <div class="roster">${PERSONNAGES.map((p) => `<button class="nav case" type="button" data-id="${p.id}" style="--teinte:${p.teinte}" data-muet>
-        <span class="cadre"><img src="${portrait(p.id).tete}" alt="" draggable="false"></span><strong>${echapper(p.nom)}</strong><span class="jetons"></span></button>`).join('')}</div>
+      ${CAMPS.map(palette).join('')}
+      ${roster()}
       <div class="place-depart"><button class="nav depart" type="button" data-muet hidden><span>Prêts à combattre</span><small>Options, ou choisissez ce bandeau</small></button></div>
       ${this.presents.map(({ cle, jeton }) => `<div class="main-duel main-${cle}" hidden><em class="jeton jeton-${cle}">${jeton}</em>${main}</div>`).join('')}
       <footer><span><kbd>✕</kbd> poser son jeton</span><span><kbd>○</kbd> le reprendre, puis laisser sa place</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span></footer>`,
@@ -229,18 +225,17 @@ export class Choix {
     this.poseA = performance.now();
     this.jeu.son('pret');
     this.maj();
-    const cadre = this.menus.racine.querySelector(`.camp-${cle}`);
-    cadre.classList.remove('choisi-maintenant');
-    void cadre.offsetWidth;
-    cadre.classList.add('choisi-maintenant');
+    saluer(this.menus.racine, cle);
   }
 
-  // L1 et R1 : la teinte d'avant ou d'après, en sautant celle de l'autre s'ils ont le même personnage.
+  // Deux fois le même personnage : le second ne porte pas la teinte du premier.
+  prise(i) {
+    return i && this.choix.joueur === this.choix.adversaire ? this.presents[0].teinte : null;
+  }
+
+  // L1 et R1 changent de teinte.
   teinter(i, sens) {
-    const { presents } = this;
-    let n = presents[i].teinte;
-    do n = (n + sens + NOMBRE_TEINTES) % NOMBRE_TEINTES; while (i && this.choix.joueur === this.choix.adversaire && n === presents[0].teinte);
-    this.porter(i, n);
+    this.porter(i, voisine(this.presents[i].teinte, sens, this.prise(i)));
   }
 
   porter(i, n) {
@@ -269,33 +264,15 @@ export class Choix {
   maj() {
     const { racine } = this.menus;
     const { presents, choix } = this;
-    presents.forEach(({ cle, jeton, teinte }, i) => {
+    presents.forEach((present, i) => {
+      const { cle } = present;
       const { appareil, pose } = this.places[i];
-      const fiche = personnage(choix[cle]);
+      dessinerCamp(racine, present, choix[cle], pose, this.prise(i));
       const camp = racine.querySelector(`.camp-${cle}`);
-      camp.classList.toggle('vide', !pose);
       camp.classList.toggle('libre', !appareil);
-      camp.style.setProperty('--teinte', pose ? couleurDe(fiche, teinte) : '#5a5190');
-      camp.querySelector('img').src = portrait(fiche.id, teinte).corps;
       camp.querySelector('.avec').textContent = appareil ? this.appareils.nom(appareil) : '';
-      camp.querySelector('strong').textContent = pose ? fiche.nom : appareil ? 'À choisir' : '';
-      camp.querySelector('.fiche small').textContent = pose ? fiche.devise : '';
+      camp.querySelector('strong').textContent = pose ? personnage(choix[cle]).nom : appareil ? 'À choisir' : '';
       camp.querySelector('.prendre').hidden = this.places.some((p) => p.appareil === (this.appareils.tactile ? ECRAN : CLAVIER));
-      for (const c of racine.querySelectorAll('.case')) {
-        c.querySelector(`.jeton-${cle}`)?.remove();
-        if (pose && c.dataset.id === choix[cle]) c.querySelector('.jetons').insertAdjacentHTML('beforeend', `<em class="jeton jeton-${cle}">${jeton}</em>`);
-      }
-      const palette = racine.querySelector(`.teintes-${cle}`);
-      palette.classList.toggle('vide', !pose);
-      palette.querySelector('output').textContent = TEINTES[fiche.id][teinte].nom;
-      palette.querySelectorAll('.teinte').forEach((bouton, n) => {
-        const { nom, pastille: [a, b] } = TEINTES[fiche.id][n];
-        bouton.hidden = !pose;
-        bouton.title = nom;
-        bouton.classList.toggle('portee', n === teinte);
-        bouton.classList.toggle('prise', i === 1 && choix.joueur === choix.adversaire && n === presents[0].teinte);
-        bouton.style.background = `linear-gradient(135deg, ${hexa(a)} 50%, ${hexa(b)} 50%)`;
-      });
     });
     racine.querySelector('.depart').hidden = !this.pret;
   }

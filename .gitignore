@@ -3,3 +3,4 @@ dist/
 forge/travail/
 forge/jeu/package-lock.json
 __pycache__/
+.wrangler/

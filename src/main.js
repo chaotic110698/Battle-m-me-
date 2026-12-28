@@ -22,6 +22,7 @@ import { chargerEffets, oublierEffets } from './render/nuee.js';
 import { brancher } from './render/ressources.js';
 import { Chargement } from './ui/chargement.js';
 import { ARENES } from './data/arena.js';
+import { SERVEUR } from './data/serveur.js';
 import { PERSONNAGES, personnage } from './data/personnages.js';
 import { Sons } from './son.js';
 import { COMPORTEMENTS } from './sim/mannequin.js';
@@ -112,11 +113,12 @@ const jeu = {
     if (partie) fermerPartie();
     menus.fermer();
     await chargerCombat();
-    const nouvelle = new Partie({
+    const donnees = {
       arene, regles, choix, reglages, clavier, manette, hud, sons, rendu,
       surPause: mettreEnPause,
       surFin: () => ecransDe(partie).resultats(partie),
-    });
+    };
+    const nouvelle = choix.creer?.(donnees) ?? new Partie(donnees); // `creer` : un combat en réseau (src/multi)
     await rendu.preparer(nouvelle.scene, nouvelle.camera.camera, nouvelle.vues);
     await chargement.fermer();
     partie = nouvelle;
@@ -124,6 +126,7 @@ const jeu = {
     if (coupure === 'finie') remonter();
   },
   reprendre() {
+    if (!partie.accord()) return; // en réseau, on repart quand les deux sont prêts
     enPause = false;
     menus.fermer();
     partie.hud.afficherAide();
@@ -178,14 +181,15 @@ const jeu = {
   qualite() {
     rendu.changerQualite();
   },
-  // Un écran à plusieurs. Une page restée ouverte pendant une mise à jour ne trouve plus ses fichiers : on propose de la relire.
-  async multi(ecran, retour) {
+  // Un écran à plusieurs, et ce qu'il lui faut. Une page restée ouverte pendant une mise à jour ne trouve plus ses fichiers :
+  // on propose de la relire.
+  async multi(ecran, retour, ...reste) {
     try {
       if (!multi) {
         const { Multi } = await import('./multi/multi.js');
         multi ??= new Multi({ menus, navigation, reglages, clavier, virtuelle, jeu, tactile: rendu.leger });
       }
-      multi[ecran](retour);
+      multi[ecran](retour, ...reste);
     } catch (erreur) {
       console.error(erreur);
       menus.relire(retour);
@@ -234,14 +238,16 @@ async function remonter() {
   }
   await chargement.voiler();
   await chargerCombat();
-  partie.demonter();
-  partie.monter(rendu);
-  await rendu.preparer(partie.scene, partie.camera.camera, partie.vues);
+  if (partie) { // en réseau, l'autre a pu y mettre fin entre-temps
+    partie.demonter();
+    partie.monter(rendu);
+    await rendu.preparer(partie.scene, partie.camera.camera, partie.vues);
+  }
   await chargement.fermer();
 }
 
 function mettreEnPause() {
-  if (!partie || partie.monde.resultat) return;
+  if (!partie || partie.terminee) return;
   enPause = true;
   ecransDe(partie).pause(partie);
 }
@@ -249,7 +255,7 @@ function mettreEnPause() {
 const navigation = new Navigation({
   surRetour: () => menus.retour(),
   surPause: () => {
-    if (!partie || partie.monde.resultat) return;
+    if (!partie || partie.terminee) return;
     if (enPause) jeu.reprendre();
     else mettreEnPause();
   },
@@ -261,7 +267,7 @@ document.addEventListener('visibilitychange', () => {
 });
 // Manette débranchée ou déchargée en plein combat : on ne laisse pas le joueur sans défense.
 window.addEventListener('gamepaddisconnected', ({ gamepad: { index } }) => {
-  const sienne = index === manettes.active?.index || partie?.duel?.some(({ appareil }) => appareil.startsWith(`${index} `));
+  const sienne = index === manettes.active?.index || partie?.surPlace?.some(({ appareil }) => appareil.startsWith(`${index} `));
   if (!enPause && sienne) mettreEnPause();
 });
 window.addEventListener('keydown', (e) => {
@@ -270,10 +276,20 @@ window.addEventListener('keydown', (e) => {
   reglages.debug = !reglages.debug;
   sauverReglages(reglages);
 });
-interdireZoom(() => Boolean(partie && !enPause && !partie.monde.resultat));
+interdireZoom(() => Boolean(partie && !enPause && !partie.terminee));
 rendu.surveiller(couper, remonter);
 menus.accueil();
 setTimeout(animerMenus, 300);
+
+// Le QR code d'une partie en Wi-Fi ouvre cette page avec son code : …/#wifi=K7PX.
+function suivreInvitation() {
+  const [, code] = /^#wifi=(\w+)$/.exec(window.location.hash) ?? [];
+  if (!code || partie || chargement.actif || !SERVEUR) return;
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  jeu.multi('rejoindre', () => menus.menu('multi'), code);
+}
+window.addEventListener('hashchange', suivreInvitation);
+suivreInvitation();
 
 let precedent = performance.now();
 let incidents = 0;
@@ -281,9 +297,8 @@ function uneImage(maintenant) {
   const dt = Math.min(Math.max((maintenant - precedent) / 1000, 0), 0.1);
   precedent = maintenant;
   // À deux, chacun a son appareil, et toutes leurs manettes commandent la pause et les menus.
-  const duel = partie?.duel;
-  const auDoigt = duel ? duel.some(({ appareil }) => appareil === 'ecran') : reglages.manetteVirtuelle;
-  virtuelle.montrer(Boolean(auDoigt && partie && !enPause && !partie.monde.resultat));
+  const duel = partie?.surPlace;
+  virtuelle.montrer(Boolean(partie?.auDoigt && !enPause && !partie.terminee));
   if (duel) {
     manettes.lire();
     partie.lire();

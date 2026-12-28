@@ -21,7 +21,7 @@ export class Chargement {
     this.fin = performance.now() + DUREE_MIN;
     const cotes = camps.map(({ cle, nom, teinte }, i) => `<figure class="affiche affiche-${cle}" style="--teinte:${couleurDe(fiches[i], teinte)}">
       <div><img src="${portrait(fiches[i].id, teinte).corps}" alt="" draggable="false"></div>
-      <figcaption><small>${nom}</small><strong>${echapper(fiches[i].nom)}</strong></figcaption></figure>`);
+      <figcaption><small>${echapper(nom)}</small><strong>${echapper(fiches[i].nom)}</strong></figcaption></figure>`);
     this.racine.innerHTML = `<img class="lieu" src="${adresse(`arenes/${arene.id}-vignette.webp`)}" alt="">
       ${cotes.join('')}
       <b class="versus">VS</b><p>${echapper(arene.nom)}</p><div class="barre"><i></i></div>`;

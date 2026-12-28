@@ -1,5 +1,6 @@
 // Détection et résolution des coups, saisies et projections.
 import { CORPS, CHARGE, PHYSIQUE, SAISIE } from '../data/config.js';
+import { atan2, hypot } from './calcul.js';
 import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 
@@ -42,7 +43,7 @@ export function touche(zone, cible) {
   const x = cible.x + (cible.decalage ?? 0);
   if (zone.x2 !== undefined) return distanceAuCorps(zone, x, basY, hautY) <= portee;
   const procheY = Math.min(Math.max(zone.y, basY), hautY);
-  return Math.hypot(zone.x - x, zone.y - procheY) <= portee;
+  return hypot(zone.x - x, zone.y - procheY) <= portee;
 }
 
 function releverContacts(combattants, evenements) {
@@ -182,7 +183,7 @@ export function frapper(contact, combattants, evenements) {
   const niveau = niveauDe(attaque);
   evenements.push({
     type: 'coup', ...position, force, niveau, partie: attaque.partie, couleur: attaque.couleur ?? attaque.lame?.couleur, critique: attaque.critique,
-    angle: Math.atan2(cible.vy, cible.vx), // direction de l'éjection
+    angle: atan2(cible.vy, cible.vx), // direction de l'éjection
     echelle: 1 + (0.45 * action.charge) / CHARGE.max, // un coup chargé éclate plus fort
     // Les coups sans effets propres gardent l'impact d'origine.
     simple: !aEffets({ moveset: attaquant.moveset, action }),
@@ -254,7 +255,7 @@ function peser(combattants) {
     if (!pesanteur || c.estKO || c.arretImpact > 0 || !frappeEnCours(c.action)) continue;
     for (const cible of combattants) {
       if (cible === c || cible.sol || cible.estKO || cible.invincibilite > 0 || cible.intangible || cible.captif || cible.tenuPar !== null) continue;
-      if (Math.hypot(cible.x - c.x, (cible.y - c.y) * 0.7) > pesanteur.portee) continue; // il porte plus haut que loin
+      if (hypot(cible.x - c.x, (cible.y - c.y) * 0.7) > pesanteur.portee) continue; // il porte plus haut que loin
       cible.vy = Math.max(cible.vy - pesanteur.force, -PHYSIQUE.chuteMax * 1.2);
     }
   }

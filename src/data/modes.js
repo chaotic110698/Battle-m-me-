@@ -1,5 +1,7 @@
 // Arborescence des menus. Un élément qui ne mène nulle part s'affiche « Bientôt ».
 // `multi` : un écran à plusieurs, dans src/multi.
+import { SERVEUR } from './serveur.js';
+
 export const MENUS = {
   principal: {
     titre: 'Menu principal',
@@ -37,7 +39,7 @@ export const MENUS = {
     elements: [
       { nom: 'Deux joueurs', desc: 'Sur cet écran, chacun sa manette', multi: 'deux', icone: '⚔' },
       { nom: 'Tournoi', desc: 'Sur cet appareil, jusqu’à 16 joueurs', multi: 'tournoi', icone: '♛' },
-      { nom: 'Wi-Fi', desc: 'Chacun son écran, sur le même réseau', icone: '◎' },
+      { nom: 'Wi-Fi', desc: 'Chacun son écran, sur le même réseau', multi: SERVEUR && 'wifi', icone: '◎' },
       { nom: 'Tournoi en réseau', desc: 'Un appareil distribue les matchs aux autres', icone: '♜' },
     ],
   },

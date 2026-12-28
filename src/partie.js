@@ -49,7 +49,7 @@ export class Partie {
     this.sons = sons;
     sons.placer(arene.id);
     this.surFin = surFin;
-    this.fiches = [personnage(choix.joueur), personnage(choix.adversaire)];
+    this.fiches = this.fichesDe(choix);
     for (const { moveset } of this.fiches) verifierMoveset(moveset, moveset.animations ?? ANIMATIONS);
     this.camps = camps(choix, regles, reglages.bot);
     this.monde = new Monde(arene, this.camps.map(({ nom }, i) => ({ nom, moveset: this.fiches[i].moveset })), regles);
@@ -72,7 +72,7 @@ export class Partie {
       systeme.capacites = capacitesDe(this.fiches[i].moveset);
       return systeme;
     });
-    [this.systeme] = this.systemes;
+    this.systeme = this.systemes.find(Boolean);
     this.debug = new PanneauDebug(hud);
     this.appliquerReglages();
 
@@ -89,6 +89,36 @@ export class Partie {
     this.photo = null; // l'image est figée comme une photographie : { image, duree }
     this.bilan = this.monde.combattants.map(() => ({ degats: 0, plusFort: 0, serie: 0, degatsSerie: 0, meilleureSerie: 0 }));
     this.vider();
+  }
+
+  // Les personnages qui s'affrontent.
+  fichesDe({ joueur, adversaire }) {
+    return [personnage(joueur), personnage(adversaire)];
+  }
+
+  // Le combat est joué : il ne reste qu'à sacrer le gagnant.
+  get terminee() {
+    return Boolean(this.monde.resultat);
+  }
+
+  // Les joueurs réunis devant cet écran, chacun avec son appareil ; `null` quand une seule personne s'en sert.
+  get surPlace() {
+    return this.duel;
+  }
+
+  // Faut-il la manette virtuelle sur cet écran ?
+  get auDoigt() {
+    return this.duel ? this.duel.some(({ appareil }) => appareil === 'ecran') : this.reglages.manetteVirtuelle;
+  }
+
+  // Un nombre entier au hasard, plus petit que `n`.
+  tirer(n) {
+    return Math.floor(Math.random() * n);
+  }
+
+  // Après une pause, peut-on repartir tout de suite ?
+  accord() {
+    return true;
   }
 
   // Construit la scène 3D. La simulation n'en dépend pas : la scène peut être refaite en plein combat (voir `remonter` dans main.js).
@@ -129,12 +159,12 @@ export class Partie {
   vider() {
     this.clavier.vider();
     this.manette.vider();
-    for (const { manette } of this.duel ? this.commandes : []) manette.vider();
+    for (const { manette } of this.surPlace ? this.commandes : []) manette.vider();
   }
 
   // À deux, chacun a sa manette : elles se lisent à chaque image affichée, comme celle du solo dans main.js.
   lire() {
-    for (const { manette } of this.duel ? this.commandes : []) manette.lire();
+    for (const { manette } of this.surPlace ? this.commandes : []) manette.lire();
   }
 
   // Le joueur `i` prend un autre appareil, sans quitter le combat.
@@ -168,22 +198,16 @@ export class Partie {
   }
 
   get annonce() {
-    if (this.monde.resultat) return this.apresFin < DUREE_FIN ? 'Terminé !' : '';
+    if (this.terminee) return this.apresFin < DUREE_FIN ? 'Terminé !' : '';
     if (this.decompte > 30) return String(Math.ceil((this.decompte - 30) / 40));
     if (this.decompte > 0) return 'GO !';
     return '';
   }
 
   uneImage() {
-    const { monde, clavier, manette } = this;
-    if (monde.resultat) {
-      this.apresFin += 1;
-      if (this.apresFin === 1) this.sons.jouer('fin');
-      if (this.apresFin === DUREE_FIN) {
-        this.sacrer();
-        this.surFin();
-      }
-      if (this.scenario) this.jouerScenes(this.scenario.acteurs);
+    const { clavier, manette } = this;
+    if (this.terminee) {
+      this.conclure();
       return;
     }
     if (clavier.appuyee(this.reglages.clavier.reinitialiser) || manette.appuis.has('reinitialiser')) {
@@ -200,7 +224,23 @@ export class Partie {
       this.vider();
       return;
     }
+    this.combattre();
+  }
 
+  // Une image après le dernier coup : le temps de le voir, puis le sacre et les résultats.
+  conclure() {
+    this.apresFin += 1;
+    if (this.apresFin === 1) this.sons.jouer('fin');
+    if (this.apresFin === DUREE_FIN) {
+      this.sacrer();
+      this.surFin();
+    }
+    if (this.scenario) this.jouerScenes(this.scenario.acteurs);
+  }
+
+  // Une image du combat lui-même.
+  combattre() {
+    const { monde } = this;
     this.image += 1;
     const intentions = monde.combattants.map((moi, i, [premier, second]) => this.decider(i, moi, i ? premier : second));
     const avant = monde.combattants.map((c) => [c.pourcentage, c.pvRestants]);
@@ -241,7 +281,7 @@ export class Partie {
     if (gagnant === null) return;
     const [sol] = this.arene.plateformes;
     const { victoires = ['victoire'] } = this.fiches[gagnant].moveset;
-    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, releve: 0, roulade: null, estKO: false, celebre: victoires[Math.floor(Math.random() * victoires.length)], regard: FACE_CAMERA };
+    const place = { x: sol.x, xPrecedent: sol.x, y: sol.y, yPrecedent: sol.y, vx: 0, vy: 0, sens: 1, sol, etat: 'repos', imageEtat: 0, action: null, arretImpact: 0, invincibilite: 0, releve: 0, roulade: null, estKO: false, celebre: victoires[this.tirer(victoires.length)], regard: FACE_CAMERA };
     this.scenario = { temps: 0, acteurs: this.monde.combattants.map((c) => doublure(c, c.id === gagnant ? place : { estKO: true, imageEtat: 0 })) };
     this.hud.sacrer();
     this.sons.jouer('victoire');
@@ -263,7 +303,7 @@ export class Partie {
     }
     if (type === 'coup' && niveau === 'ko') this.hud.eclair('or');
     if (type === 'contre') this.hud.eclair('bleu');
-    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom, couleurDe(this.fiches[id], this.camps[id].teinte));
+    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours?.nom ?? '', couleurDe(this.fiches[id], this.camps[id].teinte));
   }
 
   // Son d'un évènement. Certains combattants en font un autre que les autres : un fauteuil n'a pas de pas (`bruits` du moveset).

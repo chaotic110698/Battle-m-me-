@@ -1,6 +1,7 @@
 // Lecture et vérification des movesets : une donnée oubliée ou mal écrite est signalée au démarrage.
 import { CHARGE } from '../data/config.js';
 import { OS } from '../data/squelette.js';
+import { cos, sin } from './calcul.js';
 
 const EPAULE = OS.bassin + OS.dos + OS.epaule;
 const RAD = Math.PI / 180;
@@ -113,7 +114,7 @@ export function frappeEnCours({ coup: attaque, image, tour = 0 }) {
 // Sert aux coups comme au rendu de l'aura, qui se tient exactement là.
 export function zoneDe(detail, { image, charge = 0, angle = 0 }) {
   const { zone, zoneFin, zoneCharge, vise, duree } = detail;
-  if (vise) return { x: Math.cos(angle * RAD) * vise.portee, y: EPAULE + Math.sin(angle * RAD) * vise.portee, rayon: zone.rayon };
+  if (vise) return { x: cos(angle * RAD) * vise.portee, y: EPAULE + sin(angle * RAD) * vise.portee, rayon: zone.rayon };
   if (!zoneFin) return zone;
   // La zone suit le poing pendant le geste ; une charge peut l'envoyer plus loin.
   const t = duree.active > 1 ? Math.min(1, Math.max(0, (image - duree.preparation) / (duree.active - 1))) : 1;

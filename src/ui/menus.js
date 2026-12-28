@@ -469,9 +469,10 @@ export class Menus {
   }
 
   // Le gagnant pose dans l'arène (voir Partie.sacrer) : le bilan se range à côté de lui.
-  // `boutons` : [[action, texte], …], le premier en grand, le dernier pour ○. Ils mènent à `jeu`, sauf si `agir` en décide autrement.
+  // `boutons` : [[action, texte], …], le premier en grand. Ils mènent à `jeu`, sauf si `agir` en décide autrement. `retour` : l'action de ○.
   resultats({ monde, fiches, camps: presents, bilan }, {
     boutons = [['rejouer', 'Revanche'], ['changer', 'Changer de combattant'], ['quitter', 'Menu principal']],
+    retour = boutons.at(-1)[0],
     agir = (action) => this.jeu[action](),
   } = {}) {
     const { gagnant } = monde.resultat;
@@ -495,7 +496,7 @@ export class Menus {
       ${nul ? '' : `<h2>${echapper(fiches[gagnant].nom)}</h2><p class="de">${echapper(monde.combattants[gagnant].nom)}</p>`}
       <table><tr><th></th>${tetes}</tr>${lignes}</table>
       ${boutons.map(([action, texte], i) => `<button class="nav${i ? '' : ' gros'}" type="button" data-a="${action}">${texte}</button>`).join('\n      ')}</div>`,
-    () => prudent(boutons.at(-1)[0]));
+    () => prudent(retour));
     const ouvert = performance.now();
     const prudent = (action) => { if (performance.now() - ouvert > DELAI_RESULTATS) agir(action); };
     this.clic('[data-a]', (b) => prudent(b.dataset.a));

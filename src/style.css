@@ -289,7 +289,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .carte > img { position: absolute; left: -8px; bottom: 3px; width: 118px; height: 118px; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 0.55)); mask-image: linear-gradient(90deg, #000 74%, transparent 97%); }
 .carte strong { position: absolute; left: 104px; bottom: 26px; font: italic 700 58px / 0.8 var(--police); font-variant-numeric: tabular-nums; letter-spacing: -0.06em; white-space: nowrap; color: var(--chaleur, #fff); text-shadow: 0 0 2px #000, 0 3px 12px rgb(0 0 0 / 0.85); transform-origin: 40% 80%; }
 .carte strong small { margin-left: 0.08em; font-size: 0.42em; }
-.colonne { position: absolute; right: 20px; top: 10px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.colonne { position: absolute; right: 20px; top: 4px; bottom: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .carte .nom { margin-bottom: 2px; font: italic 700 15px / 1 var(--police); text-transform: uppercase; white-space: nowrap; color: rgb(255 255 255 / 0.9); }
 .carte .nom em { margin-right: 4px; padding: 3px 4px 2px; font: 400 8px var(--pixel); color: var(--nuit); background: var(--jaune); vertical-align: 2px; }
 .carte .detail { display: flex; gap: 4px; font: italic 700 14px / 1 var(--police); }

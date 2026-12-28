@@ -1,5 +1,6 @@
 // Géométrie d'une épée : où est la lame, et quelle partie touche.
-//
+import { cos, hypot, sin } from './calcul.js';
+
 // lame: { de, a }       coupe : la lame tourne de `de` à `a` degrés (0 = devant, 90 = au-dessus).
 // lame: { estoc }       pointe tendue dans cette direction.
 // lame.pivot            épaule qui porte l'épée, relative aux pieds.
@@ -18,8 +19,8 @@ export const angleLame = (lame, avancement) => (lame.estoc !== undefined ? lame.
 
 function point(lame, origine, sens, angle, distance) {
   return {
-    x: origine.x + sens * (lame.pivot.x + Math.cos(angle * RAD) * distance),
-    y: origine.y + lame.pivot.y + Math.sin(angle * RAD) * distance,
+    x: origine.x + sens * (lame.pivot.x + cos(angle * RAD) * distance),
+    y: origine.y + lame.pivot.y + sin(angle * RAD) * distance,
   };
 }
 
@@ -63,12 +64,12 @@ function proprietes(detail, partie, angle) {
 
 // Plus courte distance entre un segment et le segment vertical x = cx, y de bas à haut.
 export function distanceAuCorps({ x, y, x2, y2 }, cx, bas, haut) {
-  const aPoint = (px, py) => Math.hypot(px - cx, py - Math.min(Math.max(py, bas), haut));
+  const aPoint = (px, py) => hypot(px - cx, py - Math.min(Math.max(py, bas), haut));
   const auSegment = (px, py) => {
     const dx = x2 - x;
     const dy = y2 - y;
     const t = Math.min(1, Math.max(0, ((px - x) * dx + (py - y) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(px - x - dx * t, py - y - dy * t);
+    return hypot(px - x - dx * t, py - y - dy * t);
   };
   // Les segments se croisent : distance nulle.
   if ((x - cx) * (x2 - cx) <= 0 && x !== x2) {

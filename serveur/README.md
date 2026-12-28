@@ -1,0 +1,61 @@
+# Le serveur du jeu en Wi-Fi
+
+Deux navigateurs ne se trouvent pas tout seuls, même sur le même Wi-Fi. Ce petit serveur les présente l'un à l'autre grâce au code affiché par l'hôte, puis s'efface : le combat passe directement d'un appareil à l'autre. Si leur réseau l'interdit (hôtel, école), il fait suivre leurs messages.
+
+Il tourne chez [Cloudflare](https://www.cloudflare.com/), et **ne garde rien** : ni compte, ni pseudo, ni résultat, ni base de données. Tout ce qu'il sait tient dans les connexions ouvertes, et disparaît avec elles.
+
+| Fichier | Rôle |
+|---|---|
+| `src/index.js` | reçoit les connexions, et n'accepte que celles du jeu |
+| `src/salons.js` | les parties ouvertes, leurs codes, et les messages à faire suivre |
+| `wrangler.jsonc` | le nom du serveur et les sites autorisés (`SITES`) |
+
+## Le mettre en ligne
+
+L'offre gratuite de Cloudflare suffit largement : sa limite est de 100 000 demandes par jour, et une partie en consomme quelques dizaines quand les appareils se voient directement.
+
+**Depuis un ordinateur**, avec [Node.js](https://nodejs.org/) et ce dépôt :
+
+```bash
+cd serveur
+npx wrangler login    # ouvre Cloudflare dans le navigateur, pour autoriser
+npx wrangler deploy
+```
+
+La dernière commande affiche l'adresse du serveur, en `https://battle-meme.….workers.dev`. Ouverte dans un navigateur, elle répond « Le serveur de Battle même est en ligne ».
+
+**Ou depuis [le site de Cloudflare](https://dash.cloudflare.com/)**, qui le mettra ensuite à jour à chaque push : *Workers & Pages*, créer une application en important ce dépôt, avec ces réglages :
+
+| Réglage | Valeur |
+|---|---|
+| Nom du projet | `battle-meme` |
+| Branche de production | `claude/keen-dirac-xisi7m` |
+| Dossier racine (*root directory*) | `serveur` |
+| Commande de déploiement | `npx wrangler deploy` |
+
+## Le donner au jeu
+
+Écrire son adresse dans `src/data/serveur.js`, en remplaçant `https` par `wss` :
+
+```js
+export const SERVEUR = import.meta.env?.VITE_SERVEUR ?? 'wss://battle-meme.….workers.dev';
+```
+
+Tant qu'elle est vide, la carte « Wi-Fi » affiche « Bientôt ».
+
+Si le jeu change d'adresse, ajoutez la nouvelle dans `SITES`, puis redéployez : le serveur refuse les autres sites.
+
+## L'essayer chez soi
+
+```bash
+cd serveur && npx wrangler dev                          # le serveur, sur cette machine
+VITE_SERVEUR=ws://localhost:8787 npm run dev -- --host  # le jeu, dans un autre terminal, à la racine du dépôt
+```
+
+Les réponses du serveur sont vérifiées par `tests/serveur.test.js`, avec le vrai code et de fausses connexions.
+
+## Ce qui le protège
+
+- Un code vaut 80 secondes au plus. Après 12 codes faux en une minute, il faut attendre.
+- 100 parties à la fois, 16 invités par partie, 120 messages par seconde et par appareil.
+- Un appareil sans signe de vie depuis 50 secondes est déconnecté. Il revient sans nouveau code : chacun garde une clé, que les autres ne connaissent pas.

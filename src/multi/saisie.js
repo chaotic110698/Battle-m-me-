@@ -1,28 +1,32 @@
-// Écrire un pseudo à la manette, au doigt, à la souris ou au clavier. La grille de lettres est dans le jeu : le clavier
-// du téléphone, qui cacherait la moitié de l'écran, ne s'ouvre jamais.
+// Écrire un pseudo ou un code à la manette, au doigt, à la souris ou au clavier. La grille de lettres est dans le jeu : le
+// clavier du téléphone, qui cacherait la moitié de l'écran, ne s'ouvre jamais.
 import { echapper } from '../ui/libelles.js';
 import { LONGUEUR, joli, propre } from './pseudos.js';
 
-const LETTRES = [...'AZERTYUIOPQSDFGHJKLMWXCVBNÉÈÇÀ1234567890ÊÏÔ-’.'];
+// Ce qu'on écrit. `net` : ce qui reste d'une frappe en cours ; `beau` : le texte tel qu'on le retient ; `cases` : autant de
+// signes exactement, et le dernier valide tout seul.
+export const PSEUDO = { lettres: [...'AZERTYUIOPQSDFGHJKLMWXCVBNÉÈÇÀ1234567890ÊÏÔ-’.'], net: propre, beau: joli, consigne: 'Avec les lettres, ou un clavier.' };
 
 export class Saisie {
-  // `accepter(pseudo)` renvoie ce qui ne va pas, ou rien si le pseudo convient. `bouton` : le mot du bouton qui valide.
-  constructor({ menus, navigation, jeu }, { accepter, bouton, valeur = '' }) {
-    Object.assign(this, { menus, navigation, jeu, accepter, bouton, texte: valeur });
+  // `accepter(texte)` renvoie ce qui ne va pas, ou rien si le texte convient. `bouton` : le mot du bouton qui valide.
+  constructor({ menus, navigation, jeu }, { accepter, bouton, valeur = '', genre = PSEUDO }) {
+    Object.assign(this, { menus, navigation, jeu, accepter, bouton, texte: valeur, genre });
     this.tape = false; // on écrit avec les touches du clavier : Entrée valide alors le pseudo, et non la lettre choisie
   }
 
   get html() {
+    const { genre: { lettres, cases }, bouton } = this;
+    const touche = (valeur, texte, classe = '') => `<button class="nav${classe}" type="button" data-touche="${valeur}" data-muet>${texte}</button>`;
     return `<section class="saisie">
-      <div class="champ"><output></output><button class="nav" type="button" data-touche="valider" data-muet>${this.bouton}</button></div>
+      <div class="champ"><output></output>${cases ? '' : touche('valider', bouton)}</div>
       <p class="info"></p>
-      <div class="lettres">${LETTRES.map((l) => `<button class="nav" type="button" data-touche="${l}" data-muet>${l}</button>`).join('')}
-        <button class="nav double" type="button" data-touche=" " data-muet>Espace</button><button class="nav double" type="button" data-touche="effacer" data-muet>Effacer</button></div></section>`;
+      <div class="lettres">${lettres.map((l) => touche(l, l)).join('')}
+        ${cases ? '' : touche(' ', 'Espace', ' double')}${touche('effacer', 'Effacer', ' double')}</div></section>`;
   }
 
   // Pour le pied de l'écran.
   get aide() {
-    return `<span><kbd>L1</kbd> effacer</span><span><kbd>R1</kbd> ${this.bouton.toLowerCase()}</span>`;
+    return `<span><kbd>L1</kbd> effacer</span>${this.genre.cases ? '' : `<span><kbd>R1</kbd> ${this.bouton.toLowerCase()}</span>`}`;
   }
 
   // Une fois l'écran affiché.
@@ -55,11 +59,13 @@ export class Saisie {
   }
 
   ecrire(lettre) {
-    const texte = propre(this.texte + lettre);
+    const { net, cases } = this.genre;
+    const texte = net(this.texte + lettre);
     if (texte === this.texte) return;
     this.texte = texte;
     this.jeu.son('curseur');
     this.maj();
+    if (texte.length === cases) this.valider();
   }
 
   effacer() {
@@ -70,18 +76,21 @@ export class Saisie {
   }
 
   valider() {
-    const pseudo = joli(this.texte);
-    const refus = pseudo ? this.accepter(pseudo) : 'Écrivez d’abord un pseudo.';
+    const { cases, beau } = this.genre;
+    const texte = beau(this.texte);
+    if (cases && texte.length < cases) return;
+    const refus = texte ? this.accepter(texte) : 'Écrivez d’abord un pseudo.';
     if (!refus) this.texte = '';
     this.jeu.son(refus ? 'retour' : 'pret');
     if (this.zone.isConnected) this.maj(refus);
   }
 
   maj(refus) {
-    const { zone, texte } = this;
+    const { zone, texte, genre: { beau, consigne, cases } } = this;
     // Une espace en fin de frappe se voit déjà.
-    zone.querySelector('output').innerHTML = `${echapper(joli(texte))}${/ $/.test(texte) ? '&nbsp;' : ''}<i></i>`;
-    zone.querySelector('.info').textContent = refus || (texte ? `${[...texte].length} / ${LONGUEUR}` : 'Avec les lettres, ou un clavier.');
+    zone.querySelector('output').innerHTML = cases ? Array.from({ length: cases }, (_, i) => `<b>${texte[i] ?? ''}</b>`).join('')
+      : `${echapper(beau(texte))}${/ $/.test(texte) ? '&nbsp;' : ''}<i></i>`;
+    zone.querySelector('.info').textContent = refus || (texte && !cases ? `${[...texte].length} / ${LONGUEUR}` : consigne);
     zone.classList.toggle('refus', Boolean(refus));
   }
 }

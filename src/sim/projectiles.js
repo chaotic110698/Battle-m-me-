@@ -5,6 +5,7 @@
 // touche. Un espace courbé (`devie`) fait dévier les petits, une zone de temps ralenti (temps.js) les freine.
 // Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js, spheres.js, lumiere.js).
 import { CAPTIVITE, CHARGE, CORPS, IMAGES_PAR_SECONDE } from '../data/config.js';
+import { asin, cos, hypot, sin } from './calcul.js';
 import { frapper, touche, zonesActives } from './combat.js';
 import { palierDe, tirDe } from './moveset.js';
 import { tempsEn } from './temps.js';
@@ -99,7 +100,7 @@ function retenir(p, combattants, arene, evenements) {
 function eclater(p, combattants, evenements, touchee = null) {
   const { eclatement } = p.tir;
   const attaque = eclatement ? { ...p.attaque, ...eclatement, immobilise: 0 } : { ...p.attaque, degats: p.attaque.degats * PARTS.fin, immobilise: 0 };
-  const touches = combattants.filter((c) => c.id === p.captif || c === touchee || (eclatement && atteignable(c, p) && Math.hypot(c.x - p.x, c.y + c.hauteur / 2 - p.y) < eclatement.rayon));
+  const touches = combattants.filter((c) => c.id === p.captif || c === touchee || (eclatement && atteignable(c, p) && hypot(c.x - p.x, c.y + c.hauteur / 2 - p.y) < eclatement.rayon));
   evaporer(p, evenements, { eclate: true, secousse: attaque.secousse, ralenti: attaque.ralenti });
   for (const cible of touches) frapper({ ...contact(p, cible, combattants, attaque), sens: Math.sign(cible.x - p.x) || p.sens }, combattants, evenements);
 }
@@ -110,7 +111,7 @@ function attirer(p, combattants) {
   for (const c of combattants) {
     if (!atteignable(c, p) || c.captif) continue;
     const [dx, dy] = [p.x - c.x, p.y - (c.y + c.hauteur / 2)];
-    const loin = Math.hypot(dx, dy);
+    const loin = hypot(dx, dy);
     if (loin > portee || loin < 0.01) continue;
     const pas = (force * (0.35 + 0.65 * (1 - loin / portee)) * DT) / loin;
     c.x += dx * pas;
@@ -124,13 +125,13 @@ function devier(p, combattants, evenements) {
   for (const c of combattants) {
     const { devie } = c.action?.coup ?? {};
     if (!devie || c.id === p.auteur || !p.vx || p.rayon > devie.rayon) continue;
-    if (!zonesActives(c).some((z) => Math.hypot(z.x - p.x, z.y - p.y) < z.rayon + p.rayon + BORD_COURBE)) continue;
-    const vitesse = Math.hypot(p.vx, p.vy);
-    const angle = Math.min(Math.asin(p.vy / vitesse) + devie.parImage * RAD, devie.max * RAD);
+    if (!zonesActives(c).some((z) => hypot(z.x - p.x, z.y - p.y) < z.rayon + p.rayon + BORD_COURBE)) continue;
+    const vitesse = hypot(p.vx, p.vy);
+    const angle = Math.min(asin(p.vy / vitesse) + devie.parImage * RAD, devie.max * RAD);
     if (!p.devie) evenements.push({ type: 'deviation', id: c.id, x: p.x, y: p.y, sens: p.sens, rayon: p.rayon, genre: p.tir.genre });
     p.devie = true;
-    p.vx = Math.sign(p.vx) * Math.cos(angle) * vitesse;
-    p.vy = Math.sin(angle) * vitesse;
+    p.vx = Math.sign(p.vx) * cos(angle) * vitesse;
+    p.vy = sin(angle) * vitesse;
   }
 }
 
@@ -139,7 +140,7 @@ function ecartMinimal(a, b) {
   const [x, y] = [a.xPrecedent - b.xPrecedent, a.yPrecedent - b.yPrecedent];
   const [dx, dy] = [a.x - b.x - x, a.y - b.y - y];
   const t = Math.min(1, Math.max(0, -(x * dx + y * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x + dx * t, y + dy * t);
+  return hypot(x + dx * t, y + dy * t);
 }
 
 // Un faisceau passe au travers des petits tirs, sans les détruire ; un gros trou noir l'avale quand même.
@@ -200,7 +201,7 @@ export function avancerProjectiles(monde, evenements) {
     }
     devier(p, combattants, evenements);
     const dt = DT * (p.tir.lumiere ? 1 : tempsEn(zones, p.x, p.y, p.auteur));
-    const pas = Math.hypot(p.vx, p.vy) * dt;
+    const pas = hypot(p.vx, p.vy) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
     p.portee -= pas;

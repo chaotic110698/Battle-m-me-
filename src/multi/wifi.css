@@ -1,0 +1,53 @@
+/* Écrans du Wi-Fi : lus avec src/multi/wifi.js. */
+
+/* ---------- la salle : le code se lit de loin ---------- */
+.salle::before { background: radial-gradient(80% 90% at 24% 46%, rgb(60 44 120 / 0.55), transparent 70%), linear-gradient(90deg, rgb(6 6 13 / 0.95), rgb(6 6 13 / 0.84)); }
+.salle .volets { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.entree { display: flex; align-items: center; gap: clamp(16px, 2.6vw, 46px); }
+.entree h3 { font-size: clamp(28px, 9vh, 92px); color: var(--texte); letter-spacing: -0.03em; max-width: 46vw; overflow-wrap: anywhere; }
+.carre { width: min(50vh, 27vw); aspect-ratio: 1; border-radius: clamp(8px, 1.6vh, 18px); overflow: hidden; background: #fff; box-shadow: 0 0 0 4px var(--nuit), 0 0 60px rgb(255 178 40 / 0.35); }
+.qr { display: block; width: 100%; }
+.a-taper { display: flex; flex-direction: column; gap: 1.2vh; }
+.a-taper small { font-size: clamp(12px, 2.1vh, 19px); font-weight: 700; color: var(--doux); }
+.a-taper strong { min-height: 0.9em; font: 700 clamp(54px, 22vh, 220px) / 0.9 var(--police); letter-spacing: 0.02em; color: var(--jaune); text-shadow: 0 4px 30px rgb(0 0 0 / 0.6); }
+.sablier { height: clamp(5px, 0.9vh, 9px); overflow: hidden; background: rgb(255 255 255 / 0.14); transform: skewX(var(--biais)); }
+.sablier i { display: block; height: 100%; background: var(--vif); transform-origin: left; }
+.reste { font-variant-numeric: tabular-nums; }
+.sans-code :is(.carre, .a-taper strong) { opacity: 0.18; }
+.preparer { display: flex; flex-direction: column; gap: clamp(6px, 1.4vh, 16px); }
+.preparer .info { font-size: clamp(13px, 2.3vh, 21px); line-height: 1.4; color: var(--texte); }
+.preparer .absence { color: var(--jaune); }
+.preparer .ligne { cursor: default; font-size: clamp(14px, 2.4vh, 22px); }
+.preparer .nav.ligne { cursor: pointer; }
+.preparer .ligne b { color: var(--jaune); }
+.preparer .ligne.choisi b { color: inherit; }
+
+/* ---------- taper le code ---------- */
+.codeur .volets { grid-template-columns: min(720px, 100%); justify-content: center; }
+.codeur .champ output { display: flex; gap: clamp(8px, 1.4vw, 20px); height: auto; padding: 0; overflow: visible; background: none; box-shadow: none; }
+.codeur .champ b { flex: 1; min-height: 1.15em; text-align: center; font: 700 clamp(38px, 13vh, 116px) / 1.15 var(--police); color: var(--jaune); background: rgb(255 255 255 / 0.07); box-shadow: inset 0 -4px 0 var(--jaune); }
+.codeur.ecran .refus .champ b { box-shadow: inset 0 -4px 0 var(--rose); }
+.codeur .lettres { grid-template-columns: repeat(8, 1fr); }
+
+/* ---------- choix chacun chez soi ---------- */
+/* Les deux moitiés d'affiche ne sont pas des boutons ici, mais elles gardent leur fond. */
+.en-reseau .camp { isolation: isolate; }
+.en-reseau .camp::before { content: ''; position: absolute; inset: 0; z-index: -1; }
+.en-reseau .camp:not(.mien) { filter: saturate(0.85) brightness(0.86); }
+.en-reseau .fiche small { display: none; }
+.etat { align-self: inherit; font: italic 700 clamp(15px, 3vh, 30px) / 1 var(--police); text-transform: uppercase; color: var(--jaune); }
+.etat:empty { display: none; }
+.attend::before { background: linear-gradient(100deg, #c9cce0, #8f94b8); box-shadow: none; }
+.depart.attend::before { background: linear-gradient(90deg, #8f94b8, #dfe2f3 26% 74%, #8f94b8); box-shadow: 0 0 0 3px var(--nuit); }
+
+/* ---------- en combat ---------- */
+.mot-reseau { position: absolute; left: 50%; top: 58%; translate: -50% 0; padding: 6px 26px; font-weight: 700; font-size: clamp(14px, 2.6vh, 24px); background: linear-gradient(90deg, transparent, rgb(8 8 18 / 0.8) 18% 82%, transparent); }
+.mot-reseau:empty { display: none; }
+.etiquette.moi { outline: 2px solid #fff; outline-offset: 2px; opacity: 1; }
+
+@media (max-height: 520px) {
+  .salle .volets { gap: 18px; }
+  .carre { width: min(56vh, 27vw); }
+  .preparer .info { font-size: 12.5px; }
+  .preparer .ligne { padding-block: 5px; }
+}
