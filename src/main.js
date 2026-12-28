@@ -256,7 +256,8 @@ menus.accueil();
 setTimeout(animerMenus, 300);
 
 let precedent = performance.now();
-rendu.setAnimationLoop((maintenant) => {
+let incidents = 0;
+function uneImage(maintenant) {
   const dt = Math.min(Math.max((maintenant - precedent) / 1000, 0), 0.1);
   precedent = maintenant;
   virtuelle.montrer(Boolean(reglages.manetteVirtuelle && partie && !enPause && !partie.monde.resultat));
@@ -270,6 +271,14 @@ rendu.setAnimationLoop((maintenant) => {
   if (!partie || enPause) {
     clavier.vider();
     manette.vider();
+  }
+}
+// Une erreur ne doit jamais figer le jeu : elle est signalée, et l'image suivante se dessine quand même.
+rendu.setAnimationLoop((maintenant) => {
+  try {
+    uneImage(maintenant);
+  } catch (erreur) {
+    if ((incidents += 1) <= 20) console.error(erreur);
   }
 });
 

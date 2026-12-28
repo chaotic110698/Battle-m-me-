@@ -102,8 +102,8 @@ export class Fourreau {
     if (court) this.geste = Math.min(1, this.geste + images / DUREES[c.etat]);
     else if (sort) {
       this.geste = Math.max(0, this.geste - images / (this.calme ? DUREES.calme : c.etat === 'attaque' ? DUREES.attaque : DUREES.garde));
-      // Au moment de frapper, la lame est en place, quoi qu'il arrive.
-      if (c.etat === 'attaque' && c.action.image >= c.attaqueEnCours.duree.preparation - 1) this.geste = 0;
+      // Au moment de frapper, la lame est en place, quoi qu'il arrive. (Une saisie réussie met fin au geste avant l'état.)
+      if (c.etat === 'attaque' && c.action && c.action.image >= c.attaqueEnCours.duree.preparation - 1) this.geste = 0;
     }
     if (avant < 0.5 && this.geste >= 0.5) this.son = 'rengaine';
     if (avant > 0.6 && sort && !this.sortait) this.son = 'degaine';

@@ -106,6 +106,8 @@ Les navigateurs ne rangent pas tous les boutons dans le même ordre : le jeu tra
 
 **Réglages → Manette → Manette virtuelle** : deux sticks (déplacement, smash) et les boutons PS5 s'affichent pendant le combat. Elle se comporte comme une vraie manette et peut s'utiliser en même temps. Le bouton ↺ replace le mannequin ; la pause est le bouton en haut à droite.
 
+Un stick part de l'endroit touché et suit le pouce : inutile de viser son centre. Il arrive qu'un téléphone ne signale pas qu'un doigt s'est levé ; le toucher suivant, n'importe où sur l'écran, relâche alors tout ce qui était resté enfoncé.
+
 Pour jouer en plein écran sur iPhone : dans Safari, **Partager → Sur l'écran d'accueil**. La page ne se zoome pas, même en appuyant très vite ou avec deux doigts. Sur téléphone, le jeu garde en mémoire seulement ce qui sert au combat en cours, avec des images un peu plus petites : iOS ferme sans prévenir une page trop gourmande. L'accueil n'y montre donc que trois combattants. Si le téléphone reprend la carte graphique en cours de partie, le combat se met en pause, puis reprend là où il en était.
 
 ## Reconnaissance des commandes
@@ -290,10 +292,18 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Formules tracées à la main | `data/ecriture.js` (les signes et les formules), `render/ecriture.js` |
 | Objets tenus en main (montre, livre, craie, violon) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
+| Doigts posés sur la manette virtuelle | `input/doigts.js`, `input/virtuelle.js` |
 | Fichiers lourds et mémoire | `render/ressources.js`, `charger` et `remonter` dans `main.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
 
 La simulation ignore l'apparence : `render/combattant.js` lit `x`, `y`, `sens`, `etat`, `imageEtat` et `action`, sans jamais les modifier.
+
+### Vérifier que le solo n'a pas bougé
+
+`tests/temoins.js` rejoue 98 combats en solo, avec tous les personnages, contre le bot et à l'entraînement, à la manette et au clavier. `tests/temoins.json` en garde l'empreinte : si un seul coup, une seule position ou un seul pourcentage change, `npm test` échoue, et rien n'est publié.
+Quand le changement est voulu, `node tests/temoins.js --enregistrer` refait l'enregistrement et cite les combats touchés.
+
+`tests/affichage.test.js` affiche ces combats sans navigateur, pour qu'aucune situation ne puisse figer l'image.
 
 ### Ajouter un 2e joueur (non développé)
 

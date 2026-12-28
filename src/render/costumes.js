@@ -484,6 +484,7 @@ function einstein(s, o, { couleur, costume, accent }) {
     soulier.rotation.z = Math.PI / 2;
     soulier.scale.set(0.84, 1, 0.96);
   }
+  s.etoffes = [];
 }
 
 const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein };

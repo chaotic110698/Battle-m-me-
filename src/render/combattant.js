@@ -411,7 +411,7 @@ export class CombattantVue {
     }
     if (this.modele) this.majModele(c, attaque, p, { souffle: respiration, boule, figure: this.figure }, h);
 
-    this.bulle.visible = c.etat === 'garde';
+    this.bulle.visible = c.etat === 'garde' && c.bouclier > 0; // brisé, il éclate alors que la garde est encore levée
     if (this.bulle.visible) {
       const { couleur, temps, choc } = this.bulle.material.uniforms;
       couleur.value.copy(NIVEAUX_BOUCLIER[Math.min(c.bouclier, 3) - 1]);

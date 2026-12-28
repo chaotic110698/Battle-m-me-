@@ -1,5 +1,7 @@
 // Manette virtuelle tactile. Elle imite une manette standard (mêmes boutons, mêmes axes) :
-// tout le reste du jeu la traite comme une manette branchée.
+// tout le reste du jeu la traite comme une manette branchée. Les doigts sont suivis dans doigts.js.
+import { Doigts } from './doigts.js';
+
 const BOUTONS = [
   { i: 0, texte: '✕', classe: 'croix' },
   { i: 1, texte: '○', classe: 'rond' },
@@ -12,22 +14,22 @@ const BOUTONS = [
   { i: 10, texte: 'L3', classe: 'l3' },
   { i: 8, texte: '↺', classe: 'create' },
 ];
-const COURSE_STICK = 44; // pixels entre le centre et l'inclinaison maximale
+const STICKS = ['gauche', 'droit'];
+const DEPLACEMENT = 44; // pixels : course du dessin d'un stick
+const SOURIS = 'souris'; // la souris compte comme un doigt, pour essayer sans écran tactile
 
 export class ManetteVirtuelle {
   constructor(parent = document.body) {
-    this.tenus = new Set();
-    this.brefs = new Set(); // appuis pas encore lus : un tapotement ne doit pas se perdre
-    this.axes = [0, 0, 0, 0];
-    this.doigts = []; // fonctions qui relâchent tout
+    this.doigts = new Doigts(STICKS);
+    this.souris = null;
     this.element = document.createElement('div');
     this.element.className = 'virtuelle';
     this.element.hidden = true;
     this.element.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.stick('gauche', 0);
-    this.stick('droit', 2);
-    for (const bouton of BOUTONS) this.bouton(bouton);
+    this.tetes = STICKS.map((nom) => this.stick(nom));
+    this.boutons = new Map(BOUTONS.map((bouton) => [String(bouton.i), this.bouton(bouton)]));
     parent.append(this.element);
+    this.ecouter();
   }
 
   bouton({ i, texte, classe }) {
@@ -35,82 +37,76 @@ export class ManetteVirtuelle {
     element.className = `v-bouton v-${classe}`;
     element.textContent = texte;
     element.dataset.bouton = i;
-    const doigts = new Set();
-    const relacher = (id) => {
-      doigts.delete(id);
-      if (doigts.size) return;
-      this.tenus.delete(i);
-      element.classList.remove('appui');
-    };
-    element.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      element.setPointerCapture?.(e.pointerId);
-      doigts.add(e.pointerId);
-      this.tenus.add(i);
-      this.brefs.add(i);
-      element.classList.add('appui');
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) element.addEventListener(type, (e) => relacher(e.pointerId));
-    this.doigts.push(() => {
-      for (const id of [...doigts]) relacher(id);
-    });
+    element.dataset.commande = i;
     this.element.append(element);
+    return element;
   }
 
-  // Le stick part du point touché : pas besoin de viser son centre.
-  stick(nom, axe) {
+  stick(nom) {
     const base = document.createElement('div');
     base.className = `v-stick v-stick-${nom}`;
+    base.dataset.commande = nom;
     base.innerHTML = `<i></i><span>${nom === 'droit' ? 'SMASH' : ''}</span>`;
-    const tete = base.firstChild;
-    let doigt = null;
-    let origine = null;
-    const placer = (x, y) => {
-      this.axes[axe] = x;
-      this.axes[axe + 1] = y;
-      tete.style.transform = `translate(${x * COURSE_STICK}px, ${y * COURSE_STICK}px)`;
-    };
-    const relacher = () => {
-      doigt = null;
-      placer(0, 0);
-    };
-    base.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      if (doigt !== null) return;
-      base.setPointerCapture?.(e.pointerId);
-      doigt = e.pointerId;
-      origine = { x: e.clientX, y: e.clientY };
-    });
-    base.addEventListener('pointermove', (e) => {
-      if (e.pointerId !== doigt) return;
-      const x = (e.clientX - origine.x) / COURSE_STICK;
-      const y = (e.clientY - origine.y) / COURSE_STICK;
-      const longueur = Math.max(1, Math.hypot(x, y));
-      placer(x / longueur, y / longueur);
-    });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-      base.addEventListener(type, (e) => e.pointerId === doigt && relacher());
-    }
-    this.doigts.push(relacher);
     this.element.append(base);
+    return base.firstChild;
+  }
+
+  // On écoute toute la page : un doigt posé ailleurs renseigne aussi sur ceux qui n'y sont plus.
+  ecouter() {
+    const relire = (e) => {
+      if (this.element.hidden) return;
+      const change = Array.from(e.changedTouches, (t) => t.identifier);
+      this.lireDoigts(e.touches, { neufs: e.type === 'touchstart' ? change : [], mobiles: e.type === 'touchmove' ? change : [] });
+    };
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) window.addEventListener(type, relire, { capture: true, passive: true });
+    const cliquer = (e) => {
+      if (e.pointerType !== 'mouse' || this.element.hidden || (!this.souris && e.type !== 'pointerdown')) return;
+      const neuf = e.type === 'pointerdown';
+      if (neuf) e.target.closest?.('.virtuelle') && e.preventDefault();
+      this.souris = e.type === 'pointerup' || e.type === 'pointercancel' ? null : { identifier: SOURIS, target: neuf ? e.target : this.souris.target, clientX: e.clientX, clientY: e.clientY };
+      this.lireDoigts([], { [neuf ? 'neufs' : 'mobiles']: [SOURIS] });
+    };
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, cliquer, true);
+    // L'application passe derrière une autre : aucun doigt n'est plus sur le jeu.
+    for (const [cible, type] of [[window, 'blur'], [window, 'pagehide'], [document, 'visibilitychange']]) cible.addEventListener(type, () => this.relacher());
+  }
+
+  lireDoigts(touches, gestes) {
+    const poses = [...Array.from(touches), ...(this.souris ? [this.souris] : [])].map((t) => ({
+      id: t.identifier, x: t.clientX, y: t.clientY, sur: t.target.closest?.('[data-commande]')?.dataset.commande ?? null,
+    }));
+    this.doigts.lire(poses, gestes);
+    this.montrerGestes();
+  }
+
+  relacher() {
+    this.souris = null;
+    this.doigts.relacher();
+    this.montrerGestes();
+  }
+
+  montrerGestes() {
+    STICKS.forEach((nom, i) => {
+      const [x, y] = this.doigts.inclinaison(nom);
+      this.tetes[i].style.transform = `translate(${x * DEPLACEMENT}px, ${y * DEPLACEMENT}px)`;
+    });
+    for (const [i, element] of this.boutons) element.classList.toggle('appui', this.doigts.tenus.has(i));
   }
 
   montrer(visible) {
     if (this.element.hidden === !visible) return;
     this.element.hidden = !visible;
     document.body.classList.toggle('avec-virtuelle', visible);
-    if (!visible) {
-      for (const relacher of this.doigts) relacher();
-      this.brefs.clear();
-    }
+    if (!visible) this.relacher();
   }
 
   // Même forme qu'un objet Gamepad ; null quand elle est masquée.
   lire() {
     if (this.element.hidden) return null;
-    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: this.tenus.has(i) || this.brefs.has(i) }));
-    this.brefs.clear();
-    return { id: 'Manette virtuelle', axes: [...this.axes], buttons };
+    const { tenus, brefs } = this.doigts;
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: tenus.has(String(i)) || brefs.has(String(i)) }));
+    brefs.clear();
+    return { id: 'Manette virtuelle', axes: STICKS.flatMap((nom) => this.doigts.inclinaison(nom)), buttons };
   }
 }
 
