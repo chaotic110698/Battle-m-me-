@@ -554,6 +554,8 @@ def matieres(P):
 PALETTES = {
     'couleur': dict(casaque=SRGB(0x1B3F86), pourpoint=SRGB(0x4B2F1E), culotte=SRGB(0x40302A), cape=SRGB(0xB0202F), ruban=SRGB(0xB0202F), lin=(0.80, 0.78, 0.73), cuir=SRGB(0x5E3A22), cuir_clair=SRGB(0x7D5230), chapeau=SRGB(0x33251F)),
     'cible': dict(casaque=SRGB(0xA01A20), pourpoint=(0.050, 0.046, 0.050), culotte=(0.042, 0.038, 0.042), cape=(0.050, 0.044, 0.052), ruban=SRGB(0xA01A20), lin=(0.74, 0.72, 0.68), cuir=(0.085, 0.066, 0.056), cuir_clair=(0.150, 0.115, 0.095), chapeau=(0.026, 0.024, 0.027)),
+    # Casaque, cuirs, doublure et rubans.
+    'zones': dict(casaque=(0, 1.0), cuir_clair=(1, 1.0), cuir=(1, 0.52), pourpoint=(1, 0.34), culotte=(1, 0.32), chapeau=(1, 0.20), cape=(2, 1.0), ruban=(2, 1.0)),
 }
 
 # ---------- cheveux, sourcils, cils, plume ----------

@@ -1,4 +1,5 @@
 // Affiche du combat, montrée pendant la lecture des modèles et de l'arène.
+import { couleurDe } from '../data/teintes.js';
 import { portrait } from '../render/portraits.js';
 import { adresse, avancement } from '../render/ressources.js';
 import { echapper } from './libelles.js';
@@ -18,8 +19,8 @@ export class Chargement {
   ouvrir(arene, fiches, camps) {
     this.actif = true;
     this.fin = performance.now() + DUREE_MIN;
-    const cotes = camps.map(({ cle, nom, variante }, i) => `<figure class="affiche affiche-${cle}" style="--teinte:${fiches[i].teinte}">
-      <div><img src="${portrait(fiches[i].id, variante).corps}" alt="" draggable="false"></div>
+    const cotes = camps.map(({ cle, nom, teinte }, i) => `<figure class="affiche affiche-${cle}" style="--teinte:${couleurDe(fiches[i], teinte)}">
+      <div><img src="${portrait(fiches[i].id, teinte).corps}" alt="" draggable="false"></div>
       <figcaption><small>${nom}</small><strong>${echapper(fiches[i].nom)}</strong></figcaption></figure>`);
     this.racine.innerHTML = `<img class="lieu" src="${adresse(`arenes/${arene.id}-vignette.webp`)}" alt="">
       ${cotes.join('')}

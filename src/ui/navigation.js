@@ -10,6 +10,7 @@ const TOUCHES = {
   ArrowUp: 'haut', KeyW: 'haut', ArrowDown: 'bas', KeyS: 'bas',
   ArrowLeft: 'gauche', KeyA: 'gauche', ArrowRight: 'droite', KeyD: 'droite',
   Enter: 'valider', NumpadEnter: 'valider', Space: 'valider', Escape: 'retour', Backspace: 'retour',
+  KeyQ: 'precedente', KeyE: 'suivante',
 };
 const DELAI_REPETITION = 380;
 const RYTHME_REPETITION = 130;
@@ -47,6 +48,7 @@ export class Navigation {
     this.son = son;
     this.racine = null; // écran affiché ; null pendant un combat
     this.element = null;
+    this.epaules = null; // ce que font L1 et R1 sur cet écran, s'ils y servent : reçoit −1 ou 1
     this.capture = null; // attribution d'une touche ou d'un bouton en cours
     this.maintenu = new Map();
     this.curseur = document.querySelector('#curseur');
@@ -87,6 +89,7 @@ export class Navigation {
 
   ouvrir(racine, prefere) {
     this.racine = racine;
+    this.epaules = null;
     this.capture = null;
     this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
     this.libre = Boolean(racine?.classList.contains('libre'));
@@ -127,6 +130,7 @@ export class Navigation {
       return depart ? depart.click() : this.surPause();
     }
     if (!this.racine) return;
+    if (commande === 'precedente' || commande === 'suivante') return this.epaules?.(commande === 'suivante' ? 1 : -1);
     if (commande === 'retour') {
       this.son('retour');
       return this.surRetour();
@@ -260,6 +264,8 @@ export class Navigation {
       if (b(0)) actives.add('valider');
       if (b(1)) actives.add('retour');
       if (b(9)) actives.add('pause');
+      if (this.epaules && b(4)) actives.add('precedente');
+      if (this.epaules && b(5)) actives.add('suivante');
     }
     for (const commande of this.maintenu.keys()) {
       if (!actives.has(commande)) this.maintenu.delete(commande);

@@ -1,5 +1,6 @@
 // Informations en combat : santé, vies, jauges, enchaînements, chrono, aide des commandes.
 import { ecran } from '../ecran.js';
+import { couleurDe } from '../data/teintes.js';
 import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
@@ -30,9 +31,9 @@ export class Hud {
       <p class="chrono" hidden></p>
       <p class="annonce"></p>
       <section class="scores">${monde.combattants.map((c, i) => `
-        <div class="carte carte-${c.id}${i % 2 ? ' carte-droite' : ''}" style="--teinte:${fiches[i].teinte}">
+        <div class="carte carte-${c.id}${i % 2 ? ' carte-droite' : ''}" style="--teinte:${couleurDe(fiches[i], camps[i].teinte)}">
           <p class="serie"><b></b><small></small></p>
-          <img src="${portrait(fiches[i].id, camps[i].variante).tete}" alt="" draggable="false">
+          <img src="${portrait(fiches[i].id, camps[i].teinte).tete}" alt="" draggable="false">
           <strong></strong>
           <div class="colonne">
             <span class="nom"><em>${camps[i].jeton}</em> ${echapper(fiches[i].nom)}</span>

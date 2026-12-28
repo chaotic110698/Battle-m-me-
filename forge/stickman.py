@@ -333,6 +333,8 @@ ORANGE, TURQUOISE = SRGB(0xE8641A), SRGB(0x18BFC6)
 PALETTES = {
     'couleur': dict(cible=False, tissu=ORANGE, bande=(0.022, 0.024, 0.030), accent=TURQUOISE, coque=SRGB(0xEE6A20), short=(0.030, 0.032, 0.040), raie=(0.75, 0.74, 0.71), yeux=(1, 1, 1), basket=SRGB(0x12A3AB), renfort=(0.030, 0.034, 0.042), semelle=(0.78, 0.77, 0.73), gant=TURQUOISE, bande_gant=(0.78, 0.77, 0.74)),
     'cible': dict(cible=True, tissu=(0.42, 0.34, 0.24), bande=(0.085, 0.080, 0.075), accent=(0.52, 0.035, 0.035), coque=(0.46, 0.38, 0.28), short=(0.10, 0.095, 0.09), raie=(0.52, 0.035, 0.035), yeux=(1, 0.80, 0.72), basket=(0.50, 0.03, 0.03), renfort=(0.085, 0.080, 0.075), semelle=(0.55, 0.52, 0.47), gant=(0.50, 0.022, 0.022), bande_gant=(0.62, 0.60, 0.56)),
+    # Combinaison, short, accents.
+    'zones': dict(tissu=(0, 1.0), coque=(0, 1.06), short=(1, 1.0), bande=(1, 0.74), renfort=(1, 1.05), accent=(2, 1.0), gant=(2, 1.0), basket=(2, 0.71)),
 }
 
 # Les yeux clignent, se plissent sous l'effort, se ferment presque de douleur.

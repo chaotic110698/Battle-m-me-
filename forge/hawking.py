@@ -493,6 +493,8 @@ PALETTES = {
                     cravate=((0.010, 0.016, 0.060), (0.045, 0.050, 0.190)), pantalon=(0.070, 0.073, 0.082), boutons=(0.020, 0.018, 0.017), chaussures=(0.030, 0.021, 0.016)),
     'cible': dict(peau=(0.82, 0.70, 0.65), mains=(0.78, 0.62, 0.55), cheveux=CHEVEUX, monture=(0.70, 0.50, 0.22), veste=(0.088, 0.062, 0.040), chemise=(0.76, 0.72, 0.62),
                   cravate=((0.080, 0.008, 0.012), (0.230, 0.030, 0.035)), pantalon=(0.060, 0.050, 0.042), boutons=(0.070, 0.036, 0.018), chaussures=(0.055, 0.026, 0.014)),
+    # Veste, chemise, cravate.
+    'zones': dict(veste=(0, 1.0), chemise=(1, 1.0), cravate=((2, 0.32), (2, 1.0))),
 }
 
 # ---------- expressions ----------

@@ -564,6 +564,8 @@ PALETTES = {
     # Deuxième tenue : laine brune, gilet à carreaux bordeaux.
     'cible': dict(peau=(0.86, 0.79, 0.75), mains=(0.86, 0.76, 0.70), cheveux=CHEVEUX, couvre=1.0, veste=(0.070, 0.048, 0.032), revers=(0.050, 0.030, 0.020), pantalon=(0.052, 0.040, 0.030), gilet=(0.115, 0.018, 0.024), chemise=(0.78, 0.74, 0.64),
                   cravate=((0.030, 0.022, 0.016), (0.180, 0.120, 0.050)), boutons=(0.060, 0.034, 0.018), chaussures=(0.050, 0.024, 0.013), cuir=(0.110, 0.055, 0.026), cable=(0.050, 0.018, 0.012), bois=(0.115, 0.058, 0.026)),
+    # Costume, gilet, cravate.
+    'zones': dict(veste=(0, 1.0), revers=(0, 0.81), pantalon=(0, 1.27), gilet=(1, 1.0), cravate=((2, 0.22), (2, 1.0))),
 }
 
 if VISAGE:
@@ -635,3 +637,10 @@ for p in poils_p:
     p.leger.hide_render = True  # mèches et moustache laisseraient des ombres noires sous elles
 fabriquer('tesla', C, pieces, poils_p, matieres, PALETTES, infos, morphes, blessures.tesla,
           avant_export=lambda: deplacer(m_leger, points(m_leger) + (FORMES['poing', 'G'] + FORMES['poing', 'D'])[m_ids]))
+if ZONES:
+    # La sangle s'enfonce un peu dans la veste : on en voit surtout l'ombre qu'elle y laisse. Elle reste donc noire dans toutes les teintes.
+    carte_zones = np.array(Image.open(SORTIE + 'tesla-zones.png')).astype(float)
+    cote = carte_zones.shape[1]
+    costume, ombre = carte_zones[:cote], np.asarray(Image.open(SORTIE + 'tesla-ao.png').convert('L').resize((cote, cote), Image.BOX)) / 255
+    costume *= np.where(costume < 1.15 / PLAFOND * 255, marche(0.10, 0.30, ombre), 1)  # la veste seule : le pantalon pèse davantage
+    Image.fromarray(carte_zones.round().astype(np.uint8)).save(SORTIE + 'tesla-zones.png')

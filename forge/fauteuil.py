@@ -511,6 +511,8 @@ def construire(fin):
 PALETTES = {
     'couleur': dict(peinture=(0.0050, 0.0400, 0.0520), filet=(0.30, 0.78, 0.70), blindage=(0.56, 0.57, 0.57), voyant=(0.16, 1.0, 0.86), foyer=(1.0, 0.44, 0.13), cuir=(0.021, 0.020, 0.020)),
     'cible': dict(peinture=(0.1150, 0.0085, 0.0140), filet=(0.80, 0.62, 0.34), blindage=(0.46, 0.41, 0.34), voyant=(0.42, 0.66, 1.0), foyer=(0.52, 0.72, 1.0), cuir=(0.060, 0.030, 0.016)),
+    # Peinture, voyants et filets, foyer du propulseur.
+    'zones': dict(peinture=(0, 1.0), voyant=(1, 1.0), filet=(1, 0.8), foyer=(2, 1.0)),
 }
 ALU = (0.60, 0.61, 0.63)
 
@@ -665,6 +667,9 @@ if __name__ == '__main__':
     else:
         etaler(pieces)
         dit('patrons rangés')
+        if ZONES:
+            cuire_zones('hawking-fauteuil', pieces, poser, matieres, PALETTES)
+            sys.exit()
         if 'export' not in sys.argv:
             poser(pieces, matieres(PALETTES['couleur']))
             cuire(pieces, 'hawking-fauteuil', TAILLE)

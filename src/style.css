@@ -182,6 +182,20 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .case .jetons { position: absolute; top: -10px; right: -8px; display: flex; flex-direction: column; gap: 6px; }
 .case .jeton { animation: poser 0.22s cubic-bezier(0.2, 2, 0.5, 1); }
 @keyframes poser { from { transform: scale(2.4) translateY(-18px); opacity: 0; } }
+/* Les huit teintes de chaque camp, au bord de l'écran et au-dessus du bandeau de départ. */
+.teintes { --pastille: clamp(27px, 6vh, 56px); position: absolute; top: clamp(44px, 16vh, 150px); z-index: 2; animation: none !important; }
+.teintes-joueur { left: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-left)); }
+.teintes-adversaire { right: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-right)); }
+.teintes output { display: block; width: calc(var(--pastille) * 2); font: italic 700 clamp(11px, 2.1vh, 19px) / 1.7 var(--police); white-space: nowrap; text-shadow: 0 2px 10px #000; }
+.teintes-adversaire output { direction: rtl; }
+.teintes.vide output { visibility: hidden; }
+.palette { display: grid; grid-template-columns: repeat(2, var(--pastille)); gap: clamp(6px, 1.2vh, 12px); }
+.teinte { height: var(--pastille); padding: 0; border-radius: 50%; box-shadow: 0 0 0 2px rgb(6 6 13 / 0.75), 0 4px 12px rgb(0 0 0 / 0.5); transition: scale 0.12s ease-out; }
+.teinte::before { display: none; }
+.teinte::after { content: ''; position: absolute; inset: -4px; } /* le doigt vise large */
+.teinte.portee { box-shadow: 0 0 0 3px var(--nuit), 0 0 0 6px #fff, 0 0 20px 6px rgb(255 255 255 / 0.4); }
+.teinte.prise { opacity: 0.3; }
+.teinte.choisi { scale: 1.2; box-shadow: 0 0 0 3px var(--nuit), 0 0 0 7px var(--jaune), 0 0 24px 6px rgb(255 200 40 / 0.6); }
 .niveau-bot { position: absolute; top: clamp(10px, 3.4vh, 34px); right: max(clamp(12px, 2.4vw, 46px), env(safe-area-inset-right)); z-index: 3; animation: none !important; }
 .niveau-bot .ligne { font-weight: 700; }
 .niveau-bot .choix output { min-width: 96px; }
@@ -411,6 +425,8 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .jeton { width: 28px; height: 28px; font-size: 8px; }
   .fiche .jeton { width: 20px; height: 20px; font-size: 6px; }
   .fiche small { display: none; }
+  .teintes { top: 42px; }
+  .palette { gap: 5px 8px; }
 
   /* Bilan resserré : les deux boutons secondaires côte à côte. */
   .bilan { width: min(430px, 49vw); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }

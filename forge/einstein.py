@@ -799,6 +799,8 @@ PALETTES = {
     # Deuxième tenue : veste ardoise, pull bordeaux.
     'cible': dict(peau=(0.90, 0.976, 1.036), mains=(0.86, 0.878, 0.896), cheveux=CHEVEUX, couvre=0.92, veste=(0.078, 0.088, 0.104), fils=(0.190, 0.200, 0.215), daim=(0.034, 0.036, 0.042), pantalon=(0.034, 0.035, 0.040), pull=(0.215, 0.040, 0.044),
                   chemise=(0.76, 0.75, 0.72), nacre=(0.70, 0.68, 0.62), boutons=(0.026, 0.024, 0.024), chaussures=(0.026, 0.021, 0.018)),
+    # Veste, pull, pantalon.
+    'zones': dict(veste=(0, 1.0), fils=(0, 2.6), daim=(0, 0.62), pull=(1, 1.0), pantalon=(2, 1.0)),
 }
 
 if VISAGE and 'grimaces' not in sys.argv:

@@ -11,9 +11,10 @@ const lecteur = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const enCours = new Map();
 const cles = new WeakMap(); // image ou modèle → sa clé dans `enCours`
 const suivi = { demandes: 0, finis: 0 };
-let envoyer = null;
-// `vers(texture)` : donne une image à la carte graphique (branché par main.js).
-export const brancher = (vers) => { envoyer = vers; };
+let moteur = null;
+// Donne accès à la carte graphique (branché par main.js) : les images y partent sitôt lues.
+export const brancher = (rendu) => { moteur = rendu; };
+export const carteGraphique = () => moteur;
 // Part des fichiers demandés déjà lus, de 0 à 1.
 export const avancement = () => (suivi.demandes ? suivi.finis / suivi.demandes : 1);
 
@@ -103,24 +104,26 @@ export const chargerPixels = (nom) => unique(`${nom}:pixels`, async () => {
   return texture;
 });
 
-// `miroir` : au-delà de ses bords gauche et droit, l'image continue, retournée. Tout se règle ici : l'image part aussitôt
-// dans la carte graphique, et ne peut plus changer ensuite.
-export function chargerTexture(nom, { couleur = false, miroir = false, max = 0 } = {}) {
-  return unique(`${nom}:${max}`, async () => {
-    const blob = await telecharger(nom);
-    return aSonTour(async () => {
-      const image = await decoder(blob, max);
-      const texture = new THREE.Texture(image);
-      texture.flipY = false;
-      texture.colorSpace = couleur ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      texture.anisotropy = 8;
-      if (miroir) texture.wrapS = THREE.MirroredRepeatWrapping;
-      texture.needsUpdate = true;
-      if (envoyer) {
-        envoyer(texture);
-        image.close();
-      }
-      return texture;
-    });
+// Lit une image pour soi seul : à qui la demande de la rendre. `miroir` : au-delà de ses bords gauche et droit, l'image
+// continue, retournée. Tout se règle ici : l'image part aussitôt dans la carte graphique, et ne peut plus changer ensuite.
+export async function lireTexture(nom, { couleur = false, miroir = false, max = 0 } = {}) {
+  const blob = await telecharger(nom);
+  return aSonTour(async () => {
+    const image = await decoder(blob, max);
+    const texture = new THREE.Texture(image);
+    texture.flipY = false;
+    texture.colorSpace = couleur ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    texture.anisotropy = 8;
+    texture.userData.cote = image.width; // l'image effacée ne le dit plus
+    if (miroir) texture.wrapS = THREE.MirroredRepeatWrapping;
+    texture.needsUpdate = true;
+    if (moteur) {
+      moteur.initTexture(texture);
+      image.close();
+    }
+    return texture;
   });
 }
+
+// La même, partagée par tous ceux qui la demandent.
+export const chargerTexture = (nom, options = {}) => unique(`${nom}:${options.max ?? 0}`, () => lireTexture(nom, options));

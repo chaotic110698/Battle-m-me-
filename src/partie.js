@@ -4,6 +4,7 @@ import { ecran } from './ecran.js';
 import { IMAGES_PAR_SECONDE, TOUCHES } from './data/config.js';
 import { ANIMATIONS } from './data/animations.js';
 import { personnage } from './data/personnages.js';
+import { couleurDe, tenue } from './data/teintes.js';
 import { bot } from './data/bots.js';
 import { Bot } from './ia/bot.js';
 import { Monde } from './sim/monde.js';
@@ -36,7 +37,7 @@ const FACE_CAMERA = -1.12; // le gagnant se montre presque de face
 const doublure = (c, valeurs) => Object.create(c, Object.fromEntries(Object.entries(valeurs).map(([cle, value]) => [cle, { value, writable: true }])));
 
 export class Partie {
-  // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js.
+  // `choix` : { joueur, adversaire }, identifiants de src/data/personnages.js, et leurs `teintes`.
   constructor({ arene, regles, choix, reglages, clavier, manette, hud, sons, rendu, surPause, surFin }) {
     this.arene = arene;
     this.reglages = reglages;
@@ -86,7 +87,7 @@ export class Partie {
     const scene = this.scene = new THREE.Scene();
     this.decor = creerDecor(scene, this.arene, rendu, this.fiches.length);
     this.effets = new Effets(scene, this.arene, rendu);
-    this.vues = this.fiches.map((f, i) => new CombattantVue(this.camps[i].variante ? f.apparenceCible : f.apparence));
+    this.vues = this.fiches.map((f, i) => new CombattantVue(tenue(f, this.camps[i].teinte)));
     this.vues.forEach((vue) => scene.add(...vue.objets));
     const genres = new Set(this.fiches.flatMap(({ moveset }) => Object.values(moveset.coups).filter((c) => c.tir).map((c) => c.tir.genre ?? 'trou')));
     const eclats = this.vues.map((vue) => vue.eclat);
@@ -235,7 +236,7 @@ export class Partie {
     }
     if (type === 'coup' && niveau === 'ko') this.hud.eclair('or');
     if (type === 'contre') this.hud.eclair('bleu');
-    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom, this.fiches[id].teinte);
+    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours.nom, couleurDe(this.fiches[id], this.camps[id].teinte));
   }
 
   // Son d'un évènement. Certains combattants en font un autre que les autres : un fauteuil n'a pas de pas (`bruits` du moveset).

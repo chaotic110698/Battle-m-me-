@@ -37,7 +37,7 @@ const sons = new Sons(reglages);
 const cadre = document.querySelector('#jeu');
 suivreEcran(cadre);
 const rendu = new Rendu(cadre, reglages);
-brancher((texture) => rendu.moteur.initTexture(texture));
+brancher(rendu.moteur);
 const vitrine = new Vitrine(rendu);
 const chargement = new Chargement(document.querySelector('#chargement'));
 
@@ -47,16 +47,17 @@ let enPause = false;
 let dernier = null; // { arene, regles, choix } pour « Recommencer »
 let coupure = null; // la carte graphique nous a été retirée ('enCours'), puis rendue vide ('finie') : voir `remonter`
 
-// Modèles et textures d'une arène et de combattants ; ce qui est déjà lu ne l'est pas deux fois.
-// `variante` : le deuxième porte sa seconde tenue. Un téléphone oublie d'abord tout ce qui ne sert plus.
+// Modèles et textures d'une arène et de combattants : [[personnage, teinte], …]. Ce qui est déjà lu ne l'est pas deux fois.
+// Un téléphone oublie d'abord tout ce qui ne sert plus.
 let demande = 0;
-async function charger(arene, ids, variante = false) {
+async function charger(arene, equipe) {
   const { persos, decors, lointain } = rendu.textures;
-  const fiches = ids.map((id) => personnage(id).apparence);
-  const objets = fiches.flatMap((a) => a.objets ?? []);
+  const modeles = {}; // { modèle: ses teintes }
+  for (const [id, teinte] of equipe) (modeles[personnage(id).apparence.style] ??= []).push(teinte);
+  const objets = equipe.flatMap(([id]) => personnage(id).apparence.objets ?? []);
   const alleger = () => {
     oublierArenes([arene.id]);
-    oublierModeles(fiches.map((a) => a.style));
+    oublierModeles(modeles);
     oublierObjets(objets);
   };
   const celleCi = demande += 1;
@@ -64,7 +65,7 @@ async function charger(arene, ids, variante = false) {
   await Promise.allSettled([
     chargerEffets(),
     chargerArene(arene.id, { max: decors, lointain }),
-    ...fiches.map(({ style }, i) => chargerModele(style, { max: persos, variante: variante && i === 1 })),
+    ...Object.entries(modeles).map(([style, teintes]) => chargerModele(style, { max: persos, teintes })),
     ...objets.map((nom) => chargerObjet(nom, { max: persos / 2 })), // toujours petits à l'écran
   ]);
   // Une lecture commencée plus tôt a pu finir entre-temps.
@@ -81,8 +82,9 @@ async function animerMenus() {
   const favoris = [reglages.personnages.joueur, reglages.personnages.adversaire];
   // Le préféré du joueur, son adversaire, puis les autres ; un téléphone n'en montre que trois.
   const troupe = [...new Set([...favoris, ...PERSONNAGES.map((p) => p.id)])].slice(0, rendu.leger ? 3 : undefined);
-  await charger(arene, rendu.leger ? troupe : favoris);
-  if (!rendu.leger) await charger(arene, troupe);
+  const premieres = (ids) => ids.map((id) => [id, 0]);
+  await charger(arene, premieres(rendu.leger ? troupe : favoris));
+  if (!rendu.leger) await charger(arene, premieres(troupe));
   if (partie || chargement.actif) return;
   await vitrine.ouvrir(arene, troupe.map(personnage));
   if (!vitrine.active) return;
@@ -92,7 +94,7 @@ async function animerMenus() {
 
 function chargerCombat() {
   const { arene, regles, choix } = dernier;
-  return charger(arene, [choix.joueur, choix.adversaire], camps(choix, regles, reglages.bot)[1].variante);
+  return charger(arene, camps(choix, regles, reglages.bot).map(({ cle, teinte }) => [choix[cle], teinte]));
 }
 
 const jeu = {
@@ -283,4 +285,4 @@ rendu.setAnimationLoop((maintenant) => {
 });
 
 // Accès pour le débogage en développement.
-if (import.meta.env.DEV) window.__jeu = { get partie() { return partie; }, get monde() { return partie?.monde; }, vitrine, rendu, sons };
+if (import.meta.env.DEV) window.__jeu = { get partie() { return partie; }, get monde() { return partie?.monde; }, vitrine, rendu, sons, lancer: (...a) => jeu.lancer(...a) };

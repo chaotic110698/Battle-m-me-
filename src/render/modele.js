@@ -3,12 +3,14 @@
 import * as THREE from 'three';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DOIGTS } from '../data/figures.js';
+import { NOMBRE_TEINTES, ORIGINES, zonesDe } from '../data/teintes.js';
 import { Blessures } from './blessures.js';
 import { Fauteuil } from './fauteuil.js';
 import { Fourreau } from './fourreau.js';
 import { preparerMatiere } from './matiere.js';
 import { Posture } from './posture.js';
-import { adresse, alleger, chargerGlb, chargerTexture } from './ressources.js';
+import { adresse, alleger, carteGraphique, chargerGlb, chargerTexture, lireTexture, rendre } from './ressources.js';
+import { teindre } from './teinture.js';
 
 const { clamp, damp } = THREE.MathUtils;
 const prets = new Map();
@@ -26,13 +28,15 @@ const DEGATS = {
   einstein: { corps: 'laine' },
 };
 
-// Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt. `variante` : il portera sa seconde tenue, qui sinon n'est pas lue.
-export async function chargerModele(id, { max = 0, variante = false } = {}) {
+const imageDe = (n) => `teinte${n}`; // sous ce nom, l'image recalculée d'une teinte
+
+// Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt. `teintes` : celles qu'il portera (src/data/teintes.js).
+export async function chargerModele(id, { max = 0, teintes = [0] } = {}) {
   if (!adresse(`modeles/${id}.glb`)) return;
   const carte = (nom, couleur) => chargerTexture(`modeles/${id}-${nom}.webp`, { couleur, max });
   const { dessous: nomDessous, monture: nomMonture } = DEGATS[id] ?? {};
-  const seconde = variante && carte('cible', true);
-  if (nomMonture) await chargerModele(`${id}-${nomMonture}`, { max, variante });
+  const seconde = teintes.includes(1) && carte('cible', true);
+  if (nomMonture) await chargerModele(`${id}-${nomMonture}`, { max, teintes });
   const monture = prets.get(`${id}-${nomMonture}`);
   if (nomMonture && !monture) return;
   if (!prets.has(id)) {
@@ -48,16 +52,41 @@ export async function chargerModele(id, { max = 0, variante = false } = {}) {
     // Une autre demande a pu finir avant celle-ci : la sienne a peut-être déjà sa seconde tenue.
     if (!prets.has(id)) prets.set(id, { id, glb, couleur, normale, orm, poils, degats, interieur, monture });
   }
+  await reteindre(id, teintes).catch(() => {}); // sans sa carte des zones, il garde sa première tenue
   if (!seconde) return;
   const tenue = await seconde;
   if (prets.has(id)) prets.get(id).cible = tenue;
 }
 
+// Calcule l'image des teintes qui n'ont pas la leur.
+async function reteindre(id, teintes) {
+  const manquantes = teintes.filter((n) => n > 1 && zonesDe(id, n) && !prets.get(id)[imageDe(n)]);
+  if (!manquantes.length) return;
+  const zones = await lireTexture(`modeles/${id}-zones.webp`);
+  const charge = prets.get(id);
+  for (const n of charge ? manquantes : []) charge[imageDe(n)] ??= teindre(carteGraphique(), charge.couleur, zones, charge.couleur.userData.cote, ORIGINES[id], zonesDe(id, n));
+  zones.dispose();
+}
+
 export const modelePret = (id) => prets.get(id);
-export const oublierModeles = (sauf = []) => alleger(prets, sauf.flatMap((id) => [id, `${id}-${DEGATS[id]?.monture}`]));
+
+// Oublie tous les modèles, sauf ceux de `gardes` : { modèle: ses teintes encore utiles }.
+export function oublierModeles(gardes = {}) {
+  const avecMonture = (id) => [id, `${id}-${DEGATS[id]?.monture}`];
+  alleger(prets, Object.keys(gardes).flatMap(avecMonture));
+  for (const [id, teintes] of Object.entries(gardes)) {
+    for (const charge of avecMonture(id).map(modelePret).filter(Boolean)) {
+      for (let n = 2; n < NOMBRE_TEINTES; n += 1) {
+        if (teintes.includes(n) || !charge[imageDe(n)]) continue;
+        rendre({ image: charge[imageDe(n)] });
+        delete charge[imageDe(n)];
+      }
+    }
+  }
+}
 
 export class Modele {
-  constructor(charge, { cible = false, matiere, crayon, accent = 0 } = {}) {
+  constructor(charge, { cible = false, teinte, matiere, crayon, accent = 0 } = {}) {
     this.objet = clone(charge.glb.scene);
     this.energie = { value: new THREE.Color(0) };
     this.flash = { value: new THREE.Color(0) };
@@ -70,8 +99,9 @@ export class Modele {
     const plaies = { value: null }; // une valeur par os, partagée par toutes les matières
     const marques = degats ? { plaies, carteDegats: { value: abime.degats }, tricot: { value: new THREE.Color(accent) } } : {};
     if (!monture) Object.assign(uniforms, marques);
+    const habit = (c) => (cible ? c.cible : c[imageDe(teinte)]?.texture) || c.couleur;
     const enveloppe = (map, normalMap, orm) => new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 });
-    const corps = enveloppe((cible && charge.cible) || charge.couleur, charge.normale, charge.orm);
+    const corps = enveloppe(habit(charge), charge.normale, charge.orm);
     preparerMatiere(corps, uniforms, monture ? null : degats?.corps);
     const poils = new THREE.MeshStandardMaterial({ map: charge.poils ?? null, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
     preparerMatiere(poils, uniforms, degats?.poils);
@@ -82,7 +112,7 @@ export class Modele {
     this.os = os;
     if (monture) {
       const machine = clone(monture.glb.scene);
-      const tole = enveloppe((cible && monture.cible) || monture.couleur, monture.normale, monture.orm);
+      const tole = enveloppe(habit(monture), monture.normale, monture.orm);
       this.veille = { value: 1 }; // voyants et écran : ils vacillent quand la machine est très abîmée
       preparerMatiere(tole, { ...uniforms, ...marques, veille: this.veille }, degats?.corps);
       this.matieres.push(tole);

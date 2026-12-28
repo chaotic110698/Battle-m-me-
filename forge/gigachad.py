@@ -262,6 +262,8 @@ CHATAIN = dict(cheveux=((0.014, 0.0085, 0.0055), (0.150, 0.088, 0.050)), barbe=(
 PALETTES = {
     'couleur': dict(hale=(0.72, 0.555, 0.425), slip=(0.012, 0.011, 0.013), **CHATAIN, **{'liseré': (0.78, 0.47, 0.10)}),
     'cible': dict(hale=(0.60, 0.45, 0.34), slip=(0.42, 0.012, 0.020), **CHATAIN, **{'liseré': (0.74, 0.72, 0.68)}),
+    # Slip, liseré, bronzage.
+    'zones': {'slip': (0, 1.0), 'liseré': (1, 1.0), 'hale': (2, 1.0)},
 }
 
 # ---------- mèches, sourcils, cils ----------

@@ -3,8 +3,9 @@ import { adresse } from './ressources.js';
 
 const VIDE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='; // personnage sans portrait
 
-// Renvoie { tete, corps } : deux images à fond transparent. `cible` : tenue du mannequin.
-export function portrait(id, cible = false) {
-  const nom = `portraits/${id}${cible ? '-cible' : ''}`;
-  return { tete: adresse(`${nom}-tete.webp`) ?? VIDE, corps: adresse(`${nom}-corps.webp`) ?? VIDE };
+// Renvoie { tete, corps } : deux images à fond transparent, dans sa n-ième teinte (src/data/teintes.js).
+export function portrait(id, teinte = 0) {
+  const suite = ['', '-cible'][teinte] ?? `-${teinte + 1}`;
+  const image = (cadre) => adresse(`portraits/${id}${suite}-${cadre}.webp`) ?? adresse(`portraits/${id}-${cadre}.webp`) ?? VIDE;
+  return { tete: image('tete'), corps: image('corps') };
 }

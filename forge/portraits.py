@@ -1,5 +1,5 @@
-"""Portraits de studio des combattants, à partir de la pose exportée du jeu (jeu/poses.cjs).
-usage : portraits.py <perso|perso-cible> <corps|tete> [apercu]"""
+"""Portraits de studio des combattants, à partir de la pose exportée du jeu (jeu/photographe.cjs).
+usage : portraits.py <perso|perso-cible|perso-3 à perso-8> <corps|tete> [apercu]"""
 import base64
 import json
 import sys
@@ -9,7 +9,8 @@ from bpy_extras.object_utils import world_to_camera_view  # n'existe qu'une fois
 
 QUI, CADRE = sys.argv[1], sys.argv[2]
 APERCU = 'apercu' in sys.argv
-PERSO, CIBLE = QUI.replace('-cible', ''), QUI.endswith('-cible')
+PERSO, _, SUITE = QUI.partition('-')
+CIBLE, NUMERO = SUITE == 'cible', SUITE if SUITE.isdigit() else ''
 # Couleur des contre-jours : à gauche et à droite de l'image.
 TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22)),
            'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36)), 'hawking': ((0.30, 0.72, 1.0), (1.0, 0.62, 0.30)),
@@ -31,6 +32,9 @@ CADRES = {
 def lineaire(c):
     c = np.asarray(c, float) / 255
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+octets = lambda c: (c >> 16, c >> 8 & 255, c & 255)
 
 
 def image(m, fichier, couleur=True, uv='uv', taille=None):
@@ -84,7 +88,7 @@ def maille(d, i):
 
 def matiere_corps(nom=PERSO):
     m, nt, bsdf = neuve(nom)
-    c = image(m, MODELES + f"{nom}-{'cible' if CIBLE else 'couleur'}.webp")
+    c = image(m, SORTIE + f'teinte-{nom}-{NUMERO}.png' if NUMERO else MODELES + f"{nom}-{'cible' if CIBLE else 'couleur'}.webp")
     orm = image(m, MODELES + nom + '-orm.webp', False)
     nrm = image(m, MODELES + nom + '-normale.webp', False)
     sep = nt.nodes.new('ShaderNodeSeparateColor')
@@ -163,7 +167,7 @@ def matiere_etoffe(d, i, nappe):
         g = nt.nodes.new('ShaderNodeNewGeometry')
         k = nt.nodes.new('ShaderNodeMix')
         k.data_type = 'RGBA'
-        k.inputs[7].default_value = (*lineaire(DOUBLURES[PERSO]), 1)
+        k.inputs[7].default_value = (*lineaire(octets(teinte['doublure']) if teinte else DOUBLURES[PERSO]), 1)
         nt.links.new(g.outputs['Backfacing'], k.inputs[0])
         nt.links.new(sortie, k.inputs[6])
         sortie = k.outputs[2]
@@ -188,6 +192,8 @@ def studio():
     gauche, droite = TEINTES[PERSO]
     if CIBLE:
         gauche, droite = (1.0, 0.45, 0.42), (0.62, 0.70, 1.0)
+    if teinte:  # les couleurs de ses éclats et de son fond, sans pousser trop loin
+        gauche, droite = (0.25 + 0.75 * lineaire(octets(teinte[k])) for k in ('eclat', 'fond'))
     for place, vise, force, couleur, taille in (
             ((-2.4, -3.2, 3.4), (0, 0, 1.3), 290, (1.0, 0.90, 0.79), 1.5),   # principale
             ((3.4, -2.6, 1.5), (0, 0, 1.1), 46, (0.68, 0.80, 1.0), 2.6),     # débouche les ombres
@@ -380,7 +386,8 @@ vider()
 donnees = json.load(open(SORTIE + f'pose-{QUI}.json'))
 trou = next((d for d in donnees if d['genre'] == 'trou'), None)
 foudre = next((d for d in donnees if d['genre'] == 'foudre'), None)
-donnees = [d for d in donnees if d is not trou and d is not foudre]
+teinte = next((d for d in donnees if d['genre'] == 'teinte'), None)
+donnees = [d for d in donnees if d not in (trou, foudre, teinte)]
 corps, poils = matiere_corps(), matiere_poils() if any(d['nom'] == 'poils' for d in donnees) else None
 or_ = neuve('or')
 or_[2].inputs['Base Color'].default_value = (*lineaire((0xd9, 0xab, 0x4a)), 1)

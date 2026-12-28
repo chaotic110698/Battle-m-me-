@@ -11,7 +11,7 @@ export const ETOFFES = {
     nappes: [
       {
         os: 'torse', arc: { centre: [0, 1.482, 0], rayons: [0.112, 0.17], ouverture: 84, monte: 0.022 },
-        colonnes: 9, rangs: 11, longueur: 0.98, bas: 0.92, teinte: 'cape', doublure: 0x8f1c2b, galon: 0xd9ab4a,
+        colonnes: 9, rangs: 11, longueur: 0.98, bas: 0.92, teinte: 'cape', doublure: 'doublure', galon: 0xd9ab4a,
         air: 3.4, vent: 2.4, poids: 1.15, usure: { graine: 77, accrocs: 7, trous: 7, franges: 0.5 },
       },
     ],

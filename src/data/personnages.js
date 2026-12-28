@@ -42,8 +42,8 @@ export const PERSONNAGES = [
     devise: 'Longue portée, visez avec la pointe',
     teinte: '#2f66d6',
     moveset: MOVESET_EPEISTE,
-    apparence: { style: 'epeiste', couleur: 0xe8b98f, accent: 0x2450a8, cape: 0x1a2b5c, eclat: 0x86d8ff, matiere: 'tissu', lambeaux: [0x2450a8, 0xe6e0d2, 0x2450a8, 0x9c2030] },
-    apparenceCible: { style: 'epeiste', couleur: 0xe8b98f, accent: 0xa8232b, cape: 0x26222a, eclat: 0xa9c4ff, cible: true, matiere: 'tissu', lambeaux: [0xa8232b, 0xe6e0d2, 0xa8232b, 0x2a2529] },
+    apparence: { style: 'epeiste', couleur: 0xe8b98f, accent: 0x2450a8, cape: 0x1a2b5c, doublure: 0x8f1c2b, eclat: 0x86d8ff, matiere: 'tissu', lambeaux: [0x2450a8, 0xe6e0d2, 0x2450a8, 0x9c2030] },
+    apparenceCible: { style: 'epeiste', couleur: 0xe8b98f, accent: 0xa8232b, cape: 0x26222a, doublure: 0x8f1c2b, eclat: 0xa9c4ff, cible: true, matiere: 'tissu', lambeaux: [0xa8232b, 0xe6e0d2, 0xa8232b, 0x2a2529] },
   },
   {
     id: 'gigachad',

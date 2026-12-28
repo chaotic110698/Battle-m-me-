@@ -1,8 +1,9 @@
 // Pilote le jeu dans Chromium pour préparer des images. Le jeu doit tourner (`npm run dev`), et Playwright être installé.
-// usage : node photographe.cjs accueil | <arene> | poses <perso> …
+// usage : node photographe.cjs accueil | <arene> | poses <perso> … | teintes <perso> …
 //   accueil   sortie/accueil.png : la scène d'accueil, sans l'interface
 //   <arene>   sortie/vignette-<arene>.png : l'arène vide (trois, plate ou duo)
 //   poses     sortie/pose-<perso>[-cible].json : la géométrie du combattant dans sa pose de studio, pour portraits.py
+//   teintes   sortie/pose-<perso>-<3 à 8>.json : la même, dans ses six autres teintes ; et sortie/teinte-<modèle>-<3 à 8>.png, leurs images
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
@@ -40,12 +41,12 @@ async function ouvrir(largeur, hauteur) {
   return page;
 }
 
-// Ouvre un entraînement et arrête le temps : `pas(n)` avance ensuite de n images.
-async function entrainement(page, joueur, adversaire, arene) {
+// Ouvre un entraînement et arrête le temps : `pas(n)` avance ensuite de n images. `teinte` : celle du joueur (src/data/teintes.js).
+async function entrainement(page, joueur, adversaire, arene, teinte = 0) {
   await page.waitForSelector('.gros');
   for (const choix of ['.gros', '[data-i="1"]', '[data-i="0"]', `[data-id="${arene}"]`]) await page.click(choix);
   await page.waitForSelector('.roster');
-  await page.evaluate((choix) => choix.forEach((c) => document.querySelector(c).click()), [`.case[data-id="${joueur}"]`, '.camp-adversaire', `.case[data-id="${adversaire}"]`, '.depart']);
+  await page.evaluate((choix) => choix.forEach((c) => document.querySelector(c).click()), [`.case[data-id="${joueur}"]`, '.camp-adversaire', `.case[data-id="${adversaire}"]`, `.teintes-joueur [data-teinte="${teinte}"]`, '.depart']);
   await page.waitForFunction(() => window.__jeu.partie);
   await page.evaluate(() => {
     const { partie } = window.__jeu;
@@ -96,11 +97,14 @@ async function vignette(arene) {
   await page.context().browser().close();
 }
 
+const SUITES = ['', '-cible', '-3', '-4', '-5', '-6', '-7', '-8']; // la fin du nom des fichiers de chaque teinte
+
 // Points déjà posés par le squelette, en mètres, avec leurs normales : Blender n'a plus qu'à éclairer.
-async function poses(perso) {
-  await Promise.all([0, 1].map(async (camp) => {
+async function poses(perso, teintes) {
+  await Promise.all(teintes.map(async (teinte) => {
+    const camp = teinte === 1 ? 1 : 0; // la seconde tenue est celle du mannequin
     const page = await ouvrir(640, 360);
-    await entrainement(page, perso, perso, 'trois');
+    await entrainement(page, perso, perso, 'trois', camp ? 0 : teinte);
     const pieces = await page.evaluate(async ({ camp, pose, figure, visage, trou, puits }) => {
       const { ancrer } = await import('/src/data/squelette.js');
       const { ANIMATIONS } = await import('/src/data/animations.js');
@@ -206,11 +210,36 @@ async function poses(perso) {
       }
       return sortie;
     }, { camp, pose: POSES[perso], figure: FIGURES[perso], visage: VISAGES[perso], trou: TROUS[perso], puits: PUITS[perso] });
-    const nom = `pose-${perso}${camp ? '-cible' : ''}.json`;
+    if (teinte > 1) pieces.push(await relire(page, perso, teinte));
+    const nom = `pose-${perso}${SUITES[teinte]}.json`;
     fs.writeFileSync(path.join(SORTIE, nom), JSON.stringify(pieces));
-    console.log(nom, pieces.map((p) => `${p.nom} ${p.pos ? p.pos.length / 3 : p.lignes.length}`).join(', '));
+    console.log(nom, pieces.filter((p) => p.pos || p.lignes).map((p) => `${p.nom} ${p.pos ? p.pos.length / 3 : p.lignes.length}`).join(', '));
     await page.context().browser().close();
   }));
+}
+
+// Les images que la carte graphique a calculées pour cette teinte, écrites dans des fichiers ; renvoie ses autres couleurs.
+async function relire(page, perso, teinte) {
+  const { images, couleurs } = await page.evaluate(async ({ perso, teinte }) => {
+    const { modelePret } = await import('/src/render/modele.js');
+    const { TEINTES } = await import('/src/data/teintes.js');
+    const lire = (cible) => {
+      const { width: l, height: h } = cible;
+      const image = new ImageData(l, h);
+      window.__jeu.rendu.moteur.readRenderTargetPixels(cible, 0, 0, l, h, new Uint8Array(image.data.buffer));
+      const toile = Object.assign(document.createElement('canvas'), { width: l, height: h });
+      toile.getContext('2d').putImageData(image, 0, 0);
+      return toile.toDataURL('image/png').split(',')[1];
+    };
+    const charge = modelePret(perso);
+    const { fond, eclat, doublure } = TEINTES[perso][teinte];
+    return {
+      images: [charge, charge.monture].filter(Boolean).map((c) => [c.id, lire(c[`teinte${teinte}`])]),
+      couleurs: { fond: parseInt(fond.slice(1), 16), eclat, doublure },
+    };
+  }, { perso, teinte });
+  for (const [modele, donnees] of images) fs.writeFileSync(path.join(SORTIE, `teinte-${modele}${SUITES[teinte]}.png`), Buffer.from(donnees, 'base64'));
+  return { nom: 'teinte', genre: 'teinte', ...couleurs };
 }
 
 (async () => {
@@ -218,6 +247,11 @@ async function poses(perso) {
   fs.mkdirSync(SORTIE, { recursive: true });
   if (quoi === 'accueil') await accueil();
   else if (VUES[quoi]) await vignette(quoi);
-  else if (quoi === 'poses') for (const p of persos.length ? persos : Object.keys(POSES)) await poses(p);
-  else throw new Error('usage : photographe.cjs accueil | trois | plate | duo | poses [perso …]');
+  else if (quoi === 'poses') for (const p of persos.length ? persos : Object.keys(POSES)) await poses(p, [0, 1]);
+  else if (quoi === 'teintes') {
+    for (const p of persos.length ? persos : Object.keys(POSES)) {
+      await poses(p, [2, 3, 4]);
+      await poses(p, [5, 6, 7]);
+    }
+  } else throw new Error('usage : photographe.cjs accueil | trois | plate | duo | poses [perso …] | teintes [perso …]');
 })().catch((e) => { console.error(e.message); process.exit(1); });

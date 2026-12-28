@@ -2,6 +2,7 @@
 import { TOUCHES, MANETTE } from './data/config.js';
 import { REGLES_PAR_DEFAUT } from './data/regles.js';
 import { NIVEAU_PAR_DEFAUT } from './data/bots.js';
+import { TEINTES } from './data/teintes.js';
 
 const CLE = 'battle-meme-reglages';
 
@@ -34,6 +35,9 @@ export const BOUTONS_RESERVES = [9];
 
 const copie = (v) => JSON.parse(JSON.stringify(v));
 
+// Pour chaque personnage, la teinte à reprendre (src/data/teintes.js).
+const teintes = (n) => Object.fromEntries(Object.keys(TEINTES).map((id) => [id, n]));
+
 export function reglagesParDefaut() {
   return {
     clavier: copie({ ...TOUCHES.joueur1, reinitialiser: TOUCHES.generales.reinitialiser }),
@@ -50,6 +54,7 @@ export function reglagesParDefaut() {
     qualite: 'auto',
     sons: 1,
     personnages: { joueur: 'stickman', adversaire: 'boxeur' },
+    teintes: { joueur: teintes(0), adversaire: teintes(0), mannequin: teintes(1) },
     bot: NIVEAU_PAR_DEFAUT,
     regles: { ...REGLES_PAR_DEFAUT },
     arene: 'trois',

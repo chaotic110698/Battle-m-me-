@@ -13,7 +13,9 @@ T0 = time.time()
 dit = lambda *a: print(f'[{time.time() - T0:5.0f}s]', *a, flush=True)
 APERCU = 'apercu' in sys.argv
 VARIANTE = 'variante' in sys.argv
+ZONES = 'zones' in sys.argv
 TAILLE = 1024 if 'petit' in sys.argv else 2048
+PLAFOND = 2.0  # plus forte valeur écrite dans une carte des zones (src/render/teinture.js)
 
 
 def detailler(C, visible, nom, niveaux=3, force=1.0, sec=1.0, ecart=0.0, lissage=0, decor=None, tendu=None, coque=None):
@@ -95,6 +97,26 @@ def poser(pieces, mat):
             habiller(d, mat[cle])
 
 
+def cuire_zones(nom, pieces, poser_, matieres, palettes):
+    """Où sont les trois zones que le jeu sait reteindre, et avec quelle force : trois images grises posées l'une sous l'autre.
+    `palettes['zones']` : {couleur de la palette: (zone, force)}. Les couleurs entrent toutes une seule fois dans les matières, sans
+    jamais se multiplier entre elles : l'écart entre une cuisson avec ces couleurs et une cuisson en noir donne donc leur part exacte."""
+    ESSAI = 0.25  # assez sombre pour qu'aucune nuance ne déborde du blanc
+    def essai(v, allume):
+        if isinstance(v[0], tuple):
+            return tuple(essai(x, allume) for x in v)
+        return tuple(ESSAI * v[1] * allume if k == v[0] else 0.0 for k in range(3))
+    vues = []
+    for allume in (1, 0):
+        poser_(pieces, matieres({**palettes['couleur'], **{k: essai(v, allume) for k, v in palettes['zones'].items()}}))
+        fichier = cuire(pieces, nom, TAILLE // 2, ('couleur',), base='zones')['couleur']
+        a = np.array(Image.open(fichier).convert('RGB')) / 255
+        vues.append(np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4))
+    part = np.clip((vues[0] - vues[1]) / ESSAI / PLAFOND, 0, 1)
+    Image.fromarray(np.round(np.concatenate([part[..., k] for k in range(3)]) * 255).astype(np.uint8)).save(SORTIE + nom + '-zones.png')
+    dit('carte des zones')
+
+
 def apercu(nom, pieces, poils_p, matieres, palette, vues=None):
     poser(pieces, matieres(palette))
     if poils_p:
@@ -163,6 +185,9 @@ def fabriquer(nom, C, pieces, poils_p, matieres, palettes, infos, morphes, degat
         return
     deplier(pieces)
     dit('déplié')
+    if ZONES:
+        cuire_zones(nom, pieces, poser, matieres, palettes)
+        return
     if 'export' not in sys.argv:  # sinon : mêmes textures, on ne refait que le maillage et ses poids
         poser(pieces, matieres(palettes['couleur']))
         cuire(pieces, nom, TAILLE)

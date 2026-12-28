@@ -1,11 +1,16 @@
 // Qui joue dans chaque camp, tel qu'on l'écrit partout : choix des combattants, affiche, combat et résultats.
 import { bot } from '../data/bots.js';
+import { NOMBRE_TEINTES } from '../data/teintes.js';
 
-// `variante` : porter la seconde tenue, pour ne pas confondre deux fois le même personnage.
-export function camps({ joueur, adversaire }, regles, niveau) {
+// `teinte` : ce qu'il porte (src/data/teintes.js). Deux fois le même personnage dans la même teinte : le second prend la suivante.
+export function camps({ joueur, adversaire, teintes = {} }, regles, niveau) {
   const mannequin = regles.mode === 'entrainement';
+  const connue = (n, sinon = 0) => (n >= 0 && n < NOMBRE_TEINTES ? n : sinon);
+  const premiere = connue(teintes.joueur);
+  const voulue = connue(teintes.adversaire, mannequin ? 1 : 0);
+  const seconde = joueur === adversaire && voulue === premiere ? (voulue + 1) % NOMBRE_TEINTES : voulue;
   return [
-    { cle: 'joueur', nom: 'Joueur 1', jeton: 'J1', variante: false },
-    { cle: 'adversaire', nom: mannequin ? 'Mannequin' : `Bot · ${bot(niveau).nom}`, jeton: mannequin ? 'M' : 'BOT', variante: mannequin || joueur === adversaire },
+    { cle: 'joueur', nom: 'Joueur 1', jeton: 'J1', teinte: premiere },
+    { cle: 'adversaire', nom: mannequin ? 'Mannequin' : `Bot · ${bot(niveau).nom}`, jeton: mannequin ? 'M' : 'BOT', teinte: seconde },
   ];
 }

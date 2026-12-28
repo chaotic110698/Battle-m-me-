@@ -264,6 +264,8 @@ MAUVE, BLANC = SRGB(0x4A1290), (0.78, 0.77, 0.74)
 PALETTES = {
     'couleur': dict(short=MAUVE, liseré=BLANC, ceinture=BLANC, gant=(0.86, 0.42, 0.018), cuir=(0.76, 0.75, 0.72), langue=(0.10, 0.05, 0.30), semelle=(0.16, 0.08, 0.42)),
     'cible': dict(short=(0.075, 0.075, 0.085), liseré=(0.52, 0.035, 0.035), ceinture=(0.62, 0.60, 0.56), gant=(0.50, 0.022, 0.022), cuir=(0.16, 0.16, 0.17), langue=(0.03, 0.03, 0.035), semelle=(0.42, 0.03, 0.03)),
+    # Short, gants, bottes et liserés.
+    'zones': dict(short=(0, 1.0), langue=(0, 1.2), semelle=(0, 1.5), gant=(1, 1.0), liseré=(2, 1.0), ceinture=(2, 1.0), cuir=(2, 0.97)),
 }
 
 
@@ -330,6 +332,10 @@ if APERCU:
 
 deplier(pieces)
 dit('déplié')
+if 'zones' in sys.argv:
+    from atelier_perso import cuire_zones
+    cuire_zones('boxeur', pieces, lambda _, mat: poser(mat), matieres, PALETTES)
+    sys.exit()
 # « export » : mêmes textures, on ne refait que le maillage ; « variante » : seulement les couleurs de la deuxième tenue.
 if not {'export', 'variante'} & set(sys.argv):
     poser(matieres(PALETTES['couleur']))

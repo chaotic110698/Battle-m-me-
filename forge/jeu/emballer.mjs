@@ -1,5 +1,5 @@
 // Compresse les fichiers de la forge vers src/assets.
-// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|tesla|einstein|boxeur-robot|hawking-fauteuil|objets|degats|trois|plate|duo|effets|portraits|photos> …
+// usage : node emballer.mjs <boxeur|epeiste|stickman|gigachad|hawking|tesla|einstein|boxeur-robot|hawking-fauteuil|objets|degats|zones|trois|plate|duo|effets|portraits|photos> …
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { dedup, prune, quantize, reorder } from '@gltf-transform/functions';
@@ -111,13 +111,19 @@ const taches = {
       await webp(image, `modeles/${nom}-degats.webp`, channels > 1 ? { nearLossless: true, quality: 60 } : { quality: 92 });
     }
   },
+  // Où sont les zones que le jeu sait reteindre : trois images grises l'une sous l'autre, donc sans couleurs à mélanger.
+  async zones() {
+    for (const nom of [...PERSOS, 'hawking-fauteuil']) {
+      if (existsSync(source(`${nom}-zones.png`))) await webp(sharp(source(`${nom}-zones.png`)), `modeles/${nom}-zones.webp`, { quality: 82 });
+    }
+  },
   async effets() {
     await webp(sharp(source('effet-eclats.png')), 'effets/eclats.webp', { quality: 92 });
     await webp(sharp(source('effet-fumee.png')), 'effets/fumee.webp', { quality: 82, alphaQuality: 92 });
     await webp(sharp(source('effet-feu.png')), 'effets/feu.webp', { quality: 84, alphaQuality: 90 });
   },
   async portraits() {
-    for (const nom of PERSOS.flatMap((p) => [p, `${p}-cible`])) {
+    for (const nom of PERSOS.flatMap((p) => [p, `${p}-cible`, ...[3, 4, 5, 6, 7, 8].map((n) => `${p}-${n}`)])) {
       for (const [cadre, cote] of [['corps', 1200], ['tete', 320]]) {
         const fichier = source(`portrait-${nom}-${cadre}.png`);
         if (existsSync(fichier)) await webp(sharp(fichier).resize({ height: cote }), `portraits/${nom}-${cadre}.webp`, { quality: 86, alphaQuality: 92 });
