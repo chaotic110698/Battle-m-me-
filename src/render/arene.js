@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { AMBIANCES } from '../data/ambiances.js';
 import { creerAir } from './air.js';
-import { adresse, chargerGlb, chargerPixels, chargerTexture } from './ressources.js';
+import { adresse, alleger, chargerGlb, chargerPixels, chargerTexture } from './ressources.js';
 
 const OEIL = new THREE.Vector3(0, 4, 21); // d'où le panorama a été calculé : la place moyenne de la caméra
 const CHAMP = { gauche: -50, droite: 50, bas: -30, haut: 28 }; // degrés couverts par l'image
@@ -12,12 +12,12 @@ const DEBORD = 0.3; // au-delà, l'image continue en miroir (écrans très large
 const ZONE_OMBRE = { bas: -1.4, haut: 8.5, fond: -2.2, devant: 1.8, cote: 1.2 }; // autour du grand sol
 const prets = new Map();
 
-// Charge une arène ; ensuite `creerDecor` l'utilise aussitôt.
-export async function chargerArene(id, { max = 0 } = {}) {
+// Charge une arène ; ensuite `creerDecor` l'utilise aussitôt. Côté maximal des images : `max` pour le terrain, `lointain` pour le panorama.
+export async function chargerArene(id, { max = 0, lointain = 0 } = {}) {
   if (prets.has(id) || !adresse(`arenes/${id}-fond.webp`)) return;
   const carte = (nom, options) => adresse(`arenes/${id}-${nom}.webp`) && chargerTexture(`arenes/${id}-${nom}.webp`, options);
   const [fond, loin, flux, socle, couleur, normale, orm, lumiere, ambiance] = await Promise.all([
-    carte('fond', { couleur: true }), carte('loin', { couleur: true }), carte('flux'),
+    ...['fond', 'loin', 'flux'].map((nom) => carte(nom, { couleur: nom !== 'flux', miroir: true, max: lointain })),
     adresse(`arenes/${id}-socle.glb`) && chargerGlb(`arenes/${id}-socle.glb`),
     carte('couleur', { couleur: true, max }), carte('normale', { max }), carte('orm', { max }), carte('lumiere', { couleur: true }),
     adresse(`arenes/${id}-ambiance.webp`) && chargerPixels(`arenes/${id}-ambiance.webp`),
@@ -26,6 +26,8 @@ export async function chargerArene(id, { max = 0 } = {}) {
   if (lumiere) lumiere.channel = 1;
   prets.set(id, { fond, loin, flux, socle, couleur, normale, orm, lumiere, ambiance });
 }
+
+export const oublierArenes = (sauf = []) => alleger(prets, sauf);
 
 // Le grand sol est fait de deux travées identiques. Elles partagent sommets et textures, mais chacune a sa propre
 // lumière, rangée dans une moitié de l'image : seules ses coordonnées dans cette image changent.
@@ -77,7 +79,6 @@ function panorama(texture, rayon, { flux = null, decoupe = false } = {}) {
   geometrie.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometrie.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometrie.setIndex(index);
-  for (const t of [texture, flux]) if (t) t.wrapS = THREE.MirroredRepeatWrapping;
   const materiau = new THREE.ShaderMaterial({
     uniforms: { carte: { value: texture }, flux: { value: flux }, temps: { value: 0 }, flou: { value: 0 }, eclat: { value: 1 } },
     defines: { ...(flux && { FLUX: '' }), ...(decoupe && { DECOUPE: '' }) },

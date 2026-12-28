@@ -2,6 +2,7 @@
 // autour des sources vives, une courbe de film, un étalonnage par arène et un léger grain.
 // La finesse s'adapte à la machine pour garder un jeu fluide.
 import * as THREE from 'three';
+import { ecran } from '../ecran.js';
 
 // `pixels` : surface maximale dessinée ; `textures` : côté maximal des images (0 : taille d'origine).
 const NIVEAUX = {
@@ -11,6 +12,8 @@ const NIVEAUX = {
 };
 export const QUALITES = [['auto', 'Automatique'], ['basse', 'Basse'], ['moyenne', 'Moyenne'], ['haute', 'Haute']];
 const ECHELLE_MIN = 0.6;
+// Un téléphone ferme sans prévenir une page qui prend trop de mémoire : ses images sont limitées à toutes les qualités.
+const TEXTURES_LEGERES = { persos: 1536, decors: 1536, lointain: 2048 };
 
 const SOMMETS = 'attribute vec3 position;\nvarying vec2 vUv;\nvoid main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const passe = (uniforms, fragmentShader, options) => new THREE.RawShaderMaterial({
@@ -125,6 +128,7 @@ function deviner(gl) {
 export class Rendu {
   constructor(parent, reglages) {
     this.reglages = reglages;
+    this.leger = Boolean(window.matchMedia?.('(pointer: coarse)').matches); // téléphone ou tablette
     const moteur = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     this.moteur = moteur;
     moteur.shadowMap.enabled = true;
@@ -158,7 +162,19 @@ export class Rendu {
     this.duree = 1 / 60; // durée moyenne d'une image
     this.attente = 3;
     this.changerQualite();
-    window.addEventListener('resize', () => this.redimensionner());
+  }
+
+  // Côté maximal des images à charger (0 : taille d'origine).
+  get textures() {
+    const voulues = { lointain: 0, ...this.niveau.textures };
+    if (!this.leger) return voulues;
+    return Object.fromEntries(Object.entries(TEXTURES_LEGERES).map(([cle, max]) => [cle, Math.min(voulues[cle] || max, max)]));
+  }
+
+  // iOS peut reprendre la carte graphique à une page restée en arrière-plan, puis la lui rendre : tout ce qu'elle contenait est perdu.
+  surveiller(perte, retour) {
+    this.domElement.addEventListener('webglcontextlost', perte);
+    this.domElement.addEventListener('webglcontextrestored', retour);
   }
 
   // À appeler quand le réglage « Qualité graphique » change.
@@ -171,8 +187,9 @@ export class Rendu {
   }
 
   redimensionner() {
-    const [l, h] = [window.innerWidth, window.innerHeight];
+    const { largeur: l, hauteur: h } = ecran;
     const { niveau, moteur } = this;
+    this.taille = [l, h];
     const ratio = Math.min(window.devicePixelRatio, niveau.ratio, Math.sqrt(niveau.pixels / (l * h)));
     moteur.setPixelRatio(ratio);
     moteur.setSize(l, h);
@@ -255,6 +272,8 @@ export class Rendu {
   // `dt` : durée réelle de cette image, en secondes (0 en pause) ; `vues` : les combattants à l'écran ;
   // `trous` : les trous noirs lancés dans l'arène (trous.js), en plus de ceux que tiennent les combattants.
   render(scene, camera, dt = 0, vues = [], trous = []) {
+    if (this.moteur.getContext().isContextLost()) return;
+    if (this.taille[0] !== ecran.largeur || this.taille[1] !== ecran.hauteur) this.redimensionner();
     const { moteur, etages, reduire, agrandir, finir, cible } = this;
     moteur.info.reset();
     for (const { aura } of vues) aura?.dessiner(moteur, camera);

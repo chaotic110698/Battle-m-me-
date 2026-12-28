@@ -5,10 +5,15 @@
   --jaune: #ffd23e; --orange: #ff7a1c; --rose: #ff3d6e; --cyan: #45e0ff; --vif: linear-gradient(100deg, #ffe27a, var(--jaune) 40%, #ff9a1f);
   --biais: -12deg; --pixel: 'Press Start 2P', monospace; --police: 'Chakra Petch', system-ui, sans-serif;
 }
-* { box-sizing: border-box; margin: 0; }
+/* Un jeu ne se zoome pas : deux appuis rapprochés sont deux coups. Dans Safari, une zone qui défile oublie la consigne
+   de ses parents : elle est donc donnée à chaque élément. */
+* { box-sizing: border-box; margin: 0; touch-action: pan-x pan-y; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: var(--fond); }
-body { font: 500 16px var(--police); color: var(--texte); user-select: none; -webkit-user-select: none; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--fond); }
+body {
+  font: 500 16px var(--police); color: var(--texte); user-select: none; -webkit-user-select: none;
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+}
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; outline: none; -webkit-tap-highlight-color: transparent; }
 kbd {
   display: inline-block; min-width: 24px; padding: 1px 7px; text-align: center; font: inherit; line-height: 1.35;
@@ -17,6 +22,7 @@ kbd {
 /* L'image fixe reste visible tant que la scène vivante n'est pas prête. */
 #jeu { position: fixed; inset: 0; background: url('./assets/ecran/accueil.webp') 50% 40% / cover; }
 #jeu canvas { display: block; opacity: 0; }
+#jeu, #jeu *, #hud, #hud *, .virtuelle, .virtuelle * { touch-action: none; }
 body.scene #jeu canvas { opacity: 1; }
 
 /* ---------- écrans de menu ---------- */
@@ -343,7 +349,7 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .virtuelle { position: fixed; inset: 0; z-index: 5; pointer-events: none; --t: 56px; }
 .virtuelle[hidden] { display: none; }
 .virtuelle > * {
-  position: absolute; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  position: absolute; pointer-events: auto;
   display: flex; align-items: center; justify-content: center; border-radius: 50%;
   background: rgba(12, 8, 34, 0.45); border: 2px solid rgba(255, 255, 255, 0.45); color: #fff; font: 700 22px/1 'Chakra Petch', sans-serif;
 }

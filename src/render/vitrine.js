@@ -1,6 +1,6 @@
-// Scène vivante derrière les menus : une arène et tous les combattants, filmés lentement.
+// Scène vivante derrière les menus : une arène et une troupe de combattants, filmés lentement.
 import * as THREE from 'three';
-import { PERSONNAGES } from '../data/personnages.js';
+import { ecran } from '../ecran.js';
 import { Combattant } from '../sim/combattant.js';
 import { creerDecor } from './arene.js';
 import { CombattantVue } from './combattant.js';
@@ -13,14 +13,13 @@ const CADRES = {
   fond: { vise: 1.5, recul: 7.5, cote: 0 },
 };
 const ECART = 1.14; // m entre deux voisins
-// Une place par combattant, en pointe vers la caméra : le préféré du joueur au milieu, les autres de part et d'autre.
+// Une place par combattant, en pointe vers la caméra : le premier au milieu, les autres de part et d'autre.
 // x, profondeur, direction du regard (un peu vers le milieu).
-const PLACES = PERSONNAGES.map((_, rang) => {
+const placer = (nombre) => Array.from({ length: nombre }, (_, rang) => {
   const cote = (rang % 2 ? -1 : 1) * Math.ceil(rang / 2);
-  const x = (cote + (PERSONNAGES.length % 2 ? 0 : 0.5)) * ECART;
+  const x = (cote + (nombre % 2 ? 0 : 0.5)) * ECART;
   return [x, 0.55 - 0.66 * Math.abs(x / ECART), -1.38 - 0.32 * x];
 });
-const LARGE = 1 + 0.12 * (PERSONNAGES.length - 3); // la caméra recule quand le groupe s'élargit
 const TOUR = 6.5; // s entre deux démonstrations
 const DUREE_POSE = 3.2;
 
@@ -38,21 +37,22 @@ export class Vitrine {
     return Boolean(this.scene);
   }
 
-  // Les fichiers de l'arène et des combattants doivent déjà être chargés.
-  async ouvrir(arene, prefere) {
+  // `troupe` : les personnages à montrer, le préféré du joueur en premier. Leurs fichiers et ceux de l'arène doivent déjà être chargés.
+  async ouvrir(arene, troupe) {
     this.fermer();
     const essai = this.essai;
     const scene = new THREE.Scene();
-    const decor = creerDecor(scene, arene, this.rendu, PLACES.length);
-    const ordre = [...PERSONNAGES].sort((a, b) => (b.id === prefere) - (a.id === prefere));
-    const acteurs = ordre.map(({ moveset }, id) => {
-      const [x, profondeur, regard] = PLACES[id];
+    const decor = creerDecor(scene, arene, this.rendu, troupe.length);
+    const places = placer(troupe.length);
+    const acteurs = troupe.map(({ moveset }, id) => {
+      const [x, profondeur, regard] = places[id];
       const c = new Combattant({ id, nom: '', moveset, emplacement: { depart: { x, y: 0, sens: 1 } } });
       return Object.assign(c, { sol: arene.plateformes[0], profondeur, regard, celebre: false });
     });
-    const vues = ordre.map(({ apparence }) => new CombattantVue(apparence));
+    const vues = troupe.map(({ apparence }) => new CombattantVue(apparence));
     for (const vue of vues) scene.add(...vue.objets);
-    Object.assign(this, { temps: 0 });
+    this.large = 1 + 0.12 * Math.max(0, troupe.length - 3); // la caméra recule quand le groupe s'élargit
+    this.temps = 0;
     const monte = { scene, decor, acteurs, vues };
     this.animer(monte, 1 / 60);
     this.filmer(0);
@@ -78,8 +78,8 @@ export class Vitrine {
     const { camera, plan } = this;
     const suivre = 1 - Math.exp(-dt * 2.6);
     for (const cle of Object.keys(plan)) plan[cle] += (CADRES[this.cadre][cle] - plan[cle]) * suivre;
-    camera.aspect = window.innerWidth / window.innerHeight;
-    const recul = plan.recul * LARGE * Math.max(1, 1.6 / camera.aspect);
+    camera.aspect = ecran.largeur / ecran.hauteur;
+    const recul = plan.recul * this.large * Math.max(1, 1.6 / camera.aspect);
     const angle = 0.17 * Math.sin(this.temps * 0.17);
     camera.position.set(Math.sin(angle) * recul, 1.2 + 0.1 * Math.sin(this.temps * 0.23), Math.cos(angle) * recul);
     camera.lookAt(0, plan.vise, 0);

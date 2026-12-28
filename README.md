@@ -105,6 +105,8 @@ Les navigateurs ne rangent pas tous les boutons dans le même ordre : le jeu tra
 
 **Réglages → Manette → Manette virtuelle** : deux sticks (déplacement, smash) et les boutons PS5 s'affichent pendant le combat. Elle se comporte comme une vraie manette et peut s'utiliser en même temps. Le bouton ↺ replace le mannequin ; la pause est le bouton en haut à droite.
 
+Pour jouer en plein écran sur iPhone : dans Safari, **Partager → Sur l'écran d'accueil**. La page ne se zoome pas, même en appuyant très vite ou avec deux doigts. Sur téléphone, le jeu garde en mémoire seulement ce qui sert au combat en cours, avec des images un peu plus petites : iOS ferme sans prévenir une page trop gourmande. L'accueil n'y montre donc que trois combattants. Si le téléphone reprend la carte graphique en cours de partie, le combat se met en pause, puis reprend là où il en était.
+
 ## Reconnaissance des commandes
 
 Le jeu reconnaît 70 commandes, même sans animation : liste et état pour chaque personnage dans [`docs/COMMANDES.md`](docs/COMMANDES.md).
@@ -250,6 +252,7 @@ src/
   ui/        menus, curseur et navigation, informations en combat
   assets/    modèles, textures, arènes, portraits
   partie.js  un combat : simulation à 60 images par seconde et affichage
+  ecran.js   taille de l'écran, et zoom interdit sur téléphone
   son.js     sons synthétisés, aucun fichier audio
   reglages.js préférences sauvegardées
   main.js    relie menus, combat et commandes
@@ -271,6 +274,7 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Éclairs, sphères, dôme et bobine | `render/electricite.js`, `render/foudre.js`, `render/plasma.js`, `render/spheres.js`, `render/etincelles.js` |
 | Objets tenus en main (montre) | `render/accessoires.js`, `render/objets.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
+| Fichiers lourds et mémoire | `render/ressources.js`, `charger` et `remonter` dans `main.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
 
 La simulation ignore l'apparence : `render/combattant.js` lit `x`, `y`, `sens`, `etat`, `imageEtat` et `action`, sans jamais les modifier.

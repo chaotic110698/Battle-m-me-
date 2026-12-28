@@ -1,7 +1,7 @@
 // Particules calculées par la carte graphique : chacune ne reçoit qu'un départ, un élan et une durée ;
 // le temps fait le reste (frottement, gravité, rebond). Créer cent étincelles ne coûte presque rien.
 import * as THREE from 'three';
-import { adresse, chargerTexture } from './ressources.js';
+import { adresse, chargerTexture, rendre } from './ressources.js';
 
 const PAS = 22; // nombres par particule
 const CHAMPS = { depart: [4, 0], elan: [4, 4], forme: [4, 8], teinte: [4, 12], regle: [4, 16], etire: [2, 20] };
@@ -15,6 +15,11 @@ export async function chargerEffets() {
   await Promise.all(Object.entries(FICHIERS).map(async ([nom, fichier]) => {
     if (!images[nom] && adresse(fichier)) images[nom] = await chargerTexture(fichier, { couleur: nom === 'eclats' });
   }));
+}
+
+export function oublierEffets() {
+  rendre(images);
+  for (const nom of Object.keys(images)) delete images[nom];
 }
 
 const couleurs = new Map();

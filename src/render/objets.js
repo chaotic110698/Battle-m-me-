@@ -2,7 +2,7 @@
 // Géométries et images sont partagées. Un fichier manquant n'empêche rien : l'objet ne se voit simplement pas.
 import * as THREE from 'three';
 import { preparerMatiere } from './matiere.js';
-import { adresse, chargerGlb, chargerTexture } from './ressources.js';
+import { adresse, alleger, chargerGlb, chargerTexture } from './ressources.js';
 
 const prets = new Map();
 
@@ -12,8 +12,10 @@ export async function chargerObjet(nom, { max = 0 } = {}) {
   const [glb, map, normalMap, orm] = await Promise.all([chargerGlb(`objets/${nom}.glb`), carte('couleur', true), carte('normale'), carte('orm')]);
   const parties = [];
   glb.scene.traverse((o) => { if (o.isMesh) parties.push(o); });
-  prets.set(nom, { parties, images: { map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm } });
+  prets.set(nom, { glb, parties, map, normalMap, orm });
 }
+
+export const oublierObjets = (sauf = []) => alleger(prets, sauf);
 
 export class Objet {
   constructor(nom) {
@@ -23,7 +25,8 @@ export class Objet {
     this.parties = {}; // une par nom de pièce ; les aiguilles d'une montre tournent autour de z
     const charge = prets.get(nom);
     if (!charge) return;
-    this.matiere = preparerMatiere(new THREE.MeshStandardMaterial({ ...charge.images, roughness: 1, metalness: 1 }), { energie: this.energie, flash: { value: new THREE.Color(0) } });
+    const { map, normalMap, orm } = charge;
+    this.matiere = preparerMatiere(new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 }), { energie: this.energie, flash: { value: new THREE.Color(0) } });
     for (const source of charge.parties) {
       const maille = source.clone();
       Object.assign(maille, { material: this.matiere, castShadow: true, receiveShadow: true });

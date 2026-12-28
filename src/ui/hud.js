@@ -1,4 +1,5 @@
 // Informations en combat : santé, vies, jauges, enchaînements, chrono, aide des commandes.
+import { ecran } from '../ecran.js';
 import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
@@ -84,7 +85,7 @@ export class Hud {
   degager(lieux) {
     const { aide } = this;
     if (aide.hidden) return;
-    const [l, h] = [window.innerWidth, window.innerHeight];
+    const { largeur: l, hauteur: h } = ecran;
     if (this.cadreAide?.l !== l || this.cadreAide.h !== h) {
       const { right, bottom } = aide.getBoundingClientRect();
       this.cadreAide = { l, h, droite: right / l + 0.03, bas: bottom / h + 0.07 };

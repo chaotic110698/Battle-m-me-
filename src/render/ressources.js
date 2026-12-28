@@ -1,4 +1,5 @@
 // Fichiers lourds (modèles, textures, éclairages) : une seule lecture par fichier, partagée par tous.
+// Une image décodée pèse cent fois son fichier : sitôt lue, elle part dans la carte graphique et sa copie est effacée.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -8,7 +9,11 @@ export const adresse = (nom) => FICHIERS[`../assets/${nom}`];
 
 const lecteur = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const enCours = new Map();
+const cles = new WeakMap(); // image ou modèle → sa clé dans `enCours`
 const suivi = { demandes: 0, finis: 0 };
+let envoyer = null;
+// `vers(texture)` : donne une image à la carte graphique (branché par main.js).
+export const brancher = (vers) => { envoyer = vers; };
 // Part des fichiers demandés déjà lus, de 0 à 1.
 export const avancement = () => (suivi.demandes ? suivi.finis / suivi.demandes : 1);
 
@@ -17,7 +22,7 @@ function unique(cle, lire) {
   if (!enCours.has(cle)) {
     const promesse = lire();
     suivi.demandes += 1;
-    promesse.catch(() => enCours.delete(cle)).then(() => { suivi.finis += 1; });
+    promesse.then((lu) => cles.set(lu, cle), () => enCours.delete(cle)).then(() => { suivi.finis += 1; });
     enCours.set(cle, promesse);
   }
   return enCours.get(cle);
@@ -25,9 +30,44 @@ function unique(cle, lire) {
 
 export const chargerGlb = (nom) => unique(nom, () => lecteur.loadAsync(adresse(nom)));
 
+// Rend la mémoire d'un chargement : ses images, ses modèles, son éclairage. Ses fichiers seront relus s'ils resservent.
+export function rendre(charge) {
+  for (const v of Object.values(charge).flat()) {
+    if (v?.isTexture || v?.isWebGLRenderTarget) v.dispose();
+    else if (v?.scene) v.scene.traverse((o) => o.geometry?.dispose());
+    else continue;
+    enCours.delete(cles.get(v));
+  }
+}
+
+// `prets` : une table de chargements. Ceux dont la clé n'est pas dans `voulus` sont oubliés.
+export function alleger(prets, voulus) {
+  for (const [cle, charge] of prets) {
+    if (voulus.includes(cle)) continue;
+    rendre(charge);
+    prets.delete(cle);
+  }
+}
+
+// Les images se téléchargent ensemble mais se décodent quelques-unes à la fois : toutes d'un coup, un téléphone manquerait de mémoire.
+const DECODEES_ENSEMBLE = 3;
+let occupees = 0;
+const attente = [];
+async function aSonTour(tache) {
+  if (occupees >= DECODEES_ENSEMBLE) await new Promise((suite) => { attente.push(suite); });
+  else occupees += 1;
+  try {
+    return await tache();
+  } finally {
+    if (attente.length) attente.shift()(); // la place passe au suivant
+    else occupees -= 1;
+  }
+}
+
+const telecharger = async (nom) => (await fetch(adresse(nom))).blob();
+
 // Image décodée hors du fil principal, pour ne pas figer les menus. `max` : côté maximal en pixels.
-async function image(nom, max) {
-  const blob = await (await fetch(adresse(nom))).blob();
+async function decoder(blob, max) {
   const options = { imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
   const entiere = await createImageBitmap(blob, options);
   if (!max || entiere.width <= max) return entiere;
@@ -38,7 +78,7 @@ async function image(nom, max) {
 
 // Vue à 360° aux lumières comprimées (voir arene.js), décodée pour servir d'éclairage.
 export const chargerPixels = (nom) => unique(`${nom}:pixels`, async () => {
-  const source = await image(nom, 0);
+  const source = await decoder(await telecharger(nom), 0);
   const { width: l, height: h } = source;
   const toile = Object.assign(document.createElement('canvas'), { width: l, height: h }).getContext('2d', { willReadFrequently: true });
   toile.drawImage(source, 0, 0);
@@ -63,14 +103,24 @@ export const chargerPixels = (nom) => unique(`${nom}:pixels`, async () => {
   return texture;
 });
 
-export function chargerTexture(nom, { couleur = false, repete = false, max = 0 } = {}) {
+// `miroir` : au-delà de ses bords gauche et droit, l'image continue, retournée. Tout se règle ici : l'image part aussitôt
+// dans la carte graphique, et ne peut plus changer ensuite.
+export function chargerTexture(nom, { couleur = false, miroir = false, max = 0 } = {}) {
   return unique(`${nom}:${max}`, async () => {
-    const texture = new THREE.Texture(await image(nom, max));
-    texture.flipY = false;
-    texture.colorSpace = couleur ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    texture.anisotropy = 8;
-    if (repete) texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.needsUpdate = true;
-    return texture;
+    const blob = await telecharger(nom);
+    return aSonTour(async () => {
+      const image = await decoder(blob, max);
+      const texture = new THREE.Texture(image);
+      texture.flipY = false;
+      texture.colorSpace = couleur ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      texture.anisotropy = 8;
+      if (miroir) texture.wrapS = THREE.MirroredRepeatWrapping;
+      texture.needsUpdate = true;
+      if (envoyer) {
+        envoyer(texture);
+        image.close();
+      }
+      return texture;
+    });
   });
 }

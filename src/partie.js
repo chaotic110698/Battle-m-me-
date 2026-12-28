@@ -1,5 +1,6 @@
 // Un combat en cours : simulation, scène 3D, sons et informations à l'écran.
 import * as THREE from 'three';
+import { ecran } from './ecran.js';
 import { IMAGES_PAR_SECONDE, TOUCHES } from './data/config.js';
 import { ANIMATIONS } from './data/animations.js';
 import { personnage } from './data/personnages.js';
@@ -52,24 +53,8 @@ export class Partie {
     this.entrainement = this.monde.regles.mode === 'entrainement';
     this.bot = new Bot(bot(reglages.bot), Math.floor(Math.random() * 1e9));
 
-    this.scene = new THREE.Scene();
-    this.decor = creerDecor(this.scene, arene, rendu, this.fiches.length);
     this.camera = new CameraJeu();
-    this.effets = new Effets(this.scene, arene, rendu);
-    this.vues = this.fiches.map((f, i) => new CombattantVue(this.camps[i].variante ? f.apparenceCible : f.apparence));
-    this.vues.forEach((vue) => this.scene.add(...vue.objets));
-    const genres = new Set(this.fiches.flatMap(({ moveset }) => Object.values(moveset.coups).filter((c) => c.tir).map((c) => c.tir.genre ?? 'trou')));
-    const eclats = this.vues.map((vue) => vue.eclat);
-    const sol = (x, y) => this.effets.solSous(x, y);
-    if (genres.has('trou')) {
-      this.trous = new TrousNoirs(eclats);
-      this.scene.add(this.trous.objet);
-    }
-    if (genres.has('foudre')) {
-      this.spheres = new Spheres(eclats, sol);
-      this.scene.add(...this.spheres.objets);
-    }
-    for (const { electricite } of this.vues) if (electricite) electricite.sol = sol;
+    this.monter(rendu);
     this.hud = new Hud(hud, this.monde, this.fiches, this.camps, reglages, surPause);
 
     // Reconnaissance des commandes du joueur 1.
@@ -92,6 +77,27 @@ export class Partie {
     this.scenario = null; // plan de victoire : { acteurs, temps }
     this.bilan = this.monde.combattants.map(() => ({ degats: 0, plusFort: 0, serie: 0, degatsSerie: 0, meilleureSerie: 0 }));
     this.vider();
+  }
+
+  // Construit la scène 3D. La simulation n'en dépend pas : la scène peut être refaite en plein combat (voir `remonter` dans main.js).
+  monter(rendu) {
+    const scene = this.scene = new THREE.Scene();
+    this.decor = creerDecor(scene, this.arene, rendu, this.fiches.length);
+    this.effets = new Effets(scene, this.arene, rendu);
+    this.vues = this.fiches.map((f, i) => new CombattantVue(this.camps[i].variante ? f.apparenceCible : f.apparence));
+    this.vues.forEach((vue) => scene.add(...vue.objets));
+    const genres = new Set(this.fiches.flatMap(({ moveset }) => Object.values(moveset.coups).filter((c) => c.tir).map((c) => c.tir.genre ?? 'trou')));
+    const eclats = this.vues.map((vue) => vue.eclat);
+    const sol = (x, y) => this.effets.solSous(x, y);
+    if (genres.has('trou')) {
+      this.trous = new TrousNoirs(eclats);
+      scene.add(this.trous.objet);
+    }
+    if (genres.has('foudre')) {
+      this.spheres = new Spheres(eclats, sol);
+      scene.add(...this.spheres.objets);
+    }
+    for (const { electricite } of this.vues) if (electricite) electricite.sol = sol;
   }
 
   appliquerReglages() {
@@ -238,7 +244,7 @@ export class Partie {
   maj(dt, rendu) {
     const { regles } = this.monde;
     const tempo = dt > 0 ? this.tempo(dt) : 1;
-    this.camera.redimensionner(window.innerWidth, window.innerHeight);
+    this.camera.redimensionner(ecran.largeur, ecran.hauteur);
     this.accumulateur += dt * regles.vitesse * tempo;
     while (this.accumulateur >= PAS) {
       this.uneImage();
@@ -275,7 +281,7 @@ export class Partie {
     rendu.render(this.scene, this.camera.camera, dt, this.vues, this.trous?.lentilles);
   }
 
-  detruire() {
+  demonter() {
     for (const vue of this.vues) vue.detruire();
     this.trous?.detruire();
     this.spheres?.detruire();

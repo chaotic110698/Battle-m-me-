@@ -2,6 +2,7 @@
 // Les éléments atteignables ont la classe `nav`. Ceux qui ont une valeur à faire défiler
 // reçoivent `element.changer(±1)`.
 // Un écran de classe `libre` remplace le cadre par une main que l'on promène partout.
+import { ecran } from '../ecran.js';
 import { manettes } from '../input/manettes.js';
 
 const DIRECTIONS = { haut: [0, -1], bas: [0, 1], gauche: [-1, 0], droite: [1, 0] };
@@ -235,9 +236,9 @@ export class Navigation {
     }
     if (!dx && !dy) return;
     this.mode('manette');
-    const vitesse = window.innerWidth * VITESSE_MAIN * dt;
-    this.position.x = Math.min(Math.max(this.position.x + dx * vitesse, 4), window.innerWidth - 4);
-    this.position.y = Math.min(Math.max(this.position.y + dy * vitesse, 4), window.innerHeight - 4);
+    const vitesse = ecran.largeur * VITESSE_MAIN * dt;
+    this.position.x = Math.min(Math.max(this.position.x + dx * vitesse, 4), ecran.largeur - 4);
+    this.position.y = Math.min(Math.max(this.position.y + dy * vitesse, 4), ecran.hauteur - 4);
     const cible = document.elementFromPoint(this.position.x, this.position.y)?.closest('.nav');
     this.designer(cible && this.racine.contains(cible) ? cible : null);
   }

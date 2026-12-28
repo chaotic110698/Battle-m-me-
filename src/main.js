@@ -4,6 +4,7 @@ import '@fontsource/chakra-petch/500.css';
 import '@fontsource/chakra-petch/700.css';
 import '@fontsource/chakra-petch/700-italic.css';
 import './style.css';
+import { interdireZoom, suivreEcran } from './ecran.js';
 import { chargerReglages, sauverReglages } from './reglages.js';
 import { Clavier } from './input/clavier.js';
 import { Manette } from './input/manette.js';
@@ -14,10 +15,11 @@ import { Menus } from './ui/menus.js';
 import { Partie } from './partie.js';
 import { Rendu } from './render/rendu.js';
 import { Vitrine } from './render/vitrine.js';
-import { chargerArene } from './render/arene.js';
-import { chargerModele } from './render/modele.js';
-import { chargerObjet } from './render/objets.js';
-import { chargerEffets } from './render/nuee.js';
+import { chargerArene, oublierArenes } from './render/arene.js';
+import { chargerModele, oublierModeles } from './render/modele.js';
+import { chargerObjet, oublierObjets } from './render/objets.js';
+import { chargerEffets, oublierEffets } from './render/nuee.js';
+import { brancher } from './render/ressources.js';
 import { Chargement } from './ui/chargement.js';
 import { ARENES } from './data/arena.js';
 import { PERSONNAGES, personnage } from './data/personnages.js';
@@ -32,7 +34,10 @@ const virtuelle = new ManetteVirtuelle();
 const manette = new Manette(reglages, 0, virtuelle);
 const sons = new Sons(reglages);
 
-const rendu = new Rendu(document.querySelector('#jeu'), reglages);
+const cadre = document.querySelector('#jeu');
+suivreEcran(cadre);
+const rendu = new Rendu(cadre, reglages);
+brancher((texture) => rendu.moteur.initTexture(texture));
 const vitrine = new Vitrine(rendu);
 const chargement = new Chargement(document.querySelector('#chargement'));
 
@@ -40,16 +45,30 @@ const hud = document.querySelector('#hud');
 let partie = null;
 let enPause = false;
 let dernier = null; // { arene, regles, choix } pour « Recommencer »
+let coupure = null; // la carte graphique nous a été retirée ('enCours'), puis rendue vide ('finie') : voir `remonter`
 
 // Modèles et textures d'une arène et de combattants ; ce qui est déjà lu ne l'est pas deux fois.
-function charger(arene, ids) {
-  const { persos, decors } = rendu.niveau.textures;
-  return Promise.allSettled([
+// `variante` : le deuxième porte sa seconde tenue. Un téléphone oublie d'abord tout ce qui ne sert plus.
+let demande = 0;
+async function charger(arene, ids, variante = false) {
+  const { persos, decors, lointain } = rendu.textures;
+  const fiches = ids.map((id) => personnage(id).apparence);
+  const objets = fiches.flatMap((a) => a.objets ?? []);
+  const alleger = () => {
+    oublierArenes([arene.id]);
+    oublierModeles(fiches.map((a) => a.style));
+    oublierObjets(objets);
+  };
+  const celleCi = demande += 1;
+  if (rendu.leger) alleger();
+  await Promise.allSettled([
     chargerEffets(),
-    chargerArene(arene.id, { max: decors }),
-    ...ids.map((id) => chargerModele(personnage(id).apparence.style, { max: persos })),
-    ...ids.flatMap((id) => personnage(id).apparence.objets ?? []).map((nom) => chargerObjet(nom, { max: persos })),
+    chargerArene(arene.id, { max: decors, lointain }),
+    ...fiches.map(({ style }, i) => chargerModele(style, { max: persos, variante: variante && i === 1 })),
+    ...objets.map((nom) => chargerObjet(nom, { max: persos })),
   ]);
+  // Une lecture commencée plus tôt a pu finir entre-temps.
+  if (rendu.leger && celleCi === demande) alleger();
 }
 
 // Tant qu'aucune scène n'est prête, une image fixe reste derrière les menus.
@@ -59,14 +78,21 @@ const montrerScene = (oui) => document.body.classList.toggle('scene', oui);
 async function animerMenus() {
   if (navigator.connection?.saveData) return;
   const arene = ARENES.find((a) => a.id === reglages.arene) ?? ARENES[0];
-  const { joueur, adversaire } = reglages.personnages;
-  await charger(arene, [joueur, adversaire]);
-  await charger(arene, PERSONNAGES.map((p) => p.id));
+  const favoris = [reglages.personnages.joueur, reglages.personnages.adversaire];
+  // Le préféré du joueur, son adversaire, puis les autres ; un téléphone n'en montre que trois.
+  const troupe = [...new Set([...favoris, ...PERSONNAGES.map((p) => p.id)])].slice(0, rendu.leger ? 3 : undefined);
+  await charger(arene, rendu.leger ? troupe : favoris);
+  if (!rendu.leger) await charger(arene, troupe);
   if (partie || chargement.actif) return;
-  await vitrine.ouvrir(arene, joueur);
+  await vitrine.ouvrir(arene, troupe.map(personnage));
   if (!vitrine.active) return;
   montrerScene(true);
   sons.placer(arene.id, 0.45);
+}
+
+function chargerCombat() {
+  const { arene, regles, choix } = dernier;
+  return charger(arene, [choix.joueur, choix.adversaire], camps(choix, regles, reglages.bot)[1].variante);
 }
 
 const jeu = {
@@ -79,7 +105,7 @@ const jeu = {
     else chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)], camps(choix, regles, reglages.bot));
     if (partie) fermerPartie();
     menus.fermer();
-    await charger(arene, [choix.joueur, choix.adversaire]);
+    await chargerCombat();
     const nouvelle = new Partie({
       arene, regles, choix, reglages, clavier, manette, hud, sons, rendu,
       surPause: mettreEnPause,
@@ -89,6 +115,7 @@ const jeu = {
     await chargement.fermer();
     partie = nouvelle;
     montrerScene(true);
+    if (coupure === 'finie') remonter();
   },
   reprendre() {
     enPause = false;
@@ -152,12 +179,46 @@ const jeu = {
 };
 
 function fermerPartie() {
-  partie.detruire();
+  partie.demonter();
   partie = null;
   enPause = false;
   hud.innerHTML = '';
   rendu.effacer();
   montrerScene(false);
+}
+
+// iOS reprend parfois la carte graphique, surtout à une application restée en arrière-plan. Le combat attend son retour.
+function couper() {
+  coupure = 'enCours';
+  if (!enPause) mettreEnPause();
+  let patience = 8; // secondes ; au-delà, relancer la page est le seul recours
+  const veille = setInterval(() => {
+    if (coupure !== 'enCours') clearInterval(veille);
+    else if (!document.hidden && (patience -= 1) < 0) window.location.reload();
+  }, 1000);
+}
+
+// Elle nous est rendue vide : on relit les images et on refait la scène. La simulation, elle, n'a pas bougé.
+async function remonter() {
+  coupure = 'finie';
+  if (chargement.actif) return; // un combat se prépare : ce sera fait dès qu'il sera prêt
+  coupure = null;
+  oublierArenes();
+  oublierModeles();
+  oublierObjets();
+  oublierEffets();
+  if (!partie) {
+    vitrine.fermer();
+    montrerScene(false);
+    animerMenus();
+    return;
+  }
+  await chargement.voiler();
+  await chargerCombat();
+  partie.demonter();
+  partie.monter(rendu);
+  await rendu.preparer(partie.scene, partie.camera.camera, partie.vues);
+  await chargement.fermer();
 }
 
 function mettreEnPause() {
@@ -189,6 +250,8 @@ window.addEventListener('keydown', (e) => {
   reglages.debug = !reglages.debug;
   sauverReglages(reglages);
 });
+interdireZoom(() => Boolean(partie && !enPause && !partie.monde.resultat));
+rendu.surveiller(couper, remonter);
 menus.accueil();
 setTimeout(animerMenus, 300);
 

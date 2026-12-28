@@ -8,7 +8,7 @@ import { Fauteuil } from './fauteuil.js';
 import { Fourreau } from './fourreau.js';
 import { preparerMatiere } from './matiere.js';
 import { Posture } from './posture.js';
-import { adresse, chargerGlb, chargerTexture } from './ressources.js';
+import { adresse, alleger, chargerGlb, chargerTexture } from './ressources.js';
 
 const { clamp, damp } = THREE.MathUtils;
 const prets = new Map();
@@ -25,26 +25,35 @@ const DEGATS = {
   tesla: { corps: 'etoffe', poils: 'poils' },
 };
 
-// Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt.
-export async function chargerModele(id, { max = 0 } = {}) {
-  if (prets.has(id) || !adresse(`modeles/${id}.glb`)) return;
+// Charge un personnage ; ensuite `modelePret(id)` le renvoie aussitôt. `variante` : il portera sa seconde tenue, qui sinon n'est pas lue.
+export async function chargerModele(id, { max = 0, variante = false } = {}) {
+  if (!adresse(`modeles/${id}.glb`)) return;
   const carte = (nom, couleur) => chargerTexture(`modeles/${id}-${nom}.webp`, { couleur, max });
   const { dessous: nomDessous, monture: nomMonture } = DEGATS[id] ?? {};
-  const dessous = nomDessous && Promise.all([
-    chargerGlb(`modeles/${id}-${nomDessous}.glb`), carte(`${nomDessous}-couleur`, true), carte(`${nomDessous}-normale`), carte(`${nomDessous}-orm`),
-  ]);
-  if (nomMonture) await chargerModele(`${id}-${nomMonture}`, { max });
-  if (nomMonture && !prets.has(`${id}-${nomMonture}`)) return;
-  const [glb, couleur, cible, normale, orm, poils, degats, interieur] = await Promise.all([
-    chargerGlb(`modeles/${id}.glb`), carte('couleur', true), carte('cible', true), carte('normale'), carte('orm'),
-    adresse(`modeles/${id}-poils.webp`) && carte('poils', true),
-    adresse(`modeles/${id}-degats.webp`) && carte('degats'),
-    dessous,
-  ]);
-  prets.set(id, { id, glb, couleur, cible, normale, orm, poils, degats, interieur, monture: nomMonture && prets.get(`${id}-${nomMonture}`) });
+  const seconde = variante && carte('cible', true);
+  if (nomMonture) await chargerModele(`${id}-${nomMonture}`, { max, variante });
+  const monture = prets.get(`${id}-${nomMonture}`);
+  if (nomMonture && !monture) return;
+  if (!prets.has(id)) {
+    const dessous = nomDessous && Promise.all([
+      chargerGlb(`modeles/${id}-${nomDessous}.glb`), carte(`${nomDessous}-couleur`, true), carte(`${nomDessous}-normale`), carte(`${nomDessous}-orm`),
+    ]);
+    const [glb, couleur, normale, orm, poils, degats, interieur] = await Promise.all([
+      chargerGlb(`modeles/${id}.glb`), carte('couleur', true), carte('normale'), carte('orm'),
+      adresse(`modeles/${id}-poils.webp`) && carte('poils', true),
+      adresse(`modeles/${id}-degats.webp`) && carte('degats'),
+      dessous,
+    ]);
+    // Une autre demande a pu finir avant celle-ci : la sienne a peut-être déjà sa seconde tenue.
+    if (!prets.has(id)) prets.set(id, { id, glb, couleur, normale, orm, poils, degats, interieur, monture });
+  }
+  if (!seconde) return;
+  const tenue = await seconde;
+  if (prets.has(id)) prets.get(id).cible = tenue;
 }
 
 export const modelePret = (id) => prets.get(id);
+export const oublierModeles = (sauf = []) => alleger(prets, sauf.flatMap((id) => [id, `${id}-${DEGATS[id]?.monture}`]));
 
 export class Modele {
   constructor(charge, { cible = false, matiere, crayon } = {}) {
@@ -61,7 +70,7 @@ export class Modele {
     const marques = degats ? { plaies, carteDegats: { value: abime.degats } } : {};
     if (!monture) Object.assign(uniforms, marques);
     const enveloppe = (map, normalMap, orm) => new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 });
-    const corps = enveloppe(cible ? charge.cible : charge.couleur, charge.normale, charge.orm);
+    const corps = enveloppe((cible && charge.cible) || charge.couleur, charge.normale, charge.orm);
     preparerMatiere(corps, uniforms, monture ? null : degats?.corps);
     const poils = new THREE.MeshStandardMaterial({ map: charge.poils ?? null, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
     preparerMatiere(poils, uniforms, degats?.poils);
@@ -72,7 +81,7 @@ export class Modele {
     this.os = os;
     if (monture) {
       const machine = clone(monture.glb.scene);
-      const tole = enveloppe(cible ? monture.cible : monture.couleur, monture.normale, monture.orm);
+      const tole = enveloppe((cible && monture.cible) || monture.couleur, monture.normale, monture.orm);
       this.veille = { value: 1 }; // voyants et écran : ils vacillent quand la machine est très abîmée
       preparerMatiere(tole, { ...uniforms, ...marques, veille: this.veille }, degats?.corps);
       this.matieres.push(tole);
