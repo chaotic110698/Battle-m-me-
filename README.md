@@ -6,15 +6,17 @@ Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le naviga
 Neuf combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille et Charles Darwin. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien. Les tournois vont jusqu'à 16 joueurs, sur un ou plusieurs appareils.
 
-**Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
+**Jouer en ligne : <https://chaotic110698.github.io/lmao-odyssey/>**
+
+> **Projet de fan, gratuit et non officiel.** Ce jeu n'est ni affilié à Nintendo, ni approuvé ou soutenu par Nintendo. [Détails](#avertissement)
 
 ## Lancer le jeu
 
 Il faut [Node.js](https://nodejs.org/) 20.19 ou plus récent (ou 22.12+).
 
 ```bash
-git clone -b claude/keen-dirac-xisi7m https://github.com/chaotic110698/Battle-m-me-.git
-cd Battle-m-me-
+git clone -b claude/keen-dirac-xisi7m https://github.com/chaotic110698/lmao-odyssey.git
+cd lmao-odyssey
 npm install
 npm run dev
 ```
@@ -464,3 +466,33 @@ Les ressources de départ sont libres de droits :
 | Polices Chakra Petch et Press Start 2P | [Fontsource](https://fontsource.org/) | OFL 1.1 |
 | Moteur 3D | [Three.js](https://threejs.org/) | MIT |
 | QR codes | [uqr](https://www.npmjs.com/package/uqr) | MIT |
+
+## Licence
+
+- **Code** : [PolyForm Noncommercial 1.0.0](LICENSE), Copyright (c) 2027 Chaotic. Le code est lisible et modifiable par tous, mais tout usage commercial est exclu : ce n'est donc pas une licence « open source » au sens strict.
+- **Assets** (modèles, textures, images, sons…) : ils ne sont pas couverts par la licence du code. Les originaux sont sous CC BY-NC-SA 4.0 ; voir [`ASSETS-LICENSE.md`](ASSETS-LICENSE.md).
+- **Mèmes et personnalités** : ils appartiennent à leurs ayants droit. [Retrait sur demande](ASSETS-LICENSE.md#retrait-sur-demande).
+
+## Reprendre le projet
+
+Vous pouvez reprendre ce jeu et en faire votre propre version, gratuitement et sans demander la permission.
+
+| Autorisé, sans but commercial | Interdit |
+|---|---|
+| copier le dépôt (fork) | vendre le jeu, son code, ses assets ou une version modifiée |
+| modifier le code et les assets | en tirer un autre usage commercial |
+| redistribuer gratuitement le jeu ou votre version | appeler votre version « LMAO » ou « Legendary Meme Arena Odyssey », ou utiliser son logo |
+
+Si vous redistribuez le jeu ou votre version :
+
+1. donnez-lui **un autre nom et un autre logo** ; vous pouvez dire qu'elle est basée sur ce projet, sans laisser croire qu'elle est officielle ;
+2. joignez [`LICENSE`](LICENSE), avec sa ligne « Required Notice », et [`ASSETS-LICENSE.md`](ASSETS-LICENSE.md) ;
+3. créditez Chaotic, signalez vos changements et gardez la licence CC BY-NC-SA 4.0 pour les assets modifiés.
+
+Ce tableau est un résumé : les textes des licences font foi. Les droits sur les mèmes et les personnalités ne sont pas à nous, et ne sont donc pas transmis.
+
+## Avertissement
+
+**LMAO : Legendary Meme Arena Odyssey** est un projet de fan, gratuit et non officiel. Il n'est **ni affilié à Nintendo, ni approuvé, soutenu ou sponsorisé par Nintendo**. Nintendo, Nintendo Switch et Super Smash Bros. sont des marques de Nintendo.
+
+Les autres marques citées, comme PlayStation et Xbox, appartiennent à leurs propriétaires respectifs. Elles ne servent qu'à désigner les manettes compatibles.
