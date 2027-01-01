@@ -15,8 +15,13 @@ let moteur = null;
 // Donne accès à la carte graphique (branché par main.js) : les images y partent sitôt lues.
 export const brancher = (rendu) => { moteur = rendu; };
 export const carteGraphique = () => moteur;
-// Part des fichiers demandés déjà lus, de 0 à 1.
-export const avancement = () => (suivi.demandes ? suivi.finis / suivi.demandes : 1);
+// Où en sont les lectures : à garder pour mesurer un chargement à partir de maintenant.
+export const releve = () => ({ ...suivi });
+// Part des fichiers déjà lus, de 0 à 1, parmi ceux qui restaient à lire au `depuis` et ceux demandés ensuite.
+export const avancement = ({ finis } = { finis: 0 }) => {
+  const aLire = suivi.demandes - finis;
+  return aLire ? (suivi.finis - finis) / aLire : 1;
+};
 
 // Garde la promesse : deux demandes du même fichier n'en lisent qu'un. Un échec pourra être retenté.
 function unique(cle, lire) {

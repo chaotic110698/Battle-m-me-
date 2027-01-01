@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 460 tests, environ 25 s, sans navigateur |
+| `npm test` | 464 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -69,7 +69,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `src/commandes/` | reconnaissance des 70 commandes : gestes, contexte, priorités, mémoire |
 | `src/ia/` | le bot : ce qu'il voit, prévoit et décide |
 | `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) |
-| `src/ui/` | `menus.js`, `navigation.js` (curseur), `hud.js`, `coups.js` (liste des coups), `debug.js` |
+| `src/ui/` | `menus.js`, `navigation.js` (curseur), `chargement.js` (ouverture et passage vers un combat), `hud.js`, `coups.js` (liste des coups), `debug.js` |
 | `src/multi/` | écrans à plusieurs, chargés seulement à leur ouverture : deux joueurs, tournois, Wi-Fi, postes |
 | `src/reseau/` | liaison entre appareils (`salon.js`, `ligne.js`, `lien.js`) et combat synchronisé (`session.js`, `photo.js`) |
 | `src/assets/` | modèles, textures, décors, portraits (environ 35 Mo) |
@@ -125,6 +125,12 @@ Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assis
 - **À plusieurs** : deux joueurs sur un écran ; tournoi de 3 à 16 joueurs sur un appareil ou en réseau ; Wi-Fi par code ou QR code.
 - Choix des combattants, pause, liste des coups, résultats, réglages (manette, clavier, qualité graphique, sons).
 
+### Écrans de chargement
+
+- **Ouverture** : écrit dans `index.html`, donc visible avant le code. Sa barre suit les fichiers lus ; il laisse la place à l'accueil quand la scène 3D est prête, ou après 15 s si le réseau est trop lent (le reste se charge derrière). Il est sauté pour une invitation Wi-Fi, un tournoi à reprendre ou un navigateur en économie de données.
+- **Vers un combat** : un fondu au noir ; l'affiche « VS » ne vient que si le combat n'est pas prêt après 0,3 s. Même passage pour une revanche et après une perte de la carte graphique.
+- Aucune image ne fait semblant d'être la scène : sans elle, le fond des menus est un simple dégradé. Sans WebGL, l'écran d'ouverture le dit.
+
 ### Physique et collisions
 
 - Gravité, plateforme principale solide, plateformes traversables par en dessous.
@@ -138,7 +144,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Aucun bug reproductible connu à cette date ; les 460 tests passent.
+Aucun bug reproductible connu à cette date ; les 464 tests passent.
 
 **Pas encore fait**
 

@@ -134,6 +134,7 @@ Albert Einstein se débraille : ses cheveux s'ébouriffent, sa veste se froisse 
 **Réglages → Jeu et debug → Qualité graphique** : `Automatique` part d'une estimation de l'appareil, puis dessine plus ou moins fin pour rester fluide. Si l'image saccade, choisissez `Basse` : seule l'image change, jamais les règles ni les durées des coups.
 
 Le premier combat charge environ 18 Mo sur téléphone et 25 Mo sur ordinateur, gardés ensuite par le navigateur. Si un modèle n'arrive pas, le combat démarre avec un corps simple.
+Un écran de chargement se montre à l'ouverture, puis avant un combat seulement s'il se fait attendre.
 
 ## Commandes par défaut
 
@@ -356,6 +357,7 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Objets tenus en main (montre, livre, craie, violon) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Doigts posés sur la manette virtuelle | `input/doigts.js`, `input/virtuelle.js` |
+| Écrans de chargement | `ui/chargement.js`, `ouvrirJeu` dans `main.js` |
 | Fichiers lourds et mémoire | `render/ressources.js`, `charger` et `remonter` dans `main.js` |
 | Effets et sons | `render/effets.js`, `render/nuee.js`, `render/sillage.js`, `render/aura.js`, `render/crayon.js`, `son.js` |
 
