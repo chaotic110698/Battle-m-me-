@@ -49,6 +49,14 @@ export const ETOFFES = {
     })),
     corps: 'redingote',
   },
+  // Le long manteau du XVIIe : il s'évase sous la taille et descend aux genoux.
+  newton: {
+    nappes: [[-140, 4], [-4, 140]].map((ouverture, i) => ({
+      os: 'dos1', arc: { centre: [-0.006, 1.126, 0], rayons: [0.098, 0.172], ouverture }, colonnes: 9, rangs: 10, longueur: 0.60, bas: 0.38,
+      teinte: 'costume', doublure: 'doublure', air: 2.2, vent: 1.4, poids: 1.5, plafond: 0.012, usure: { graine: 67 + i * 20, accrocs: 5, trous: 3, franges: 0.55, debut: 0.32 },
+    })),
+    corps: 'redingote',
+  },
   einstein: {
     nappes: [0, 1].map((basque) => ({
       os: 'dos1', basque, rangs: 7, longueur: 0.265, bas: 0.46, teinte: 'costume', doublure: 'doublure', air: 2.0, vent: 1.0, poids: 1.7, plafond: 0.01, devant: 0.2,

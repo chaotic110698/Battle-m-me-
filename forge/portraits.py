@@ -15,8 +15,8 @@ CIBLE, NUMERO = SUITE == 'cible', SUITE if SUITE.isdigit() else ''
 TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22)),
            'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36)), 'hawking': ((0.30, 0.72, 1.0), (1.0, 0.62, 0.30)),
            'tesla': ((0.32, 0.66, 1.0), (1.0, 0.66, 0.32)), 'einstein': ((0.46, 0.66, 1.0), (1.0, 0.78, 0.42)),
-           'darwin': ((0.66, 0.86, 0.60), (1.0, 0.72, 0.34))}
-DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b), 'einstein': (0x2f, 0x23, 0x1b), 'darwin': (0x24, 0x1a, 0x11)}
+           'darwin': ((0.66, 0.86, 0.60), (1.0, 0.72, 0.34)), 'newton': ((0.44, 0.58, 1.0), (1.0, 0.56, 0.40))}
+DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b), 'einstein': (0x2f, 0x23, 0x1b), 'darwin': (0x24, 0x1a, 0x11), 'newton': (0x3a, 0x1f, 0x16)}
 BLANCS = {'einstein': 1.6, 'darwin': 1.9}  # cheveux blancs, et de combien ils s'éclairent
 # Centre visé (x, hauteur) et hauteur cadrée, en mètres ; taille de l'image.
 CADRES = {
@@ -27,6 +27,7 @@ CADRES = {
     'hawking': {'corps': (0.03, 1.15, 1.85, 1200, 1200, 0), 'tete': (-0.045, 1.25, 0.51, 512, 512, 8), 'zoom': (0.0, 1.1, 0.8, 1400, 1400, 0), 'tout': (0, 1.1, 2.6, 1400, 1400, 0)},
     'einstein': {'corps': (0.10, 1.13, 1.75, 1200, 1200, 0), 'tete': (0.02, 1.56, 0.62, 512, 512, 8), 'zoom': (0.05, 1.40, 0.8, 1400, 1400, 0)},
     'tesla': {'corps': (0.12, 1.24, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.68, 0.60, 512, 512, 8), 'zoom': (0.05, 1.45, 0.8, 1400, 1400, 0)},
+    'newton': {'corps': (0.10, 1.20, 1.75, 1200, 1200, 0), 'tete': (0.04, 1.63, 0.66, 512, 512, 8), 'zoom': (0.10, 1.30, 0.8, 1400, 1400, 0)},
     'darwin': {'corps': (0.10, 1.20, 1.75, 1200, 1200, 0), 'tete': (0.06, 1.60, 0.66, 512, 512, 8), 'zoom': (0.10, 1.30, 0.8, 1400, 1400, 0)},
 }[PERSO]
 
@@ -114,7 +115,7 @@ def matiere_corps(nom=PERSO, objet=False):
     peau = borne(0.2, 1.0)
     f = nt.nodes.new('ShaderNodeMath')
     f.operation = 'MULTIPLY'
-    f.inputs[1].default_value = 0.1 if PERSO == 'darwin' else 0.35  # ses poignets, ouverts dans des manchettes larges, rougiraient
+    f.inputs[1].default_value = 0.1 if PERSO in ('darwin', 'newton') else 0.35  # ses poignets, ouverts dans des manchettes larges, rougiraient
     nt.links.new(peau, f.inputs[0])
     nt.links.new(f.outputs[0], bsdf.inputs['Subsurface Weight'])
     bsdf.inputs['Subsurface Radius'].default_value = (1.0, 0.32, 0.16)

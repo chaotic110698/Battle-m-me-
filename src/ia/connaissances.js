@@ -60,12 +60,25 @@ function mesurer(moveset, coup, lieu, pleine) {
   }
   for (const { k: depuis, x, y, tir } of tirs) {
     const { attaque, attaque: { attire, eclatement } } = tir;
-    const nombre = coup.boucle ? RAFALE : 1;
+    const nombre = coup.boucle ? RAFALE : tir.tir.salve ? 0.5 : 1; // une salve ne touche jamais tout entière, sauf de près
     geste.degats += attaque.degats * nombre + (eclatement?.degats ?? 0);
     geste.tir = attaque;
     const zone = (avance, rayon) => [{ x: tir.x - x + avance, y: tir.y - y, rayon, sens: 0, attaque: eclatement ? { ...attaque, ...eclatement } : attaque, numero: 0 }];
+    const { mine, salve } = tir.tir;
+    // Une mine n'agit qu'une fois armée, là où elle s'est arrêtée ; un tir qui tombe, ou d'une salve en éventail, suit sa pente.
+    if (mine) {
+      const arret = (Math.abs(tir.vx) * tir.vx) / (2 * mine.frein);
+      for (let t = mine.armement; t < mine.armement + 60; t += 12) geste.images.push({ k: depuis + t, depuis, zones: [{ ...zone(arret, mine.portee)[0], y: tir.rayon }] });
+    } else if (salve) {
+      const gravite = tir.tir.chute?.gravite ?? 0;
+      for (let t = 0; t < 90; t += 1) {
+        const s = t / 60;
+        const [dx, dy] = [tir.vx * s, tir.vy * s - (gravite * s * s) / 2];
+        if (Math.hypot(dx, dy) > tir.portee || (gravite && tir.y - y + dy < 0)) break;
+        geste.images.push({ k: depuis + t, depuis, zones: [{ ...zone(dx, tir.rayon)[0], y: tir.y - y + dy }] });
+      }
     // Celui qui reste sur place aspire tout ce qui est assez près.
-    if (attire) geste.images.push({ k: depuis + 12, depuis, zones: zone(0, attire.portee * 0.55) });
+    } else if (attire) geste.images.push({ k: depuis + 12, depuis, zones: zone(0, attire.portee * 0.55) });
     else for (let avance = 0; avance < tir.portee; avance += tir.vx / 60) geste.images.push({ k: depuis + Math.round((avance / tir.vx) * 60), depuis, zones: zone(avance, tir.rayon) });
   }
   geste.avance = geste.dx.reduce((loin, x) => (Math.abs(x) > Math.abs(loin) ? x : loin), 0);
@@ -115,7 +128,7 @@ function demandes(moveset) {
     haut: (c) => ({ axeX: VERS * c, axeY: 0.8 }), bas: (c) => ({ axeX: VERS * c, axeY: -0.55 }),
   };
   for (const bouton of ['rapide', 'puissante']) {
-    for (const direction of Object.keys(sol[bouton])) ajouter('sol', 'normal', (c) => ({ [bouton]: true, ...auSol[direction](c) }), { bouton, tourne: true });
+    for (const direction of Object.keys(sol[bouton])) ajouter('sol', 'normal', (c) => ({ [bouton]: true, ...auSol[direction](c) }), { bouton, tourne: true, ...(bouton === 'rapide' && { tenir: () => ({ rapideTenu: true }) }) });
   }
   for (const cle of Object.keys(smash)) {
     const cote = cle.startsWith('cote');

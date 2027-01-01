@@ -3,7 +3,7 @@
 ![LMAO](src/assets/logo.svg)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Neuf combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille et Charles Darwin. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Dix combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille, Charles Darwin et Isaac Newton. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien. Les tournois vont jusqu'à 16 joueurs, sur un ou plusieurs appareils.
 
 **Jouer en ligne : <https://chaotic110698.github.io/lmao-odyssey/>**
@@ -300,7 +300,19 @@ Avec ✕, il dessine ses attaques :
 - **Jauge d'évolution** (Observation, Adaptation, Sélection) : elle monte quand un animal ou la plante touche, quand il analyse un coup, quand il esquive au dernier moment ; répéter la même chose rapporte de moins en moins. Elle choisit la forme de ses animaux et les renforce un peu. Perdre une vie n'en coûte que 30 %.
 - Smash Final, *l'Origine des espèces* : la lumière du livre attire ceux qui sont proches, les pages tournent de l'océan ancien aux Galápagos, puis l'arbre du vivant rejette tout.
 
-Tesla, Einstein, Quenouille et Darwin font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux ; Darwin note la visite d'un papillon, ou examine une feuille à la loupe.
+**Isaac Newton**, le maître des lois du mouvement, en hommage au savant. Il pose des pièges, plie les trajectoires et attend qu'on y tombe. Ses gestes sont comptés et ses attaques se préparent : il craint ceux qui lui collent au corps. Difficulté intermédiaire à exigeante.
+
+- ○ ○ ○ *les trois lois du mouvement* : l'inertie, rapide ; l'accélération, plus forte s'il avance ; l'action et la réaction, du pommeau de sa canne, qui le repousse un peu lui aussi.
+- → ○ *le pendule de Newton* : cinq sphères, et la dernière s'échappe. ○ gardé un instant : elle part plus vite et repousse plus fort.
+- ↓ ○ *le centre de gravité* : un coup de canne au sol, une onde courte des deux côtés, qui couche. ↑ ○ *la chute des corps* : trois pommes tombent, la dernière est la plus lourde.
+- ✕ *la pomme de Newton* : elle rebondit une fois ; chargée, jusqu'à trois, plus vite et plus loin. Si elle touche un adversaire, et seulement alors, la gravité augmente un instant autour de lui : il est attiré et alourdi, un peu plus encore si elle avait rebondi. Une seule pomme à la fois.
+- → ✕ *le prisme optique* : sept rayons se croisent devant lui, puis se dispersent. De près, presque tous touchent ; de loin, un ou deux. Les murs les arrêtent, et il reste immobile.
+- ↓ ✕ *le puits de Newton* : une mine glisse au ras du sol, se pose et s'arme. Qui passe trop près est attiré, puis plaqué au sol. Une seule à la fois : la nouvelle remplace l'ancienne. Ce n'est pas un contre, et il n'en a aucun.
+- ↑ ✕ *la fronde gravitationnelle* : il tourne autour d'une sphère céleste, puis s'élance où le stick le montre, sur une course qui s'incline. Ensuite, il retombe sans pouvoir agir.
+- **Quantité de mouvement** : un cercle, à côté de son portrait. Il se remplit quand il court, roule ou esquive en bougeant, se vide à l'arrêt, et perd une part à chaque coup reçu. À moitié, ses coups classiques repoussent un peu plus loin ; au maximum, le prochain qui projette emporte tout le bonus, et le cercle se vide. Ses tirs, ses spéciales et sa mine n'en profitent pas.
+- Smash Final, *la gravitation universelle* : sa pomme tombe, le ciel s'ouvre, le système solaire se met à tourner autour d'elle avec ses adversaires, puis tout s'effondre au même point et repart.
+
+Tesla, Einstein, Quenouille, Darwin et Newton font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux ; Darwin note la visite d'un papillon, ou examine une feuille à la loupe ; Newton jongle avec sa pomme, ou lance un petit pendule.
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, ✕ seul le déclenche.
 
@@ -340,7 +352,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `commandes` indique quel coup sort pour chaque bouton et direction.
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
-- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla, Einstein, Darwin) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
+- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla, Einstein, Darwin, Newton) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
 - Une entrée en scène, une attente ou une victoire est une animation comme les autres ; ses champs sont décrits en tête de `animations.js`.
 - Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé, tir, absorption…) sont décrits en tête du fichier.
   Une donnée oubliée ou incohérente est signalée au lancement du combat.
@@ -398,8 +410,9 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Lentilles, lumière, temps ralenti, images laissées derrière lui | `render/phenomenes.js`, `render/espace.js`, `render/lumiere.js`, `render/rayonnement.js`, `render/reflet.js` |
 | Marais : jauge et tapis ; corps de Quenouille, grenouilles, spores | `sim/marais.js` ; `render/quenouille.js`, `render/vegetal.js`, `render/marecage.js`, `render/spores.js` |
 | Évolution : jauge, analyse et adaptations ; animaux, plante et scènes de Darwin, sa sacoche, son Smash Final, ses particules | `sim/evolution.js` ; `render/animaux.js`, `render/faune.js`, `render/sacoche.js`, `render/epoques.js`, `render/naturaliste.js` |
+| Mécanique : élan, champs de gravité et mines ; pommes, pendule, prisme et scènes de Newton, son Smash Final, ses particules | `sim/elan.js`, `sim/gravite.js`, `sim/projectiles.js` ; `render/gravitation.js`, `render/systeme.js`, `render/mecanicien.js` |
 | Formules tracées à la main | `data/ecriture.js` (les signes et les formules), `render/ecriture.js` |
-| Objets tenus en main (montre, livre, craie, violon, carnet, loupe…) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
+| Objets tenus en main (montre, livre, craie, violon, carnet, loupe, canne, pomme, prisme…) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Doigts posés sur la manette virtuelle | `input/doigts.js`, `input/virtuelle.js` |
 | Écrans de chargement | `ui/chargement.js`, `ouvrirJeu` dans `main.js` |
@@ -454,6 +467,8 @@ Nikola Tesla (1856-1943) y figure dans le même esprit. Son visage a lui aussi �
 Albert Einstein (1879-1955) aussi. Son visage a été sculpté pour ce jeu, sans partir d'une photo, et la victoire où il tire la langue est un clin d'œil, dans une pose propre au jeu. Son image est gérée par des ayants droit, sans lien avec ce projet : tout usage commercial demande leur accord.
 
 Charles Darwin (1809-1882) y figure en hommage, lui aussi. Son visage a été sculpté pour ce jeu, sans partir d'une photo ; ses animaux sont dessinés par le code, et ses pouvoirs sont inventés.
+
+Isaac Newton (1643-1727) aussi, dans le même esprit. Son visage a été sculpté pour ce jeu, sans partir d'un portrait ni d'une photo ; ses pouvoirs sont inventés.
 
 Les formules sont des lois de la physique, dans une écriture dessinée pour ce jeu. L'air de violon a été composé pour lui.
 

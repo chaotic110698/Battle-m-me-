@@ -24,7 +24,8 @@ export const DOIGTS = ['index', 'menton', 'ouverte', 'pince'];
 // Place d'un objet dans la paume, en mètres depuis le poignet : [vers le pouce, vers le bout des doigts, hors de la paume],
 // puis `tourne`, en degrés autour de ces trois axes. Ou `prise` : façon de le tenir calculée par src/render/accessoires.js.
 // `ouvert` : un livre posé à plat sur la paume, ouvert de tant de degrés de chaque côté.
-// `objet` et `partie` : son fichier et sa pièce, s'ils ne portent pas le nom de la tenue ; `vite` : il sort plus vite.
+// `echelle` : agrandi d'autant ; `objet` et `partie` : son fichier et sa pièce, s'ils ne portent pas le nom de la tenue ; `vite` : il sort plus vite ;
+// `passage` : secondes pour y venir d'une autre tenue.
 // Les objets : forge/objets.py.
 export const TENUES = {
   montre: { place: [0.004, 0.098, 0.030], tourne: [-6, 0, 0] },
@@ -48,6 +49,12 @@ export const TENUES = {
   sifflet: { objet: 'naturaliste', partie: 'sifflet', place: [0.050, 0.150, 0.040], tourne: [0, 0, -70], vite: 26 },
   feuille: { objet: 'naturaliste', partie: 'feuille', place: [0.042, 0.172, 0.036], tourne: [0, 0, 0] },
   lorgnon: { objet: 'naturaliste', partie: 'lorgnon', place: [0.040, 0.165, 0.040], tourne: [0, 0, 0] },
+  // La canne de Newton : à la promenade ; tenue par le bas, pommeau en avant ; ou droite devant lui, la paume sur le pommeau.
+  canne: { place: [-0.071, 0.021, 0.030], tourne: [0, 0, 135], echelle: 1.13, vite: 26, passage: 0.1 },
+  canneArmee: { objet: 'canne', place: [0.25, 0.64, 0.030], tourne: [0, 0, -25], echelle: 1.13, vite: 26, passage: 0.1 },
+  canneAppui: { objet: 'canne', place: [0, 0.092, 0.040], tourne: [-90, 0, 0], echelle: 1.13, vite: 16, passage: 0.2 },
+  pomme: { place: [0.004, 0.100, 0.056], tourne: [0, 0, 0], vite: 60 },
+  prisme: { place: [0.030, 0.165, 0.046], tourne: [0, 0, -90], vite: 20 },
   archetBaisse: { objet: 'violon', partie: 'archet', place: [0.030, 0.105, 0.030], tourne: [0, 0, 80] },
 };
 
@@ -86,6 +93,9 @@ const assis = (tourne, tete, penche = 9) => ({
   tourne, bassin: [0, 0.37, 0], tronc: [penche, 0, 0], tete,
   jambes: { A: { pied: [0.40, 0, 0.14], vers: tourne - 6, genou: [0.9, 0.5, 0.5] }, B: { pied: [0.30, 0, -0.10], vers: tourne + 14, genou: [0.7, 0.5, 0.6] } },
 });
+
+// Isaac Newton : la paume sur le pommeau, la canne bien droite devant lui.
+const A_LA_CANNE = { poing: [0.23, -0.495, 0.04], coude: [-0.5, 0.0, 1], pouce: [-0.1, 0.1, -1], main: [0.95, -0.15, -0.1], epaule: [2, 0] };
 
 const ECART = { tourne: 34, hanches: [6, 0, 6], tronc: [-4, 0, -8], tete: [-2, 0, -10], bras: deuxBras(BICEPS) };
 
@@ -561,6 +571,91 @@ export const FIGURES = {
   bureauEcritBis: { ...assis(44, [24, 0, 4], 14), vitesse: 12, bras: { A: SUR_LE_BUREAU, B: { ...SUR_LE_BUREAU, poing: [0.48, -0.16, -0.10], doigts: 'pince' } } },
   bureauLit: { ...assis(50, [10, 0, 0], 8), vitesse: 9, bras: { A: SUR_LE_BUREAU, B: { ...SUR_LE_BUREAU, poing: [0.44, -0.16, -0.20] } } },
   bureauFerme: { ...assis(66, [-2, 2, 4], 4), vitesse: 9, bras: { A: { ...SUR_LE_BUREAU, poing: [0.36, -0.17, 0.03] }, B: { ...SUR_LE_BUREAU, poing: [0.34, -0.17, -0.26] } } },
+
+  // ---------- Isaac Newton ----------
+  // Droit, le menton haut, une main sur la canne, l'autre dans le dos.
+  savantDroit: {
+    tourne: 46, tronc: [-1, 0, -2], tete: [-5, 0, -14], jambes: POSE, tient: { canneAppui: 'B' },
+    bras: { A: DERRIERE, B: A_LA_CANNE },
+  },
+  // Une pomme dans la main ; il la lance (elle est alors en l'air : gravitation.js), la rattrape, et l'observe.
+  pommeMain: {
+    tourne: 48, tronc: [0, 0, 0], tete: [13, 2, -4], jambes: POSE, tient: { pomme: 'A', canneAppui: 'B' }, vitesse: 16,
+    bras: { A: { poing: [0.29, -0.19, 0.02], coude: [-0.4, -0.85, 0.5], pouce: [-0.1, 0.1, 1], main: [0.95, 0.12, 0.0], epaule: [6, 2], doigts: 'ouverte' }, B: A_LA_CANNE },
+  },
+  pommeLancee: {
+    tourne: 48, tronc: [-1, 0, 0], tete: [-6, 2, -4], jambes: POSE, tient: { canneAppui: 'B' }, vitesse: 16,
+    bras: { A: { poing: [0.29, -0.15, 0.02], coude: [-0.4, -0.85, 0.5], pouce: [-0.1, 0.1, 1], main: [0.9, 0.22, 0.0], epaule: [6, 4], doigts: 'ouverte' }, B: A_LA_CANNE },
+  },
+  pommeObserve: {
+    tourne: 52, tronc: [0, 0, 0], tete: [2, 4, -6], jambes: POSE, tient: { pomme: 'A', canneAppui: 'B' }, vitesse: 10,
+    bras: { A: { poing: [0.31, 0.06, 0.0], coude: [-0.15, -0.95, 0.4], pouce: [-0.6, 0.4, 0.6], main: [0.35, 0.9, 0.05], epaule: [6, 4] }, B: A_LA_CANNE },
+  },
+  // Un pendule à cinq sphères au bout des doigts (gravitation.js) ; de l'autre main, il écarte la première.
+  penduleTient: {
+    tourne: 50, tronc: [1, 0, 0], tete: [8, 2, 2], jambes: POSE,
+    bras: { A: { poing: [0.34, 0.08, -0.06], coude: [-0.1, -0.9, 0.5], pouce: [-0.5, 0.1, 0.85], main: [0.85, -0.25, -0.35], epaule: [8, 6], doigts: 'pince' }, B: DERRIERE },
+  },
+  penduleLance: {
+    tourne: 50, tronc: [3, 0, 0], tete: [10, 0, 4], jambes: POSE, vitesse: 14,
+    bras: {
+      A: { poing: [0.34, 0.08, -0.06], coude: [-0.1, -0.9, 0.5], pouce: [-0.5, 0.1, 0.85], main: [0.85, -0.25, -0.35], epaule: [8, 6], doigts: 'pince' },
+      B: { poing: [0.33, -0.16, -0.06], coude: [-0.3, -0.7, 0.9], pouce: [0.1, 0.95, 0.1], main: [0.9, 0.1, -0.4], epaule: [8, 4], doigts: 'pince' },
+    },
+  },
+  // Il resserre sa cravate d'une main.
+  cravate: {
+    tourne: 54, tronc: [1, 0, 0], tete: [-4, 4, -2], jambes: POSE, tient: { canneAppui: 'B' },
+    bras: { A: { poing: [0.17, -0.02, -0.16], coude: [0.1, -0.8, 0.8], pouce: [-0.3, 0.9, 0.1], main: [-0.3, 0.45, -0.85], epaule: [6, 4], doigts: 'pince' }, B: A_LA_CANNE },
+  },
+  // Plus bas, appuyé des deux mains sur sa canne ; puis à bout de souffle.
+  surLaCanne: {
+    tourne: 48, bassin: [0.02, 0.02, 0], tronc: [13, 0, 0], tete: [-10, 2, -8], jambes: PROF, tient: { canneAppui: 'B' },
+    bras: { A: { ...A_LA_CANNE, poing: [0.31, -0.39, -0.16] }, B: { ...A_LA_CANNE, poing: [0.30, -0.44, -0.14] } },
+  },
+  aBout: {
+    tourne: 46, bassin: [0.02, 0.05, 0], tronc: [26, 0, 0], tete: [12, 3, -4], jambes: PROF, tient: { canneAppui: 'B' }, vitesse: 8,
+    bras: { A: { ...A_LA_CANNE, poing: [0.34, -0.39, -0.16] }, B: { ...A_LA_CANNE, poing: [0.33, -0.42, -0.14] } },
+  },
+  // Assis au pied du pommier : il pense, regarde la pomme tombée, la ramasse, écrit ; il en sourit.
+  assisPense: {
+    ...assis(58, [8, 4, -8], 6), vitesse: 9,
+    bras: { A: { poing: [0.21, -0.10, -0.12], coude: [0.3, -0.9, 0.4], pouce: [-0.5, 0.75, -0.1], main: [-0.35, 0.8, -0.45], epaule: [8, 2], doigts: 'menton' }, B: SUR_LE_GENOU },
+  },
+  assisRegarde: { ...assis(58, [22, 8, 20], 10), vitesse: 18, bras: { A: { ...SUR_LE_GENOU, poing: [0.34, -0.34, 0.06] }, B: SUR_LE_GENOU } },
+  assisPomme: {
+    ...assis(56, [10, 2, -2], 6), tient: { pomme: 'A' },
+    bras: { A: { poing: [0.31, -0.06, 0.0], coude: [-0.2, -0.9, 0.5], pouce: [-0.5, 0.4, 0.7], main: [0.5, 0.8, 0.0], epaule: [6, 4] }, B: SUR_LE_GENOU },
+  },
+  assisEcrit: { ...assis(54, [22, 2, 0]), tient: { carnetPaume: 'A' }, bras: { A: { ...CARNET, poing: [0.30, -0.24, -0.12] }, B: ecrit(0, -0.06) } },
+  assisEcritBis: { ...assis(54, [22, 2, 4]), tient: { carnetPaume: 'A' }, vitesse: 12, bras: { A: { ...CARNET, poing: [0.30, -0.24, -0.12] }, B: ecrit(0.07, -0.06) } },
+  assisContent: { ...assis(74, [-3, 2, 6], 4), tient: { pomme: 'A' }, vitesse: 9, bras: { A: { poing: [0.30, -0.14, 0.04], coude: [-0.3, -0.8, 0.7], pouce: [-0.4, 0.3, 0.8], main: [0.6, 0.7, 0.1], epaule: [4, 2] }, B: SUR_LE_GENOU } },
+  // Le prisme à bout de bras, droit devant ; puis levé dans la lumière.
+  prismeTend: {
+    tourne: 22, bassin: [0.03, 0.03, 0], tronc: [2, 0, 0], tete: [0, 0, 4], jambes: APPUIS, tient: { prisme: 'A' }, vitesse: 20,
+    bras: { A: { poing: [0.56, 0.03, 0.02], coude: [-0.1, -0.9, 0.5], pouce: [-0.1, 0.95, 0.2], main: [0.98, 0.05, 0], epaule: [14, 4], doigts: 'pince' }, B: DERRIERE },
+  },
+  prismeLeve: {
+    tourne: 62, tronc: [-3, 0, 0], tete: [-9, 4, -10], jambes: POSE, tient: { prisme: 'A', canneAppui: 'B' }, vitesse: 8,
+    bras: { A: { poing: [0.34, 0.30, 0.14], coude: [0.0, -0.8, 0.7], pouce: [-0.6, 0.3, 0.6], main: [0.2, 0.97, 0.1], epaule: [8, 12], doigts: 'pince' }, B: A_LA_CANNE },
+  },
+  // La main levée, il fait tourner le monde ; il la referme, et tout retombe.
+  orbiteLeve: {
+    tourne: 58, tronc: [-5, 0, 0], tete: [-12, 2, -6], jambes: APPUIS, tient: { canneAppui: 'B' }, vitesse: 9,
+    bras: { A: { poing: [0.26, 0.46, 0.18], coude: [-0.2, -0.3, 1], pouce: [-0.7, 0.1, -0.6], main: [0.1, 0.95, 0.25], epaule: [6, 18], doigts: 'ouverte' }, B: A_LA_CANNE },
+  },
+  orbiteLache: {
+    tourne: 62, tronc: [1, 0, 0], tete: [-2, 2, -2], jambes: APPUIS, tient: { canneAppui: 'B' }, vitesse: 20,
+    bras: { A: { poing: [0.27, 0.02, 0.10], coude: [-0.3, -0.8, 0.8], pouce: [-0.7, 0.6, 0.1], main: [0.1, 0.9, -0.3], epaule: [4, 4] }, B: A_LA_CANNE },
+  },
+  pommeTendue: {
+    tourne: 30, bassin: [0.02, 0.02, 0], tronc: [0, 0, 0], tete: [4, 0, 0], jambes: APPUIS, tient: { pomme: 'A', canneAppui: 'B' },
+    bras: { A: { poing: [0.52, 0.0, 0.02], coude: [-0.1, -0.9, 0.5], pouce: [-0.1, 0.1, 1], main: [0.97, 0.05, 0], epaule: [12, 2] }, B: A_LA_CANNE },
+  },
+  pommeLachee: {
+    tourne: 30, bassin: [0.02, 0.02, 0], tronc: [2, 0, 0], tete: [16, 0, 0], jambes: APPUIS, tient: { canneAppui: 'B' }, vitesse: 26,
+    bras: { A: { poing: [0.52, 0.03, 0.02], coude: [-0.1, -0.9, 0.5], pouce: [-0.1, 0.1, 1], main: [0.9, 0.2, 0], epaule: [12, 2], doigts: 'ouverte' }, B: A_LA_CANNE },
+  },
 
   // « Hands on hips » : bien campé, les poings sur les hanches.
   hanches: {

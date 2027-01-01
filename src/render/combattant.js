@@ -27,6 +27,7 @@ import { Phenomenes } from './phenomenes.js';
 import { Reflet } from './reflet.js';
 import { Sillage } from './sillage.js';
 import { Faune } from './faune.js';
+import { Gravitation } from './gravitation.js';
 import { Figure } from './figure.js';
 import { Souplesse } from './souplesse.js';
 import { Etoffes } from './tissu.js';
@@ -107,12 +108,13 @@ export class CombattantVue {
     if (apparence.electrique) this.electricite = new Electricite(this, apparence.eclat);
     if (this.plante) this.marecage = new Marecage(apparence); // son corps est dessiné par le code (quenouille.js)
     if (apparence.naturaliste) this.faune = new Faune(this, apparence); // ses animaux
+    if (apparence.physicien) this.gravitation = new Gravitation(this, apparence); // ce qui tombe et tourne autour de lui
     if (apparence.objets) this.accessoires = new Accessoires(this, apparence.objets);
     if (apparence.savant) {
       this.phenomenes = new Phenomenes(this, apparence.eclat);
       if (this.modele) this.reflet = new Reflet(this.modele.mailles, this.energie);
     }
-    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.faune, this.reflet].flatMap((o) => o?.objets ?? [])];
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.faune, this.gravitation, this.reflet].flatMap((o) => o?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
     this.trainees = [this.creerTrainee()];
@@ -259,6 +261,7 @@ export class CombattantVue {
     this.electricite?.maj(c, attaque, alpha, Math.min(dt, 0.05));
     this.accessoires?.maj(c, h);
     this.faune?.maj(c, attaque, this.objet.position, this.objet.visible, alpha, h);
+    this.gravitation?.maj(c, attaque, this.objet.position, this.objet.visible, alpha, h);
     this.phenomenes?.maj(c, attaque, alpha, Math.min(dt, 0.05));
     this.reflet?.maj(c, Math.min(dt, 0.05));
     this.flammes?.maj(h, this.pose, this.fauteuil, this.objet.visible, this.taille.valeur);
@@ -594,14 +597,14 @@ export class CombattantVue {
     const image = c.action?.image ?? 0;
     const part = (c.action?.charge ?? 0) / CHARGE.max;
     const { preparation = 0, active = 0 } = attaque?.duree ?? {};
-    const accompli = Boolean(this.faune) && image >= preparation + active; // le vivant a fait le reste : il range ses affaires
+    const accompli = Boolean(this.faune ?? this.gravitation) && image >= preparation + active; // le vivant, ou la gravité, a fait le reste : il range ses affaires
     let niveau = 0;
     if (attaque && aEffets(c) && !this.aura && !this.tient && !this.electricite && !this.phenomenes) {
       if (attaque.charge && image < attaque.duree.preparation && (attaque.chargeTouche || part > 0)) niveau = 0.2 + 0.8 * part;
       else if (attaque.contre && image >= attaque.contre.debut && image < attaque.contre.fin) niveau = 0.15;
-      else if ((attaque.concentration || attaque.ultime) && !accompli) niveau = 0.6;
+      else if ((attaque.concentration || attaque.ultime) && !accompli && !this.gravitation) niveau = 0.6;
     }
-    const pleine = this.phenomenes && attaque ? false : (c.jauge >= 100 && !c.auraPleine && !this.faune) || (attaque?.niveau === 'ko' && !accompli); // ses phénomènes parlent d'eux-mêmes
+    const pleine = this.phenomenes && attaque ? false : (c.jauge >= 100 && !c.auraPleine && !this.faune && !this.gravitation) || (attaque?.niveau === 'ko' && !accompli); // ses phénomènes parlent d'eux-mêmes
     const teinte = pleine ? OR : this.energie;
     const vibre = 1 + 0.12 * Math.sin(this.temps * (pleine ? 14 : 30));
     this.halo.visible = niveau > 0 || pleine;
@@ -745,6 +748,7 @@ export class CombattantVue {
     this.phenomenes?.detruire();
     this.marecage?.detruire();
     this.faune?.detruire();
+    this.gravitation?.detruire();
     this.reflet?.detruire();
     this.tissus?.detruire();
     this.modele?.detruire();

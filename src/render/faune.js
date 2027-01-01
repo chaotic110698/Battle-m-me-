@@ -61,7 +61,7 @@ function barque() {
   return mergeGeometries([coque.toNonIndexed(), planche(0x6e5c48, [0.2, 0.035, 0.9], [-0.5, 0.36, 0]), planche(0x6e5c48, [0.2, 0.035, 0.94], [0.2, 0.36, 0]), ...aviron(0.28), ...aviron(-0.28)]);
 }
 
-function rocher() {
+export function rocher() {
   const sphere = new THREE.IcosahedronGeometry(1, 14);
   sphere.deleteAttribute('normal');
   sphere.deleteAttribute('uv');

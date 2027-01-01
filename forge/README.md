@@ -30,10 +30,10 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 
 | Quoi | Commandes |
 |---|---|
-| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`, `hawking`, `tesla`, `einstein`, `darwin`) |
-| Les plaies, déchirures ou éraflures d'un personnage, sans refaire ses textures | `python stickman.py export` (ou `epeiste.py`, `gigachad.py`, `einstein.py`, `darwin.py`), puis `node jeu/emballer.mjs stickman degats` |
+| Un personnage | `python boxeur.py`, puis `node jeu/emballer.mjs boxeur` (de même : `epeiste`, `stickman`, `gigachad`, `hawking`, `tesla`, `einstein`, `darwin`, `newton`) |
+| Les plaies, déchirures ou éraflures d'un personnage, sans refaire ses textures | `python stickman.py export` (ou `epeiste.py`, `gigachad.py`, `einstein.py`, `darwin.py`, `newton.py`), puis `node jeu/emballer.mjs stickman degats` |
 | Le fauteuil de Stephen Hawking et ses bras | `python fauteuil.py`, puis `node jeu/emballer.mjs hawking-fauteuil degats` |
-| Les objets que les personnages sortent : bobine et montre de Nikola Tesla ; livre, violon, tableau noir et ampoule d'Albert Einstein ; carnet et instruments de Charles Darwin | `python objets.py livre` (de même : `bobine`, `montre`, `violon`, `tableau`, `ampoule`, `carnet`, `naturaliste`), puis `node jeu/emballer.mjs objets` |
+| Les objets que les personnages sortent : bobine et montre de Nikola Tesla ; livre, violon, tableau noir et ampoule d'Albert Einstein ; carnet et instruments de Charles Darwin ; canne, pomme et prisme d'Isaac Newton | `python objets.py livre` (de même : `bobine`, `montre`, `violon`, `tableau`, `ampoule`, `carnet`, `naturaliste`, `canne`, `pomme`, `prisme`), puis `node jeu/emballer.mjs objets` |
 | Le robot sous la peau du Boxeur | `python boxeur.py`, `python robot.py`, puis `node jeu/emballer.mjs degats boxeur-robot` |
 | Une arène | `python arenes.py trois` suivi de `fond`, `loin`, `ambiance` puis `socle` (un lancement pour chacun), puis `node jeu/emballer.mjs trois` |
 | Les effets | `python eclats.py`, `python fumees.py`, puis `node jeu/emballer.mjs effets` |

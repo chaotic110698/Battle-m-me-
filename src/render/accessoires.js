@@ -84,7 +84,7 @@ export class Accessoires {
       if (!objet.visible) continue;
       this.placer(tenu, c.sens);
       if (tenu.passage > 0) {
-        tenu.passage = Math.max(0, tenu.passage - h / PASSAGE);
+        tenu.passage = Math.max(0, tenu.passage - h / (TENUES[tenu.nom].passage ?? PASSAGE));
         melanger(place, tenu.avant, smoothstep(tenu.passage, 0, 1));
       }
       objet.matrix.copy(place).scale(p.setScalar(Math.max(0.001, tenu.part)));
@@ -110,7 +110,7 @@ export class Accessoires {
 
   placer(tenu, sens) {
     const { cote, objet: { parties }, place } = tenu;
-    const { prise, place: lieu = [0, 0, 0], tourne = [0, 0, 0], ouvert = 0 } = TENUES[tenu.nom];
+    const { prise, place: lieu = [0, 0, 0], tourne = [0, 0, 0], ouvert = 0, echelle: grandeur = 1 } = TENUES[tenu.nom];
     const { os } = this.vue.modele;
     if (prise) {
       const echelle = this.vue.taille.valeur;
@@ -124,7 +124,7 @@ export class Accessoires {
     p.set(lieu[0] * miroir, lieu[1], lieu[2]);
     tour.setFromEuler(new THREE.Euler(tourne[0] * DEG, tourne[1] * miroir * DEG, tourne[2] * miroir * DEG));
     if (ouvert) tour.multiply(autre.setFromAxisAngle(Y, -Math.PI / 2)); // à plat : les pages tournent le dos à la paume
-    place.compose(p, tour, taille.setScalar(1)).premultiply(this.paumes[cote]).premultiply(os[`main${cote}`].matrixWorld);
+    place.compose(p, tour, taille.setScalar(grandeur)).premultiply(this.paumes[cote]).premultiply(os[`main${cote}`].matrixWorld);
     if (parties.gauche) ouvrir(parties, ouvert * DEG);
   }
 

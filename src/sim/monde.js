@@ -3,6 +3,8 @@ import { Combattant } from './combattant.js';
 import { resoudreCoups } from './combat.js';
 import { vivreMarais } from './marais.js';
 import { vivreEvolution } from './evolution.js';
+import { vivreElan } from './elan.js';
+import { vivreChamps } from './gravite.js';
 import { avancerProjectiles } from './projectiles.js';
 import { avancerZones, ralentir } from './temps.js';
 import { intentionsVides } from './intentions.js';
@@ -17,7 +19,7 @@ export class Monde {
       ? this.regles.duree * IMAGES_PAR_SECONDE : null;
     this.resultat = null; // rempli à la fin du combat
     this.projectiles = []; // les tirs en vol (projectiles.js)
-    this.zones = []; // là où le temps ralentit (temps.js)
+    this.zones = []; // là où le temps ralentit (temps.js), où la gravité augmente (gravite.js)
     this.numeroTir = 0;
     this.combattants = participants.map(
       (p, i) => new Combattant({ id: i, emplacement: arene.emplacements[i], regles: this.regles, ...p }),
@@ -32,9 +34,11 @@ export class Monde {
     this.combattants.forEach((c, i) => c.avancer(intentions[i] ?? intentionsVides(), this.arene, evenements));
     resoudreCoups(this.combattants, evenements);
     avancerZones(this, evenements);
+    vivreChamps(this);
     avancerProjectiles(this, evenements);
     vivreMarais(this);
     vivreEvolution(this);
+    vivreElan(this);
     for (const c of this.combattants) {
       for (const type of c.signaux.splice(0)) evenements.push({ type, id: c.id, x: c.x, y: c.y + 1 });
     }

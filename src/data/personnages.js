@@ -8,6 +8,7 @@
 // `electrique` : des arcs courent sur ses appareils, et ses coups lancent des éclairs (src/render/electricite.js).
 // `savant` : l'espace, le temps et la lumière répondent à ses gestes (src/render/phenomenes.js).
 // `naturaliste` : des animaux répondent à son sifflet (src/render/faune.js).
+// `physicien` : les choses tombent, tournent et attirent à son commandement (src/render/gravitation.js).
 // `procedural` : aucun fichier de modèle, son corps est dessiné par le code (src/render/quenouille.js) et s'abîme avec lui.
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
@@ -16,6 +17,7 @@ import { MOVESET_EINSTEIN } from './personnages/einstein.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
 import { MOVESET_HAWKING } from './personnages/hawking.js';
+import { MOVESET_NEWTON } from './personnages/newton.js';
 import { MOVESET_QUENOUILLE } from './personnages/quenouille.js';
 import { MOVESET_STICKMAN } from './personnages/stickman.js';
 import { MOVESET_TESLA } from './personnages/tesla.js';
@@ -103,6 +105,15 @@ export const PERSONNAGES = [
     moveset: MOVESET_DARWIN,
     apparence: { style: 'darwin', couleur: 0xe6c4ae, accent: 0x1e1c1b, costume: 0x46341f, doublure: 0x241a11, eclat: 0xe9c46a, naturaliste: true, objets: ['carnet', 'naturaliste'], sourire: 0.15, matiere: 'tissu', lambeaux: [0x46341f, 0xe9e4d8, 0x46341f, 0xd8c69a] },
     apparenceCible: { style: 'darwin', couleur: 0xe6c4ae, accent: 0x6c5536, costume: 0x293a2c, doublure: 0x161f18, eclat: 0xa8d68a, naturaliste: true, objets: ['carnet', 'naturaliste'], sourire: 0.15, cible: true, matiere: 'tissu', lambeaux: [0x293a2c, 0xe9e4d8, 0x293a2c, 0xd8c69a] },
+  },
+  {
+    id: 'newton',
+    nom: 'Isaac Newton',
+    devise: 'Le Maître des Lois du Mouvement',
+    teinte: '#8e5a4a',
+    moveset: MOVESET_NEWTON,
+    apparence: { style: 'newton', couleur: 0xe9cbb8, accent: 0x513927, costume: 0x2b211c, doublure: 0x4a1f22, eclat: 0xa9c2ff, physicien: true, objets: ['canne', 'pomme', 'prisme', 'carnet'], sourire: 0.1, matiere: 'tissu', lambeaux: [0x2b211c, 0xf0ebdf, 0x2b211c, 0x513927] },
+    apparenceCible: { style: 'newton', couleur: 0xe9cbb8, accent: 0x253044, costume: 0x49342a, doublure: 0x1d2a3a, eclat: 0xffc98a, physicien: true, objets: ['canne', 'pomme', 'prisme', 'carnet'], sourire: 0.1, cible: true, matiere: 'tissu', lambeaux: [0x49342a, 0xf0ebdf, 0x49342a, 0x253044] },
   },
 ];
 

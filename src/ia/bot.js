@@ -413,6 +413,7 @@ export class Bot {
     if (coup.tir && this.charge && !vu.estKO && Math.abs(vu.a(4).x - moi.x) < TROP_PRES) {
       this.charge = null;
       i.specialeTenu = false;
+      i.rapideTenu = false;
     }
     // L'adversaire approche : il cesse d'accumuler son aura, d'un coup de bouclier s'il y pense.
     if (coup.recolte && this.charge && !vu.estKO && Math.hypot(vu.a(6).x - moi.x, vu.y - moi.y) < DANGER) {
@@ -589,7 +590,7 @@ export class Bot {
     if (!moi.sol || !this.plan || this.plan.vise || vu.estKO || Math.abs(vu.y - moi.y) > 1) return false;
     const loin = Math.abs(vu.x - moi.x);
     const option = commandesDe(moi.moveset).sol.find(({ coup, cle }) => cle && coup.charge && coup.tir);
-    if (!option || moi.smashFinal) return false;
+    if (!option || moi.smashFinal || moi.sortis.includes(option.coup.tir.genre)) return false;
     const tenue = chargePour(option.coup, loin + 1.2);
     if (!tenue) return false;
     this.plan.vise = true;
@@ -619,7 +620,7 @@ export class Bot {
       if (!geste.images.length || (option.reserve && !option.reserve(moi))) continue;
       const remplace = moi.smashFinal || (moi.jauge >= 100 && moi.moveset.commandes.speciale?.ko); // ✕ seul donne alors autre chose
       if (genre === 'speciale' && cle === 'neutre' && remplace) continue;
-      if ((coup.uneFois && moi.utilises.has(coup.nom)) || moi.recharges[coup.nom]) continue;
+      if ((coup.uneFois && moi.utilises.has(coup.nom)) || moi.recharges[coup.nom] || moi.sortis.includes(coup.tir?.genre)) continue;
       const cote = option.tourne ? vers : moi.sens;
       if (option.lance && moi.vx * cote < moi.physique.vitesseCourse * 0.8) continue;
       // Un coup qui emporte dans le vide ne vaut pas la chute.
@@ -669,7 +670,7 @@ export class Bot {
     this.charge = null;
     if (coup.charge && option.tenir) {
       // Il charge quand il a le temps, et parfois pour surprendre.
-      if (!tenue && vu.occupe - impact.k > 12) tenue = Math.min(CHARGE.max, (vu.occupe - impact.k - 6) * this.niveau.justesse);
+      if (!tenue && vu.occupe - impact.k > 12) tenue = Math.min(coup.chargeEn ?? CHARGE.max, (vu.occupe - impact.k - 6) * this.niveau.justesse);
       else if (!tenue && this.chance(0.12)) tenue = this.entre([8, 45]);
       const { paliers } = coup.tir ?? {};
       if (paliers) tenue = paliers[palierDe(coup.tir, tenue)].des ?? 0; // entre deux paliers, attendre ne sert à rien

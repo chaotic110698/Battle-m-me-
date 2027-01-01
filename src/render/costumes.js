@@ -533,7 +533,53 @@ function darwin(s, o, { couleur, costume, accent }) {
   s.etoffes = [];
 }
 
-const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein, quenouille, darwin };
+// ---------- Isaac Newton ----------
+function newton(s, o, { couleur, costume, accent }) {
+  const { toon, forme, bille, tube } = o;
+  const [peau, drap, gilet, cheveux, culotte, cuir, laiton, blanc, noir] = [couleur, costume, accent, 0x5a4a3c, 0x1f1e1e, 0x1c1a19, 0xc9a24a, 0xf4f1ea, 0x1a1030].map(toon);
+  s.lumineux = [peau, drap, gilet];
+
+  // Un long manteau ouvert sur un gilet boutonné, et la cravate blanche qui retombe.
+  bille(0.13, culotte, s.bassin).scale.set(0.95, 0.8, 1.05);
+  tube(0.128, 0.13, 0.27, gilet, s.buste, 0, 0.13, 0);
+  const pans = toon(costume);
+  pans.side = THREE.DoubleSide;
+  forme(new THREE.CylinderGeometry(0.146, 0.23, 0.66, 18, 1, true, 0.8, Math.PI * 2 - 1.6), pans, s.buste, 0, -0.12, 0).rotation.y = Math.PI / 2;
+  s.lumineux.push(pans);
+  forme(tour(PROFIL_TORSE), drap, s.torse).scale.set(0.8, 1, 0.98);
+  forme(new THREE.BoxGeometry(0.03, 0.27, 0.12), gilet, s.torse, 0.142, 0.15, 0, false);
+  for (const y of [0.04, 0.1, 0.16]) bille(0.012, laiton, s.torse, 0.16, y, 0);
+  tube(0.075, 0.084, 0.09, blanc, s.torse, 0, 0.36, 0);
+  forme(new THREE.BoxGeometry(0.036, 0.16, 0.075), blanc, s.torse, 0.148, 0.27, 0, false);
+
+  // Un long visage, le front dégagé, et des cheveux jusqu'aux épaules, de part et d'autre d'une raie.
+  bille(0.24, peau, s.tete, 0, 0.25, 0).scale.set(0.93, 1.18, 0.86);
+  bille(0.245, cheveux, s.tete, -0.06, 0.29, 0).scale.set(0.92, 0.96, 1.0);
+  regard(s, o, blanc, noir);
+  for (const z of [-1, 1]) {
+    bille(0.1, cheveux, s.tete, -0.04, 0.12, z * 0.2).scale.set(1.15, 2.1, 0.62);
+    bille(0.085, cheveux, s.tete, -0.03, -0.07, z * 0.205).scale.set(1.1, 1.2, 0.8);
+  }
+  bille(0.15, cheveux, s.tete, -0.15, 0.03, 0).scale.set(0.7, 1.6, 1.15);
+
+  for (const [cote, z] of COTES) {
+    const { [`gant${cote}`]: main, [`botte${cote}`]: pied } = s.extremites;
+    habiller(o, s[`epaule${cote}`], s[`coude${cote}`], BRAS, [0.076, 0.064, 0.066], drap);
+    tube(0.064, 0.058, 0.05, blanc, main, 0, 0.09, 0);
+    bille(0.066, peau, main, 0, -0.01, 0);
+    bille(0.03, peau, main, 0.05, 0.02, -z * 0.02);
+    // La culotte s'arrête au genou ; plus bas, des bas blancs et des souliers à boucle.
+    habiller(o, s[`hanche${cote}`], s[`genou${cote}`], JAMBE, [0.092, 0.076, 0.06], culotte);
+    tube(0.064, 0.056, 0.27, blanc, s[`genou${cote}`], 0, -0.19, 0);
+    const soulier = forme(new THREE.CapsuleGeometry(0.068, 0.15, 6, 14), cuir, pied, 0.066, 0.0, 0);
+    soulier.rotation.z = Math.PI / 2;
+    soulier.scale.set(0.84, 1, 0.96);
+    forme(new THREE.BoxGeometry(0.045, 0.014, 0.06), laiton, pied, 0.08, 0.06, 0, false);
+  }
+  s.etoffes = [];
+}
+
+const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein, quenouille, darwin, newton };
 
 // Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
 export function construireSquelette(racine, { style }) {
