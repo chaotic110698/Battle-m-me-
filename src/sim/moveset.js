@@ -48,6 +48,11 @@ export function verifierMoveset(moveset, animations) {
       if (!attaque.trajet) throw new Error(`Attaque « ${id} » : « lache » demande un « trajet », pendant lequel on peut sauter.`);
       verifierTir(id, [attaque.lache]);
     }
+    if (attaque.tir?.rampe && !Number.isFinite(attaque.tir.rampe.gravite)) throw new Error(`Attaque « ${id} » : « rampe » a besoin d'une « gravite ».`);
+    if (attaque.abrege && !attaque.trajet) throw new Error(`Attaque « ${id} » : « abrege » demande un « trajet » à écourter.`);
+    for (const champ of ['adapte', 'evolue', 'observe', 'animal']) if (attaque[champ] && moveset.jauge?.genre !== 'evolution') throw new Error(`Attaque « ${id} » : « ${champ} » demande une jauge d'évolution.`);
+    if (attaque.adapte && !(attaque.adapte.debut >= 1 && attaque.adapte.debut < attaque.adapte.fin && attaque.adapte.fin < dureeTotale(attaque) && attaque.adapte.part?.length === 3)) throw new Error(`Attaque « ${id} » : « adapte » a besoin d'une fenêtre pendant le geste, et d'une « part » par palier.`);
+    if (attaque.evolue && attaque.evolue.length !== 3) throw new Error(`Attaque « ${id} » : « evolue » donne une forme par palier.`);
     for (const champ of ['ralentit', 'transport', 'tapis']) {
       const { image } = attaque[champ] ?? { image: 1 };
       if (!(image >= 1 && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : « ${champ} » a lieu en dehors du geste.`);
@@ -56,10 +61,15 @@ export function verifierMoveset(moveset, animations) {
     // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
     if (attaque.charge && attaque.trajet?.debut < attaque.duree.preparation) throw new Error(`Attaque « ${id} » : l'élan commence pendant la charge.`);
     const suites = typeof attaque.suite === 'object' ? ['neutre', 'haut', 'bas'].map((d) => attaque.suite[d]) : [attaque.suite];
-    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte, attaque.tapis?.contre.riposte, attaque.eclosion, attaque.sature];
+    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte, attaque.tapis?.contre.riposte, attaque.eclosion, attaque.sature, ...(attaque.evolue ?? [])];
     for (const suivant of suivants) {
       if (suivant && !coups[suivant]) throw new Error(`Attaque « ${id} » : suite « ${suivant} » introuvable.`);
     }
+  }
+  const { jauge } = moveset;
+  if (jauge?.genre === 'evolution') {
+    const [un, deux] = jauge.paliers ?? [];
+    if (!(un > 0 && un < deux && deux < 100) || jauge.vigueur?.length !== 3 || !['physique', 'projectile', 'aerienne'].every((c) => Number.isFinite(jauge.adaptations?.[c]))) throw new Error('Jauge d’évolution : il faut deux « paliers », trois « vigueur » et une adaptation par catégorie de coup.');
   }
   const references = [commandes.sol, commandes.air].flatMap((t) => Object.values(t).flatMap(Object.values))
     .concat(Object.values(commandes.smash), Object.values(commandes.speciale ?? {}), [commandes.course, commandes.releve].filter(Boolean));

@@ -3,7 +3,7 @@
 ![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Huit combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein et Quenouille. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Neuf combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille et Charles Darwin. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien. Les tournois vont jusqu'à 16 joueurs, sur un ou plusieurs appareils.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
@@ -284,7 +284,19 @@ Avec ✕, il dessine ses attaques :
 - **Jauge de marais** : elle monte en touchant avec les feuilles, en buvant des tirs et près du vide ; elle redescend loin du combat. À la moitié, les coups de feuilles portent 15 % plus loin et le bourgeon frappe deux fois. Pleine, la prochaine spéciale est plus grande, puis la jauge se vide.
 - Smash Final, *planète G / planète C* : « Ils sont là ! » Le ciel du marais descend, des géantes s'y dressent, les épis pleuvent, et tout éclate en spores.
 
-Tesla, Einstein et Quenouille font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux.
+**Charles Darwin**, le maître de l'évolution, en hommage au naturaliste. Ni foudre ni gravité : il observe, siffle dans un sifflet de laiton, et laisse le vivant faire le reste. Ses poings ne valent pas grand-chose et ses animaux demandent de la préparation ; mais plus il observe, plus il est dangereux. Difficulté intermédiaire à exigeante.
+
+- ○ ○ ○ *le naturaliste* : le carnet fermé, la sacoche, puis un fossile qui fait voler les pages.
+- → ○ *le bec du pinson* : un pinson file droit devant. Bec fin : plus rapide et plus loin ; bec moyen : équilibré ; gros bec : plus lent et plus fort.
+- ↓ ○ *la tortue des Galápagos* : elle avance en poussant, et sa carapace protège Darwin de face. ↑ ○ *l'envol des espèces* : trois oiseaux en éventail.
+- ✕ *la sélection naturelle* : l'animal dépend de la jauge. Un lézard très vif ; un iguane marin, dont la queue frappe tout autour de lui ; une tortue géante, lente, qui encaisse un petit tir et projette loin.
+- → ✕ *la lutte pour l'existence* : une plante grimpante retient un court instant celui qu'elle touche. Elle ne traverse pas les murs.
+- ↓ ✕ *l'adaptation* : carnet ouvert, il encaisse la moitié d'un coup et en note la catégorie, affichée près de son portrait. La leçon sert une fois : le prochain coup physique fait moins mal, la prochaine esquive va plus loin, ou le prochain saut monte plus haut. Les saisies et les brise-garde passent.
+- ↑ ✕ *l'envol du Beagle* : un grand oiseau marin le soulève par les bretelles de sa sacoche. ✕ de nouveau : il lâche prise et garde un peu d'élan. Rien ne le protège au-dessus.
+- **Jauge d'évolution** (Observation, Adaptation, Sélection) : elle monte quand un animal ou la plante touche, quand il analyse un coup, quand il esquive au dernier moment ; répéter la même chose rapporte de moins en moins. Elle choisit la forme de ses animaux et les renforce un peu. Perdre une vie n'en coûte que 30 %.
+- Smash Final, *l'Origine des espèces* : la lumière du livre attire ceux qui sont proches, les pages tournent de l'océan ancien aux Galápagos, puis l'arbre du vivant rejette tout.
+
+Tesla, Einstein, Quenouille et Darwin font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux ; Darwin note la visite d'un papillon, ou examine une feuille à la loupe.
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, ✕ seul le déclenche.
 
@@ -324,7 +336,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
 - `commandes` indique quel coup sort pour chaque bouton et direction.
 - `suite` enchaîne sur un autre coup quand on rappuie ; `charge: true` rend un smash chargeable.
 - `projections` règle les quatre projections, et `BOUCLIER`, `SAISIE`, `CHARGE` sont dans `src/data/config.js`.
-- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla, Einstein) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
+- Les poses sont dans `src/data/animations.js`, celles qui se tournent vers la caméra (Giga Chad, Tesla, Einstein, Darwin) dans `src/data/figures.js`. En entraînement, H affiche les zones de frappe.
 - Une entrée en scène, une attente ou une victoire est une animation comme les autres ; ses champs sont décrits en tête de `animations.js`.
 - Les champs facultatifs (coups multiples, armure, contre, charge spéciale, déplacement imposé, tir, absorption…) sont décrits en tête du fichier.
   Une donnée oubliée ou incohérente est signalée au lancement du combat.
@@ -380,8 +392,9 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Éclairs, sphères, dôme et bobine | `render/electricite.js`, `render/foudre.js`, `render/plasma.js`, `render/spheres.js`, `render/etincelles.js` |
 | Lentilles, lumière, temps ralenti, images laissées derrière lui | `render/phenomenes.js`, `render/espace.js`, `render/lumiere.js`, `render/rayonnement.js`, `render/reflet.js` |
 | Marais : jauge et tapis ; corps de Quenouille, grenouilles, spores | `sim/marais.js` ; `render/quenouille.js`, `render/vegetal.js`, `render/marecage.js`, `render/spores.js` |
+| Évolution : jauge, analyse et adaptations ; animaux, plante et scènes de Darwin, sa sacoche, son Smash Final, ses particules | `sim/evolution.js` ; `render/animaux.js`, `render/faune.js`, `render/sacoche.js`, `render/epoques.js`, `render/naturaliste.js` |
 | Formules tracées à la main | `data/ecriture.js` (les signes et les formules), `render/ecriture.js` |
-| Objets tenus en main (montre, livre, craie, violon) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
+| Objets tenus en main (montre, livre, craie, violon, carnet, loupe…) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |
 | Doigts posés sur la manette virtuelle | `input/doigts.js`, `input/virtuelle.js` |
 | Écrans de chargement | `ui/chargement.js`, `ouvrirJeu` dans `main.js` |
@@ -434,6 +447,9 @@ Stephen Hawking (1942-2018) y figure en hommage. Son visage a été sculpté pou
 Nikola Tesla (1856-1943) y figure dans le même esprit. Son visage a lui aussi été sculpté pour ce jeu, sans partir d'une photo ; ses appareils et ses pouvoirs sont inventés.
 
 Albert Einstein (1879-1955) aussi. Son visage a été sculpté pour ce jeu, sans partir d'une photo, et la victoire où il tire la langue est un clin d'œil, dans une pose propre au jeu. Son image est gérée par des ayants droit, sans lien avec ce projet : tout usage commercial demande leur accord.
+
+Charles Darwin (1809-1882) y figure en hommage, lui aussi. Son visage a été sculpté pour ce jeu, sans partir d'une photo ; ses animaux sont dessinés par le code, et ses pouvoirs sont inventés.
+
 Les formules sont des lois de la physique, dans une écriture dessinée pour ce jeu. L'air de violon a été composé pour lui.
 
 Les ressources de départ sont libres de droits :

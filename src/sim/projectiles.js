@@ -2,7 +2,7 @@
 // Un coup décrit le sien dans `tir` (champs : src/data/movesets/base.js). Il file tout droit, touche une fois, puis
 // s'évapore ; celui qui `immobilise` garde d'abord sa victime, en son centre ou, s'il `colle`, là où elle se trouve.
 // Celui qui a une `duree` reste sur place, attire tout ce qui l'entoure, puis éclate ; celui qui `explose` éclate dès qu'il
-// touche ; celui qui a des `bonds` retombe et repart de plateforme en plateforme. Un espace courbé (`devie`) fait dévier les petits, une zone de temps ralenti (temps.js) les freine.
+// touche ; celui qui a des `bonds` retombe et repart de plateforme en plateforme ; celui qui `rampe` court sur le sol. Un espace courbé (`devie`) fait dévier les petits, une zone de temps ralenti (temps.js) les freine.
 // Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js, spheres.js, lumiere.js).
 import { CAPTIVITE, CHARGE, CORPS, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { asin, cos, hypot, sin } from './calcul.js';
@@ -41,6 +41,7 @@ export function creerTir(auteur, { coup, action, rang, source = coup.tir, lieu =
     vx: lieu.sens * selon(tir.vitesse, part),
     vy: tir.bonds?.depart ?? 0,
     ...(tir.bonds && { bonds: tir.bonds.nombre }), // rebonds qu'il lui reste
+    ...(tir.encaisse && { encaisse: tir.encaisse }), // petits tirs qu'il peut encore avaler
     ...(deja && { deja }),
     ...(tir.longueur && { parcouru: 0, x2: x, y2: y }), // un faisceau : (x2, y2) est l'autre bout
     portee: tir.portee === undefined ? Infinity : selon(tir.portee, part), // mètres qu'il peut encore parcourir
@@ -140,13 +141,27 @@ function devier(p, combattants, evenements) {
   }
 }
 
+// Le dessus de la plateforme sur laquelle ce tir vient de se poser, ou null s'il est en l'air.
+function appuiDe(p, arene) {
+  const sous = p.vy > 0 ? [] : arene.plateformes.filter((s) => Math.abs(p.x - s.x) <= s.largeur / 2 && p.yPrecedent - p.rayon >= s.y - 0.01 && p.y - p.rayon <= s.y);
+  return sous.length ? Math.max(...sous.map((s) => s.y)) : null;
+}
+
+// Un animal court sur le sol ; au bord, il tombe.
+function ramper(p, arene) {
+  const appui = appuiDe(p, arene);
+  if (appui === null) return;
+  p.y = appui + p.rayon;
+  p.vy = 0;
+}
+
 // Un tir qui bondit pèse son poids : il retombe, et repart de ce qu'il touche par le dessus. Renvoie faux quand il n'a plus
 // d'élan pour un bond de plus.
 function bondir(p, arene, evenements) {
   const { elan } = p.tir.bonds;
-  const sous = p.vy > 0 ? [] : arene.plateformes.filter((s) => Math.abs(p.x - s.x) <= s.largeur / 2 && p.yPrecedent - p.rayon >= s.y - 0.01 && p.y - p.rayon <= s.y);
-  if (!sous.length) return true;
-  p.y = Math.max(...sous.map((s) => s.y)) + p.rayon;
+  const appui = appuiDe(p, arene);
+  if (appui === null) return true;
+  p.y = appui + p.rayon;
   if (p.bonds <= 0) return false;
   p.bonds -= 1;
   p.vy = elan;
@@ -165,6 +180,13 @@ function ecartMinimal(a, b) {
 // Un faisceau passe au travers des petits tirs, sans les détruire ; un gros trou noir l'avale quand même.
 const seTraversent = (a, b) => (a.tir.traverse ?? 0) >= b.rayon || (b.tir.traverse ?? 0) >= a.rayon;
 
+// Une tortue géante ne résiste qu'à tant de petits tirs (`encaisse`) : le suivant l'arrête.
+function encaisser(p, evenements) {
+  if (p.encaisse === undefined) return;
+  p.encaisse -= 1;
+  if (p.encaisse < 0) evaporer(p, evenements);
+}
+
 // Le plus gros avale le plus petit ; à taille égale, ils disparaissent tous les deux.
 function seRencontrer(projectiles, evenements) {
   for (const [i, a] of projectiles.entries()) {
@@ -173,7 +195,9 @@ function seRencontrer(projectiles, evenements) {
       if (ecartMinimal(a, b) > a.rayon + b.rayon) continue;
       const ecart = a.rayon - b.rayon;
       if (ecart < EGAUX) evaporer(a, evenements);
+      else encaisser(a, evenements);
       if (ecart > -EGAUX) evaporer(b, evenements);
+      else encaisser(b, evenements);
     }
   }
 }
@@ -225,7 +249,8 @@ export function avancerProjectiles(monde, evenements) {
     }
     devier(p, combattants, evenements);
     const dt = DT * (p.tir.lumiere ? 1 : tempsEn(zones, p.x, p.y, p.auteur));
-    if (p.tir.bonds) p.vy -= p.tir.bonds.gravite * dt;
+    const pesant = p.tir.bonds ?? p.tir.rampe;
+    if (pesant) p.vy -= pesant.gravite * dt;
     const pas = hypot(p.vx, p.vy) * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
@@ -236,11 +261,17 @@ export function avancerProjectiles(monde, evenements) {
       p.x2 = p.x - p.vx * part;
       p.y2 = p.y - p.vy * part;
     }
+    if (p.tir.rampe) ramper(p, arene);
     const arrete = p.tir.bonds && !bondir(p, arene, evenements);
     if (p.portee <= 0 || arrete || dansUnSolide(p, arene)) {
       if (p.tir.explose) eclater(p, combattants, evenements);
       else evaporer(p, evenements);
     }
+  }
+  // Un coup peut attirer lui aussi, tant que dure son geste.
+  for (const c of combattants) {
+    const { attire } = c.action?.coup ?? {};
+    if (attire && !c.arretImpact && c.action.image >= attire.images[0] && c.action.image < attire.images[1]) attirer({ auteur: c.id, x: c.x + c.sens * attire.x, y: c.y + attire.y, tir: { attire } }, combattants);
   }
   for (const c of combattants) {
     for (const depart of c.tirs.splice(0)) {

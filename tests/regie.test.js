@@ -253,7 +253,7 @@ test('la page du tournoi se relit : les postes reviennent, et ce qu’ils ont jo
   a.poste.signaler({ etape: 'resultats' });
   const actuel = { ...garde, tournoi: relire(garde.tournoi), reseau: reseauDe(garde.reseau) };
   const apres = ouvrir(actuel);
-  await jusqua(() => apres.liste.length === 2, 'ils sont revenus');
+  await jusqua(() => apres.liste.length === 2 && a.poste.nom && b.poste.nom, 'ils sont revenus, et savent leur nom');
   await jusqua(() => vainqueur(actuel.tournoi, trouver(actuel.tournoi, garde.reseau.ordres.find((o) => o.numero === a.poste.ordre.numero).match)) === 0, 'le match joué compte');
   assert.deepEqual([a.poste.nom, b.poste.nom], noms);
   assert.equal(apres.ordres.length, 1, 'l’autre se joue toujours au même endroit');
@@ -477,7 +477,7 @@ test('un poste qui se tait ne reçoit plus rien, puis on l’oublie ; celui qui 
   const joue = poste({ regie, places: 2 });
   await jusqua(() => joue.poste.ordre, 'un match');
   const attend = poste({ regie, places: 2 });
-  await jusqua(() => regie.liste.length === 2, 'un second poste');
+  await jusqua(() => regie.liste.length === 2 && attend.poste.nom, 'un second poste, qui sait son nom');
   const [un, deux] = [joue, attend].map((x) => [...regie.postes.values()].find((p) => regie.nom(p) === x.poste.nom));
   const vieillir = (ms) => { for (const p of [un, deux]) p.entendu -= ms; };
   vieillir(16000);

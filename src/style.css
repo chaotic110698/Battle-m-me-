@@ -397,6 +397,18 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .jauge-marais i { background: linear-gradient(90deg, #4a3214, #6f9a3a 60%, #b8e05a); }
 .jauge-marais.pleine i { background: linear-gradient(90deg, #9ad83a, #fff2a8, #9ad83a); }
 .jauge-marais::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 49%, rgb(8 8 18 / 0.8) 49% 51.5%, transparent 51.5%); }
+/* L'évolution de Darwin : trois parts, et la couleur de ce qu'il sait déjà. */
+.jauge-evolution { --lueur: #e9c46a; width: 78px; }
+.jauge-evolution i { background: linear-gradient(90deg, #4a3a22, #a9854f); }
+.jauge-evolution[data-palier='1'] i { background: linear-gradient(90deg, #3c4a22, #8fb04a); }
+.jauge-evolution[data-palier='2'] i { background: linear-gradient(90deg, #6a4a10, #e9c46a); }
+.jauge-evolution.presque, .jauge-evolution.pleine { animation: none; }
+.jauge-evolution.pleine { overflow: hidden; }
+.jauge-evolution::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 33%, rgb(8 8 18 / 0.8) 33% 35%, transparent 35% 66%, rgb(8 8 18 / 0.8) 66% 68%, transparent 68%); }
+.jauge-evolution b { z-index: 1; }
+.adaptation { width: 16px; height: 16px; margin: -2px 0; border-radius: 3px; background: #f3e7cf; box-shadow: 0 0 6px rgb(233 196 106 / 0.7); }
+.adaptation[hidden] { display: none; }
+.adaptation svg { display: block; width: 100%; height: 100%; padding: 2px; box-sizing: border-box; fill: #46341f; }
 .jauge-recharge i { background: linear-gradient(90deg, #23415f, #5f8fbd); }
 .jauge-recharge:is(.presque, .pleine) { animation: none; }
 .jauge-recharge.pleine { box-shadow: 0 0 6px rgb(120 195 255 / 0.55); }
@@ -560,6 +572,9 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .jauge-ko { width: 22px; }
   .jauge-aura, .jauge-marais { width: 27px; }
   .jauge-recharge { width: 22px; }
+  .jauge-evolution { width: 30px; }
+  .adaptation { width: 10px; height: 10px; }
+  .adaptation svg { padding: 1px; }
   .jauge b { display: none; }
   .serie { left: 48px; bottom: calc(100% + 3px); }
   .serie b { font-size: 17px; }

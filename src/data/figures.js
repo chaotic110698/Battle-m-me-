@@ -23,6 +23,7 @@ export const DOIGTS = ['index', 'menton', 'ouverte', 'pince'];
 
 // Place d'un objet dans la paume, en mètres depuis le poignet : [vers le pouce, vers le bout des doigts, hors de la paume],
 // puis `tourne`, en degrés autour de ces trois axes. Ou `prise` : façon de le tenir calculée par src/render/accessoires.js.
+// `ouvert` : un livre posé à plat sur la paume, ouvert de tant de degrés de chaque côté.
 // `objet` et `partie` : son fichier et sa pièce, s'ils ne portent pas le nom de la tenue ; `vite` : il sort plus vite.
 // Les objets : forge/objets.py.
 export const TENUES = {
@@ -35,6 +36,18 @@ export const TENUES = {
   violon: { objet: 'violon', partie: 'violon', prise: 'epaule' },
   archet: { objet: 'violon', partie: 'archet', prise: 'cordes' },
   violonBaisse: { objet: 'violon', partie: 'violon', place: [0.02, 0.085, 0.012], tourne: [0, 0, -90] },
+  // Le carnet de Darwin : fermé ou ouvert comme le livre ; ou à plat sur une paume, pendant que l'autre main écrit.
+  carnet: { place: [-0.074, 0.178, 0.030], tourne: [0, 0, 0], vite: 26 },
+  carnetOuvert: { objet: 'carnet', prise: 'deuxMains', vite: 26 },
+  carnetPaume: { objet: 'carnet', place: [0, 0.105, 0.024], tourne: [0, 0, 0], ouvert: 84, vite: 16 },
+  // Ce qu'il tire de sa sacoche.
+  loupe: { objet: 'naturaliste', partie: 'loupe', place: [0.052, 0.092, 0.030], tourne: [0, 0, -90] },
+  longuevue: { objet: 'naturaliste', partie: 'longuevue', place: [0.085, 0.092, 0.032], tourne: [0, 0, -90], vite: 26 },
+  longuevueOeil: { objet: 'naturaliste', partie: 'longuevue', place: [0.030, 0.092, 0.032], tourne: [0, 0, 90] },
+  fossile: { objet: 'naturaliste', partie: 'fossile', place: [0.010, 0.142, 0.052], tourne: [0, 0, 0], vite: 26 },
+  sifflet: { objet: 'naturaliste', partie: 'sifflet', place: [0.050, 0.150, 0.040], tourne: [0, 0, -70], vite: 26 },
+  feuille: { objet: 'naturaliste', partie: 'feuille', place: [0.042, 0.172, 0.036], tourne: [0, 0, 0] },
+  lorgnon: { objet: 'naturaliste', partie: 'lorgnon', place: [0.040, 0.165, 0.040], tourne: [0, 0, 0] },
   archetBaisse: { objet: 'violon', partie: 'archet', place: [0.030, 0.105, 0.030], tourne: [0, 0, 80] },
 };
 
@@ -61,6 +74,18 @@ const PROF = { A: { pied: [0.12, 0, 0.05], vers: 46, genou: [0.7, 0, 0.75] }, B:
 const POCHE = { poing: [0.045, -0.50, -0.045], coude: [-0.85, 0.1, 0.85], pouce: [0.95, 0.25, 0.1], main: [0.28, -0.95, -0.16], epaule: [2, 3] };
 const MANCHE = { poing: [0.38, 0.02, 0.2], coude: [0.1, -1, 0.1], pouce: [-0.8, 0.3, 0.2], main: [-0.1, 0.75, -0.6], epaule: [8, 6], doigts: 'pince' };
 const APPUIS = { A: { pied: [0.3, 0, 0.04], vers: 20, genou: [1, 0, 0.3] }, B: { pied: [-0.28, 0, -0.02], vers: 72, genou: [0.3, 0, 0.95] } };
+
+// Le naturaliste. SACOCHE : une main posée sur elle ; CARNET : la paume qui le porte ; `ecrit` : la main qui y court, d'un bord à l'autre.
+const SACOCHE = { poing: [0.04, -0.47, 0.13], coude: [-0.85, 0.1, 0.8], pouce: [0.85, 0.2, -0.3], main: [0.4, -0.85, 0.05], epaule: [0, 2], doigts: 'ouverte' };
+const CARNET = { poing: [0.27, -0.20, -0.10], coude: [-0.35, -0.8, 0.65], pouce: [-0.1, 0.25, 0.95], main: [0.90, 0.12, -0.30], epaule: [6, 1], doigts: 'ouverte' };
+const ecrit = (course, bas = 0) => ({ poing: [0.28 + course, -0.10 + bas, -0.10 - course * 0.5], coude: [-0.35, -0.5, 0.95], pouce: [-0.2, 0.75, -0.5], main: [0.72, -0.45, -0.5], epaule: [8, 6], doigts: 'pince' });
+// Assis, les pieds au sol.
+const SUR_LE_GENOU = { poing: [0.30, -0.42, 0.02], coude: [-0.3, 0.2, 1], pouce: [0.3, 0.3, -0.9], main: [0.8, -0.5, -0.2], epaule: [4, 0], doigts: 'ouverte' };
+const SUR_LE_BUREAU = { poing: [0.42, -0.17, 0.0], coude: [-0.3, -0.3, 1], pouce: [0.1, 0.3, -0.9], main: [0.85, -0.2, -0.45], epaule: [8, 4], doigts: 'ouverte' };
+const assis = (tourne, tete, penche = 9) => ({
+  tourne, bassin: [0, 0.37, 0], tronc: [penche, 0, 0], tete,
+  jambes: { A: { pied: [0.40, 0, 0.14], vers: tourne - 6, genou: [0.9, 0.5, 0.5] }, B: { pied: [0.30, 0, -0.10], vers: tourne + 14, genou: [0.7, 0.5, 0.6] } },
+});
 
 const ECART = { tourne: 34, hanches: [6, 0, 6], tronc: [-4, 0, -8], tete: [-2, 0, -10], bras: deuxBras(BICEPS) };
 
@@ -432,6 +457,105 @@ export const FIGURES = {
   // Face à l'objectif.
   portrait: { tourne: 90, tronc: [5, 0, 0], tete: [-3, 0, 0], jambes: PROF, bras: deuxBras(POCHE) },
   langue: { tourne: 90, tronc: [8, 0, 0], tete: [-6, 8, 0], jambes: PROF, bras: deuxBras(POCHE), mimique: { langue: 1, sourcil: 1 } },
+
+  // ---------- Charles Darwin ----------
+  // Un peu voûté, une main sur la sacoche, l'autre en suspens : il regarde.
+  naturaliste: {
+    tourne: 44, tronc: [8, 0, -2], tete: [-2, 3, -18], jambes: PROF,
+    bras: { A: { poing: [0.26, -0.27, 0.0], coude: [-0.45, -0.8, 0.6], pouce: [-0.1, 0.9, 0.35], main: [0.85, 0.3, -0.25], epaule: [4, 2], doigts: 'pince' }, B: SACOCHE },
+  },
+  // Un papillon se pose sur ses doigts.
+  papillon: {
+    tourne: 50, tronc: [5, 0, 0], tete: [4, 3, -6], jambes: PROF, vitesse: 7,
+    bras: { A: { poing: [0.33, 0.0, 0.06], coude: [-0.2, -0.95, 0.45], pouce: [-0.45, 0.75, 0.3], main: [0.9, 0.35, 0.1], epaule: [6, 4], doigts: 'index' }, B: SACOCHE },
+  },
+  // Le carnet sur une paume, il écrit de l'autre main. `noteBis` : la main est au bout de la ligne.
+  note: {
+    tourne: 46, tronc: [9, 0, 0], tete: [22, 3, 0], jambes: PROF, tient: { carnetPaume: 'A' },
+    bras: { A: CARNET, B: ecrit(0) },
+  },
+  noteBis: {
+    tourne: 46, tronc: [9, 0, 0], tete: [22, 3, 4], jambes: PROF, tient: { carnetPaume: 'A' }, vitesse: 12,
+    bras: { A: CARNET, B: ecrit(0.07) },
+  },
+  // Une feuille entre deux doigts, la loupe de l'autre main ; puis il se penche dessus.
+  loupe: {
+    tourne: 48, tronc: [8, 0, 0], tete: [14, 2, 0], jambes: PROF, tient: { feuille: 'A', loupe: 'B' },
+    bras: {
+      A: { poing: [0.30, -0.14, -0.10], coude: [-0.25, -0.85, 0.6], pouce: [-0.5, 0.5, 0.6], main: [0.45, 0.85, -0.1], epaule: [6, 2], doigts: 'pince' },
+      B: { poing: [0.22, -0.16, -0.02], coude: [-0.3, -0.8, 0.8], pouce: [0.2, 0.95, 0.0], main: [0.7, 0.1, -0.7], epaule: [6, 2] },
+    },
+  },
+  loupePres: {
+    tourne: 48, tronc: [14, 0, 0], tete: [18, 0, 4], jambes: PROF, tient: { feuille: 'A', loupe: 'B' }, vitesse: 7, mimique: { sourcil: 0.5 },
+    bras: {
+      A: { poing: [0.31, -0.07, -0.10], coude: [-0.25, -0.85, 0.6], pouce: [-0.5, 0.5, 0.6], main: [0.45, 0.85, -0.1], epaule: [6, 4], doigts: 'pince' },
+      B: { poing: [0.24, -0.07, -0.05], coude: [-0.3, -0.8, 0.8], pouce: [0.2, 0.95, 0.0], main: [0.7, 0.1, -0.7], epaule: [6, 4] },
+    },
+  },
+  // Il range ce qu'il tenait dans la sacoche.
+  rangeSac: {
+    tourne: 50, tronc: [10, -5, 0], tete: [16, -4, 8], jambes: PROF,
+    bras: {
+      A: { poing: [0.20, -0.34, -0.06], coude: [-0.5, -0.6, 0.7], pouce: [0.2, 0.9, 0.2], main: [0.5, -0.4, -0.7], epaule: [4, 0], doigts: 'ouverte' },
+      B: { poing: [0.05, -0.42, 0.13], coude: [-0.75, 0.15, 0.8], pouce: [0.75, 0.2, -0.5], main: [0.25, -0.92, 0.1], epaule: [2, 6], doigts: 'pince' },
+    },
+  },
+  carnetFerme: {
+    tourne: 30, bassin: [-0.02, 0.02, 0], tronc: [8, 0, 0], tete: [9, 0, 0], jambes: APPUIS, tient: { carnetOuvert: 'A' },
+    bras: deuxBras({ poing: [0.28, -0.14, -0.1], coude: [-0.25, -0.75, 0.9], pouce: [0.1, 0.9, 0.2], main: [0.8, 0.35, -0.4], epaule: [6, 2], doigts: 'ouverte' }),
+  },
+  carnetOuvert: {
+    tourne: 24, bassin: [0.06, 0.04, 0], tronc: [12, 0, 0], tete: [-4, 0, 0], jambes: APPUIS, tient: { carnetOuvert: 'A' },
+    bras: deuxBras({ poing: [0.47, -0.08, -0.04], coude: [-0.2, -0.75, 0.9], pouce: [0.1, 0.95, 0.2], main: [0.95, 0.2, -0.1], epaule: [12, 4], doigts: 'ouverte' }),
+  },
+  // Le grand livre, ouvert devant lui : les pages tournent toutes seules.
+  livreGrand: {
+    tourne: 34, bassin: [0.03, 0.03, 0], tronc: [4, 0, 0], tete: [6, 0, 0], jambes: APPUIS, tient: { carnetOuvert: 'A' }, vitesse: 9,
+    bras: deuxBras({ poing: [0.44, 0.02, -0.02], coude: [-0.2, -0.8, 0.8], pouce: [0.1, 0.95, 0.25], main: [0.9, 0.35, -0.05], epaule: [10, 4], doigts: 'ouverte' }),
+  },
+  // Le sifflet aux lèvres, puis la main qui montre le chemin.
+  siffle: {
+    tourne: 36, tronc: [5, 0, 0], tete: [0, 0, -4], jambes: APPUIS, tient: { sifflet: 'B' },
+    bras: {
+      A: { poing: [0.20, -0.40, 0.06], coude: [-0.6, -0.4, 0.8], pouce: [0.3, 0.8, 0.1], main: [0.6, -0.6, -0.3], epaule: [2, 0], doigts: 'ouverte' },
+      B: { poing: [0.19, 0.10, -0.17], coude: [0.15, -0.7, 0.9], pouce: [-0.7, 0.55, 0.1], main: [-0.15, 0.5, -0.85], epaule: [8, 8], doigts: 'pince' },
+    },
+  },
+  envoie: {
+    tourne: 32, bassin: [0.04, 0.03, 0], tronc: [10, 0, 0], tete: [-2, 0, -6], jambes: APPUIS, tient: { sifflet: 'B' },
+    bras: {
+      A: { poing: [0.56, -0.10, 0.08], coude: [-0.1, -0.9, 0.5], pouce: [-0.1, 0.95, 0.2], main: [0.97, -0.15, 0], epaule: [14, 2], doigts: 'index' },
+      B: { poing: [0.17, -0.16, -0.08], coude: [-0.3, -0.7, 0.9], pouce: [-0.3, 0.9, 0.1], main: [0.3, 0.5, -0.75], epaule: [4, 2], doigts: 'pince' },
+    },
+  },
+  longuevue: {
+    tourne: 40, tronc: [1, 0, 0], tete: [-3, 0, -16], jambes: PROF, tient: { longuevueOeil: 'A' },
+    bras: { A: { poing: [0.25, 0.225, -0.19], coude: [0.1, -0.9, 0.5], pouce: [-0.97, 0.05, 0.1], main: [0.05, 0.75, -0.65], epaule: [10, 8] }, B: SACOCHE },
+  },
+  // Un lorgnon, le temps d'une dernière ligne.
+  lorgnon: {
+    tourne: 54, tronc: [7, 0, 0], tete: [10, 0, 2], jambes: PROF, tient: { lorgnon: 'A' },
+    bras: { A: { poing: [0.17, 0.12, -0.06], coude: [0.2, -0.75, 0.8], pouce: [-0.75, 0.3, -0.4], main: [-0.1, 0.9, -0.45], epaule: [6, 8], doigts: 'pince' }, B: SACOCHE },
+  },
+  // Assis sur un rocher : il écrit ; un pinson se pose sur sa main, et s'envole ; il referme son carnet.
+  assisNote: { ...assis(52, [22, 2, 0]), tient: { carnetPaume: 'A' }, bras: { A: { ...CARNET, poing: [0.30, -0.24, -0.12] }, B: ecrit(0, -0.06) } },
+  assisNoteBis: { ...assis(52, [22, 2, 4]), tient: { carnetPaume: 'A' }, vitesse: 12, bras: { A: { ...CARNET, poing: [0.30, -0.24, -0.12] }, B: ecrit(0.07, -0.06) } },
+  assisPinson: {
+    ...assis(58, [-6, 2, 4]), vitesse: 8,
+    bras: { A: { poing: [0.34, 0.06, 0.10], coude: [-0.2, -0.95, 0.45], pouce: [-0.45, 0.75, 0.3], main: [0.9, 0.35, 0.1], epaule: [6, 6], doigts: 'index' }, B: SUR_LE_GENOU },
+  },
+  assisFerme: { ...assis(72, [0, 2, 8]), tient: { carnet: 'A' }, bras: { A: { poing: [0.30, -0.26, 0.0], coude: [-0.3, -0.7, 0.9], pouce: [-0.2, 0.9, 0.3], main: [0.75, 0.1, -0.6], epaule: [4, 2] }, B: SUR_LE_GENOU } },
+  // Une main sur la carapace, à sa droite ; un sourire discret.
+  carapace: {
+    tourne: 66, tronc: [7, 9, 0], tete: [0, 2, 10], jambes: PROF, vitesse: 9,
+    bras: { A: { poing: [0.16, -0.46, 0.28], coude: [-0.4, 0.1, 1], pouce: [-0.3, 0.2, -0.9], main: [0.55, -0.45, 0.65], epaule: [4, -4], doigts: 'ouverte' }, B: DERRIERE },
+  },
+  // À son bureau : il finit sa page, relève la tête, referme le grand livre et pose la main dessus.
+  bureauEcrit: { ...assis(44, [24, 0, 0], 14), bras: { A: SUR_LE_BUREAU, B: { ...SUR_LE_BUREAU, poing: [0.46, -0.16, -0.18], doigts: 'pince' } } },
+  bureauEcritBis: { ...assis(44, [24, 0, 4], 14), vitesse: 12, bras: { A: SUR_LE_BUREAU, B: { ...SUR_LE_BUREAU, poing: [0.48, -0.16, -0.10], doigts: 'pince' } } },
+  bureauLit: { ...assis(50, [10, 0, 0], 8), vitesse: 9, bras: { A: SUR_LE_BUREAU, B: { ...SUR_LE_BUREAU, poing: [0.44, -0.16, -0.20] } } },
+  bureauFerme: { ...assis(66, [-2, 2, 4], 4), vitesse: 9, bras: { A: { ...SUR_LE_BUREAU, poing: [0.36, -0.17, 0.03] }, B: { ...SUR_LE_BUREAU, poing: [0.34, -0.17, -0.26] } } },
 
   // « Hands on hips » : bien campé, les poings sur les hanches.
   hanches: {

@@ -3,6 +3,7 @@ import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CAPTIVITE, CHARGE, ROULADE, 
 import { asin, atan2, cos, hypot, sin } from './calcul.js';
 import { aEffets, dureeTotale, frappesDe, palierDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
 import { deroulerTapis, palierMarais } from './marais.js';
+import { formeDe, observer, userAdaptation } from './evolution.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
@@ -66,7 +67,7 @@ export class Combattant {
     this.pourcentage = this.regles.degatsDepart;
     this.pvRestants = this.regles.pv;
     this.dernierAttaquant = null;
-    this.jauge = 0; // jauge propre au personnage (KO, aura ou marais), de 0 à 100
+    this.jauge = 0; // jauge propre au personnage (KO, aura, marais ou évolution), de 0 à 100
     this.auraPleine = false; // atteinte une fois, l'aura renforce les spéciales jusqu'à ce qu'elle soit vide
     this.degatsJaugePleine = 0;
     this.signaux = []; // évènements à annoncer (jauge pleine…)
@@ -112,6 +113,8 @@ export class Combattant {
     this.recharges = {}; // coup → images avant de pouvoir le refaire (`recharge`)
     this.tapis = null; // le tapis de roseaux qu'il a déroulé (marais.js) : { coup, x, y, rayon, duree, reste, rendu }
     this.eloigne = 0; // images passées loin de tout adversaire : sa jauge de marais finit par redescendre
+    this.adaptation = null; // ce qu'il a appris du dernier coup analysé (evolution.js) : 'physique', 'projectile' ou 'aerienne'
+    this.etudes = {}; // ce qu'il vient d'observer → combien de fois : l'intérêt s'émousse
     this.enGarde = false;
     this.etourdi = 0; // bouclier brisé
     this.tient = null; // identifiant de la victime saisie
@@ -172,6 +175,12 @@ export class Combattant {
     return this.fenetre('armure');
   }
 
+  // Une tortue avance devant lui : un coup donné vers `sens` tombe-t-il sur sa carapace ?
+  derriereCarapace(sens) {
+    const { carapace } = this.action?.coup ?? {};
+    return Boolean(carapace) && sens === -this.sens && this.action.image >= carapace.debut && this.action.image < carapace.fin;
+  }
+
   // Ce coup, donné par `action`, disparaîtrait-il sans l'atteindre ? Avec `absorbeUne`, une seule attaque y a droit.
   absorbe(action) {
     const { absorbee } = this.action ?? {};
@@ -227,7 +236,7 @@ export class Combattant {
   // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
   copie() {
     const c = Object.assign(Object.create(Combattant.prototype), this);
-    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges', 'reflet', 'tapis']) if (c[cle]) c[cle] = { ...c[cle] };
+    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges', 'reflet', 'tapis', 'etudes']) if (c[cle]) c[cle] = { ...c[cle] };
     if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
     if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
     c.utilises = new Set(this.utilises);
@@ -452,7 +461,7 @@ export class Combattant {
   }
 
   lancer(voulu, options = {}) {
-    const coup = voulu.sature && palierMarais(this) ? this.moveset.coups[voulu.sature] : voulu; // gorgée de spores
+    const coup = voulu.sature && palierMarais(this) ? this.moveset.coups[voulu.sature] : formeDe(this, voulu); // gorgée de spores, ou plus évolué
     this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, prolonge: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
     if (coup.vise) this.action.angle = coup.vise.angle;
     if (coup.aura && this.auraPleine) this.depenserAura();
@@ -486,6 +495,7 @@ export class Combattant {
     }
     if (action.image === coup.ralentit?.image) this.zones.push(coup.ralentit);
     if (coup.lache && this.lacher(intentions)) return;
+    if (coup.abrege && this.abreger(intentions)) return;
     this.annoncerAction(evenements);
     if (!intentions.rapideTenu) action.relache = true;
     // ○ jamais relâché : la rafale prend le relais.
@@ -526,6 +536,18 @@ export class Combattant {
     this.action = null;
     this.vx = (Math.abs(axeX) > 0.3 ? axeX : this.sens * 0.5) * vitesseCourse;
     this.memoire.saut = PHYSIQUE.memoireCommande;
+    return true;
+  }
+
+  // Rappuyer sur ✕ met fin au coup : il garde un peu d'élan, du côté du stick, et retombe. Renvoie vrai s'il y a mis fin.
+  abreger({ axeX }) {
+    const { coup: { abrege }, image } = this.action;
+    if (image < abrege.des || this.memoire.speciale <= 0) return false;
+    this.memoire.speciale = 0;
+    this.action = null;
+    this.libre = !this.sol;
+    this.vx = axeX * abrege.vx;
+    this.vy = Math.min(this.vy, abrege.vy);
     return true;
   }
 
@@ -686,9 +708,12 @@ export class Combattant {
   // était : elle ne frappe pas, ne gêne personne, et trompe parfois l'adversaire. Une seule à la fois.
   dedoubler(evenements) {
     const { paradoxe } = this.mecaniques;
+    const { esquive: bienVue } = this.moveset.jauge ?? {}; // ce qu'elle apprend à un naturaliste
     const geste = this.esquive ?? this.roulade;
-    if (!paradoxe || !geste || geste.parfaite) return;
+    if (!(paradoxe || bienVue) || !geste || geste.parfaite) return;
     geste.parfaite = true;
+    if (bienVue) observer(this, 'esquive', bienVue);
+    if (!paradoxe) return;
     this.reflet = { ...geste.depart, reste: paradoxe, duree: paradoxe };
     evenements.push({ type: 'paradoxe', id: this.id, x: this.reflet.x, y: this.reflet.y, sens: this.reflet.sens });
   }
@@ -698,8 +723,8 @@ export class Combattant {
     const { duree, elan, vitesse } = ESQUIVE[esquive.air ? 'air' : 'sol'];
     esquive.image += 1;
     if (esquive.air && esquive.image <= elan && (esquive.dx || esquive.dy)) {
-      this.vx = esquive.dx * vitesse;
-      this.vy = esquive.dy * vitesse;
+      this.vx = esquive.dx * vitesse * (esquive.ampleur ?? 1);
+      this.vy = esquive.dy * vitesse * (esquive.ampleur ?? 1);
     } else {
       this.vx = rapprocher(this.vx, 0, (esquive.air ? 30 : this.physique.frictionSol) * DT);
     }
@@ -865,7 +890,7 @@ export class Combattant {
   }
 
   commencerRoulade(direction, evenements) {
-    this.roulade = { image: 0, direction, sensDepart: this.sens, depart: this.lieu };
+    this.roulade = { image: 0, direction, sensDepart: this.sens, depart: this.lieu, ampleur: userAdaptation(this, 'projectile') };
     this.enGarde = false;
     this.sprint = 0;
     this.descenteEnAttente = 0;
@@ -878,7 +903,7 @@ export class Combattant {
     const { roulade } = this;
     roulade.image += 1;
     const i = roulade.image - ROULADE.preparation;
-    this.vx = i >= 0 && i < ROULADE.deplacement ? (PROFIL_ROULADE[i] * ROULADE.distance * roulade.direction) / DT : 0;
+    this.vx = i >= 0 && i < ROULADE.deplacement ? (PROFIL_ROULADE[i] * ROULADE.distance * roulade.ampleur * roulade.direction) / DT : 0;
     // Roulade avant : on finit dos à la direction prise. Roulade arrière : orientation inchangée.
     if (i === ROULADE.deplacement) this.sens = -roulade.direction;
     if (roulade.image >= DUREE_ROULADE) this.roulade = null;
@@ -1015,7 +1040,7 @@ export class Combattant {
       this.utilises.add('esquive');
       this.chuteRapide = false;
       this.culbute = false;
-      this.esquive = { air: true, image: 0, depart: this.lieu, dx: incline ? intentions.axeX / norme : 0, dy: incline ? intentions.axeY / norme : 0 };
+      this.esquive = { air: true, image: 0, depart: this.lieu, dx: incline ? intentions.axeX / norme : 0, dy: incline ? intentions.axeY / norme : 0, ampleur: incline ? userAdaptation(this, 'projectile') : 1 };
       evenements.push({ type: 'esquive', id: this.id, x: this.x, y: this.y + 1 });
       return;
     }
@@ -1040,7 +1065,7 @@ export class Combattant {
 
     if (this.memoire.saut > 0 && this.sautsRestants > 0) {
       const double = !this.sol;
-      this.vy = double ? physique.vitesseDoubleSaut : physique.vitesseSaut;
+      this.vy = (double ? physique.vitesseDoubleSaut : physique.vitesseSaut) * userAdaptation(this, 'aerienne');
       this.petitSautPossible = !double && mecaniques.petitSaut ? 7 : 0;
       this.sautsRestants -= 1;
       this.memoire.saut = 0;
@@ -1131,7 +1156,7 @@ export class Combattant {
     this.dernierAttaquant = attaquant;
     this.gagnerJauge(degats, true);
     // Super-armure : les dégâts comptent, mais rien n'interrompt.
-    if (this.enArmure) return 0;
+    if (this.enArmure || this.derriereCarapace(sensAttaquant)) return 0;
     const debout = Boolean(this.sol);
     this.liberer();
     this.rebord = null;
@@ -1242,6 +1267,7 @@ export class Combattant {
 
   ejecter(evenements) {
     evenements.push({ type: 'ko', id: this.id, x: this.x, y: this.y });
+    this.adaptation = null;
     this.imagesKO = COMBAT.imagesAvantReapparition;
     this.captif = null;
     this.reflet = null;
@@ -1261,7 +1287,9 @@ export class Combattant {
   }
 
   reapparaitre(evenements) {
+    const { jauge } = this;
     this.remettreSante();
+    this.jauge = jauge * (this.moveset.jauge?.garde ?? 0); // ce qu'il a observé ne s'oublie pas tout à fait
     this.bouclier = BOUCLIER.coups;
     this.placer(this.emplacement.reapparition);
     this.invincibilite = COMBAT.imagesInvincibilite;

@@ -16,7 +16,7 @@ const REGLAGES = {
 const PARTIES = [
   { repere: 'tete', avance: 0.08, os: ['tete', 'cou'] },
   { repere: 'torse', avance: 0.12, os: ['torse', 'dos2', 'claviculeG', 'claviculeD'] },
-  { repere: 'dos1', avance: 0.06, os: ['dos1', 'bassin'] },
+  { repere: 'dos1', avance: 0.06, os: ['dos1', 'bassin', 'sacoche'] },
   ...['G', 'D'].flatMap((c) => [
     { repere: `avant${c}`, avance: 0, os: ['bras', 'brasV', 'avant', 'avantV', 'main'].map((n) => n + c) },
     { repere: `tibia${c}`, avance: 0, os: ['cuisse', 'cuisseV', 'tibia', 'pied', 'orteils'].map((n) => n + c) },

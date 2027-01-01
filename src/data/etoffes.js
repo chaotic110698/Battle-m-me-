@@ -41,6 +41,14 @@ export const ETOFFES = {
     corps: 'redingote',
   },
   // Le bas de la veste, du devant au milieu du dos de chaque côté : déboutonnée, elle s'ouvre et bat quand il court.
+  // Une longue redingote ouverte : deux pans qui font presque le tour de la taille.
+  darwin: {
+    nappes: [[-138, 4], [-4, 138]].map((ouverture, i) => ({
+      os: 'dos1', arc: { centre: [-0.006, 1.126, 0], rayons: [0.098, 0.172], ouverture }, colonnes: 9, rangs: 10, longueur: 0.56, bas: 0.40,
+      teinte: 'costume', doublure: 'doublure', air: 2.3, vent: 1.4, poids: 1.4, plafond: 0.012, usure: { graine: 59 + i * 22, accrocs: 5, trous: 3, franges: 0.55, debut: 0.32 },
+    })),
+    corps: 'redingote',
+  },
   einstein: {
     nappes: [0, 1].map((basque) => ({
       os: 'dos1', basque, rangs: 7, longueur: 0.265, bas: 0.46, teinte: 'costume', doublure: 'doublure', air: 2.0, vent: 1.0, poids: 1.7, plafond: 0.01, devant: 0.2,

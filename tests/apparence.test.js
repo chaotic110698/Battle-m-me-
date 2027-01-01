@@ -107,14 +107,16 @@ test('chaque mise en scène existe, avec ses poses, ses sons et ses effets', () 
     const source = readFileSync(new URL(`../src/render/${fichier}.js`, import.meta.url), 'utf8');
     return (nom) => assert.match(source, new RegExp(`^  ${nom}[(:]`, 'm'), `${fichier} : « ${nom} »`);
   };
+  const faune = readFileSync(new URL('../src/render/faune.js', import.meta.url), 'utf8');
   const [dessinee, montre] = [dessins('electricite'), dessins('phenomenes')];
   for (const { id, moveset } of PERSONNAGES) {
     const { animations = ANIMATIONS, victoires = ['victoire'], coups, bruits = {} } = moveset;
     for (const nom of [...victoires, ...(animations.entree ? ['entree'] : [])]) {
       const scene = animations[nom];
       assert.equal(scene?.type, 'suite', `${id} : ${nom}`);
-      for (const [, figure] of scene.figures ?? []) assert.ok(FIGURES[figure], `${id} : pose « ${figure} »`);
+      for (const [, figure] of scene.figures ?? []) assert.ok(figure === null || FIGURES[figure], `${id} : pose « ${figure} »`);
       for (const [, son] of scene.sons ?? []) assert.ok(sonDe({ type: 'son', son }), `${id} : son « ${son} »`);
+      if (scene.faune) assert.ok(faune.includes(`faune === '${scene.faune}'`), `${id} : scène « ${scene.faune} »`);
       if (scene.foudre) dessinee(scene.foudre);
       if (scene.phenomene) montre(scene.phenomene);
     }

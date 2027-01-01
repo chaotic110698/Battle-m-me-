@@ -14,9 +14,10 @@ CIBLE, NUMERO = SUITE == 'cible', SUITE if SUITE.isdigit() else ''
 # Couleur des contre-jours : à gauche et à droite de l'image.
 TEINTES = {'epeiste': ((0.30, 0.62, 1.0), (1.0, 0.72, 0.36)), 'boxeur': ((0.55, 0.38, 1.0), (1.0, 0.70, 0.25)), 'stickman': ((0.25, 0.95, 1.0), (1.0, 0.55, 0.22)),
            'gigachad': ((0.62, 0.36, 1.0), (1.0, 0.74, 0.36)), 'hawking': ((0.30, 0.72, 1.0), (1.0, 0.62, 0.30)),
-           'tesla': ((0.32, 0.66, 1.0), (1.0, 0.66, 0.32)), 'einstein': ((0.46, 0.66, 1.0), (1.0, 0.78, 0.42))}
-DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b), 'einstein': (0x2f, 0x23, 0x1b)}
-BLANCS = {'einstein'}  # cheveux blancs
+           'tesla': ((0.32, 0.66, 1.0), (1.0, 0.66, 0.32)), 'einstein': ((0.46, 0.66, 1.0), (1.0, 0.78, 0.42)),
+           'darwin': ((0.66, 0.86, 0.60), (1.0, 0.72, 0.34))}
+DOUBLURES = {'epeiste': (0x8f, 0x1c, 0x2b), 'einstein': (0x2f, 0x23, 0x1b), 'darwin': (0x24, 0x1a, 0x11)}
+BLANCS = {'einstein': 1.6, 'darwin': 1.9}  # cheveux blancs, et de combien ils s'éclairent
 # Centre visé (x, hauteur) et hauteur cadrée, en mètres ; taille de l'image.
 CADRES = {
     'epeiste': {'corps': (0.08, 1.27, 1.75, 1200, 1200, 0), 'tete': (0.05, 1.63, 0.62, 512, 512, 8), 'zoom': (0.12, 0.75, 0.5, 1400, 1400, 0)},
@@ -26,6 +27,7 @@ CADRES = {
     'hawking': {'corps': (0.03, 1.15, 1.85, 1200, 1200, 0), 'tete': (-0.045, 1.25, 0.51, 512, 512, 8), 'zoom': (0.0, 1.1, 0.8, 1400, 1400, 0), 'tout': (0, 1.1, 2.6, 1400, 1400, 0)},
     'einstein': {'corps': (0.10, 1.13, 1.75, 1200, 1200, 0), 'tete': (0.02, 1.56, 0.62, 512, 512, 8), 'zoom': (0.05, 1.40, 0.8, 1400, 1400, 0)},
     'tesla': {'corps': (0.12, 1.24, 1.75, 1200, 1200, 0), 'tete': (0.03, 1.68, 0.60, 512, 512, 8), 'zoom': (0.05, 1.45, 0.8, 1400, 1400, 0)},
+    'darwin': {'corps': (0.10, 1.20, 1.75, 1200, 1200, 0), 'tete': (0.06, 1.60, 0.66, 512, 512, 8), 'zoom': (0.10, 1.30, 0.8, 1400, 1400, 0)},
 }[PERSO]
 
 
@@ -86,11 +88,13 @@ def maille(d, i):
     return o
 
 
-def matiere_corps(nom=PERSO):
+def matiere_corps(nom=PERSO, objet=False):
+    """`objet` : ce qu'il tient en main, qui n'a ni teinte ni seconde tenue."""
     m, nt, bsdf = neuve(nom)
-    c = image(m, SORTIE + f'teinte-{nom}-{NUMERO}.png' if NUMERO else MODELES + f"{nom}-{'cible' if CIBLE else 'couleur'}.webp")
-    orm = image(m, MODELES + nom + '-orm.webp', False)
-    nrm = image(m, MODELES + nom + '-normale.webp', False)
+    lieu = MODELES.replace('modeles', 'objets') if objet else MODELES
+    c = image(m, SORTIE + f'teinte-{nom}-{NUMERO}.png' if NUMERO and not objet else lieu + f"{nom}-{'cible' if CIBLE and not objet else 'couleur'}.webp")
+    orm = image(m, lieu + nom + '-orm.webp', False)
+    nrm = image(m, lieu + nom + '-normale.webp', False)
     sep = nt.nodes.new('ShaderNodeSeparateColor')
     nt.links.new(orm.outputs[0], sep.inputs[0])
     nt.links.new(sep.outputs[1], bsdf.inputs['Roughness'])
@@ -110,7 +114,7 @@ def matiere_corps(nom=PERSO):
     peau = borne(0.2, 1.0)
     f = nt.nodes.new('ShaderNodeMath')
     f.operation = 'MULTIPLY'
-    f.inputs[1].default_value = 0.35
+    f.inputs[1].default_value = 0.1 if PERSO == 'darwin' else 0.35  # ses poignets, ouverts dans des manchettes larges, rougiraient
     nt.links.new(peau, f.inputs[0])
     nt.links.new(f.outputs[0], bsdf.inputs['Subsurface Weight'])
     bsdf.inputs['Subsurface Radius'].default_value = (1.0, 0.32, 0.16)
@@ -136,7 +140,7 @@ def matiere_poils():
     m, nt, bsdf = neuve('poils')
     c = image(m, MODELES + PERSO + '-poils.webp')
     teinte = nt.nodes.new('ShaderNodeHueSaturation')
-    teinte.inputs['Value'].default_value = 1.6 if PERSO in BLANCS else 1
+    teinte.inputs['Value'].default_value = BLANCS.get(PERSO, 1)
     nt.links.new(c.outputs[0], teinte.inputs['Color'])
     nt.links.new(teinte.outputs[0], bsdf.inputs['Base Color'])
     seuil = nt.nodes.new('ShaderNodeMapRange')
@@ -396,7 +400,7 @@ for i, d in enumerate(donnees):
     o = maille(d, i)
     if d['genre'] == 'corps':
         autres = {'poils': lambda: poils, 'verres': matiere_verre, 'fauteuil': lambda: matiere_corps('hawking-fauteuil')}
-        habiller(o, autres.get(d['nom'], lambda: corps)())
+        habiller(o, matiere_corps(d['objet'], True) if d.get('objet') else autres.get(d['nom'], lambda: corps)())
     elif d['genre'] == 'metal':
         habiller(o, or_[0])
     else:

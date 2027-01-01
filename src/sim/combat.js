@@ -4,6 +4,7 @@ import { atan2, hypot } from './calcul.js';
 import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 import { reponseDuTapis, userTapis } from './marais.js';
+import { analyser, apprendre, coupAmorti, vigueur } from './evolution.js';
 
 const RECUL_SAISIE = 4; // m/s : chacun s'écarte quand une prise se défait
 
@@ -107,10 +108,11 @@ function contrer({ attaquant, cible, attaque, puissance, tir }, contre, position
   evenements.push({ type: 'contre', ...position, y: cible.y + 1.3, mot: contre.mot, secousse: contre.secousse ?? 0.15, ralenti: 24 });
 }
 
-// Ce que devient un contact. Renvoie son issue : 'contre', 'absorbe', 'fige', 'garde', 'ultime', 'captif', 'armure' ou 'touche'.
+// Ce que devient un contact. Renvoie son issue : 'contre', 'analyse', 'absorbe', 'fige', 'garde', 'ultime', 'captif', 'armure' ou 'touche'.
 // `contact.tir` : le tir qui touche (projectiles.js), s'il ne s'agit pas d'un geste ; son auteur est loin, rien ne l'arrête.
 export function frapper(contact, combattants, evenements) {
-  const { attaquant, cible, zone, attaque, sens, puissance, action, tir } = contact;
+  const { attaquant, cible, zone, attaque, sens, action, tir } = contact;
+  const puissance = contact.puissance * vigueur(attaquant, attaque);
   const position = { id: cible.id, ...pointImpact(zone, cible), sens };
   const degats = attaque.degats * puissance;
 
@@ -133,6 +135,12 @@ export function frapper(contact, combattants, evenements) {
     return 'absorbe';
   }
   if (!tir) attaquant.arretImpact = attaque.arretImpact;
+  const categorie = analyser(cible, contact, degats);
+  if (categorie) {
+    cible.arretImpact = Math.min(attaque.arretImpact, 4);
+    evenements.push({ type: 'analyse', ...position, categorie, secousse: 0.05 });
+    return 'analyse';
+  }
   // Le coup disparaît dans un trou noir ou sur un dôme électrique : ni dégâts, ni recul, ni riposte.
   if (cible.absorbe(action) && !attaque.briseGarde && !attaque.fige) {
     const rompu = cible.avaler(action, degats);
@@ -183,11 +191,13 @@ export function frapper(contact, combattants, evenements) {
 
   // Un tir qui immobilise : la suite se passe dans projectiles.js.
   if (tir && attaque.immobilise && !cible.enArmure && !cible.captif && !cible.repit) {
+    apprendre(attaquant, attaque, action);
     evenements.push({ type: 'capture', ...position, x: tir.x, y: tir.y, rayon: tir.rayon, genre: tir.tir.genre, secousse: attaque.secousse });
     return 'captif';
   }
 
-  const force = cible.subirCoup(attaque, direction, attaquant.id, puissance);
+  const force = cible.subirCoup(coupAmorti(cible, attaque, tir, direction), direction, attaquant.id, puissance);
+  apprendre(attaquant, attaque, action);
   if (!force) {
     evenements.push({ type: 'armure', ...position, secousse: 0.05 });
     return 'armure';

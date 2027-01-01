@@ -8,6 +8,7 @@ import { zonesActives } from '../sim/combat.js';
 import { aEffets } from '../sim/moveset.js';
 import { REACTIONS as ELECTRIQUES, suivreElectricite, suivreSpheres } from './etincelles.js';
 import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
+import { ANIMAUX, LECONS, suivreFaune } from './naturaliste.js';
 import { COURBURES, RAYONNEMENTS, suivreLumieres, suivrePhenomenes } from './rayonnement.js';
 import { BOURRES, GRENOUILLES, MARAIS, VAGUES, suivreMarecage } from './spores.js';
 
@@ -40,7 +41,7 @@ const SUIE = 0x3a3430;
 const CHALEUR = 0xc98a58; // fumée éclairée par une flamme
 const LIEU = new THREE.Vector3();
 // Ce que devient un tir selon sa nature ; sans elle, c'est un trou noir, qui s'évapore.
-const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, vague: VAGUES, bourre: BOURRES };
+const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, vague: VAGUES, bourre: BOURRES, ...ANIMAUX };
 
 export class Effets {
   constructor(scene, arene, rendu) {
@@ -461,8 +462,9 @@ export class Effets {
     const eclatDe = (i) => vues[i]?.eclat ?? OR;
     const propre = eclatDe(id);
     const { dernierAttaquant } = combattants[id] ?? {};
-    if (COURBURES[type] ?? MARAIS[type]) {
-      (COURBURES[type] ?? MARAIS[type])(this, evenement, { couleur: propre });
+    const propres = COURBURES[type] ?? MARAIS[type] ?? LECONS[type]; // ce que fait un pouvoir propre à un personnage
+    if (propres) {
+      propres(this, evenement, { couleur: propre });
       return;
     }
     // Une sphère électrique, un dôme ou un photon ne se dissipent pas comme un trou noir.
@@ -657,7 +659,7 @@ export class Effets {
     if (c.estKO || c.arretImpact > 0) return;
     const enTrajet = (action?.coup.trajet?.vx || action?.coup.trajet?.vy) && !vue.fauteuil && action.image >= action.coup.trajet.debut && action.image < action.coup.trajet.debut + action.coup.trajet.duree;
     const cadence = (n) => images.some((i) => i % n === 0);
-    if (((esquive && esquive.image < 20) || (enTrajet && !action.coup.stand && !action.coup.dessin)) && cadence(4)) vue.laisserFantome(action?.coup.ultime ? OR : vue.eclat);
+    if (((esquive && esquive.image < 20) || (enTrajet && !action.coup.stand && !action.coup.dessin && !vue.faune)) && cadence(4)) vue.laisserFantome(action?.coup.ultime ? OR : vue.eclat);
     const { coup } = action ?? {};
     const enCharge = (coup?.charge || coup?.vise) && action.charge > 0 && action.image < coup.duree.preparation;
     if (enCharge) {
@@ -677,7 +679,7 @@ export class Effets {
       if (cadence(6)) this.eclairer(centre.x, centre.y, vue.eclat, 1.5 + t * 6, 0.16);
     }
     const frappe = coup && action.image >= coup.duree.preparation && action.image < coup.duree.preparation + coup.duree.active;
-    if (frappe && coup.ascendant && !vue.electricite && !vue.phenomenes) {
+    if (frappe && coup.ascendant && !vue.electricite && !vue.phenomenes && !vue.faune) {
       // Coup vers le haut : des filets de lumière montent avec lui.
       const couleur = coup.lame?.couleur ?? coup.frappes?.[0].lame?.couleur ?? vue.eclat;
       this.etincelles(c.x + c.sens * 0.35, c.y + 0.6, 4, { couleur, vitesse: 10, vers: Math.PI / 2, ouverture: 0.7, gravite: 6, duree: 0.35 });
@@ -735,6 +737,7 @@ export class Effets {
       if (vues[i]?.electricite) suivreElectricite(this, c, vues[i], images);
       if (vues[i]?.phenomenes) suivrePhenomenes(this, c, vues[i]);
       if (vues[i]?.marecage) suivreMarecage(this, c, vues[i], images);
+      if (vues[i]?.faune) suivreFaune(this, c, vues[i], images);
       this.suivreEjection(c, images);
     });
     if (trous) this.suivreTrous(trous.actifs, images);

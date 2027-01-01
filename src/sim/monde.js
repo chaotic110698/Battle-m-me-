@@ -2,6 +2,7 @@
 import { Combattant } from './combattant.js';
 import { resoudreCoups } from './combat.js';
 import { vivreMarais } from './marais.js';
+import { vivreEvolution } from './evolution.js';
 import { avancerProjectiles } from './projectiles.js';
 import { avancerZones, ralentir } from './temps.js';
 import { intentionsVides } from './intentions.js';
@@ -33,6 +34,7 @@ export class Monde {
     avancerZones(this, evenements);
     avancerProjectiles(this, evenements);
     vivreMarais(this);
+    vivreEvolution(this);
     for (const c of this.combattants) {
       for (const type of c.signaux.splice(0)) evenements.push({ type, id: c.id, x: c.x, y: c.y + 1 });
     }
