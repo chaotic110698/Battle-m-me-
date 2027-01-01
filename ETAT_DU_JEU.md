@@ -1,11 +1,11 @@
 # État du jeu — mémoire de référence
 
-À lire au début de chaque nouvelle session. Établi d'après le code du commit `3c48f29` (1er janvier 2027).
+À lire au début de chaque nouvelle session. Établi d'après le code du commit `3c48f29` et mis à jour à chaque changement (1er janvier 2027).
 Pour le détail : [`README.md`](README.md) (jouer, coups, organisation), [`docs/COMMANDES.md`](docs/COMMANDES.md) (les 70 commandes), [`forge/README.md`](forge/README.md) (modèles 3D), [`serveur/README.md`](serveur/README.md) (Wi-Fi).
 
 ## 1. Résumé du jeu
 
-**Battle Même** : jeu de combat d'arène en 2,5D, façon Smash Bros, dans le navigateur. Les personnages sont en 3D (Three.js), mais tout se joue sur un plan, de profil. Les coups font monter un pourcentage ; plus il est haut, plus on est éjecté loin. On perd une vie en sortant du cadre.
+**LMAO : Legendary Meme Arena Odyssey** (« LMAO » en abrégé, autrefois « Battle Même ») : jeu de combat d'arène en 2,5D, façon Smash Bros, dans le navigateur. Les personnages sont en 3D (Three.js), mais tout se joue sur un plan, de profil. Les coups font monter un pourcentage ; plus il est haut, plus on est éjecté loin. On perd une vie en sortant du cadre.
 L'interface est en français ; personnages et coups sont propres au jeu. On joue seul contre un bot, à deux, en tournoi ou en Wi-Fi.
 
 - **Jouer en ligne** : https://chaotic110698.github.io/Battle-m-me-/
@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 572 tests, environ 25 s, sans navigateur |
+| `npm test` | 581 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -29,7 +29,8 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 |---|---|
 | `main.js` | point d'entrée : boucle d'affichage, menus, chargement, objet `jeu` (lancer, pause, quitter) |
 | `partie.js` | un combat : pas fixe de 1/60 s, scène 3D, sons, HUD |
-| `reglages.js` | préférences, gardées dans le navigateur (clé `battle-meme-reglages`) |
+| `reglages.js` | préférences, gardées dans le navigateur (`lmao-reglages`) |
+| `stockage.js` | noms de tout ce que garde le navigateur, et reprise des données de l'ancien nom du jeu |
 | `son.js` | tous les sons, synthétisés avec WebAudio |
 | `ecran.js` | taille de l'écran ; empêche le zoom sur téléphone |
 | `style.css` | apparence des menus et du HUD |
@@ -135,18 +136,20 @@ Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assis
 
 ### Menus et modes
 
+- **Écran titre** : logo, nom complet et invite. N'importe quelle touche (sauf F1 à F12, Maj, Ctrl, volume…), n'importe quel bouton de manette, un clic ou un toucher n'importe où ouvre le menu principal. L'invite suit l'appareil : clavier, manette (avec le bouton PS5, Xbox ou Switch) ou doigt. « Retour », au menu principal, y ramène.
 - **Seul** : Mêlée, Mêlée spéciale, Mort subite, Entraînement ; bot à cinq niveaux.
 - **À plusieurs** : deux joueurs sur un écran ; tournoi de 3 à 16 joueurs sur un appareil ou en réseau ; Wi-Fi par code ou QR code.
 - Choix de l'arène, en solo, à deux et en Wi-Fi : la main porte un jeton ; survoler une icône montre l'arène à gauche, poser le jeton ouvre aussitôt l'écran d'après (les combattants ; en Wi-Fi, la salle de la partie). Au doigt : glisser pour voir, lever pour poser.
 - Choix des combattants, en solo, à deux et en Wi-Fi : la grille des icônes sur les trois quarts hauts, les cartes des deux joueurs (portrait, nom, teintes) dans le quart bas, et le départ entre elles. Chaque main pose son jeton. La grille calcule seule ses colonnes et ses rangées d'après le nombre de personnages.
-- Les cartes montrent des portraits calculés d'avance (`assets/portraits/*.webp`), pas des modèles `.glb`. Pendant qu'un portrait charge, un logo « BM » prend la place de l'ancien.
+- Les cartes montrent des portraits calculés d'avance (`assets/portraits/*.webp`), pas des modèles `.glb`. Pendant qu'un portrait charge, un logo « LMAO » prend la place de l'ancien.
 - Pause, liste des coups, résultats, réglages (manette, clavier, qualité graphique, sons).
 
 ### Écrans de chargement
 
-- **Ouverture** : écrit dans `index.html`, donc visible avant le code. Sa barre suit les fichiers lus ; il laisse la place à l'accueil quand la scène 3D est prête, ou après 15 s si le réseau est trop lent (le reste se charge derrière). Il est sauté pour une invitation Wi-Fi, un tournoi à reprendre ou un navigateur en économie de données.
+- **Ouverture** : écrit dans `index.html`, donc visible avant le code. Sa barre suit les fichiers lus ; il laisse la place à l'écran titre quand la scène 3D est prête, ou après 15 s si le réseau est trop lent (le reste se charge derrière). Il est sauté pour une invitation Wi-Fi, un tournoi à reprendre ou un navigateur en économie de données.
 - **Vers un combat** : un fondu au noir ; l'affiche « VS » ne vient que si le combat n'est pas prêt après 0,3 s. Même passage pour une revanche et après une perte de la carte graphique.
 - Aucune image ne fait semblant d'être la scène : sans elle, le fond des menus est un simple dégradé. Sans WebGL, l'écran d'ouverture le dit.
+- **Logo** : `assets/logo.svg`, un tracé, fait par `forge/logo.py`. Il ne dépend d'aucune police, reste net partout et se trouve dans la page même. Mesuré entier, sur l'ouverture et l'écran titre, de 320 × 568 à 2560 × 1080, debout et en paysage.
 
 ### Physique et collisions
 
@@ -168,7 +171,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 572 tests passent. Aucun bug d'affichage connu.
+Les 581 tests passent. Aucun bug d'affichage connu.
 
 Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses projections ont une préparation de 0 image : `portion` (`render/mouvement.js`) y calculait 0 / 0 quand l'écran tombait pile sur une image du jeu, et ce « NaN » restait dans la lumière de sa bobine. Une valeur lissée avec `damp` ne se remet jamais d'un « NaN » : ne pas lui en donner.
 
@@ -270,6 +273,13 @@ poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
 - Jamais `window.innerWidth` ni `innerHeight` : utiliser `src/ecran.js`.
 - Pas de champ `<input>` : pseudos et codes passent par la grille de lettres du jeu (`multi/saisie.js`).
 - Charger les fichiers lourds par `render/ressources.js`, qui gère la mémoire.
+
+### Nom du jeu et données gardées
+
+- Le nom complet est « LMAO : Legendary Meme Arena Odyssey », l'abrégé « LMAO ».
+- Tout ce que garde le navigateur passe par `src/stockage.js` : on lit `lmao-…`, sinon l'ancien `battle-meme-…`, et l'on écrit sous `lmao-…`. L'ancienne copie n'est effacée que si le joueur efface la donnée. Ne pas retirer cette reprise : des joueurs y perdraient réglages, manettes, pseudos ou tournoi (`tests/stockage.test.js`).
+- **Gardent l'ancien nom, exprès** : le dépôt GitHub et l'adresse du jeu (`/Battle-m-me-/`), dont dépendent les liens, les raccourcis et les QR codes ; le serveur Wi-Fi `battle-meme.battlememe.workers.dev` (`serveur/wrangler.jsonc`, `src/data/serveur.js`), qu'un autre nom rendrait introuvable.
+- La phrase d'accueil du serveur a changé dans le code ; celui qui est en ligne dira l'ancien nom jusqu'à son prochain déploiement. Le jeu ne la lit pas.
 
 ### Réseau
 

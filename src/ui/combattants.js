@@ -18,7 +18,7 @@ export function roster() {
 }
 
 // Le portrait d'une carte, et le logo qui le remplace pendant qu'il charge.
-export const PORTRAIT = '<img alt="" draggable="false"><span class="logo-attente" aria-hidden="true">BM</span>';
+export const PORTRAIT = '<img alt="" draggable="false"><span class="logo-attente" aria-hidden="true">LMAO</span>';
 
 // Met le portrait d'un personnage sur sa carte. Un navigateur garde l'ancienne image à l'écran tant que la nouvelle n'est pas
 // lue : on la cache (classe `charge`) dès que le personnage change. Pour une simple teinte, elle peut rester.

@@ -12,6 +12,8 @@ export const TOUCHES = {
   Enter: 'valider', NumpadEnter: 'valider', Space: 'valider', Escape: 'retour', Backspace: 'retour',
   KeyQ: 'precedente', KeyE: 'suivante',
 };
+// À l'écran titre, toutes les touches démarrent, sauf celles qui servent au navigateur, au système ou au son.
+const SANS_EFFET = /^(F\d+|Fn.*|(Shift|Control|Alt|Meta|OS)(Left|Right)|ContextMenu|(Caps|Num|Scroll)Lock|PrintScreen|(Audio|Volume|Media|Browser|Launch|Brightness).*|Power|Sleep|WakeUp)$/;
 const DELAI_REPETITION = 380;
 const RYTHME_REPETITION = 130;
 export const VITESSE_MAIN = 0.8; // largeurs d'écran par seconde, stick à fond
@@ -152,6 +154,12 @@ export class Navigation {
     this.clicsDes = performance.now() + duree;
   }
 
+  // La même chose pour un écran où tout sert à avancer : un bouton de manette encore enfoncé n'y compte pas non plus.
+  ignorerAppuis(duree) {
+    this.ignorerClics(duree);
+    this.oublierAppuis();
+  }
+
   viser(element) {
     const r = element.getBoundingClientRect();
     this.position = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -223,6 +231,12 @@ export class Navigation {
       return;
     }
     if (this.frappe?.(e)) return e.preventDefault();
+    if (this.racine.matches('.accueil')) {
+      if (e.repeat || SANS_EFFET.test(e.code)) return;
+      e.preventDefault();
+      this.mode('clavier');
+      return this.agir('valider');
+    }
     const commande = TOUCHES[e.code];
     if (!commande) return;
     e.preventDefault();
@@ -310,8 +324,8 @@ export class Navigation {
       if (croix(13) || y > 0.55) actives.add('bas');
       if (croix(14) || x < -0.55) actives.add('gauche');
       if (croix(15) || x > 0.55) actives.add('droite');
-      // À l'accueil, n'importe quel bouton démarre.
-      if (accueil && p.buttons.some((_, i) => b(i))) actives.add('valider');
+      // À l'écran titre, n'importe quel bouton démarre, même ceux que le jeu n'emploie pas (pavé tactile, capture).
+      if (accueil && [...p.buttons, ...(p.suivi?.brute.buttons.slice(p.buttons.length) ?? [])].some(({ pressed }) => pressed)) actives.add('valider');
       if (accueil) continue;
       if (b(0)) actives.add('valider');
       if (b(1)) actives.add('retour');

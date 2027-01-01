@@ -1,8 +1,8 @@
 {
-  "name": "battle-meme",
+  "name": "lmao",
   "version": "0.1.0",
   "private": true,
-  "description": "Prototype de jeu de combat 2,5D dans le navigateur",
+  "description": "LMAO : Legendary Meme Arena Odyssey — prototype de jeu de combat 2,5D dans le navigateur",
   "type": "module",
   "scripts": {
     "dev": "vite",

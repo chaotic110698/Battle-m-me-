@@ -22,7 +22,7 @@ export default {
     const { pathname, searchParams } = new URL(requete.url);
     if (requete.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
       if (pathname !== '/') return new Response('Rien ici.', { status: 404 });
-      return new Response('Le serveur de Battle même est en ligne.\nIl attend les joueurs : ouvrez le jeu, puis Multijoueur, Wi-Fi.\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      return new Response('Le serveur de LMAO est en ligne.\nIl attend les joueurs : ouvrez le jeu, puis Multijoueur, Wi-Fi.\n', { headers: { 'content-type': 'text/plain; charset=utf-8' } });
     }
     if (!permise(requete.headers.get('Origin'), env.SITES)) return new Response('Ce site ne peut pas utiliser ce serveur.', { status: 403 });
     const role = { '/hote': 'hote', '/invite': 'invite' }[pathname];

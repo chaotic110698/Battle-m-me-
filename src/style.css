@@ -58,18 +58,27 @@ h2 { font-size: clamp(24px, 5.6vh, 60px); letter-spacing: -0.025em; text-shadow:
 .gros.choisi::before { animation: souffle 1.1s ease-in-out infinite alternate; }
 @keyframes souffle { to { box-shadow: 0 0 60px 6px rgb(255 178 40 / 0.75); filter: brightness(1.14); } }
 
-.accueil { justify-content: flex-end; align-items: center; gap: clamp(8px, 2.2vh, 26px); padding-bottom: clamp(14px, 5vh, 64px); text-align: center; }
+.accueil { overflow: hidden; justify-content: flex-end; align-items: center; padding-bottom: calc(clamp(58px, 15vh, 150px) + env(safe-area-inset-bottom)); text-align: center; }
 .accueil::before { background: radial-gradient(80% 62% at 50% 112%, rgb(6 6 13 / 0.95), transparent), linear-gradient(0deg, rgb(6 6 13 / 0.72), transparent 46%, transparent 82%, rgb(6 6 13 / 0.4)); }
-h1 { font-size: clamp(50px, 13.4vw, 250px); line-height: 0.84; letter-spacing: -0.055em; white-space: nowrap; rotate: -3deg; }
+/* Le logo (assets/logo.svg) : toujours entier, même penché, sur un téléphone tenu debout comme sur un écran large. */
+h1 { rotate: -3deg; }
+.logo { display: block; width: min(80vw, 150vh, 1100px); height: auto; margin: 0 auto; filter: drop-shadow(0 0.5vh 1vh rgb(0 0 0 / 0.7)); }
+.accueil .logo { width: min(80vw, 108vh, 1000px); }
+.devise { display: block; margin-top: 0.5em; font-size: clamp(19px, min(4.3vw, 6vh), 52px); line-height: 1.05; letter-spacing: -0.01em; text-wrap: balance; text-shadow: 0 0.05em 0 #35306b, 0 0.1em 0.3em rgb(0 0 0 / 0.9); }
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* lu, mais pas montré */
 .accueil.entre h1 { animation: frappe 0.5s cubic-bezier(0.1, 1.3, 0.4, 1) backwards; }
 @keyframes frappe { from { opacity: 0; scale: 1.9; } }
-h1 span {
-  display: inline-block; padding: 0.06em 0.07em 0.06em 0; background: linear-gradient(178deg, #fff 34%, #aebfff 52%, #f6f8ff 54%, #c2cdf6 88%); background-clip: text; -webkit-background-clip: text; color: transparent;
-  filter: drop-shadow(0 0.022em 0 #35306b) drop-shadow(0 0.05em 0.09em rgb(0 0 0 / 0.75));
-}
-h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 52%, #ff9a1f 54%, #ff5a1c 90%); filter: drop-shadow(0 0.022em 0 #7a1c12) drop-shadow(0 0.05em 0.09em rgb(0 0 0 / 0.75)); }
-.clignote { font: 400 clamp(8px, 1.6vh, 12px) var(--pixel); color: var(--doux); animation: clignote 1.2s steps(2) infinite; }
-.clignote kbd { font: 600 1.4em / 1.35 var(--police); } /* la police pixel n'a pas les symboles de la manette */
+/* Tout l'écran est le bouton ; seule l'invite se voit, en bas. Pas de cadre de sélection : il n'y a rien à choisir. */
+.demarrer { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0 16px calc(clamp(18px, 6vh, 64px) + env(safe-area-inset-bottom)); font: 700 clamp(15px, 3vh, 28px) / 1.3 var(--police); text-shadow: 0 2px 10px #000; }
+.demarrer::before { display: none; }
+.demarrer, .demarrer.choisi { color: var(--texte); }
+.demarrer .icone { color: var(--bouton, inherit) !important; }
+.accueil ~ #curseur { display: none; }
+.demarrer :is(.a-la-manette, .au-doigt), body:is([data-entree='manette'], [data-entree='tactile']) .au-clavier { display: none; }
+body[data-entree='manette'] .a-la-manette, body[data-entree='tactile'] .au-doigt { display: inline; }
+/* Un téléphone que l'on n'a pas encore touché. */
+@media (hover: none) and (pointer: coarse) { body:not([data-entree]) .au-clavier { display: none; } body:not([data-entree]) .au-doigt { display: inline; } }
+.clignote { animation: clignote 1.2s steps(2) infinite; }
 @keyframes clignote { 50% { opacity: 0.25; } }
 
 /* Menus : la liste à gauche, les combattants à droite. */
@@ -216,7 +225,7 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 @keyframes entree { from { translate: calc(-50% - 120px) 0; opacity: 0; filter: brightness(4); } }
 /* Le portrait charge : jamais l'ancien à sa place, mais un logo. Il ne vient qu'après un court instant, pour ne pas clignoter. */
 .camp.charge img { visibility: hidden; }
-.logo-attente { display: none; position: absolute; top: 50%; left: calc(var(--g) + var(--visage) / 2); width: min(9.5vw, 14vh); aspect-ratio: 1; translate: -50% -50%; place-items: center; font: italic 700 min(3.8vw, 5.6vh) / 1 var(--police); letter-spacing: -0.08em; color: var(--jaune); animation: apparait 0.15s 0.1s backwards; }
+.logo-attente { display: none; position: absolute; top: 50%; left: calc(var(--g) + var(--visage) / 2); width: min(9.5vw, 14vh); aspect-ratio: 1; translate: -50% -50%; place-items: center; font: italic 700 min(2.5vw, 3.7vh) / 1 var(--police); letter-spacing: -0.06em; color: var(--jaune); animation: apparait 0.15s 0.1s backwards; }
 .camp-adversaire .logo-attente { left: calc(100% - var(--d) - var(--visage) / 2); }
 .camp.charge:not(.vide) .logo-attente { display: grid; }
 .logo-attente::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: clamp(3px, 0.7vh, 7px) solid rgb(255 255 255 / 0.2); border-top-color: var(--jaune); animation: tourne 0.8s linear infinite; }
@@ -509,7 +518,7 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .chrono { top: 4px; }
   .ecran { padding-bottom: 38px; }
   .ecran footer { padding: 12px 10px max(4px, env(safe-area-inset-bottom)); gap: 18px; font-size: 11px; }
-  .accueil { padding-bottom: 12px; gap: 13px; }
+  .accueil { padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
   .retour { padding: 4px 16px; font-size: 13px; }
   .gros { padding: 11px 34px; }
   .menu .grille { width: 47vw; }

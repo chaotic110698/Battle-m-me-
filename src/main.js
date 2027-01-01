@@ -6,6 +6,7 @@ import '@fontsource/chakra-petch/700-italic.css';
 import './style.css';
 import { interdireZoom, suivreEcran } from './ecran.js';
 import { chargerReglages, sauverReglages } from './reglages.js';
+import { lireTexte } from './stockage.js';
 import { Clavier } from './input/clavier.js';
 import { Manette } from './input/manette.js';
 import { manettes } from './input/manettes.js';
@@ -336,7 +337,7 @@ window.addEventListener('hashchange', () => { if (!chargement.ouverture) suivreI
 // Cette page servait à un tournoi en réseau quand elle s'est fermée (src/multi/memoire.js) : elle y retourne.
 function aUneTache() {
   try {
-    return Boolean(SERVEUR && sessionStorage.getItem('battle-meme-tache'));
+    return Boolean(SERVEUR && lireTexte(sessionStorage, 'tache'));
   } catch {
     return false; // ce navigateur ne retient rien
   }

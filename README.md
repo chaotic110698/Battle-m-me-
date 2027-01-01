@@ -1,6 +1,6 @@
-# Battle Même — prototype
+# LMAO : Legendary Meme Arena Odyssey
 
-![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
+![LMAO](src/assets/logo.svg)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
 Neuf combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille et Charles Darwin. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
@@ -37,6 +37,8 @@ Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources san
 
 ## Menus
 
+Le jeu s'ouvre sur son **écran titre** : n'importe quelle touche, n'importe quel bouton de manette, un clic ou un toucher n'importe où mène au menu.
+
 Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) ou à la manette
 (stick ou croix, ✕ pour valider, ○ pour revenir). Un cadre jaune marqué « J1 » montre la sélection.
 
@@ -53,7 +55,7 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
 Les autres modes sont affichés « Bientôt ». Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
-Les réglages sont conservés dans le navigateur.
+Les réglages sont conservés dans le navigateur. Ceux d'avant le changement de nom du jeu sont repris.
 
 **Trois arènes** de 34 m de long : *Champ des ruines* a sept plateformes sur deux étages, *Double pont* en a six, *Terrain nu* n'en a aucune.
 
@@ -371,6 +373,7 @@ src/
   ecran.js   taille de l'écran, et zoom interdit sur téléphone
   son.js     sons synthétisés, aucun fichier audio
   reglages.js préférences sauvegardées
+  stockage.js noms des données gardées dans le navigateur, et reprise des anciennes
   main.js    relie menus, combat et commandes
 serveur/     met deux appareils en relation ; tourne chez Cloudflare
 forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jouer)

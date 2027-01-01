@@ -41,6 +41,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Les parties d'un personnage que le jeu sait reteindre (peau, tissu, gants…) | `python boxeur.py zones`, puis `node jeu/emballer.mjs zones` |
 | Les portraits de ses six autres teintes | `node jeu/photographe.cjs teintes boxeur`, `python portraits.py boxeur-3 corps`, `python portraits.py boxeur-3 tete`, de même jusqu'à `boxeur-8`, puis `node jeu/emballer.mjs portraits` |
 | Les portraits d'un personnage dessiné par le code (Quenouille), dans ses huit teintes | `node jeu/portraits-plante.cjs quenouille` ; rien à emballer |
+| Le logo | `pip install fonttools brotli`, `npm install` à la racine du dépôt, puis `python logo.py` ; rien à emballer |
 | Vignettes des arènes | `node jeu/photographe.cjs trois` (ou `plate`, `duo`), puis `node jeu/emballer.mjs photos` |
 
 - `apercu`, ajouté à la fin, donne une image rapide au lieu du calcul complet : commencez toujours par là.
@@ -62,6 +63,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | `blessures.py` | où et dans quel ordre chaque corps s'abîme |
 | `robot.py` | châssis, crâne et yeux du Boxeur, visibles sous sa peau déchirée |
 | `arenes.py` | relief, matières et lumière des trois arènes |
+| `logo.py` | lettres, tranche, contour et couleurs du logo « LMAO » |
 | `commun.py`, `fabrique.py`, `nuances.py`, `atelier*.py`, `decor.py` | outils partagés : squelette, dépliage, cuisson des textures, export |
 
 Pour un nouveau personnage, partez de `stickman.py`, le plus simple. Le squelette est le même pour tous : les animations du jeu fonctionnent donc aussitôt. Il reste à le déclarer dans le jeu (README principal, « Ajouter un personnage »).

@@ -22,7 +22,7 @@ npx wrangler login    # ouvre Cloudflare dans le navigateur, pour autoriser
 npx wrangler deploy
 ```
 
-La dernière commande affiche l'adresse du serveur, en `https://battle-meme.….workers.dev`. Ouverte dans un navigateur, elle répond « Le serveur de Battle même est en ligne ».
+La dernière commande affiche l'adresse du serveur, en `https://battle-meme.….workers.dev`. Ouverte dans un navigateur, elle répond « Le serveur de LMAO est en ligne ».
 
 **Ou depuis [le site de Cloudflare](https://dash.cloudflare.com/)**, qui le mettra ensuite à jour à chaque push : *Workers & Pages*, créer une application en important ce dépôt, avec ces réglages :
 

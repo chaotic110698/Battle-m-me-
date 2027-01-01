@@ -13,7 +13,7 @@ import { Rencontre } from './rencontre.js';
 import { Saisie } from './saisie.js';
 import { VisAVis } from './vis-a-vis.js';
 
-const CLE = 'battle-meme-mon-pseudo';
+const CLE = 'mon-pseudo';
 const PATIENCE = 20000; // ms pour faire connaissance avec l'hôte
 const HOQUET = 100; // ms : au-delà, entre deux images, c'est cette page qui était figée
 

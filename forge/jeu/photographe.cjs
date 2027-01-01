@@ -37,15 +37,15 @@ async function ouvrir(largeur, hauteur) {
   const page = await navigateur.newPage({ viewport: { width: largeur, height: hauteur } });
   page.setDefaultTimeout(300000);
   page.on('pageerror', (e) => console.error('erreur :', e.message));
-  await page.addInitScript(() => localStorage.setItem('battle-meme-reglages', JSON.stringify({ qualite: 'haute', aide: false })));
+  await page.addInitScript(() => localStorage.setItem('lmao-reglages', JSON.stringify({ qualite: 'haute', aide: false })));
   await page.goto(ADRESSE);
   return page;
 }
 
 // Ouvre un entraînement et arrête le temps : `pas(n)` avance ensuite de n images. `teinte` : celle du joueur (src/data/teintes.js).
 async function entrainement(page, joueur, adversaire, arene, teinte = 0) {
-  await page.waitForSelector('.gros');
-  for (const choix of ['.gros', '[data-i="1"]', '[data-i="0"]', `[data-id="${arene}"]`]) await page.click(choix);
+  await page.waitForSelector('.demarrer');
+  for (const choix of ['.demarrer', '[data-i="1"]', '[data-i="0"]', `[data-id="${arene}"]`]) await page.click(choix);
   await page.waitForSelector('.roster');
   await page.evaluate((choix) => choix.forEach((c) => document.querySelector(c).click()), [`.case[data-id="${joueur}"]`, '.camp-adversaire', `.case[data-id="${adversaire}"]`, `.teintes-joueur [data-teinte="${teinte}"]`, '.depart']);
   await page.waitForFunction(() => window.__jeu.partie);
