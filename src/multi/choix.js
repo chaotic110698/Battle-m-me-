@@ -1,13 +1,14 @@
 // Choix des combattants à deux : chacun s'installe en appuyant sur ✕, promène sa propre main et pose son jeton.
 // La souris suit le joueur du clavier, le doigt celui de l'écran tactile : tous les deux choisissent en même temps.
 import { ecran } from '../ecran.js';
-import { PERSONNAGES, personnage } from '../data/personnages.js';
+import { personnage } from '../data/personnages.js';
 import { sauverReglages } from '../reglages.js';
 import { camps } from '../ui/camps.js';
+import { PORTRAIT, roster } from '../ui/combattants.js';
 import { echapper } from '../ui/libelles.js';
 import { VITESSE_MAIN } from '../ui/navigation.js';
 import { CLAVIER, ECRAN } from './appareils.js';
-import { dessinerCamp, palette, roster, saluer, voisine } from './estrade.js';
+import { dessinerCamp, palette, saluer, voisine } from './estrade.js';
 
 const CAMPS = ['joueur', 'adversaire'];
 const DELAI_DEPART = 350; // ms : un double appui sur un personnage ne lance pas le combat
@@ -45,16 +46,15 @@ export class Choix {
     const { menus } = this;
     const main = document.querySelector('#main-curseur svg').outerHTML;
     const auto = this.appareils.tactile ? 'Jouer au doigt' : 'Jouer au clavier';
-    menus.racine.style.setProperty('--n', PERSONNAGES.length);
     menus.afficher('ecran personnages a-deux', `${menus.entete('Choix des combattants')}
       <div class="camps">${this.presents.map(({ cle, nom, jeton }, i) => `<div class="nav camp camp-${cle}" data-place="${i}" data-muet>
-        <img alt="" draggable="false">
+        ${PORTRAIT}
         <div class="invite"><b>Appuyez sur ✕</b><small>${echapper(nom)} : prenez une manette</small><button class="nav prendre" type="button" data-place="${i}" data-muet>${auto}</button></div>
         <div class="fiche"><button class="nav avec" type="button" data-place="${i}" title="Laisser cette place" data-muet></button>
           <span><em class="jeton jeton-${cle}">${jeton}</em> <b>${echapper(nom)}</b></span><strong></strong><small></small></div></div>`).join('')}</div>
       ${CAMPS.map(palette).join('')}
       ${roster()}
-      <div class="place-depart"><button class="nav depart" type="button" data-muet hidden><span>Prêts à combattre</span><small>Options, ou choisissez ce bandeau</small></button></div>
+      <div class="place-depart"><button class="nav depart" type="button" data-muet hidden><span>Prêts à combattre</span><small>Options, ou choisissez ce bouton</small></button></div>
       ${this.presents.map(({ cle, jeton }) => `<div class="main-duel main-${cle}" hidden><em class="jeton jeton-${cle}">${jeton}</em>${main}</div>`).join('')}
       <footer><span><kbd>✕</kbd> poser son jeton</span><span><kbd>○</kbd> le reprendre, puis laisser sa place</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span></footer>`,
     () => this.retour());

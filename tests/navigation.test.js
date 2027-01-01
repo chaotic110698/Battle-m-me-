@@ -24,7 +24,7 @@ const { Navigation } = await import('../src/ui/navigation.js');
 const bouton = (nom, left, top, width, height) => ({
   nom, r: { left, top, width, height }, classList: classes(), clics: 0,
   getBoundingClientRect() { return this.r; },
-  closest() { return this; },
+  closest(quoi) { return quoi.startsWith('.nav') ? this : null; },
   matches: () => false,
   scrollIntoView() {},
   click() { this.clics += 1; },

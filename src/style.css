@@ -165,70 +165,118 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 .panneau .gros { padding: clamp(9px, 1.7vh, 17px); font-size: clamp(16px, 2.9vh, 26px); }
 .panneau .choix output { min-width: 120px; }
 
-/* ---------- choix du combattant : deux moitiés d'affiche, les visages au centre ---------- */
-/* `--n` : combien ils sont. La rangée du bas se resserre avec leur nombre ; les deux fiches se partagent ce qui reste, de part et d'autre. */
-.personnages { overflow: hidden; --case: clamp(50px, min(17vh, 58vw / var(--n)), 176px); --ecart: clamp(6px, 1.1vw, 20px); --bas: clamp(38px, 8.5vh, 88px); --cote: calc((100vw - (var(--case) + var(--ecart)) * var(--n)) / 2); }
-.personnages::before { background: var(--fond); }
-.camps { position: absolute; inset: 0; animation: none !important; }
-.camp { position: absolute; top: 0; bottom: 0; width: 56%; overflow: hidden; color: inherit !important; }
-.camp::before { transform: none; background: linear-gradient(180deg, transparent 30%, rgb(6 6 13 / 0.86)), radial-gradient(90% 80% at 50% 45%, color-mix(in srgb, var(--teinte) 82%, #fff 6%), color-mix(in srgb, var(--teinte) 42%, #06060d) 62%, #0a0a16); box-shadow: none; transition: filter 0.2s; }
-.camp.choisi::before { background: linear-gradient(180deg, transparent 30%, rgb(6 6 13 / 0.86)), radial-gradient(90% 80% at 50% 45%, color-mix(in srgb, var(--teinte) 82%, #fff 6%), color-mix(in srgb, var(--teinte) 42%, #06060d) 62%, #0a0a16); box-shadow: none; filter: brightness(1.35); }
-.camp-joueur { left: 0; clip-path: polygon(0 0, 100% 0, 78.500% 100%, 0 100%); }
-.camp-adversaire { right: 0; clip-path: polygon(21.500% 0, 100% 0, 100% 100%, 0 100%); }
-.camp img { position: absolute; bottom: 0; left: 38%; height: 97%; translate: -50% 0; pointer-events: none; filter: drop-shadow(0 0 40px rgb(0 0 0 / 0.6)); transition: opacity 0.15s; }
-.camp-adversaire img { left: 62%; scale: -1 1; }
-.camp.vide img { opacity: 0.16; filter: grayscale(1) brightness(0.5); }
-.camp.choisi-maintenant img { animation: entree 0.32s cubic-bezier(0.1, 0.9, 0.2, 1); }
-@keyframes entree { from { translate: calc(-50% - 120px) 0; opacity: 0; filter: brightness(4); } }
-.fiche { position: absolute; bottom: clamp(38px, 9.5vh, 100px); max-width: calc(var(--cote) - var(--marge) - 10px); display: flex; flex-direction: column; gap: 0.3vh; text-shadow: 0 2px 14px #000; }
-.fiche > span { font-size: clamp(12px, 2vh, 18px); font-weight: 700; }
-.fiche strong { font: italic 700 clamp(19px, min(9vh, (var(--cote) - var(--marge) - 10px) / 4.6), 108px) / 0.9 var(--police); text-transform: uppercase; letter-spacing: -0.04em; }
-.fiche small { max-width: 26ch; font-size: clamp(11px, 2vh, 18px); text-wrap: balance; }
-.camp-joueur .fiche { --marge: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-left)); left: var(--marge); text-align: left; }
-.camp-adversaire .fiche { --marge: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-right)); right: var(--marge); text-align: right; align-items: flex-end; }
-.roster { position: absolute; left: 0; right: 0; bottom: var(--bas); z-index: 2; display: flex; justify-content: center; gap: var(--ecart); pointer-events: none; }
+/* ---------- choix du combattant : la grille des icônes en haut, les deux cartes en bas ---------- */
+/* `--carte` : hauteur des cartes, le quart de l'écran ; `--large` : leur largeur, et `--visage` ce que le portrait en prend.
+   Entre elles, le départ. `--aide` : la ligne des commandes, entre la grille et les cartes. */
+.personnages {
+  overflow: hidden; --carte: 25%; --large: 41vw; --visage: 15vw; --pente: 5.3vh; --aide: clamp(20px, 3.6vh, 40px); --ecart: clamp(6px, 1vw, 20px);
+  --g: max(0px, env(safe-area-inset-left)); --d: max(0px, env(safe-area-inset-right));
+}
+.personnages::before { background: var(--ciel); }
+.personnages h2 { font-size: min(clamp(20px, 5.6vh, 60px), 3.3vw); } /* le niveau du bot tient à côté */
+.personnages footer { bottom: var(--carte); height: var(--aide); padding: 0 12px; align-items: center; flex-wrap: nowrap; white-space: nowrap; background: none; }
+.roster {
+  position: absolute; top: calc(max(44px, 11.5vh) + env(safe-area-inset-top)); bottom: calc(var(--carte) + var(--aide)); z-index: 2; left: max(4.5vw, var(--g) + 16px); right: max(4.5vw, var(--d) + 16px);
+  display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: var(--ecart); pointer-events: none;
+}
 .entre > .roster { animation-name: apparait; } /* sans glisser : une main s'y pose dès l'ouverture */
-.case { pointer-events: auto; width: var(--case); padding: 0 0 5px; transition: translate 0.14s ease-out, scale 0.14s ease-out; }
-.case::before { background: linear-gradient(180deg, color-mix(in srgb, var(--teinte) 88%, #fff), color-mix(in srgb, var(--teinte) 45%, #06060d)); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4), 0 14px 34px rgb(0 0 0 / 0.55); }
-.case .cadre { display: block; overflow: hidden; transform: skewX(var(--biais)); }
-.case .cadre img { display: block; width: 116%; margin-left: -8%; transform: skewX(calc(var(--biais) * -1)); }
-.case strong { display: block; padding: 0 10%; text-wrap: balance; transform: translateX(-7%); font: italic 700 clamp(8px, var(--case) * 0.125, 19px) / 1.2 var(--police); text-transform: uppercase; }
-.case.choisi { color: inherit; translate: 0 -8px; scale: 1.08; z-index: 1; }
-.case.choisi::before { background: linear-gradient(180deg, #fff, var(--teinte)); box-shadow: inset 0 0 0 4px var(--jaune), 0 0 40px 4px rgb(255 200 40 / 0.65); }
+.case { pointer-events: auto; width: calc((100% - var(--ecart) * (var(--c) - 1)) / var(--c) - 0.1px); height: calc((100% - var(--ecart) * (var(--r) - 1)) / var(--r)); padding: 0; transition: scale 0.14s ease-out; }
+.case::before { background: linear-gradient(180deg, color-mix(in srgb, var(--teinte) 88%, #fff), color-mix(in srgb, var(--teinte) 45%, #06060d)); box-shadow: 0 8px 24px rgb(0 0 0 / 0.5); }
+.case .cadre { position: absolute; inset: 0; overflow: hidden; transform: skewX(var(--biais)); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4); }
+/* Le visage entier, quelle que soit la forme de la case : les bords de l'image se fondent dans la couleur. */
+.case .cadre img { position: absolute; top: 0; left: 50%; height: 128%; translate: -50% 0; transform: skewX(calc(var(--biais) * -1)); mask-image: linear-gradient(90deg, transparent, #000 16% 84%, transparent); }
+.case .cadre::after { content: ''; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(6 6 13 / 0.85), transparent 42%); box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.4); }
+.case strong { position: absolute; left: 2%; right: 8%; bottom: 5%; text-align: center; text-wrap: balance; font: italic 700 clamp(10px, min(3.2vh, 1.9vw), 32px) / 1 var(--police); text-transform: uppercase; letter-spacing: -0.02em; text-shadow: 0 2px 10px #000; }
+.case.choisi { color: inherit; scale: 1.04; z-index: 1; }
+.case.choisi::before { background: linear-gradient(180deg, #fff, var(--teinte)); box-shadow: 0 0 0 5px var(--jaune), 0 0 40px 6px rgb(255 200 40 / 0.6); }
 .jeton {
   display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; vertical-align: middle; font: 400 11px var(--pixel); color: var(--nuit);
   background: radial-gradient(circle at 35% 28%, #fff6c9, var(--jaune) 45%, #e08a12); box-shadow: 0 0 0 3px var(--nuit), 0 6px 14px rgb(0 0 0 / 0.6); text-shadow: none;
 }
 .jeton-adversaire { background: radial-gradient(circle at 35% 28%, #ffe3ec, #ff7d9f 45%, #d81f52); }
 .fiche .jeton { width: 28px; height: 28px; font-size: 8px; box-shadow: 0 0 0 2px var(--nuit); }
-.case .jetons { position: absolute; top: -10px; right: -8px; display: flex; flex-direction: column; gap: 6px; }
+.case .jetons { position: absolute; top: 7%; right: 0; display: flex; gap: 8px; }
 .case .jeton { animation: poser 0.22s cubic-bezier(0.2, 2, 0.5, 1); }
 @keyframes poser { from { transform: scale(2.4) translateY(-18px); opacity: 0; } }
-/* Les huit teintes de chaque camp, au bord de l'écran et au-dessus du bandeau de départ. */
-.teintes { --pastille: clamp(27px, 6vh, 56px); position: absolute; top: clamp(44px, 16vh, 150px); z-index: 2; animation: none !important; }
-.teintes-joueur { left: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-left)); }
-.teintes-adversaire { right: max(clamp(16px, 3.4vw, 66px), env(safe-area-inset-right)); }
-.teintes output { display: block; width: calc(var(--pastille) * 2); font: italic 700 clamp(11px, 2.1vh, 19px) / 1.7 var(--police); white-space: nowrap; text-shadow: 0 2px 10px #000; }
-.teintes-adversaire output { direction: rtl; }
+
+.camps { position: absolute; left: 0; right: 0; bottom: 0; height: var(--carte); animation: none !important; }
+.camp { position: absolute; top: 0; bottom: 0; width: var(--large); padding: 0; overflow: hidden; color: inherit !important; }
+.camp::before, .camp.choisi::before { transform: none; background: linear-gradient(180deg, transparent 45%, rgb(6 6 13 / 0.6)), linear-gradient(var(--sens), color-mix(in srgb, var(--teinte) 85%, #fff 6%), color-mix(in srgb, var(--teinte) 45%, #06060d) 62%, color-mix(in srgb, var(--teinte) 30%, #06060d)); box-shadow: inset 0 4px 0 color-mix(in srgb, var(--teinte) 50%, #fff); transition: filter 0.2s; }
+.camp.choisi::before { filter: brightness(1.35); }
+.camp-joueur { --sens: 90deg; left: 0; clip-path: polygon(0 0, 100% 0, calc(100% - var(--pente)) 100%, 0 100%); }
+.camp-adversaire { --sens: 270deg; right: 0; clip-path: polygon(0 0, 100% 0, 100% 100%, var(--pente) 100%); }
+/* Le buste seulement : l'image montre le personnage en pied. */
+.camp img { position: absolute; top: -14%; left: calc(var(--g) + var(--visage) / 2); height: 200%; translate: -50% 0; pointer-events: none; filter: drop-shadow(0 0 24px rgb(0 0 0 / 0.6)); transition: opacity 0.15s; }
+.camp-adversaire img { left: calc(100% - var(--d) - var(--visage) / 2); scale: -1 1; }
+.camp.vide img { opacity: 0.16; filter: grayscale(1) brightness(0.5); }
+.camp.choisi-maintenant:not(.charge) img { animation: entree 0.32s cubic-bezier(0.1, 0.9, 0.2, 1); }
+@keyframes entree { from { translate: calc(-50% - 120px) 0; opacity: 0; filter: brightness(4); } }
+/* Le portrait charge : jamais l'ancien à sa place, mais un logo. Il ne vient qu'après un court instant, pour ne pas clignoter. */
+.camp.charge img { visibility: hidden; }
+.logo-attente { display: none; position: absolute; top: 50%; left: calc(var(--g) + var(--visage) / 2); width: min(9.5vw, 14vh); aspect-ratio: 1; translate: -50% -50%; place-items: center; font: italic 700 min(3.8vw, 5.6vh) / 1 var(--police); letter-spacing: -0.08em; color: var(--jaune); animation: apparait 0.15s 0.1s backwards; }
+.camp-adversaire .logo-attente { left: calc(100% - var(--d) - var(--visage) / 2); }
+.camp.charge:not(.vide) .logo-attente { display: grid; }
+.logo-attente::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: clamp(3px, 0.7vh, 7px) solid rgb(255 255 255 / 0.2); border-top-color: var(--jaune); animation: tourne 0.8s linear infinite; }
+@keyframes tourne { to { rotate: 360deg; } }
+
+.fiche { position: absolute; inset: 0; padding: clamp(4px, 1.4vh, 16px) calc(var(--pente) + 6px) 0 calc(var(--g) + var(--visage)); display: flex; flex-direction: column; gap: 0.4vh; text-align: left; text-shadow: 0 2px 14px #000; }
+.camp-adversaire .fiche { padding-inline: calc(var(--pente) + 6px) calc(var(--d) + var(--visage)); text-align: right; align-items: flex-end; }
+.fiche > span { font-size: clamp(12px, 2vh, 18px); font-weight: 700; white-space: nowrap; }
+.fiche strong { font: italic 700 clamp(13px, min(5vh, 2.4vw), 60px) / 1 var(--police); text-transform: uppercase; letter-spacing: -0.04em; white-space: nowrap; }
+.fiche small { font-size: clamp(11px, min(1.8vh, 1.1vw), 18px); white-space: nowrap; }
+/* Les huit teintes de chaque camp, au bas de sa carte. */
+.teintes { --pastille: clamp(26px, min(4vh, 2.2vw), 48px); position: absolute; bottom: clamp(7px, 1.7vh, 20px); z-index: 2; animation: none !important; }
+.teintes-joueur { left: calc(var(--g) + var(--visage)); }
+.teintes-adversaire { right: calc(var(--d) + var(--visage)); text-align: right; }
+.teintes output { display: block; font: italic 700 clamp(11px, 1.9vh, 18px) / 1.7 var(--police); white-space: nowrap; text-shadow: 0 2px 10px #000; }
 .teintes.vide output { visibility: hidden; }
-.palette { display: grid; grid-template-columns: repeat(2, var(--pastille)); gap: clamp(6px, 1.2vh, 12px); }
+.palette { display: grid; grid-template-columns: repeat(8, var(--pastille)); gap: clamp(5px, 0.55vw, 12px); }
 .teinte { height: var(--pastille); padding: 0; border-radius: 50%; box-shadow: 0 0 0 2px rgb(6 6 13 / 0.75), 0 4px 12px rgb(0 0 0 / 0.5); transition: scale 0.12s ease-out; }
 .teinte::before { display: none; }
-.teinte::after { content: ''; position: absolute; inset: -4px; } /* le doigt vise large */
-.teinte.portee { box-shadow: 0 0 0 3px var(--nuit), 0 0 0 6px #fff, 0 0 20px 6px rgb(255 255 255 / 0.4); }
+.teinte::after { content: ''; position: absolute; inset: -3px; } /* le doigt vise large */
+.teinte.portee { box-shadow: 0 0 0 2px var(--nuit), 0 0 0 4px #fff, 0 0 14px 4px rgb(255 255 255 / 0.4); }
 .teinte.prise { opacity: 0.3; }
-.teinte.choisi { scale: 1.2; box-shadow: 0 0 0 3px var(--nuit), 0 0 0 7px var(--jaune), 0 0 24px 6px rgb(255 200 40 / 0.6); }
+.teinte.choisi { scale: 1.2; box-shadow: 0 0 0 2px var(--nuit), 0 0 0 5px var(--jaune), 0 0 24px 6px rgb(255 200 40 / 0.6); }
 .niveau-bot { position: absolute; top: clamp(10px, 3.4vh, 34px); right: max(clamp(12px, 2.4vw, 46px), env(safe-area-inset-right)); z-index: 3; animation: none !important; }
 .niveau-bot .ligne { font-weight: 700; }
 .niveau-bot .choix output { min-width: 96px; }
-/* Juste au-dessus de la rangée : il ne cache aucun visage. */
-.place-depart { position: absolute; left: 0; right: 0; bottom: calc(var(--bas) + var(--case) * 1.46 + clamp(14px, 3.4vh, 34px)); z-index: 2; display: grid; place-items: center; animation: none !important; }
-.depart { width: 112%; padding: clamp(8px, 2.2vh, 24px); display: flex; align-items: center; justify-content: center; gap: 26px; color: var(--nuit); animation: bandeau 0.22s ease-out; }
-.depart::before { transform: rotate(-1.200deg); background: linear-gradient(90deg, #ff5a1c, var(--jaune) 26% 74%, #ff5a1c); box-shadow: 0 0 0 3px var(--nuit), 0 0 70px rgb(255 170 30 / 0.6); }
-.depart.choisi::before { background: linear-gradient(90deg, #ff8a4a, #fff0a0 26% 74%, #ff8a4a); }
-.depart span { font: italic 700 clamp(22px, 7.5vh, 84px) / 1 var(--police); text-transform: uppercase; letter-spacing: -0.04em; }
-.depart small { font-weight: 700; }
+/* Entre les deux cartes : « VS », puis le départ quand tout le monde est prêt. */
+.place-depart { position: absolute; left: var(--large); right: var(--large); bottom: 0; height: var(--carte); z-index: 2; display: grid; place-items: center; animation: none !important; }
+.place-depart:has([hidden])::before { content: 'VS'; font: italic 700 min(13vh, 9vw) / 1 var(--police); letter-spacing: -0.08em; color: rgb(255 255 255 / 0.16); }
+.depart { position: absolute; inset: 0 calc(var(--pente) * -1); padding: 4px calc(var(--pente) + 4px) env(safe-area-inset-bottom); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1vh; color: var(--nuit); text-align: center; animation: bandeau 0.22s ease-out; }
+.depart::before { transform: none; clip-path: polygon(calc(var(--pente) + 5px) 0, calc(100% - var(--pente) - 5px) 0, calc(100% - 5px) 100%, 5px 100%); background: linear-gradient(0deg, #ff5a1c, var(--jaune) 45%, #ffe88a); }
+.depart.choisi::before { background: linear-gradient(0deg, #ff8a4a, #fff0a0 45%, #fff); }
+.depart span { font: italic 700 clamp(17px, min(5.4vh, 2.7vw), 62px) / 0.95 var(--police); text-transform: uppercase; letter-spacing: -0.04em; }
+.depart small { font-weight: 700; font-size: clamp(10px, 1.5vh, 15px); text-wrap: balance; }
 @keyframes bandeau { from { transform: scaleY(0); } }
+/* Un écran moins large : les teintes sur deux rangs. */
+@media (max-aspect-ratio: 3/2) { .palette { grid-template-columns: repeat(4, var(--pastille)); } .personnages .fiche small { display: none; } }
+/* Plus haut que large : les cartes se touchent, et le départ passe au-dessus d'elles. */
+@media (orientation: portrait) {
+  .personnages { --large: 50vw; --visage: 20vw; --pente: 0px; --aide: clamp(60px, 9vh, 100px); }
+  .personnages footer { bottom: calc(var(--carte) + var(--aide)); height: 30px; }
+  .roster { bottom: calc(var(--carte) + var(--aide) + 34px); }
+  .case { --c: var(--c-debout); --r: var(--r-debout); }
+  .place-depart { left: 0; right: 0; bottom: var(--carte); height: var(--aide); }
+  .depart { inset: 6px 0; }
+  .depart::before { clip-path: none; }
+  .depart span { font-size: clamp(24px, 4vh, 44px); }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .personnages footer { display: none; }
+  .ecran.personnages header h2 { font-size: 19px; white-space: nowrap; }
+  .personnages .retour { white-space: nowrap; }
+  .roster { top: calc(104px + env(safe-area-inset-top)); bottom: calc(var(--carte) + var(--aide) + 8px); }
+  .niveau-bot { top: calc(58px + env(safe-area-inset-top)); }
+  /* Le portrait remplit la carte, le nom et les teintes par-dessus. */
+  .personnages { --visage: 50vw; }
+  .camp img { top: 3%; height: 150%; }
+  .personnages .fiche { padding-inline: 10px; }
+  .personnages .fiche strong { font-size: 17px; }
+  .personnages :is(.teintes-joueur) { left: 10px; }
+  .personnages :is(.teintes-adversaire) { right: 10px; }
+  .teintes { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
 /* La main : le bout du doigt est au point visé. */
 body.main-libre, body.main-libre * { cursor: none; }
 #main-curseur { position: fixed; top: 0; left: 0; z-index: 6; pointer-events: none; }
@@ -446,9 +494,23 @@ body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%)
   .panneau .choix output { min-width: 76px; }
   .jeton { width: 28px; height: 28px; font-size: 8px; }
   .fiche .jeton { width: 20px; height: 20px; font-size: 6px; }
+  /* Cartes basses : le jeton et le nom sur une ligne, les teintes dessous ; qui joue s'écrit sous son portrait. */
+  .personnages footer { padding: 0 10px; }
+  .niveau-bot .ligne { gap: 8px; padding-inline: 18px; }
+  .niveau-bot .choix { gap: 2px; }
+  .niveau-bot .choix output { min-width: 76px; }
+  .fiche { padding-top: 5px; }
   .fiche small { display: none; }
-  .teintes { top: 42px; }
-  .palette { gap: 5px 8px; }
+  .personnages .fiche > span { display: contents; }
+  .fiche .jeton { position: absolute; top: 4px; }
+  .camp-joueur .fiche strong { margin-left: 26px; }
+  .camp-adversaire .fiche strong { margin-right: 26px; }
+  .fiche strong { font-size: clamp(13px, 2.1vw, 20px); line-height: 20px; }
+  .fiche b { position: absolute; bottom: 3px; left: calc(var(--g) + 6px); font-size: 10px; }
+  .camp-adversaire .fiche b { left: auto; right: calc(var(--d) + 6px); }
+  .teintes { --pastille: clamp(22px, 6.8vh, 28px); bottom: 6px; }
+  .teintes output { display: none; }
+  .palette { grid-template-columns: repeat(4, var(--pastille)); gap: 5px 7px; }
 
   /* Bilan resserré : les deux boutons secondaires côte à côte. */
   .bilan { width: min(430px, 49vw); display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }

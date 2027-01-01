@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 470 tests, environ 25 s, sans navigateur |
+| `npm test` | 476 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -69,7 +69,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `src/commandes/` | reconnaissance des 70 commandes : gestes, contexte, priorités, mémoire |
 | `src/ia/` | le bot : ce qu'il voit, prévoit et décide |
 | `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) |
-| `src/ui/` | `menus.js`, `navigation.js` (curseur, et main des écrans « libres »), `arenes.js` (choix de l'arène), `chargement.js` (ouverture et passage vers un combat), `hud.js`, `coups.js` (liste des coups), `debug.js` |
+| `src/ui/` | `menus.js`, `navigation.js` (curseur, et main des écrans « libres »), `arenes.js` (choix de l'arène), `combattants.js` (grille des personnages et portraits des cartes, communs au solo, à deux et au Wi-Fi), `chargement.js` (ouverture et passage vers un combat), `hud.js`, `coups.js` (liste des coups), `debug.js` |
 | `src/multi/` | écrans à plusieurs, chargés seulement à leur ouverture : deux joueurs, tournois, Wi-Fi, postes |
 | `src/reseau/` | liaison entre appareils (`salon.js`, `ligne.js`, `lien.js`) et combat synchronisé (`session.js`, `photo.js`) |
 | `src/assets/` | modèles, textures, décors, portraits (environ 35 Mo) |
@@ -124,7 +124,9 @@ Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assis
 - **Seul** : Mêlée, Mêlée spéciale, Mort subite, Entraînement ; bot à cinq niveaux.
 - **À plusieurs** : deux joueurs sur un écran ; tournoi de 3 à 16 joueurs sur un appareil ou en réseau ; Wi-Fi par code ou QR code.
 - Choix de l'arène, en solo, à deux et en Wi-Fi : la main porte un jeton ; survoler une icône montre l'arène à gauche, poser le jeton ouvre aussitôt l'écran d'après (les combattants ; en Wi-Fi, la salle de la partie). Au doigt : glisser pour voir, lever pour poser.
-- Choix des combattants, pause, liste des coups, résultats, réglages (manette, clavier, qualité graphique, sons).
+- Choix des combattants, en solo, à deux et en Wi-Fi : la grille des icônes sur les trois quarts hauts, les cartes des deux joueurs (portrait, nom, teintes) dans le quart bas, et le départ entre elles. Chaque main pose son jeton. La grille calcule seule ses colonnes et ses rangées d'après le nombre de personnages.
+- Les cartes montrent des portraits calculés d'avance (`assets/portraits/*.webp`), pas des modèles `.glb`. Pendant qu'un portrait charge, un logo « BM » prend la place de l'ancien.
+- Pause, liste des coups, résultats, réglages (manette, clavier, qualité graphique, sons).
 
 ### Écrans de chargement
 
@@ -145,7 +147,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Aucun bug reproductible connu à cette date ; les 470 tests passent.
+Aucun bug reproductible connu à cette date ; les 476 tests passent.
 
 **Pas encore fait**
 
@@ -171,7 +173,7 @@ Aucun bug reproductible connu à cette date ; les 470 tests passent.
 - Sur iPhone, le QR code ouvre Safari, pas le jeu installé sur l'écran d'accueil.
 - Premier combat : environ 18 Mo à charger sur téléphone, 25 Mo sur ordinateur. iOS ferme les pages trop gourmandes, d'où le mode allégé (`rendu.leger`).
 - L'essai en ligne du tournoi (`tests/en-ligne/tournoi.mjs`) a échoué une fois, en finale, sans cause trouvée. Il a réussi à chaque lancement suivant.
-- Un test échoue de temps en temps, sans rapport avec le jeu : « un poste qui se tait… » (`tests/regie.test.js`) lit parfois le nom d'un poste avant qu'il l'ait reçu. Un autre du même fichier, « la page du tournoi se relit… », a échoué une fois sur une machine chargée, sans se reproduire. Relancer `npm test` ; s'il échoue pendant la publication, la relancer aussi.
+- Un test échoue de temps en temps, sans rapport avec le jeu : « un poste qui se tait… » (`tests/regie.test.js`) lit parfois le nom d'un poste avant qu'il l'ait reçu. Un autre du même fichier, « la page du tournoi se relit… », a échoué deux fois sur une machine chargée, pour la même raison, sans se reproduire. Relancer `npm test` ; s'il échoue pendant la publication, la relancer aussi.
 
 ## 5. Conventions et règles à ne pas casser
 

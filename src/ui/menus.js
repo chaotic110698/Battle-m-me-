@@ -2,11 +2,12 @@
 import { MENUS } from '../data/modes.js';
 import { OPTIONS_REGLES, OPTIONS_SPECIALES, REGLES_ENTRAINEMENT } from '../data/regles.js';
 import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribuer, reglagesParDefaut, sauverReglages } from '../reglages.js';
-import { PERSONNAGES, personnage } from '../data/personnages.js';
+import { personnage } from '../data/personnages.js';
 import { NOMBRE_TEINTES, TEINTES, couleurDe } from '../data/teintes.js';
 import { portrait } from '../render/portraits.js';
 import { choisirArene } from './arenes.js';
 import { camps } from './camps.js';
+import { PORTRAIT, montrerPortrait, roster } from './combattants.js';
 import { listeDesCoups } from './coups.js';
 import { QUALITES } from '../render/rendu.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
@@ -146,19 +147,17 @@ export class Menus {
     const memoire = structuredClone(this.reglages.teintes); // la dernière teinte prise avec chaque personnage
     const teintesDe = (camp) => memoire[camp === 'adversaire' && entrainement ? 'mannequin' : camp];
     const presents = () => camps({ ...choix, teintes: { joueur: teintesDe('joueur')[choix.joueur], adversaire: teintesDe('adversaire')[choix.adversaire] } }, regles, this.reglages.bot);
-    this.racine.style.setProperty('--n', PERSONNAGES.length);
     let tenu = 'joueur'; // jeton porté par le curseur ; null quand tout est posé
     let poseA = 0;
 
     this.afficher('ecran personnages libre', `${this.entete('Choix du combattant')}
       ${entrainement ? '' : `<div class="niveau-bot">${this.ligneChoix('bot', 'Niveau du bot', '')}</div>`}
       <div class="camps">${presents().map(({ cle, jeton }) => `<button class="nav camp camp-${cle}" type="button" data-camp="${cle}" data-muet>
-        <img alt="" draggable="false"><span class="fiche"><span><em class="jeton jeton-${cle}">${jeton}</em> <b></b></span><strong></strong><small></small></span></button>`).join('')}</div>
+        ${PORTRAIT}<span class="fiche"><span><em class="jeton jeton-${cle}">${jeton}</em> <b></b></span><strong></strong><small></small></span></button>`).join('')}</div>
       ${presents().map(({ cle }) => `<div class="teintes teintes-${cle}"><output></output>
         <div class="palette">${Array.from({ length: NOMBRE_TEINTES }, (_, n) => `<button class="nav teinte" type="button" data-camp="${cle}" data-teinte="${n}" data-muet></button>`).join('')}</div></div>`).join('')}
-      <div class="roster">${PERSONNAGES.map((p) => `<button class="nav case" type="button" data-id="${p.id}" style="--teinte:${p.teinte}" data-muet>
-        <span class="cadre"><img src="${portrait(p.id).tete}" alt="" draggable="false"></span><strong>${echapper(p.nom)}</strong><span class="jetons"></span></button>`).join('')}</div>
-      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre</span><small>Options, ou choisissez ce bandeau</small></button></div>
+      ${roster()}
+      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre</span><small>Options, ou choisissez ce bouton</small></button></div>
       <footer><span><kbd>✕</kbd> poser le jeton</span><span><kbd>○</kbd> le reprendre</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span><span>Pour changer l’adversaire, choisissez son cadre</span></footer>`,
     () => {
       // ○ reprend d'abord le jeton, puis quitte l'écran.
@@ -184,7 +183,7 @@ export class Menus {
         const fiche = personnage(choix[camp]);
         cadre.classList.toggle('vide', !pose);
         cadre.style.setProperty('--teinte', pose ? couleurDe(fiche, teinte) : '#5a5190');
-        cadre.querySelector('img').src = portrait(fiche.id, teinte).corps;
+        montrerPortrait(cadre, fiche.id, teinte);
         cadre.querySelector('b').textContent = nom;
         cadre.querySelector('strong').textContent = pose ? fiche.nom : 'À choisir';
         cadre.querySelector('small').textContent = pose ? fiche.devise : '';

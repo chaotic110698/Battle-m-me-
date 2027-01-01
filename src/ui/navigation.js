@@ -18,8 +18,8 @@ export const VITESSE_MAIN = 0.8; // largeurs d'écran par seconde, stick à fond
 export const REPOS_STICK = 0.18;
 const HAUTEUR_PENCHEE = 130; // px : au-delà, le cadre du curseur reste droit
 
-// Indice du rectangle le plus proche dans la direction voulue ; boucle au bout.
-export function voisin(rects, depart, direction) {
+// Indice du rectangle le plus proche dans la direction voulue. Au bout, boucle, ou renvoie `null` si `boucler` est faux.
+export function voisin(rects, depart, direction, boucler = true) {
   const [dx, dy] = DIRECTIONS[direction];
   const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
   const [ox, oy] = centre(rects[depart]);
@@ -38,6 +38,7 @@ export function voisin(rects, depart, direction) {
       if (!oppose || note < oppose.note) oppose = { i, note };
     }
   });
+  if (!boucler) return meilleur?.i ?? null;
   return (meilleur ?? oppose)?.i ?? depart;
 }
 
@@ -196,8 +197,10 @@ export class Navigation {
       this.son('curseur');
       return this.element.changer(commande === 'droite' ? 1 : -1);
     }
-    const rects = liste.map((e) => e.getBoundingClientRect());
-    this.designer(liste[voisin(rects, liste.indexOf(this.element), commande)]);
+    const suivant = (parmi, boucler) => parmi[voisin(parmi.map((e) => e.getBoundingClientRect()), parmi.indexOf(this.element), commande, boucler)];
+    // Dans une grille (`data-grille`), on passe d'abord par ses autres cases, même décalées d'une rangée à l'autre.
+    const grille = this.element.closest('[data-grille]');
+    this.designer((grille && suivant(liste.filter((e) => grille.contains(e)), false)) ?? suivant(liste));
     this.element.scrollIntoView({ block: 'nearest' });
     if (this.libre) this.viser(this.element);
   }

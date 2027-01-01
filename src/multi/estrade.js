@@ -1,13 +1,9 @@
-// Ce que les écrans de choix à plusieurs ont en commun : les personnages, les teintes, et le combattant de chaque camp.
-import { PERSONNAGES, personnage } from '../data/personnages.js';
+// Ce que les écrans de choix à plusieurs ont en commun : les teintes, et le combattant de chaque camp.
+import { personnage } from '../data/personnages.js';
 import { NOMBRE_TEINTES, TEINTES, couleurDe } from '../data/teintes.js';
-import { portrait } from '../render/portraits.js';
-import { echapper } from '../ui/libelles.js';
+import { montrerPortrait } from '../ui/combattants.js';
 
 const hexa = (couleur) => `#${couleur.toString(16).padStart(6, '0')}`;
-
-export const roster = () => `<div class="roster">${PERSONNAGES.map((p) => `<button class="nav case" type="button" data-id="${p.id}" style="--teinte:${p.teinte}" data-muet>
-        <span class="cadre"><img src="${portrait(p.id).tete}" alt="" draggable="false"></span><strong>${echapper(p.nom)}</strong><span class="jetons"></span></button>`).join('')}</div>`;
 
 // `place` : 0 ou 1, à qui sont ces teintes.
 export const palette = (cle, place) => `<div class="teintes teintes-${cle}"><output></output>
@@ -20,7 +16,7 @@ export function dessinerCamp(racine, { cle, jeton, teinte }, id, pose, prise = n
   const camp = racine.querySelector(`.camp-${cle}`);
   camp.classList.toggle('vide', !pose);
   camp.style.setProperty('--teinte', pose ? couleurDe(fiche, teinte) : '#5a5190');
-  camp.querySelector('img').src = portrait(fiche.id, teinte).corps;
+  montrerPortrait(camp, fiche.id, teinte);
   camp.querySelector('.fiche small').textContent = pose ? fiche.devise : '';
   for (const c of racine.querySelectorAll('.case')) {
     c.querySelector(`.jeton-${cle}`)?.remove();
