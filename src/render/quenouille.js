@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { frappeEnCours, zoneDe } from '../sim/moveset.js';
 import { palierMarais } from '../sim/marais.js';
+import { translucide } from './matiere.js';
 import { Ressort, animationDe, portion, sceneDe } from './mouvement.js';
 import { Feuillage, Tiges, courbe } from './vegetal.js';
 
@@ -72,7 +73,7 @@ function feuille(couleur) {
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.35 + 0.02, 1.0 - smoothstep(0.0, 0.14, bord));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.3, 0.33), 0.35 * smoothstep(0.55, 1.0, vFeuille.y));`);
   };
-  return materiau;
+  return translucide(materiau, { teinte: [1.08, 1.05, 0.8], force: 0.5 });
 }
 
 // L'étiquette de raphia qu'elle porte depuis la douane.

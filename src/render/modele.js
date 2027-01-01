@@ -7,7 +7,7 @@ import { NOMBRE_TEINTES, ORIGINES, zonesDe } from '../data/teintes.js';
 import { Blessures } from './blessures.js';
 import { Fauteuil } from './fauteuil.js';
 import { Fourreau } from './fourreau.js';
-import { preparerMatiere } from './matiere.js';
+import { matierePhoto, preparerMatiere } from './matiere.js';
 import { Posture } from './posture.js';
 import { decrocher } from './sacoche.js';
 import { adresse, alleger, carteGraphique, chargerGlb, chargerTexture, lireTexture, rendre } from './ressources.js';
@@ -19,12 +19,13 @@ const DUREE_FANTOME = 0.3; // secondes
 // Ce que chacun montre en s'abîmant : la couche dessinée pour le corps et, s'ils partent avec la peau, pour les poils (blessures.js).
 // `dessous` : deuxième modèle, caché sous la peau et porté par le même squelette. `monture` : la machine qui porte le
 // personnage ; elle a son propre squelette et ses propres images, et c'est elle qui s'abîme à sa place.
+// `vernis` : [force, rugosité] de la couche brillante de ce qui s'abîme : huile sur la peau, laque sur la tôle (matiere.js).
 const DEGATS = {
   boxeur: { corps: 'peau', poils: 'poils', dessous: 'robot' },
   stickman: { corps: 'chair' },
   epeiste: { corps: 'etoffe', poils: 'poils' },
-  gigachad: { corps: 'huile' },
-  hawking: { monture: 'fauteuil', corps: 'tole' },
+  gigachad: { corps: 'huile', vernis: [0.3, 0.3] },
+  hawking: { monture: 'fauteuil', corps: 'tole', vernis: [0.75, 0.13] },
   tesla: { corps: 'etoffe' },
   einstein: { corps: 'laine' },
   darwin: { corps: 'etoffe' },
@@ -103,8 +104,8 @@ export class Modele {
     const marques = degats ? { plaies, carteDegats: { value: abime.degats }, tricot: { value: new THREE.Color(accent) } } : {};
     if (!monture) Object.assign(uniforms, marques);
     const habit = (c) => (cible ? c.cible : c[imageDe(teinte)]?.texture) || c.couleur;
-    const enveloppe = (map, normalMap, orm) => new THREE.MeshStandardMaterial({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 });
-    const corps = enveloppe(habit(charge), charge.normale, charge.orm);
+    const enveloppe = (map, normalMap, orm, vernis) => matierePhoto({ map, normalMap, roughnessMap: orm, metalnessMap: orm, aoMap: orm, roughness: 1, metalness: 1 }, vernis);
+    const corps = enveloppe(habit(charge), charge.normale, charge.orm, monture ? null : degats?.vernis);
     preparerMatiere(corps, uniforms, monture ? null : degats?.corps);
     const poils = new THREE.MeshStandardMaterial({ map: charge.poils ?? null, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.52, metalness: 0 });
     preparerMatiere(poils, uniforms, degats?.poils);
@@ -116,7 +117,7 @@ export class Modele {
     this.os = os;
     if (monture) {
       const machine = clone(monture.glb.scene);
-      const tole = enveloppe(habit(monture), monture.normale, monture.orm);
+      const tole = enveloppe(habit(monture), monture.normale, monture.orm, degats?.vernis);
       this.veille = { value: 1 }; // voyants et écran : ils vacillent quand la machine est très abîmée
       preparerMatiere(tole, { ...uniforms, ...marques, veille: this.veille }, degats?.corps);
       this.matieres.push(tole);

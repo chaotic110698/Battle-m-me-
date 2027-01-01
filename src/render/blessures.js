@@ -178,7 +178,7 @@ const LAINE = `
 export const LAINE_USEE = `${INCLINER}${LAINE}`;
 
 // Morceaux ajoutés au dessin de la matière : \`debut\` décide si le point existe, \`matiere\` change sa couleur,
-// \`relief\` son inclinaison, \`lumiere\` ce qu'il émet.
+// \`relief\` son inclinaison, \`lumiere\` ce qu'il émet, \`vernis\` ce qui reste de sa couche brillante, s'il en a une (matiere.js).
 const COUCHES = {
   // Peau de synthèse : elle se troue, et le bord du trou montre son épaisseur.
   peau: {
@@ -323,6 +323,7 @@ const COUCHES = {
       normal = incliner(normal, vec2(
         hauteur(texture2D(carteDegats, vMapUv + dFdx(vMapUv)).rgb) - ici,
         hauteur(texture2D(carteDegats, vMapUv + dFdy(vMapUv)).rgb) - ici) * nue);`,
+    vernis: 'material.clearcoat *= nue * (1.0 - terne) * (1.0 - griffe);', // l'huile, tant qu'il lui en reste
   },
   // Fauteuil : la peinture saute, la tôle se perce, ses plaques tombent, le cuir se fend sur sa mousse, l'écran se fêle, et la suie gagne.
   // Carte : niveau où la surface s'ouvre (rouge), niveau de la suie (bleu), et ce qu'elle est (vert, voir forge/blessures.py) :
@@ -371,6 +372,8 @@ const COUCHES = {
     lumiere: `
       totalEmissiveRadiance += diffuseColor.rgb * brille * (2.6 * veille - 1.4);
       totalEmissiveRadiance += vec3(5.0, 1.0, 0.10) * vPlaie.y * vPlaie.y * smoothstep(-0.05, 0.0, ouvert) * metal;`,
+    // La laque couvre la tôle peinte, ni le cuir, ni l'écran ; elle part avec la peinture, et la suie la ternit.
+    vernis: 'material.clearcoat *= metal * (1.0 - nu) * (1.0 - brule) * (1.0 - bord) * (1.0 - suie);',
   },
   // Les poils partent avec la peau qui les porte : leur attribut \`_peau\` est son seuil.
   poils: { tete: 'varying vec2 vPlaie;', debut: 'if (vPlaie.x > vPeau - 0.02) discard;' },
@@ -413,7 +416,7 @@ COUCHES.laine = {
 
 // Ajoute à un programme graphique déjà préparé (modele.js) ce que montre une couche du corps.
 export function abimer(shader, couche) {
-  const { sommets = '', corps = '', tete, debut, matiere = '', relief = '', lumiere = '' } = COUCHES[couche];
+  const { sommets = '', corps = '', tete, debut, matiere = '', relief = '', lumiere = '', vernis = '' } = COUCHES[couche];
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${SOMMETS}\n${sommets}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPlaie = ${SELON_OS};\n${corps}`);
@@ -422,5 +425,5 @@ export function abimer(shader, couche) {
     .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${debut}`)
     .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${matiere}`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${relief}`)
-    .replace('#include <lights_physical_fragment>', `${lumiere}\n#include <lights_physical_fragment>`);
+    .replace('#include <lights_physical_fragment>', `${lumiere}\n#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n${vernis}\n#endif`);
 }

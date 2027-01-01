@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 622 tests, environ 25 s, sans navigateur |
+| `npm test` | 630 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -73,7 +73,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `src/input/` | clavier, manettes, manette virtuelle, traduits en intentions (`commandes.js`) |
 | `src/commandes/` | reconnaissance des 70 commandes : gestes, contexte, priorités, mémoire |
 | `src/ia/` | le bot : ce qu'il voit, prévoit et décide |
-| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) ; `quenouille.js`, `vegetal.js`, `marecage.js`, `spores.js` pour la plante et son marais ; `animaux.js`, `faune.js`, `sacoche.js`, `epoques.js`, `naturaliste.js` pour Darwin ; `gravitation.js`, `systeme.js`, `mecanicien.js` pour Newton |
+| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `matiere.js` (vernis, creux, translucidité), `parure.js` (ce qui habille le sol), `ressources.js` (fichiers lourds et mémoire) ; `quenouille.js`, `vegetal.js`, `marecage.js`, `spores.js` pour la plante et son marais ; `animaux.js`, `faune.js`, `sacoche.js`, `epoques.js`, `naturaliste.js` pour Darwin ; `gravitation.js`, `systeme.js`, `mecanicien.js` pour Newton |
 | `src/ui/` | `menus.js`, `navigation.js` (curseur, et main des écrans « libres »), `arenes.js` (choix de l'arène), `combattants.js` (grille des personnages et portraits des cartes, communs au solo, à deux et au Wi-Fi), `chargement.js` (ouverture et passage vers un combat), `hud.js`, `coups.js` (liste des coups), `debug.js` |
 | `src/multi/` | écrans à plusieurs, chargés seulement à leur ouverture : deux joueurs, tournois, Wi-Fi, postes |
 | `src/reseau/` | liaison entre appareils (`salon.js`, `ligne.js`, `lien.js`) et combat synchronisé (`session.js`, `photo.js`) |
@@ -166,6 +166,15 @@ Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assis
 - Tous les réglages sont en tête du fichier : `CADRE` et `MARGE` (à quelle distance), `AVANCE`, `REACTION` et `DERIVE` (comment elle bouge). Plus près que 9,5 m, on perd la plateforme du dessus.
 - Elle ne fait que lire l'état des combattants : la régler ne touche pas aux témoins. `tests/camera.test.js` vérifie le cadrage.
 
+### Image de combat
+
+- **Impacts** : la grande lumière d'un coup s'ouvre derrière les corps (`DERRIERE`, `effets.js`), et le halo de l'image se resserre un instant (`retenir`, `rendu.js`). On voit toujours qui est touché : ne pas remettre ces éclats devant.
+- **Débris** : pierres, lambeaux et tôles rebondissent et se posent. Leur chute est calculée une seule fois, au départ (`chuter`, `nuee.js`).
+- **Matières** : vernis sur la tôle du fauteuil de Hawking, l'huile de Giga Chad, le violon et les pommes ; il part avec les dégâts. Feuilles, herbe et neige laissent passer un peu de soleil ; le prisme irise.
+- **Arènes** : pierres ou neige semées au bord du sol et brume derrière la scène, un seul dessin par sorte. Tout se règle dans `ambiances.js` : `brume`, `parure`, `lointain`, `soleil.doux`, `image`.
+- **Téléphone et qualité basse** : ni vernis, ni nappes de brume, et moins de semis. Partout : aucun reflet planaire, aucune passe d'image en plus, et pas de flou de mouvement, sauf un bref étirement de l'image sur les K.O. et les Smash Finals, réduit de moitié.
+- Mesuré sans carte graphique (rendu logiciel), face à la version d'avant : de 1 à 3 % de temps en plus par image en mode allégé, de -5 à +9 % en haute qualité.
+
 ### Audio
 
 Impacts, pouvoirs, ambiance et écho propres à chaque arène, tous synthétisés. Aucun fichier son.
@@ -173,7 +182,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 622 tests passent. Aucun bug d'affichage connu.
+Les 630 tests passent. Aucun bug d'affichage connu.
 
 Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses projections ont une préparation de 0 image : `portion` (`render/mouvement.js`) y calculait 0 / 0 quand l'écran tombait pile sur une image du jeu, et ce « NaN » restait dans la lumière de sa bobine. Une valeur lissée avec `damp` ne se remet jamais d'un « NaN » : ne pas lui en donner.
 
@@ -245,6 +254,7 @@ Corrigé : **les grenouilles de Quenouille étaient doublées d'un trou noir** f
 ### Simulation et affichage
 
 - `src/sim/` n'importe jamais Three.js. `src/render/` lit l'état des combattants et **ne le modifie jamais**.
+- Plusieurs matières ajoutent du code aux programmes de Three.js en y cherchant un repère (`#include <…>`). Un repère renommé efface l'effet sans erreur : `tests/rendu.test.js` les surveille à chaque mise à jour de Three.js.
 - La simulation est **déterministe** : pas de `Math.random()`, `Date` ni accès à l'écran dans `src/sim/`. Le Wi-Fi et les témoins en dépendent. Le bot a son propre hasard, à graine.
 - Dans `src/sim/`, prendre `sin`, `cos`, `atan2`, `asin` et `hypot` dans `calcul.js`, pas dans `Math`.
 - Clavier, manette, bot et réseau produisent tous les mêmes « intentions ». Une nouvelle source de commandes fait de même.
