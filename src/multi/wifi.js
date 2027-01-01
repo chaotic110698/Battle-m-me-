@@ -1,21 +1,19 @@
 // Le Wi-Fi : deux appareils, chacun son écran. L'un crée la partie et montre un code ; l'autre le tape, ou photographie le
-// QR code. Ensuite, tous les deux avancent ensemble : ces écrans suivent la rencontre (rencontre.js).
+// QR code. Ensuite, tous les deux avancent ensemble (vis-a-vis.js).
 import './wifi.css';
 import { SERVEUR } from '../data/serveur.js';
 import { echapper } from '../ui/libelles.js';
-import { ChoixReseau } from './choix-reseau.js';
+import { bouton, cartes } from './briques.js';
 import { CODE } from './code.js';
+import { ENSEIGNE, tenir } from './enseigne.js';
 import { garderEveille, laisserDormir } from './eveil.js';
 import { ecrire, lire } from './memoire.js';
-import { PartieReseau } from './partie-reseau.js';
 import { joli } from './pseudos.js';
-import { qr } from './qr.js';
 import { Rencontre } from './rencontre.js';
 import { Saisie } from './saisie.js';
+import { VisAVis } from './vis-a-vis.js';
 
 const CLE = 'battle-meme-mon-pseudo';
-const TEXTE = '\uFE0E'; // force le dessin en texte d'un symbole, au lieu d'un émoji
-const SILENCE = 4000; // ms sans rien entendre de l'autre pendant une pause : on le dit
 const PATIENCE = 20000; // ms pour faire connaissance avec l'hôte
 const HOQUET = 100; // ms : au-delà, entre deux images, c'est cette page qui était figée
 
@@ -30,17 +28,11 @@ const REFUS = {
   version: 'Les deux appareils n’ont pas la même version du jeu. Relancez-le sur chacun, puis recommencez.',
 };
 
-const bouton = (action, texte, classe = '') => `<button class="nav${classe}" type="button" data-a="${action}">${texte}</button>`;
-
-export class Wifi {
+export class Wifi extends VisAVis {
   constructor(multi) {
-    const { menus, navigation, jeu, reglages } = multi;
-    Object.assign(this, { multi, menus, navigation, jeu, reglages });
-    this.rencontre = null;
-    this.vue = null; // ce que l'écran affiché fait quand la rencontre change (voir `suivre`)
-    this.enCharge = false; // un combat se prépare
+    super(multi);
     this.manches = [0, 0];
-    this.sortie = () => menus.menu('multi');
+    this.origine = () => this.menus.menu('multi'); // l'écran d'où l'on est venu
     // La page se ferme : l'autre le sait tout de suite.
     window.addEventListener('pagehide', () => this.rencontre?.quitter());
     window.addEventListener('pageshow', ({ persisted }) => { if (persisted && this.rencontre) window.location.reload(); });
@@ -51,22 +43,16 @@ export class Wifi {
     return typeof lu === 'string' ? joli(lu) : '';
   }
 
-  // Le nom de l'autre, prêt à être écrit dans une page.
-  get nom() {
-    const { rencontre: r } = this;
-    return echapper(r.nom(r.lui));
-  }
-
   // ---------- avant de se trouver ----------
-  ouvrir(retour = this.sortie, prefere = '.carte-menu') {
+  ouvrir(retour = this.origine, prefere = '.carte-menu') {
     const { menus } = this;
-    this.sortie = retour;
+    this.origine = retour;
     this.vue = null;
-    const carte = (action, i, icone, nom, desc) => `<button class="nav carte-menu" type="button" data-a="${action}" style="--i:${i}"><i>${icone}${TEXTE}</i><strong>${nom}</strong><small>${desc}</small></button>`;
-    menus.afficher('ecran menu menu-wifi', `${menus.entete('Wi-Fi')}<div class="grille">
-      ${carte('creer', 0, '◎', 'Créer une partie', 'Un code s’affiche pour l’autre appareil')}
-      ${carte('taper', 1, '➜', 'Rejoindre une partie', 'Avec le code affiché sur l’autre appareil')}
-      ${carte('renommer', 2, '✎', 'Mon pseudo', echapper(this.pseudo) || 'Si vous en voulez un')}</div>${menus.pied()}`, retour, prefere);
+    menus.afficher('ecran menu menu-wifi', `${menus.entete('Wi-Fi')}${cartes([
+      ['creer', '◎', 'Créer une partie', 'Un code s’affiche pour l’autre appareil'],
+      ['taper', '➜', 'Rejoindre une partie', 'Avec le code affiché sur l’autre appareil'],
+      ['renommer', '✎', 'Mon pseudo', echapper(this.pseudo) || 'Si vous en voulez un'],
+    ])}${menus.pied()}`, retour, prefere);
     menus.clic('[data-a]', ({ dataset: { a } }) => this[a](() => this.ouvrir(retour, `[data-a="${a}"]`)));
   }
 
@@ -115,7 +101,7 @@ export class Wifi {
 
   // Le QR code d'une partie a ouvert le jeu : son code est dans l'adresse de la page.
   rejoindre(retour, code) {
-    this.sortie = retour;
+    this.origine = retour;
     if (this.rencontre) this.raccrocher(() => {}); // on attendait quelqu'un d'autre
     const net = CODE.net(code);
     if (net.length < CODE.cases) this.ouvrir(retour);
@@ -127,6 +113,7 @@ export class Wifi {
     this.connus = false; // les deux appareils se sont-ils déjà parlé ?
     this.parti = null; // qui vient de quitter la partie
     this.enCharge = false;
+    this.multi.feuille = this;
     garderEveille();
     this.rencontre = new Rencontre({ adresse: SERVEUR, pseudo: this.pseudo, ...donnees, surChangement: (quoi) => this.suivre(quoi) });
   }
@@ -144,23 +131,26 @@ export class Wifi {
   suivre(quoi) {
     const { rencontre: r } = this;
     if (!r) return; // elle échoue avant même d'avoir commencé
+    // Ce code est celui d'un tournoi en réseau : cet appareil va lui servir de poste.
+    if (quoi === 'poste') {
+      const { cle, salon } = r.salon.ligne;
+      this.raccrocher(() => this.multi.renfort.entrer({ cle, salon }, this.retour));
+      return;
+    }
     if (quoi === 'arrivee') {
       Object.assign(this, { connus: true, parti: null, manches: [0, 0] });
       this.jeu.son('pret');
     }
     if (quoi === 'depart') this.parti = this.nom;
-    if (this.enCharge) return; // on regardera où l'on en est une fois le combat prêt
-    if (quoi === 'combat') this.jouer();
-    else if (r.partie && (r.fin || r.etape !== 'combat')) this.jeu.quitter(() => this.montrer());
-    else if (r.fin || quoi === 'etape') this.montrer();
-    else this.vue?.(quoi);
+    super.suivre(quoi);
   }
 
   montrer() {
     const { rencontre: r } = this;
     if (r.fin) this.finir(r.fin);
-    else if (r.etape === 'choix') this.choisir();
-    else this.salle();
+    else if (r.etape !== 'choix') this.salle();
+    // L'hôte revient à ses règles, et y emmène l'invité ; l'invité ne peut que partir.
+    else this.choisir(() => (r.hote ? r.preparer() : this.partir(() => this.montrer())));
   }
 
   // La rencontre est finie sans que personne l'ait demandé ici.
@@ -168,18 +158,9 @@ export class Wifi {
     const { retour, connus, nom } = this;
     this.raccrocher(() => {});
     this.jeu.son('retour');
-    if (!connus && ['code', 'complet', 'ferme', 'patience', 'muet'].includes(raison)) this.taper(undefined, REFUS[raison]);
+    if (!connus && ['code', 'complet', 'ferme', 'patience', 'muet'].includes(raison)) this.taper(retour, REFUS[raison]);
     else if (raison === 'version') this.panneau('Mise à jour', REFUS.version, [['relire', 'Relancer le jeu', () => window.location.reload()], ['retour', 'Retour', retour]]);
     else this.panneau(raison === 'depart' ? 'C’est fini' : 'Pas de connexion', raison === 'depart' ? `${nom} a quitté la partie.` : REFUS[raison] ?? REFUS.injoignable, [['retour', 'Retour', retour]]);
-  }
-
-  // Un titre, une phrase et des boutons : [[action, texte, suite], …], le dernier pour ○.
-  panneau(titre, texte, boutons) {
-    const { menus } = this;
-    this.vue = null;
-    menus.afficher('ecran voile commun', `<div class="panneau"><h2>${titre}</h2><p class="info absence">${texte}</p>
-      ${boutons.map(([action, mot], i) => bouton(action, mot, i ? '' : ' gros')).join('')}</div>`, boutons.at(-1)[2]);
-    menus.clic('[data-a]', ({ dataset: { a } }) => boutons.find(([action]) => action === a)[2]());
   }
 
   // Quelqu'un est là : on ne le laisse pas par mégarde.
@@ -204,7 +185,7 @@ export class Wifi {
     const ligne = (action, nom, valeur) => (r.hote ? `<button class="nav ligne" type="button" data-a="${action}"><span>${nom}</span><b>${valeur}</b></button>` : `<p class="ligne"><span>${nom}</span><b>${valeur}</b></p>`);
     menus.afficher(`ecran commun salle${la ? ' ensemble' : ''}`, `${menus.entete(r.hote ? 'Votre partie' : `Chez ${this.nom}`)}
       <div class="volets">
-        <section class="entree">${la || !r.hote ? `<h3>${qui}</h3>` : '<div class="carre"></div><div class="a-taper"><small>Code</small><strong></strong><span class="sablier"><i></i></span><small class="reste"></small></div>'}</section>
+        <section class="entree">${la || !r.hote ? `<h3>${qui}</h3>` : ENSEIGNE}</section>
         <section class="preparer">${la || !r.hote ? '' : `<p class="info">Sur l’autre appareil : photographiez ce carré, ou ouvrez le jeu, puis <b>Multijoueur</b>, <b>Wi-Fi</b>, <b>Rejoindre</b>, et tapez le code.</p>${absence && `<p class="info absence">${absence}</p>`}`}
           ${ligne('regles', 'Règles', regles)}${ligne('arene', 'Arène', echapper(r.arene.nom))}
           ${la && r.hote ? bouton('choisir', 'Choisir les combattants', ' gros') : ''}</section></div>${r.hote ? menus.pied() : ''}`,
@@ -220,7 +201,6 @@ export class Wifi {
       if (['arrivee', 'depart', 'choix'].includes(quoi)) this.salle();
       else this.majCode();
     };
-    this.codeVu = null;
     this.majCode();
     menus.vivant = () => {
       if (la === (Boolean(r.membre) && !r.absent)) this.majCode();
@@ -228,111 +208,23 @@ export class Wifi {
     };
   }
 
-  // Le code du moment, et le temps qu'il lui reste.
   majCode() {
-    const { menus: { racine }, rencontre: r } = this;
-    const zone = racine.querySelector('.a-taper');
-    if (!zone) return;
-    const reste = r.code ? Math.max(0, (r.code.fin - performance.now()) / 1000) : 0;
-    const valable = Boolean(r.code) && r.ligne === 'ouverte';
-    if (valable && this.codeVu !== r.code) {
-      this.codeVu = r.code;
-      const { origin, pathname } = window.location;
-      racine.querySelector('.carre').innerHTML = qr(`${origin}${pathname}#wifi=${r.code.code}`);
-      zone.querySelector('strong').textContent = r.code.code;
-    }
-    racine.classList.toggle('sans-code', !valable);
-    zone.querySelector('.sablier i').style.transform = `scaleX(${valable ? reste / r.code.duree : 0})`;
-    const mot = !valable ? 'Connexion au serveur…' : `Nouveau code dans ${Math.ceil(reste)} s`;
-    const texte = zone.querySelector('.reste');
-    if (texte.textContent !== mot) texte.textContent = mot;
+    const { rencontre: { code, ligne } } = this;
+    tenir(this.menus.racine, code, ligne === 'ouverte');
   }
 
-  // ---------- choisir, combattre ----------
-  choisir() {
-    const { rencontre: r } = this;
-    // L'hôte revient à ses règles, et y emmène l'invité ; l'invité ne peut que partir.
-    const choix = new ChoixReseau(this, r, () => (r.hote ? r.preparer() : this.partir(() => this.montrer())));
-    this.vue = (quoi) => {
-      if (quoi === 'depart') this.salle();
-      else choix.maj();
-    };
-  }
-
-  async jouer() {
-    const { jeu, rencontre: r } = this;
-    const { combat } = r;
-    const { arene, regles, joueurs } = combat;
-    const [premier, second] = joueurs;
-    this.vue = null;
-    this.enCharge = true;
-    // Une autre lecture est peut-être en cours : on recommence quand elle est finie.
-    while (r.combat === combat && r.partie?.combat !== combat) {
-      await jeu.lancer(arene, regles, {
-        joueur: premier.perso,
-        adversaire: second.perso,
-        teintes: { joueur: premier.teinte, adversaire: second.teinte },
-        duel: joueurs.map(({ nom }, i) => ({ nom, pseudo: r.joueurs[i].pseudo || null })),
-        creer: (donnees) => new PartieReseau(donnees, r),
-      });
-      await new Promise((suite) => { setTimeout(suite, 50); });
-    }
-    this.enCharge = false;
-    // Entre-temps, l'autre a pu partir, vouloir changer de combattant, ou lancer le combat suivant.
-    if (r.fin || r.etape !== 'combat') jeu.quitter(() => this.montrer());
-    else if (r.combat !== combat) this.jouer();
-  }
-
-  // La pause vaut pour les deux, et l'on repart quand les deux sont prêts.
-  pause(partie, prefere) {
-    const { menus, jeu, rencontre: r } = this;
-    r.suspendre();
-    menus.afficher('ecran voile commun', `<div class="panneau"><h2>Pause</h2><p class="info absence"></p>
-      ${bouton('reprendre', 'Reprendre', ' gros')}
-      ${bouton('coups', 'Liste des coups')}
-      ${bouton('commandes', 'Commandes et réglages')}
-      ${bouton('changer', 'Changer de combattants')}
-      ${bouton('quitter', 'Quitter la partie')}</div>`, () => jeu.reprendre(), prefere);
-    menus.clic('[data-a]', ({ dataset: { a } }) => {
-      const ici = () => this.pause(partie, `[data-a="${a}"]`);
-      if (a === 'coups') menus.coups(partie.fiches[r.moi], ici);
-      else if (a === 'commandes') menus.commandes('manette', ici);
-      else if (a === 'changer') r.changer();
-      else if (a === 'quitter') jeu.quitter(() => this.raccrocher());
-      else jeu.reprendre();
-    });
-    const { racine } = menus;
-    const [mot, reprendre] = [racine.querySelector('.absence'), racine.querySelector('[data-a="reprendre"]')];
-    menus.vivant = () => {
-      if (!r.pause) return;
-      const texte = this.motDePause();
-      if (mot.innerHTML !== texte) mot.innerHTML = texte;
-      const pret = r.pause.prets[r.moi];
-      reprendre.classList.toggle('attend', pret);
-      const titre = pret ? `On attend ${r.nom(r.lui)}` : 'Reprendre';
-      if (reprendre.textContent !== titre) reprendre.textContent = titre;
-    };
-    menus.vivant();
-    this.vue = () => { if (!r.pause) jeu.reprendre(); };
-  }
-
-  motDePause() {
-    const { nom, rencontre: r } = this;
-    const { par, prets } = r.pause;
-    if (r.membre.lien.silence > SILENCE) {
-      // Sa page s'est peut-être fermée : le code du moment le ramène ici.
-      const code = r.hote && r.absent && r.code?.fin > performance.now() ? ` Pour revenir après avoir fermé le jeu : code\u00a0<b>${r.code.code}</b>.` : '';
-      return `On n’entend plus ${nom}. Le combat reprendra à son retour.${code}`;
-    }
-    if (prets[r.lui]) return `${nom} n’attend plus que vous.`;
-    return par === r.lui ? `${nom} a mis le jeu en pause.` : 'Le jeu est en pause sur les deux écrans.';
+  // ---------- en combat ----------
+  // Sa page s'est peut-être fermée : le code du moment le ramène ici.
+  get secours() {
+    const { hote, absent, code } = this.rencontre;
+    return hote && absent && code?.fin > performance.now() ? ` Pour revenir après avoir fermé le jeu : code\u00a0<b>${code.code}</b>.` : '';
   }
 
   resultats(partie) {
-    const { multi, menus: { racine }, jeu, rencontre: r } = this;
+    const { jeu, rencontre: r } = this;
     const { gagnant } = partie.monde.resultat;
     if (gagnant !== null) this.manches[gagnant] += 1;
-    multi.bilan(partie, {
+    this.multi.bilan(partie, {
       manches: this.manches,
       boutons: [['encore', 'Revanche'], ['changer', 'Changer de combattants'], ['quitter', 'Quitter la partie']],
       retour: 'changer', // ○ ne coupe pas la connexion
@@ -342,12 +234,6 @@ export class Wifi {
         this.vue?.();
       },
     });
-    const encore = racine.querySelector('[data-a="encore"]');
-    this.vue = () => {
-      const [mien, sien] = [r.souhaits[r.moi], r.souhaits[r.lui]];
-      encore.classList.toggle('attend', mien);
-      encore.textContent = mien ? `On attend ${r.nom(r.lui)}` : sien ? `Revanche : ${r.nom(r.lui)} vous attend` : 'Revanche';
-    };
-    this.vue();
+    this.accorder('Revanche');
   }
 }

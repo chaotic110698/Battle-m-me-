@@ -23,16 +23,23 @@ export const texteDe = (lu) => (typeof lu === 'string' ? permis(lu).slice(0, 48)
 // Le personnage et la teinte de quelqu'un, ou `null` : il n'a encore rien choisi.
 export const combattantDe = (lu) => (connu(lu?.[0]) ? [lu[0], teinteDe(lu[1])] : null);
 
-// Les manches d'un match ; ce qui suit une manche illisible ne compte pas.
+// Ce qui distingue un combat ou une manche de tous les autres.
+export const cleDe = (lu) => (typeof lu === 'string' && /^[0-9a-f]{1,48}$/.test(lu) ? lu : null);
+
+// Les manches d'un match ; ce qui suit une manche illisible ne compte pas. Une manche sans clé a pour identité son rang.
 export function manchesDe(lues) {
   const bonnes = [];
   for (const manche of Array.isArray(lues) ? lues : []) {
-    const { gagnant, kos } = manche ?? {};
+    const { gagnant, kos, cle } = manche ?? {};
     if (!entier(gagnant, 2) || !entier(kos?.[0], 1000) || !entier(kos[1], 1000)) break;
-    bonnes.push({ gagnant, kos: [kos[0], kos[1]] });
+    bonnes.push({ gagnant, kos: [kos[0], kos[1]], cle: cleDe(cle) ?? `${bonnes.length}` });
   }
   return bonnes;
 }
+
+// Celles de `lues` qui ne sont pas parmi les `connues`. Deux appareils racontent la même manche, chacun à son heure : elle ne
+// compte qu'une fois.
+export const inedites = (connues, lues) => lues.filter(({ cle }, i) => ![...connues, ...lues.slice(0, i)].some((m) => m.cle === cle));
 
 // L'identité d'un salon, donnée par le serveur.
 export const salonDe = (lu) => (/^[0-9a-f]{24}$/.test(lu) ? lu : null);

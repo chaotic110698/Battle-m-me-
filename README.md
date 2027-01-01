@@ -4,7 +4,7 @@
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
 Sept combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla et Albert Einstein. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
-On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien.
+On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien. Les tournois vont jusqu'à 16 joueurs, sur un ou plusieurs appareils.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
 
@@ -32,7 +32,7 @@ Ouvrir `index.html` directement depuis le disque ne fonctionne pas.
 
 Dans le dépôt : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
 Chaque push teste, construit et publie ensuite le jeu (`.github/workflows/pages.yml`).
-Quand le Wi-Fi change, deux navigateurs s'affrontent en plus par [le vrai serveur](serveur/README.md) (`.github/workflows/wifi.yml`) ; un échec n'empêche pas de publier.
+Quand le Wi-Fi change, des navigateurs s'affrontent en plus par [le vrai serveur](serveur/README.md), puis y jouent un petit tournoi (`.github/workflows/wifi.yml`) ; un échec n'empêche pas de publier.
 Le mode « Deploy from a branch » ne fonctionne pas : il publie les sources sans les construire.
 
 ## Menus
@@ -49,6 +49,7 @@ Tout se navigue à la souris, au clavier (flèches ou Z Q S D, Entrée, Échap) 
 | Multijoueur → Deux joueurs | sur cet écran, chacun son appareil, avec ses propres règles |
 | Multijoueur → Tournoi | sur cet appareil, de 3 à 16 joueurs, en élimination directe ou en poules |
 | Multijoueur → Wi-Fi | deux appareils, chacun son écran, reliés par un code ou un QR code |
+| Multijoueur → Tournoi en réseau | un appareil tient le tableau et envoie les matchs aux autres |
 | Réglages | boutons et touches personnalisables, stick, aide, qualité graphique, sons, secousse de caméra |
 
 Les autres modes sont affichés « Bientôt ». Seul, l'adversaire est un bot ; à l'entraînement, c'est un mannequin réglable.
@@ -102,6 +103,22 @@ Le joueur du clavier choisit aussi à la souris. Les choix faits à deux sont re
 - **Poules** : une seule jusqu'à 5 joueurs, puis deux, trois ou quatre. Le classement compare les victoires, les matchs entre joueurs à égalité, l'écart de manches, puis l'écart de K.O.
 - **En cas d'erreur**, on annule la dernière manche. Un joueur peut changer de pseudo, déclarer forfait ou revenir.
 - L'annonce vocale utilise la voix française de l'appareil, s'il en a une : aucun pseudo ne part sur Internet.
+
+### Un tournoi sur plusieurs appareils
+
+Un appareil tient le tableau. Les autres lui sont prêtés : ce sont des « postes », et plusieurs matchs se jouent en même temps.
+
+1. Sur l'appareil qui organise : **Multijoueur → Tournoi en réseau → Organiser un tournoi**, puis les pseudos et le tirage au sort.
+2. **Prêtez des appareils** : téléphone, tablette ou ordinateur. Photographiez le QR code de la page « Postes », ou **Multijoueur → Wi-Fi → Rejoindre une partie**, puis tapez le code.
+3. **Les matchs partent tout seuls**, dès que deux joueurs et un poste sont libres. Le poste affiche leurs noms ; chacun vient y jouer et répond à l'appel.
+4. Le résultat s'inscrit dans le tableau, et le match suivant part, jusqu'au podium.
+
+- **Où se joue un match** : à deux sur un poste qui a deux manettes, ou un clavier et une manette. Sinon sur deux postes, avec un joueur devant chacun.
+- **La page « Postes »** montre qui joue où. On peut y choisir d'envoyer les matchs à la main, ou de jouer aussi sur l'appareil qui organise.
+- **Un match peut changer de poste** : choisissez-le dans le tableau, puis « Rappeler ce match ». Un joueur en retard ? Son match se reporte.
+- **Rien ne se perd** : un poste coupé, verrouillé ou rechargé retrouve sa place et son match. Si l'appareil qui organise se ferme, « Reprendre » rouvre le tournoi, et les postes y reviennent.
+- C'est le même tournoi que sur un seul appareil : on peut le commencer d'une façon et le finir de l'autre.
+- Tous les appareils ont besoin d'Internet, et de la même version du jeu. Le tableau accepte 16 postes.
 
 ## Graphismes
 
@@ -358,7 +375,7 @@ Tout est dans `src/multi/`. Le solo n'en charge rien : une erreur là-bas ne peu
 
 - `appareils.js` : le clavier, chaque manette et l'écran tactile. `commandes(appareil)` donne des commandes qui n'écoutent que lui.
 - `choix.js` : l'écran des combattants à deux mains. `appel.js` : qui prend quel appareil. `multi.js` : règles, pause et résultats.
-- `tournoi.js` : tirage, poules, tableau, forfaits et podium, sans rien afficher. `tournois.js` : ses écrans. `pseudos.js` et `saisie.js` : les noms et leur grille de lettres. `voix.js` : l'annonce des joueurs.
+- `tournoi.js` : tirage, poules, tableau, forfaits et podium, sans rien afficher. `tournois.js` : ses écrans. `feuille.js` : un match, de l'appel au résultat. `pseudos.js` et `saisie.js` : les noms et leur grille de lettres. `voix.js` : l'annonce des joueurs.
 - `partie.js` reçoit `duel`, la liste des personnes et de leurs commandes. Sans elle, le second combattant est le bot ou le mannequin.
 - `tests/multi.test.js` vérifie que chaque appareil ne commande que son joueur, et qu'aucun camp n'est avantagé : deux joueurs aux gestes en miroir obtiennent toujours le même résultat. `tests/tournoi.test.js` joue des tournois entiers, de 3 à 16 joueurs.
 
@@ -369,8 +386,16 @@ Chaque appareil a son propre combat, et n'envoie à l'autre que ses commandes. Q
 - `reseau/ligne.js` parle au [serveur](serveur/README.md), `lien.js` à l'autre appareil, en direct dès que possible. `courrier.js` garantit que les messages arrivent tous, dans l'ordre. `salon.js` réunit le tout.
 - `reseau/session.js` : le combat partagé. `photo.js` note l'état du monde et le remet comme il était ; `paquets.js` range les commandes en quelques octets.
 - `sim/calcul.js` : Safari et Chrome n'ont pas tout à fait le même sinus. Pendant ces combats, et seulement là, le jeu utilise le sien.
-- `multi/rencontre.js` : qui est là, qui est prêt, qui a mis en pause, sans rien afficher. `wifi.js` et `choix-reseau.js` : les écrans. `partie-reseau.js` : le combat affiché.
+- `multi/rencontre.js` : qui est là, qui est prêt, qui a mis en pause, sans rien afficher. `vis-a-vis.js`, `wifi.js` et `choix-reseau.js` : les écrans. `partie-reseau.js` : le combat affiché.
+- `multi/recu.js` vérifie tout ce qui vient d'un autre appareil, comme n'importe quelle saisie.
 - `tests/reseau.test.js` joue des combats entiers entre deux mondes séparés par un réseau lent qui perd des paquets : ils doivent finir identiques. `salon.test.js`, `rencontre.test.js` et `serveur.test.js` coupent les lignes, relisent les pages et tapent de faux codes.
+
+### Un tournoi en réseau
+
+- `multi/regie.js` tourne sur l'appareil qui organise : quels postes sont là, qui joue où. `poste.js` tourne sur chaque appareil prêté. Chacun répète tout son état, et l'autre s'y conforme : une coupure ou un message perdu ne laisse rien de faux. Seule la régie écrit dans le tournoi.
+- `organisateur.js` : les écrans de `tournois.js`, plus les postes. `renfort.js` : l'attente d'un appareil prêté. `service.js` : ce qu'il montre quand un match arrive.
+- `a-distance.js` : un match joué sur deux postes. Il s'appuie sur `vis-a-vis.js`, comme une partie en Wi-Fi.
+- `tests/regie.test.js` joue des tournois entiers entre une régie et des postes qui se coupent, se rechargent, se font rappeler ou s'en vont : pas une manche ne doit manquer, ni compter deux fois.
 
 ## Crédits
 

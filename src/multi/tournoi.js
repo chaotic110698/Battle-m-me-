@@ -2,7 +2,7 @@
 // Rien ici ne connaît d'écran ni d'appareil : tout tient dans un objet simple, enregistré tel quel et envoyable ailleurs.
 //
 //   { version, formule, manches, petiteFinale, joueurs: [{ pseudo, forfait }], poules: [[joueur, …], …],
-//     matchs: [{ id, poule | tour, place, de: [source, source], manches: [{ gagnant, kos }], ordre }] }
+//     matchs: [{ id, poule | tour, place, de: [source, source], manches: [{ gagnant, kos, cle }], ordre }] }
 //
 // Un joueur est désigné par son rang dans `joueurs`. Une source dit d'où vient celui qui jouera : { joueur }, { vainqueur } ou
 // { perdant } d'un match, { poule, rang }, ou { trio } (voir `trio`). Qui joue, le score et le vainqueur se déduisent toujours
@@ -100,6 +100,8 @@ export const aCommence = (t) => t.matchs.some(commence);
 
 // Manches gagnées par chacun.
 export const score = (match) => [0, 1].map((cote) => match.manches.filter((m) => m.gagnant === cote).length);
+// Ce match s'est-il joué jusqu'au bout ? `requises` : manches à gagner ; une feuille de match (feuille.js) le dit elle-même.
+export const decide = (match, requises = match.requises) => score(match).some((n) => n >= requises);
 
 // Ceux qui jouent ce match : [joueur | null, joueur | null].
 export const joueursDe = (t, match) => match.de.map((source) => qui(t, source));
@@ -172,11 +174,12 @@ export function prets(t, occupes = []) {
     .map(({ match }) => match);
 }
 
-// Une manche vient d'être gagnée (0 : à gauche, 1 : à droite). Renvoie vrai si le match est fini.
-export function noter(t, id, gagnant, kos = [0, 0]) {
+// Une manche vient d'être gagnée (0 : à gauche, 1 : à droite). `cle` : son identité, si plusieurs appareils la racontent
+// (voir recu.js). Renvoie vrai si le match est fini.
+export function noter(t, id, gagnant, kos = [0, 0], cle = undefined) {
   const match = trouver(t, id);
   if (vainqueur(t, match) !== null) return true;
-  match.manches.push({ gagnant, kos: [...kos] });
+  match.manches.push({ gagnant, kos: [...kos], ...(cle && { cle }) });
   match.ordre = 1 + Math.max(0, ...t.matchs.map((m) => m.ordre ?? 0));
   return vainqueur(t, match) !== null;
 }

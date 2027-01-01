@@ -1,4 +1,5 @@
-# Essaie le jeu en Wi-Fi pour de vrai, avec le serveur en ligne : deux navigateurs s'y retrouvent et se battent.
+# Essaie le jeu en Wi-Fi pour de vrai, avec le serveur en ligne : deux navigateurs s'y retrouvent et se battent, puis trois
+# jouent un petit tournoi.
 # À part de la publication : si le serveur est en panne, le jeu se publie quand même.
 name: Essayer le Wi-Fi
 
@@ -35,6 +36,8 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
       - run: node tests/en-ligne/wifi.mjs
+      - run: node tests/en-ligne/tournoi.mjs
+        if: success() || failure()
       # En dernier : après ses faux codes, le serveur fait patienter cette machine une minute.
       - run: node tests/en-ligne/serveur.mjs
         if: success() || failure()

@@ -37,6 +37,7 @@ export class Menus {
     this.racine.dataset.ecran = classe;
     this.racine.className = `${classe}${meme ? '' : ' entre'}`;
     this.racine.innerHTML = html;
+    if (!meme) this.racine.scrollTop = 0; // un nouvel écran se lit depuis le haut
     this.jeu.cadrer?.(classe.includes('accueil') ? 'accueil' : /menu|regles/.test(classe) ? 'menu' : 'fond');
     this.racine.hidden = false;
     this.retour = retour ?? (() => {});

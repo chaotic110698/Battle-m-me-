@@ -1,6 +1,6 @@
 // Tournois sur un seul appareil : inscriptions, réglages, tableau, appel des joueurs et podium.
 // Aucun pseudo n'est lié à une manette : avant chaque match, le jeu appelle les deux joueurs, et chacun en prend une.
-// Tout s'enregistre à mesure : on peut fermer le jeu et reprendre le tournoi plus tard.
+// Tout s'enregistre à mesure : on peut fermer le jeu et reprendre le tournoi plus tard, ici ou en réseau (organisateur.js).
 import './tournois.css';
 import { ARENES } from '../data/arena.js';
 import { PERSONNAGES } from '../data/personnages.js';
@@ -9,9 +9,11 @@ import { REGLES_PAR_DEFAUT } from '../data/regles.js';
 import { sauverReglages } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
 import { echapper } from '../ui/libelles.js';
+import { TEXTE, bouton, cartes, pluriel } from './briques.js';
 import { Feuille } from './feuille.js';
 import { ecrire, lire } from './memoire.js';
 import { connus, oublier, pareils, retenir } from './pseudos.js';
+import { reseauDe } from './regie.js';
 import { Saisie } from './saisie.js';
 import {
   FORMULES, JOUEURS, aCommence, annuler, classement, corrigible, creer, declarerForfait, finie, joueursDe, lettre, nomMatch, nomSource, nomTour, noter,
@@ -20,12 +22,10 @@ import {
 import { annoncer, taire } from './voix.js';
 
 const CLE = 'battle-meme-tournoi';
-const TEXTE = '\uFE0E'; // force le dessin en texte d'un symbole, au lieu d'un émoji
 const HASARD = 'hasard';
 const ONGLETS = { poules: 'Poules', tableau: 'Tableau', joueurs: 'Joueurs' };
 
 const ouiNon = (v) => (v ? 'Oui' : 'Non');
-const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 const REGLAGES = [
   { cle: 'formule', nom: 'Formule', valeurs: Object.keys(FORMULES), texte: (v) => FORMULES[v] },
   { cle: 'manches', nom: 'Pour gagner un match', valeurs: [1, 2, 3], texte: (v) => pluriel(v, 'manche') },
@@ -34,14 +34,20 @@ const REGLAGES = [
   { cle: 'voix', nom: 'Annonce vocale', valeurs: [true, false], texte: ouiNon },
 ];
 
-// Le tournoi enregistré, s'il y en a un d'utilisable : { tournoi, regles, arene, voix, combattants }.
+// Le tournoi enregistré, s'il y en a un d'utilisable : { tournoi, regles, arene, voix, combattants, reseau }. `reseau` ne sert
+// qu'à qui le gère en réseau (regie.js).
 function retrouver() {
   const lu = lire(CLE);
   const tournoi = relire(lu?.tournoi);
   if (!tournoi) return null;
   const connu = (c) => (PERSONNAGES.some((p) => p.id === c?.[0]) && c[1] >= 0 && c[1] < NOMBRE_TEINTES ? c : null);
-  return { tournoi, regles: { ...REGLES_PAR_DEFAUT, ...lu.regles }, arene: lu.arene ?? HASARD, voix: lu.voix !== false, combattants: tournoi.joueurs.map((_, j) => connu(lu.combattants?.[j])) };
+  return {
+    tournoi, regles: { ...REGLES_PAR_DEFAUT, ...lu.regles }, arene: lu.arene ?? HASARD, voix: lu.voix !== false,
+    combattants: tournoi.joueurs.map((_, j) => connu(lu.combattants?.[j])), reseau: reseauDe(lu.reseau),
+  };
 }
+
+let enregistre = retrouver(); // un seul tournoi à la fois, le même sur cet appareil ou en réseau
 
 export class Tournois {
   // `multi` : ce que partagent les écrans à plusieurs (voir multi.js).
@@ -49,9 +55,21 @@ export class Tournois {
     const { menus, navigation, reglages, jeu } = multi;
     Object.assign(this, { multi, menus, navigation, reglages, jeu });
     this.inscrits = [];
-    this.actuel = retrouver();
     this.vue = {}; // ce que montre le tableau : { onglet, match, joueur }
     this.sortie = () => {}; // l'écran d'où l'on est venu
+  }
+
+  get actuel() {
+    return enregistre;
+  }
+
+  set actuel(nouveau) {
+    enregistre = nouveau;
+  }
+
+  // Une autre page de cet appareil l'a peut-être fait avancer.
+  relire() {
+    enregistre = retrouver() ?? enregistre;
   }
 
   garder() {
@@ -63,19 +81,34 @@ export class Tournois {
   }
 
   ouvrir(retour) {
-    const { menus, actuel } = this;
     this.sortie = retour;
-    if (!actuel) return this.inscrire(retour);
-    const { tournoi: t } = actuel;
-    const carte = (action, icone, nom, desc, i) => `<button class="nav carte-menu" type="button" data-a="${action}" style="--i:${i}"><i>${icone}${TEXTE}</i><strong>${nom}</strong><small>${desc}</small></button>`;
-    menus.afficher('ecran menu commun', `${menus.entete('Tournoi')}<div class="grille">
-      ${termine(t) ? carte('podium', '♛', 'Voir le podium', pluriel(t.joueurs.length, 'joueur'), 0) : carte('reprendre', '▶', 'Reprendre', `${phase(t)} · ${pluriel(t.joueurs.length, 'joueur')}`, 0)}
-      ${carte('nouveau', '✚', 'Nouveau tournoi', termine(t) ? 'De 3 à 16 joueurs, sur cet appareil' : 'Il remplacera celui-ci dès le tirage au sort', 1)}</div>${menus.pied()}`, retour, '.carte-menu');
-    menus.clic('[data-a]', ({ dataset: { a } }) => {
-      if (a === 'podium') this.podium();
-      else if (a === 'reprendre') this.revenir();
-      else this.inscrire(() => this.ouvrir(retour));
-    });
+    this.relire();
+    if (this.actuel) this.proposer('Tournoi', this.entrees);
+    else this.inscrire(retour);
+  }
+
+  // Ce qu'on peut faire du tournoi enregistré.
+  get entrees() {
+    const { tournoi: t } = this.actuel;
+    const joueurs = pluriel(t.joueurs.length, 'joueur');
+    return [
+      termine(t) ? ['podium', '♛', 'Voir le podium', joueurs] : ['revenir', '▶', 'Reprendre', `${phase(t)} · ${joueurs}`],
+      ['nouveau', '✚', 'Nouveau tournoi', termine(t) ? 'De 3 à 16 joueurs' : 'Il remplacera celui-ci dès le tirage au sort'],
+    ];
+  }
+
+  proposer(titre, entrees, prefere = '.carte-menu') {
+    const { menus } = this;
+    menus.afficher('ecran menu commun', `${menus.entete(titre)}${cartes(entrees)}${menus.pied()}`, this.sortie, prefere);
+    menus.clic('[data-a]', ({ dataset: { a } }) => this[a]());
+  }
+
+  nouveau() {
+    this.inscrire(() => this.ouvrir(this.sortie));
+  }
+
+  quitter() {
+    this.sortie();
   }
 
   // ---------- inscriptions ----------
@@ -153,7 +186,10 @@ export class Tournois {
 
   tirer(pseudos, { formule, manches, petiteFinale, arene, voix }) {
     const tournoi = creer({ pseudos, formule, manches, petiteFinale });
-    this.actuel = { tournoi, regles: this.multi.reglesDuel(), arene, voix, combattants: pseudos.map(() => null) };
+    this.actuel = {
+      tournoi, regles: this.multi.reglesDuel(), arene, voix, combattants: pseudos.map(() => null),
+      reseau: reseauDe({ ...this.actuel?.reseau, ordres: [], reportes: [] }), // les mêmes postes
+    };
     this.vue = {};
     this.garder();
     this.tableau();
@@ -161,39 +197,75 @@ export class Tournois {
 
   // ---------- le tableau : à gauche ce qu'on a choisi, à droite tout le tournoi ----------
 
-  tableau(prefere = '[data-a]') {
-    const { menus, vue, actuel: { tournoi: t } } = this;
-    taire();
-    const onglets = Object.keys(ONGLETS).filter((o) => o !== 'poules' || t.poules.length);
-    const [suivant = null] = prets(t);
+  // Ses pages : { clé: nom }.
+  get onglets() {
+    const { poules, ...autres } = ONGLETS;
+    return this.actuel.tournoi.poules.length ? ONGLETS : autres;
+  }
+
+  // Les matchs que l'on peut appeler.
+  get prets() {
+    return prets(this.actuel.tournoi);
+  }
+
+  // Ce que l'on regarde tant qu'on n'a rien choisi : le prochain match.
+  situer() {
+    const { vue, prets: [suivant] } = this;
     vue.onglet ??= suivant?.poule !== undefined ? 'poules' : 'tableau';
     vue.match ??= suivant?.id ?? null;
-    const pret = new Set(prets(t).map((m) => m.id));
-    const contenu = { poules: () => this.poules(pret), tableau: () => this.arbre(pret), joueurs: () => this.joueurs() }[vue.onglet]();
-    menus.afficher('ecran commun tournoi', `<header><button class="nav retour" type="button" data-retour>◀ Quitter</button><h2>${phase(t)}</h2>
-        <nav class="onglets">${onglets.map((o) => `<button class="nav onglet${o === vue.onglet ? ' actif' : ''}" type="button" data-onglet="${o}">${ONGLETS[o]}</button>`).join('')}</nav></header>
-      <div class="volets"><section class="volet">${vue.onglet === 'joueurs' ? this.voletJoueur() : this.voletMatch(pret)}</section>${contenu}</div>
-      <footer><span><kbd>✕</kbd> choisir</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de page</span><span><kbd>○</kbd> quitter : le tournoi est enregistré</span></footer>`, this.sortie, prefere);
+  }
+
+  // Ce que montre une page, à gauche et à droite.
+  contenu(onglet) {
+    const pret = new Set(this.prets.map((m) => m.id));
+    if (onglet === 'joueurs') return [this.voletJoueur(), this.joueurs()];
+    return [this.voletMatch(pret), onglet === 'poules' ? this.poules(pret) : this.arbre(pret)];
+  }
+
+  // Ce que fait ○, en haut et en bas de l'écran.
+  get issue() {
+    return ['Quitter', 'quitter : le tournoi est enregistré'];
+  }
+
+  get page() {
+    const { vue, onglets, issue: [court, long] } = this;
+    const [volet, corps] = this.contenu(vue.onglet);
+    return `<header><button class="nav retour" type="button" data-retour>◀ ${court}</button><h2>${phase(this.actuel.tournoi)}</h2>
+        <nav class="onglets">${Object.entries(onglets).map(([o, nom]) => `<button class="nav onglet${o === vue.onglet ? ' actif' : ''}" type="button" data-onglet="${o}">${nom}</button>`).join('')}</nav></header>
+      <div class="volets"><section class="volet">${volet}</section>${corps}</div>
+      <footer><span><kbd>✕</kbd> choisir</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de page</span><span><kbd>○</kbd> ${long}</span></footer>`;
+  }
+
+  tableau(prefere = '[data-a]') {
+    const { menus, menus: { racine }, vue } = this;
+    this.situer();
+    menus.afficher('ecran commun tournoi', this.page, () => this.quitter(), prefere);
     const tourner = (onglet) => {
       Object.assign(vue, { onglet });
       this.tableau('.onglet.actif');
+      racine.scrollTop = 0;
     };
+    // Ce qu'on vient de choisir s'ouvre à gauche, ou tout en haut quand l'écran est étroit : on doit le voir.
+    const montrer = () => racine.querySelector('.volet').scrollIntoView({ block: 'nearest' });
     this.navigation.epaules = (sens) => {
+      const cles = Object.keys(this.onglets);
       this.jeu.son('curseur');
-      tourner(onglets[(onglets.indexOf(vue.onglet) + sens + onglets.length) % onglets.length]);
+      tourner(cles[(cles.indexOf(vue.onglet) + sens + cles.length) % cles.length]);
     };
     menus.clic('.onglet', (b) => tourner(b.dataset.onglet));
-    menus.clic('[data-match]', (b) => {
-      vue.match = b.dataset.match;
+    menus.clic('[data-match]', ({ dataset: { match: id } }) => {
+      Object.assign(vue, { match: id, onglet: trouver(this.actuel.tournoi, id).poule === undefined ? 'tableau' : 'poules' });
       // Rien à faire de ce match : la sélection reste dessus.
       this.tableau('[data-a]:not([data-discret])');
-      if (!menus.racine.querySelector('[data-a]:not([data-discret])')) this.navigation.choisir(menus.racine.querySelector(`[data-match="${vue.match}"]`));
+      if (!racine.querySelector('[data-a]:not([data-discret])')) this.navigation.choisir(racine.querySelector(`[data-match="${id}"]`));
+      montrer();
     });
     menus.clic('[data-joueur]', (b) => {
       vue.joueur = Number(b.dataset.joueur);
       this.tableau();
+      montrer();
     });
-    menus.clic('[data-a]', ({ dataset: { a } }) => this[a]());
+    menus.clic('[data-a]', (b) => this[b.dataset.a](b));
   }
 
   // Un joueur, ou d'où il viendra.
@@ -205,24 +277,45 @@ export class Tournois {
 
   voletMatch(pret) {
     const { vue, actuel: { tournoi: t } } = this;
-    if (termine(t) && !vue.match) return `<h3>C’est fini !</h3><button class="nav gros" type="button" data-a="podium">Voir le podium</button>`;
+    if (termine(t) && !vue.match) return `<h3>C’est fini !</h3>${bouton('podium', 'Voir le podium', ' gros')}`;
     const match = trouver(t, vue.match);
-    const gagnant = vainqueur(t, match);
-    const manche = match.manches.length + 1;
-    const points = match.manches.length ? score(match).join(' – ') : gagnant === null ? 'VS' : 'Forfait';
     const ensuite = prets(t).filter((m) => m !== match).slice(0, 2);
-    return `<h3>${nomMatch(t, match)}${pret.has(match.id) && t.manches > 1 ? ` · manche ${manche}` : ''}</h3>
-      <div class="duel">${[0, 1].map((cote) => `<strong${gagnant === cote ? ' class="gagne"' : ''}>${this.nomDe(match, cote)}</strong>`).join(`<em>${points}</em>`)}</div>
-      ${pret.has(match.id) ? '<button class="nav gros" type="button" data-a="appeler">Appeler</button>' : ''}
-      ${termine(t) ? '<button class="nav gros" type="button" data-a="podium">Voir le podium</button>' : ''}
-      ${corrigible(t, match.id) ? `<button class="nav" type="button" data-a="corriger">${gagnant === null || t.manches > 1 ? 'Annuler la dernière manche' : 'Annuler ce résultat'}</button>` : ''}
-      ${aCommence(t) ? '' : '<button class="nav" type="button" data-a="retirer" data-discret>Refaire le tirage</button>'}
-      ${pret.has(match.id) && ensuite.length ? `<p class="info">Ensuite : ${ensuite.map((m) => this.noms(m).map(echapper).join(' contre ')).join(', puis ')}</p>` : ''}
-      ${gagnant === null && !pret.has(match.id) ? '<p class="info">Ce match attend ses joueurs.</p>' : ''}`;
+    return `${this.duel(match)}
+      ${pret.has(match.id) ? bouton('appeler', 'Appeler', ' gros') : ''}
+      ${termine(t) ? bouton('podium', 'Voir le podium', ' gros') : ''}
+      ${this.repentir(match)}${this.nouveauTirage}
+      ${pret.has(match.id) && ensuite.length ? `<p class="info">Ensuite : ${ensuite.map((m) => this.affiche(m)).join(', puis ')}</p>` : ''}
+      ${joueursDe(t, match).includes(null) ? '<p class="info">Ce match attend ses joueurs.</p>' : ''}`;
+  }
+
+  // Un match en grand : son nom, ses joueurs et son score.
+  duel(match) {
+    const { tournoi: t } = this.actuel;
+    const gagnant = vainqueur(t, match);
+    const points = match.manches.length ? score(match).join(' – ') : gagnant === null ? 'VS' : 'Forfait';
+    const enCours = t.manches > 1 && gagnant === null && !joueursDe(t, match).includes(null);
+    return `<h3>${nomMatch(t, match)}${enCours ? ` · manche ${match.manches.length + 1}` : ''}</h3>
+      <div class="duel">${[0, 1].map((cote) => `<strong${gagnant === cote ? ' class="gagne"' : ''}>${this.nomDe(match, cote)}</strong>`).join(`<em>${points}</em>`)}</div>`;
+  }
+
+  // On s'est trompé : la dernière manche notée ne compte plus.
+  repentir(match) {
+    const { tournoi: t } = this.actuel;
+    if (!corrigible(t, match.id)) return '';
+    return bouton('corriger', vainqueur(t, match) === null || t.manches > 1 ? 'Annuler la dernière manche' : 'Annuler ce résultat');
+  }
+
+  get nouveauTirage() {
+    return aCommence(this.actuel.tournoi) ? '' : '<button class="nav" type="button" data-a="retirer" data-discret>Refaire le tirage</button>';
   }
 
   noms(match) {
     return joueursDe(this.actuel.tournoi, match).map((j) => this.pseudo(j));
+  }
+
+  // « Hugo contre Nina », prêt à être écrit dans une page.
+  affiche(match) {
+    return this.noms(match).map(echapper).join(' contre ');
   }
 
   // Les classes et le score d'un côté d'un match, partout où on le montre.
@@ -242,6 +335,11 @@ export class Tournois {
     return `${pret.has(match.id) ? ' pret' : ''}${match.id === this.vue.match ? ' vu' : ''}`;
   }
 
+  // Ce qu'on ajoute à un match du tableau. Rien, quand tout se joue ici.
+  marque() {
+    return '';
+  }
+
   arbre(pret) {
     const { tournoi: t } = this.actuel;
     const matchs = t.matchs.filter((m) => m.tour !== undefined);
@@ -249,7 +347,7 @@ export class Tournois {
     const rangees = 2 ** (tours - 1);
     const carte = (match) => {
       const lignes = [0, 1].map((c) => this.cote(match, c)).map(({ classe, nom, points }) => `<span class="${classe}"><b>${nom}</b><em>${points}</em></span>`).join('');
-      return `<button class="nav carte-match${this.classes(match, pret)}" type="button" data-match="${match.id}">${lignes}</button>`;
+      return `<button class="nav carte-match${this.classes(match, pret)}" type="button" data-match="${match.id}">${lignes}${this.marque(match)}</button>`;
     };
     // Une case du tableau s'étend sur toutes les rangées dont elle rassemble les gagnants : les traits tombent juste.
     const cellules = Array.from({ length: tours }, (_, tour) => Array.from({ length: rangees / 2 ** tour }, (_vide, place) => {
@@ -372,17 +470,18 @@ export class Tournois {
         joueurs: joueurs.map((j) => ({ nom: this.pseudo(j), combattant: combattants[j] })),
       },
       note: ensuite ? `Ensuite : ${this.noms(ensuite).join(' contre ')}` : '',
-      surCombattants: (feuille) => {
-        joueurs.forEach((j, i) => { combattants[j] = feuille.joueurs[i].combattant; });
-        this.garder();
+      surChangement: (quoi) => {
+        const { match: { joueurs: presents, manches } } = multi.feuille;
+        if (quoi === 'combattants') joueurs.forEach((j, i) => { combattants[j] = presents[i].combattant; });
+        if (quoi === 'manche') this.vue = noter(t, id, manches.at(-1).gagnant, manches.at(-1).kos) ? {} : { match: id };
+        if (quoi !== 'etape') this.garder();
       },
-      surManche: ({ manches }) => {
-        const { gagnant, kos } = manches.at(-1);
-        this.vue = noter(t, id, gagnant, kos) ? {} : { match: id };
-        this.garder();
+      sortir: () => {
+        taire();
+        if (termine(t)) this.podium();
+        else this.tableau();
       },
-      sortir: () => (termine(t) ? this.podium() : this.tableau()),
-      mots: { fini: () => (termine(t) ? 'Voir le podium' : 'Continuer'), reste: 'Revenir au tableau' },
+      mot: () => (termine(t) ? 'Voir le podium' : vainqueur(t, match) !== null ? 'Continuer' : 'Revenir au tableau'),
     });
     const appel = multi.feuille.appeler();
     if (!voix) return;
@@ -400,9 +499,7 @@ export class Tournois {
     menus.afficher('ecran resultats commun podium', `${champion ? `<img class="champion" src="${portrait(...champion).corps}" alt="" draggable="false">` : ''}
       <div class="bilan"><p class="sacre">Victoire</p><h2>${echapper(this.pseudo(premier))}</h2><p class="de">remporte le tournoi</p>
         <ol>${places.map((joueurs, i) => `<li><em>${['1er', '2e', '3e'][i]}</em><b>${joueurs.map((j) => echapper(this.pseudo(j))).join(' et ')}</b></li>`).join('')}</ol>
-        <button class="nav gros" type="button" data-a="encore">Nouveau tournoi</button>
-        <button class="nav" type="button" data-a="revenir">Voir le tableau</button>
-        <button class="nav" type="button" data-a="sortie">Quitter</button></div>`, this.sortie);
+        ${bouton('encore', 'Nouveau tournoi', ' gros')}${bouton('revenir', 'Voir le tableau')}${bouton('quitter', 'Quitter')}</div>`, () => this.quitter());
     menus.clic('[data-a]', ({ dataset: { a } }) => this[a]());
     if (voix) annoncer(`${this.pseudo(premier)} remporte le tournoi !`, this.reglages.sons);
   }

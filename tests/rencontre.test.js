@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARENES } from '../src/data/arena.js';
 import { REGLES_PAR_DEFAUT } from '../src/data/regles.js';
-import { reglesDe } from '../src/multi/recu.js';
+import { inedites, manchesDe, reglesDe } from '../src/multi/recu.js';
 import { Rencontre } from '../src/multi/rencontre.js';
 import { FauxServeur } from './serveur.js';
 
@@ -20,9 +20,9 @@ function appareil(serveur, t, reste) {
 }
 
 // Max a ouvert une partie, Léa y est entrée.
-async function deux(t, { regles = { ...REGLES_PAR_DEFAUT, vies: 2 } } = {}) {
+async function deux(t, { regles = { ...REGLES_PAR_DEFAUT, vies: 2 }, places = 1 } = {}) {
   const serveur = new FauxServeur();
-  const max = appareil(serveur, t, { role: 'hote', pseudo: 'Max', arene: 'plate', regles });
+  const max = appareil(serveur, t, { role: 'hote', pseudo: 'Max', arene: 'plate', regles, places });
   await jusqua(() => max.code, 'le code');
   const lea = appareil(serveur, t, { role: 'invite', code: max.code.code, pseudo: 'Léa' });
   await jusqua(() => max.membre && lea.membre && lea.arene.id === 'plate', 'les présentations');
@@ -98,9 +98,12 @@ test('une revanche se veut à deux, un seul suffit pour changer de combattant', 
   lea.encore();
   await jusqua(() => max.souhaits[1], 'Léa veut une revanche');
   assert.equal(max.numero, 1);
+  const { cle } = max.combat;
   max.encore();
   await jusqua(() => lea.numero === 2, 'la revanche');
   assert.deepEqual([lea.combat, lea.souhaits], [max.combat, [false, false]]);
+  assert.match(cle, /^[0-9a-f]{48}$/);
+  assert.notEqual(max.combat.cle, cle, 'aucun combat n’a la clé d’un autre');
   // Léa demande à changer pendant que Max lance encore une revanche : c'est le combat lancé qui compte.
   lea.encore();
   await jusqua(() => max.souhaits[1], 'encore');
@@ -130,17 +133,36 @@ test('l’un part, l’autre le sait tout de suite', async (t) => {
   assert.equal(zoe.fin, 'depart');
 });
 
+test('« absent » : on ne l’entend plus, qu’il reste de la place chez l’hôte ou non', async (t) => {
+  for (const places of [1, 2]) {
+    const { max, lea } = await deux(t, { places });
+    assert.deepEqual([max.absent, lea.absent], [false, false], `${places} place(s)`);
+    lea.salon.ligne.fermer(); // sa connexion tombe, et ne revient pas
+    await jusqua(() => max.absent, 'on n’entend plus Léa');
+    assert.ok(max.membre, 'mais on l’attend');
+  }
+});
+
 test('deux versions du jeu ne jouent pas ensemble, et rien d’étrange ne passe', async (t) => {
   const { max, lea } = await deux(t);
   for (const m of [null, 3, {}, { t: 'constructor' }, { t: 'toString' }, { t: 'combat', numero: 9 }, { t: 'souhait', numero: 0 }, { t: 'choix', perso: '../x', teinte: 1e9, pose: 'oui' }]) lea.dire(m);
   await new Promise((suite) => { setTimeout(suite, 40); });
   assert.deepEqual([max.etape, max.numero, max.joueurs[1]], ['attente', 0, { pseudo: 'Léa', perso: 'stickman', teinte: 0, pose: false, pret: false }]);
-  max.dire({ t: 'combat', numero: 1, arene: 'ailleurs', regles: { vies: 1e9, vitesse: 'x', autre: 1 }, joueurs: [{ nom: '<img>', perso: 'x' }], delai: 900 });
+  max.dire({ t: 'combat', numero: 1, cle: '<b>', arene: 'ailleurs', regles: { vies: 1e9, vitesse: 'x', autre: 1 }, joueurs: [{ nom: '<img>', perso: 'x' }], delai: 900 });
   await jusqua(() => lea.etape === 'combat', 'un combat mal décrit');
-  assert.deepEqual(lea.combat, { numero: 1, arene: ARENES[0], regles: reglesDe({}), joueurs: [{ nom: 'Img', perso: 'stickman', teinte: 0 }, { nom: 'Joueur 2', perso: 'stickman', teinte: 0 }], delai: 4 });
+  assert.deepEqual(lea.combat, { numero: 1, cle: null, arene: ARENES[0], regles: reglesDe({}), joueurs: [{ nom: 'Img', perso: 'stickman', teinte: 0 }, { nom: 'Joueur 2', perso: 'stickman', teinte: 0 }], delai: 4 });
   lea.dire({ t: 'bonjour', version: 'autre', pseudo: 'Léa' });
   await jusqua(() => max.fin && lea.fin, 'la fin');
   assert.equal(max.fin, 'version');
+});
+
+test('une manche racontée par deux appareils ne compte qu’une fois', () => {
+  const m = (gagnant, cle) => ({ gagnant, kos: [1, 0], ...(cle && { cle }) });
+  // Sans clé, une manche a pour identité son rang.
+  const connues = manchesDe([m(0), m(1, 'ab')]);
+  assert.deepEqual(connues, [m(0, '0'), m(1, 'ab')]);
+  assert.deepEqual(manchesDe([m(0, '<b>'), m(1, 12), m(1, ['ab'])]).map((x) => x.cle), ['0', '1', '2']);
+  assert.deepEqual(inedites(connues, manchesDe([m(0), m(1, 'ab'), m(0, 'cd'), m(0, 'cd')])), [m(0, 'cd')]);
 });
 
 test('les règles reçues sont celles que le jeu propose', () => {

@@ -37,10 +37,12 @@
 
 /* ---------- le tournoi en cours ---------- */
 .tournoi header { width: 100%; }
+.tournoi .retour { white-space: nowrap; }
 .tournoi .onglets { margin-left: auto; }
 .tournoi .volets { grid-template-columns: clamp(190px, 25%, 400px) minmax(0, 1fr); }
 .volet { position: sticky; top: 0; display: flex; flex-direction: column; align-items: stretch; gap: clamp(6px, 1.4vh, 14px); }
 .volet .nav { padding: clamp(7px, 1.4vh, 14px) 14px; font-weight: 700; font-size: clamp(12px, 2vh, 17px); }
+.volet .info { font-size: clamp(12px, 1.9vh, 20px); }
 .volet .gros { padding: clamp(10px, 2.1vh, 22px) 14px; font: italic 700 clamp(18px, 3.6vh, 34px) / 1 var(--police); }
 .duel { display: flex; flex-direction: column; gap: 0.5vh; padding: clamp(4px, 1vh, 12px) 0; }
 .duel strong { font: italic 700 clamp(19px, 2.5vw, 44px) / 1.05 var(--police); text-transform: uppercase; letter-spacing: -0.02em; overflow-wrap: anywhere; }
@@ -121,4 +123,18 @@
   .champ output { font-size: 24px; }
   .saisie .info { font-size: 11px; line-height: 1.2; min-height: 1.2em; }
   .podium .bilan .de { display: block; }
+}
+@media (max-width: 760px) {
+  .tournoi header { gap: 10px; }
+  .tournoi h2 { font-size: 19px; }
+  .tournoi .onglets { gap: 9px; }
+  .tournoi .onglet { padding-inline: 13px; }
+}
+/* Un téléphone tenu debout : tout l'un sous l'autre. */
+@media (max-width: 560px) {
+  .inscription .volets, .tournoi .volets { grid-template-columns: minmax(0, 1fr); }
+  .volet { position: static; }
+  .tournoi header { flex-wrap: wrap; }
+  .tournoi .onglets { margin: 0; }
+  .arbre { grid-template-columns: repeat(var(--tours), 148px); overflow-x: auto; padding-bottom: 8px; }
 }

@@ -1,7 +1,8 @@
 // Deux appareils qui se sont trouvés : qui est là, ce que chacun a choisi, s'il est prêt, s'il a mis en pause. L'hôte
 // décide des règles et lance les combats. Aucun écran ici : ceux du Wi-Fi (wifi.js) lisent cet état et le font changer.
+import { nouvelleCle } from '../reseau/ligne.js';
 import { Salon } from '../reseau/salon.js';
-import { VERSION, areneDe, persoDe, pseudoDe, reglesDe, teinteDe } from './recu.js';
+import { VERSION, areneDe, cleDe, persoDe, pseudoDe, reglesDe, teinteDe } from './recu.js';
 
 const IMAGE = 1000 / 60; // ms
 const choixDe = (lu) => ({ perso: persoDe(lu?.perso), teinte: teinteDe(lu?.teinte), pose: lu?.pose === true, pret: lu?.pret === true });
@@ -23,10 +24,11 @@ const MESSAGES = {
     r.surChangement('choix');
     r.verifier();
   },
-  combat(r, { numero, arene, regles, joueurs, delai }) {
+  combat(r, { numero, cle, arene, regles, joueurs, delai }) {
     if (r.hote || !Number.isInteger(numero) || numero <= r.numero) return;
     r.entrer({
       numero,
+      cle: cleDe(cle),
       arene: areneDe(arene),
       regles: reglesDe(regles),
       joueurs: [0, 1].map((i) => ({ nom: pseudoDe(joueurs?.[i]?.nom) || `Joueur ${i + 1}`, perso: persoDe(joueurs?.[i]?.perso), teinte: teinteDe(joueurs?.[i]?.teinte) })),
@@ -66,10 +68,11 @@ const MESSAGES = {
 };
 
 export class Rencontre {
-  // `role` : 'hote' (premier joueur) ou 'invite' (second), qui entre avec un `code`, ou connaît déjà le `salon`.
+  // `role` : 'hote' (premier joueur) ou 'invite' (second), qui entre avec un `code`, ou connaît déjà le `salon`. `places` :
+  // appareils que le salon accepte ; on joue toujours avec le dernier arrivé.
   // `surChangement(quoi)` : 'code', 'arrivee', 'depart', 'etape', 'choix', 'combat', 'souhait', 'pause', 'ligne', 'fin' (voir
   // `fin`), ou 'poste' : ce n'est pas une partie, mais un tournoi qui cherche des appareils (regie.js).
-  constructor({ adresse, role, code, salon, pseudo = '', arene = null, regles = null, options, surChangement = () => {} }) {
+  constructor({ adresse, role, code, salon, places = 1, pseudo = '', arene = null, regles = null, options, surChangement = () => {} }) {
     Object.assign(this, { role, surChangement, arene: areneDe(arene), regles: reglesDe(regles) });
     this.moi = role === 'hote' ? 0 : 1;
     this.lui = 1 - this.moi;
@@ -77,7 +80,9 @@ export class Rencontre {
     this.joueurs[this.moi].pseudo = pseudo;
     this.membre = null; // l'autre appareil (reseau/salon.js), une fois les présentations faites
     this.etape = 'attente'; // puis 'choix', puis 'combat', résultats compris
-    this.combat = null; // celui qu'on joue : { numero, arene, regles, joueurs: [{ nom, perso, teinte }, …], delai }
+    // Celui qu'on joue : { numero, cle, arene, regles, joueurs: [{ nom, perso, teinte }, …], delai }. `cle` : aucun autre
+    // combat n'a la même.
+    this.combat = null;
     this.numero = 0;
     this.charges = [false, false]; // qui a fini de charger ce combat
     this.pause = null; // { par, raison, prets: [faux, faux] }
@@ -86,7 +91,7 @@ export class Rencontre {
     this.ligne = null; // 'ouverte' ou 'coupee' : celle du serveur
     this.fin = null; // pourquoi c'est fini : 'depart', 'version', 'muet', 'injoignable', ou le refus du serveur
     this.salon = new Salon({
-      adresse, role, code, salon, places: 1, options,
+      adresse, role, code, salon, places, options,
       surCode: () => this.surChangement('code'),
       surArrivee: (membre) => membre.lien.dire({ t: 'bonjour', version: VERSION, pseudo: this.joueurs[this.moi].pseudo }),
       surPresence: () => this.surChangement('ligne'),
@@ -110,6 +115,11 @@ export class Rencontre {
     return this.salon.code;
   }
 
+  // L'identité du salon : qui la connaît y entre sans code.
+  get porte() {
+    return this.salon.ligne.salon;
+  }
+
   // Peut-on lui parler en ce moment ?
   get joignable() {
     return Boolean(this.membre && (this.membre.lien.direct || (this.membre.present && this.ligne === 'ouverte')));
@@ -117,7 +127,7 @@ export class Rencontre {
 
   // On ne l'entend plus depuis un moment. On l'attend toujours, mais le code du moment permet aussi de reprendre sa place.
   get absent() {
-    return Boolean(this.membre) && !this.salon.complet;
+    return Boolean(this.membre) && !this.salon.entend(this.membre);
   }
 
   // Le nom d'un joueur. Le même sur les deux appareils : il est écrit dans le combat.
@@ -211,6 +221,7 @@ export class Rencontre {
     if (!this.hote || !this.membre || !prets) return;
     const combat = {
       numero: this.numero + 1,
+      cle: nouvelleCle(),
       arene: this.arene,
       regles: this.regles,
       joueurs: this.joueurs.map(({ perso, teinte }, i) => ({ nom: this.nom(i), perso, teinte })),

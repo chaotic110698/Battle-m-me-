@@ -95,6 +95,7 @@ export class Navigation {
     this.epaules = null;
     this.frappe = null;
     this.cedee = false;
+    this.sourde = false;
     this.capture = null;
     this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
     this.libre = Boolean(racine?.classList.contains('libre'));

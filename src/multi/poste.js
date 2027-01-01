@@ -1,24 +1,27 @@
 // Un poste : cet appareil est prêté à un tournoi, et joue les matchs que lui envoie la régie (regie.js). Aucun écran ici
 // (voir service.js).
-import { VERSION, areneDe, combattantDe, manchesDe, pseudoDe, reglesDe, salonDe, texteDe } from './recu.js';
-import { score } from './tournoi.js';
+import { VERSION, areneDe, combattantDe, inedites, manchesDe, pseudoDe, reglesDe, salonDe, texteDe } from './recu.js';
+import { decide } from './tournoi.js';
 
-// Un ordre : { numero, cote, ou, salon, match }. `match` est une feuille de match (feuille.js) ; le reste, voir regie.js.
+// Un ordre : { numero, cote, ou, salon, match, joue }. `match` est une feuille de match (feuille.js) ; `joue` : la régie sait
+// déjà comment il a fini ; le reste, voir regie.js.
 function ordreDe(lu) {
   if (!Number.isInteger(lu?.numero)) return null;
+  const match = {
+    nom: texteDe(lu.nom),
+    requises: [1, 2, 3].includes(lu.requises) ? lu.requises : 1,
+    regles: reglesDe(lu.regles),
+    arene: areneDe(lu.arene),
+    manches: manchesDe(lu.manches),
+    joueurs: [0, 1].map((i) => ({ nom: pseudoDe(lu.joueurs?.[i]?.nom) || `Joueur ${i + 1}`, combattant: combattantDe(lu.joueurs?.[i]?.combattant) })),
+  };
   return {
     numero: lu.numero,
     cote: [0, 1].includes(lu.cote) ? lu.cote : null,
     ou: texteDe(lu.ou),
     salon: salonDe(lu.salon),
-    match: {
-      nom: texteDe(lu.nom),
-      requises: [1, 2, 3].includes(lu.requises) ? lu.requises : 1,
-      regles: reglesDe(lu.regles),
-      arene: areneDe(lu.arene),
-      manches: manchesDe(lu.manches),
-      joueurs: [0, 1].map((i) => ({ nom: pseudoDe(lu.joueurs?.[i]?.nom) || `Joueur ${i + 1}`, combattant: combattantDe(lu.joueurs?.[i]?.combattant) })),
-    },
+    match,
+    joue: decide(match),
   };
 }
 
@@ -43,8 +46,7 @@ export class Poste {
 
   // Quelqu'un a-t-il gagné ce match ?
   get fini() {
-    const { match } = this.ordre;
-    return score(match).some((n) => n >= match.requises);
+    return decide(this.ordre.match);
   }
 
   get etat() {
@@ -85,20 +87,21 @@ export class Poste {
     this.obeir();
   }
 
-  // Se conforme à ce que veut la régie. Un match fini reste ici tant que ses joueurs en regardent les résultats.
+  // Se conforme à ce que veut la régie. Un match fini reste ici tant que ses joueurs en regardent les résultats, ou la fin :
+  // la régie l'apprend parfois de l'autre poste avant qu'ils ne l'aient vue.
   obeir() {
     const { ordre, voulu } = this;
     let quoi = 'attente';
-    if (ordre && voulu?.numero === ordre.numero) {
-      // Des manches notées pendant que cette page se relisait.
-      if (voulu.match.manches.length > ordre.match.manches.length) ordre.match.manches = voulu.match.manches;
+    if (ordre && voulu?.numero === ordre.numero && !(voulu.joue && this.rendu)) {
+      const { manches } = voulu.match;
+      ordre.match.manches = [...manches, ...inedites(manches, ordre.match.manches)];
       Object.assign(ordre, { salon: voulu.salon, ou: voulu.ou });
       quoi = 'suite';
     } else if (ordre && (this.rendu || !this.fini)) {
       if (!this.rendu) quoi = 'retire';
       this.vider();
     }
-    if (!this.ordre && voulu && quoi !== 'retire') {
+    if (!this.ordre && voulu && !voulu.joue && quoi !== 'retire') {
       this.ordre = voulu;
       quoi = 'ordre';
     }

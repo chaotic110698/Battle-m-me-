@@ -27,9 +27,14 @@ export class Salon {
     this.veille = setInterval(() => this.veiller(), 1000);
   }
 
+  // Entend-on encore ce membre ?
+  entend({ present, lien }) {
+    return lien.direct || (present && lien.silence < DOUTE);
+  }
+
   // Quelqu'un que l'on n'entend plus n'occupe plus sa place : son appareil a peut-être tout oublié.
   get complet() {
-    return [...this.membres.values()].filter(({ present, lien }) => lien.direct || (present && lien.silence < DOUTE)).length >= this.places;
+    return [...this.membres.values()].filter((membre) => this.entend(membre)).length >= this.places;
   }
 
   numero(n) {

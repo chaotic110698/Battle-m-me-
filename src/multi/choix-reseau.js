@@ -10,10 +10,13 @@ const CAMPS = ['joueur', 'adversaire'];
 const DELAI_DEPART = 350; // ms : un double appui sur un personnage ne dit pas qu'on est prêt
 
 export class ChoixReseau {
-  // `retour` : on n'a plus rien à reprendre, on revient en arrière.
-  constructor({ menus, navigation, reglages, jeu }, rencontre, retour) {
+  // `retour` : on n'a plus rien à reprendre, on revient en arrière. `initial` : le dernier combattant de ce joueur de tournoi
+  // ([personnage, teinte], ou `null`) ; sans lui, on part des préférences de cet appareil, et on les met à jour.
+  constructor({ menus, navigation, reglages, jeu }, rencontre, retour, { initial } = {}) {
     Object.assign(this, { menus, navigation, reglages, jeu, rencontre, retour });
-    this.memoire = reglages.duel.teintes.joueur; // la dernière teinte prise avec chaque personnage
+    this.preferences = initial === undefined ? reglages.duel : structuredClone(reglages.duel);
+    this.memoire = this.preferences.teintes.joueur; // la dernière teinte prise avec chaque personnage
+    if (initial) [this.preferences.personnages.joueur, this.memoire[initial[0]]] = initial;
     this.poseA = 0;
     this.vus = [null, null]; // ce que chacun avait posé à la dernière mise à jour
     this.ouvrir();
@@ -41,7 +44,7 @@ export class ChoixReseau {
       ${roster()}
       <div class="place-depart"><button class="nav depart" type="button" data-depart data-muet hidden><span></span><small></small></button></div>
       <footer><span><kbd>✕</kbd> poser le jeton</span><span><kbd>○</kbd> le reprendre</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span></footer>`,
-    () => this.reprendre(), `[data-id="${this.reglages.duel.personnages.joueur}"]`);
+    () => this.reprendre(), `[data-id="${this.preferences.personnages.joueur}"]`);
     menus.clic('.case', ({ dataset: { id } }) => this.poser(id));
     menus.clic('.teinte', ({ dataset: { teinte } }) => this.porter(Number(teinte)));
     menus.clic('.depart', () => this.annoncer(!this.mien.pret));
@@ -64,7 +67,7 @@ export class ChoixReseau {
       return;
     }
     this.poseA = performance.now();
-    this.reglages.duel.personnages.joueur = id;
+    this.preferences.personnages.joueur = id;
     this.choisir({ perso: id, teinte: this.memoire[id], pose: true, pret: false }, 'pret');
   }
 
@@ -104,7 +107,7 @@ export class ChoixReseau {
     this.presents.forEach((present, i) => {
       const { cle, nom } = present;
       const { perso, pose, pret } = joueurs[i];
-      const id = pose || i !== moi ? perso : this.reglages.duel.personnages.joueur;
+      const id = pose || i !== moi ? perso : this.preferences.personnages.joueur;
       dessinerCamp(racine, present, id, pose, i === moi ? this.prise : null);
       const camp = racine.querySelector(`.camp-${cle}`);
       camp.classList.toggle('pret', pret);

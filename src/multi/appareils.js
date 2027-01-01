@@ -60,6 +60,12 @@ export class Appareils {
     return this.liste.includes(cle);
   }
 
+  // Combien de personnes peuvent se battre sur cet écran. Au doigt, une seule : la manette virtuelle prend toute la place.
+  get places() {
+    const pads = manettes.liste.length;
+    return Math.min(2, this.tactile ? Math.max(1, pads) : 1 + pads);
+  }
+
   // Le numéro d'une manette ne change pas tant qu'elle reste branchée ; une manette repartie rend le sien.
   nom(cle) {
     if (cle === CLAVIER) return 'Clavier';

@@ -40,7 +40,7 @@ export const MENUS = {
       { nom: 'Deux joueurs', desc: 'Sur cet écran, chacun sa manette', multi: 'deux', icone: '⚔' },
       { nom: 'Tournoi', desc: 'Sur cet appareil, jusqu’à 16 joueurs', multi: 'tournoi', icone: '♛' },
       { nom: 'Wi-Fi', desc: 'Chacun son écran, sur le même réseau', multi: SERVEUR && 'wifi', icone: '◎' },
-      { nom: 'Tournoi en réseau', desc: 'Un appareil distribue les matchs aux autres', icone: '♜' },
+      { nom: 'Tournoi en réseau', desc: 'Un appareil distribue les matchs aux autres', multi: SERVEUR && 'distribuer', icone: '♜' },
     ],
   },
 };

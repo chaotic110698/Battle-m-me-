@@ -33,7 +33,7 @@
 .appele small { font-size: clamp(13px, 2.4vh, 22px); font-weight: 700; color: var(--jaune); animation: clignote 1.1s steps(2) infinite; }
 .appele.pret { color: var(--nuit); }
 .appele.pret::before { background: var(--vif); }
-.appele.pret small { color: inherit; animation: none; }
+.appele:is(.pret, .choisi) small { color: inherit; animation: none; }
 .appele.absent b { opacity: 0.6; }
 
 /* ---------- pause et résultats ---------- */
@@ -60,6 +60,16 @@ body:has(#menus.commun.nul) #hud { visibility: hidden; } /* personne ne pose : l
   .main-duel svg { width: 36px; height: 44px; margin: -2px 0 0 -10px; }
   .main-duel .jeton { left: 3px; top: -28px; }
   .main-duel.vide .jeton { translate: 2px 52px; }
+}
+/* Un téléphone tenu debout. */
+@media (max-width: 560px) {
+  .ecran:is(.commun, .appel) { padding-bottom: 104px; }
+  :is(.commun, .appel) footer { gap: 6px 20px; }
+  :is(.commun, .appel, .a-deux, .en-reseau) header h2 { font-size: 25px; }
+  :is(.commun, .appel, .a-deux, .en-reseau) .retour { white-space: nowrap; }
+  :is(.a-deux, .en-reseau) .depart span { font-size: 30px; }
+  .appeles { width: 100%; flex-direction: column; }
+  .appele { width: 84%; padding-block: 2.4vh; }
 }
 /* Un téléphone dont le navigateur garde ses barres : le bilan perd la plus longue série. */
 @media (max-height: 375px) { .commun .bilan tr:nth-child(4) { display: none; } }

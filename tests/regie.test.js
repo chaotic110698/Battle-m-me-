@@ -2,9 +2,10 @@
 // disparaissent, reviennent, se relisent ou s'en vont. Le serveur est le vrai, joué en mémoire (tests/serveur.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { ajouter } from '../src/multi/feuille.js';
 import { Poste } from '../src/multi/poste.js';
 import { ICI, Regie, reseauDe } from '../src/multi/regie.js';
-import { FORMULES, creer, declarerForfait, joueursDe, podium, prets, relire, termine, trouver, vainqueur } from '../src/multi/tournoi.js';
+import { FORMULES, annuler, creer, declarerForfait, joueursDe, podium, prets, relire, termine, trouver, vainqueur } from '../src/multi/tournoi.js';
 import { REGLES_PAR_DEFAUT } from '../src/data/regles.js';
 import { Ligne, nouvelleCle } from '../src/reseau/ligne.js';
 import { FauxServeur } from './serveur.js';
@@ -66,21 +67,27 @@ function scene(t) {
 }
 const ouverte = (regie) => jusqua(() => regie.ligne.ouverte, 'le tournoi est ouvert');
 
+// Une manche vient de se jouer sur ce poste. `cle` : voir feuille.js.
+const manche = ({ ordre: { match } }, gagnant, kos = [2, 1], cle = undefined) => ajouter(match, { resultat: { gagnant }, combattants: kos.map((n) => ({ kos: n })) }, cle);
+
 const force = (nom) => Number(nom.slice(1)); // J0 bat tout le monde
 const gagnantDe = ({ match: { joueurs: [a, b] } }) => (force(a.nom) < force(b.nom) ? 0 : 1);
-// Joue tout le match, manche après manche, puis libère le poste. Deux postes d'un même match voient les mêmes manches.
+// Joue tout le match, manche après manche, puis libère le poste. Deux postes d'un même match voient les mêmes manches, mais
+// l'un peut être bien plus lent que l'autre.
 async function jouerTout(poste, lenteur = 0) {
   const { ordre } = poste;
+  const patienter = async () => { for (let i = 0; i <= lenteur; i += 1) await new Promise(setImmediate); };
   poste.signaler({ etape: 'appel' });
-  for (let i = 0; i < lenteur; i += 1) await new Promise(setImmediate);
+  await patienter();
   while (poste.ordre === ordre && !poste.fini) {
-    await new Promise(setImmediate);
-    if (poste.ordre !== ordre || poste.fini) break;
+    const cle = `${ordre.match.manches.length}`; // la même pour les deux postes, dès le début du combat
+    await patienter();
+    if (poste.ordre !== ordre) break;
     ordre.match.joueurs.forEach((j, i) => { j.combattant = ['boxeur', i]; });
-    ordre.match.manches.push({ gagnant: gagnantDe(ordre), kos: [2, 1] });
+    manche(poste, gagnantDe(ordre), [2, 1], cle); // l'autre poste l'a peut-être déjà annoncée
     poste.signaler({ etape: 'resultats' });
   }
-  await new Promise(setImmediate);
+  await patienter();
   if (poste.ordre === ordre) poste.rendre();
 }
 
@@ -165,6 +172,8 @@ test('où jouer : à deux sur un poste, sinon chacun le sien, et l’appareil du
   ici = 1;
   regie.apprendre(regie.postes.get(ICI), { ...etat(), manches: [], combattants: [null, null] });
   assert.deepEqual(rang(), ['2', '1+1', `1+${ICI}`]);
+  assert.deepEqual(regie.places().map((postes) => regie.lieu(postes.map((p) => p.id))), ['Poste 3', 'Postes 1 et 2', 'Poste 1 et cet appareil']);
+  assert.deepEqual([regie.lieu([ICI]), regie.lieu([ICI], 'ici')], ['Cet appareil', 'Ici']);
 });
 
 test('cet appareil peut suffire, et jouer comme n’importe quel poste', async (t) => {
@@ -191,16 +200,16 @@ test('une coupure en plein match : rien n’est perdu, rien n’est compté deux
   await ouverte(regie);
   const a = poste({ regie, places: 2 });
   await jusqua(() => a.poste.ordre, 'un match arrive');
-  const { ordre, ordre: { match } } = a.poste;
+  const { ordre } = a.poste;
   const [{ match: id }] = regie.ordres;
-  const manche = () => { match.manches.push({ gagnant: 1, kos: [0, 3] }); a.poste.signaler(); };
-  manche();
+  const gagner = () => { manche(a.poste, 1, [0, 3]); a.poste.signaler(); };
+  gagner();
   await jusqua(() => trouver(actuel.tournoi, id).manches.length === 1, 'une manche notée');
   serveur.ouvert = false;
   a.couper();
   await jusqua(() => regie.liste.some((p) => !p.la), 'on ne l’entend plus');
   assert.ok(regie.ordreDu(id), 'il garde son match');
-  manche();
+  gagner();
   a.poste.dire(true);
   serveur.ouvert = true;
   await jusqua(() => regie.liste[0].la, 'il revient');
@@ -219,7 +228,7 @@ test('la page d’un poste se relit : il retrouve son match, avec les manches d�
   await ouverte(regie);
   const avant = poste({ regie, places: 2 });
   await jusqua(() => avant.poste.ordre, 'un match arrive');
-  avant.poste.ordre.match.manches.push({ gagnant: 0, kos: [3, 2] });
+  manche(avant.poste, 0, [3, 2]);
   avant.poste.signaler();
   await jusqua(() => regie.actuel.tournoi.matchs.some((m) => m.manches.length), 'une manche notée');
   avant.fermer();
@@ -240,7 +249,7 @@ test('la page du tournoi se relit : les postes reviennent, et ce qu’ils ont jo
   const garde = JSON.parse(JSON.stringify(avant.actuel));
   avant.suspendre();
   await calme();
-  a.poste.ordre.match.manches.push({ gagnant: 0, kos: [3, 0] });
+  manche(a.poste, 0, [3, 0]);
   a.poste.signaler({ etape: 'resultats' });
   const actuel = { ...garde, tournoi: relire(garde.tournoi), reseau: reseauDe(garde.reseau) };
   const apres = ouvrir(actuel);
@@ -271,7 +280,7 @@ test('le tournoi se rouvre, et un poste ne revient pas : son match repart ailleu
   assert.ok(apres.ordreDu(attendu.match), 'on lui laisse le temps de revenir');
   for (let s = 0; s < 21; s += 1) apres.battre();
   assert.equal(apres.ordreDu(attendu.match), undefined);
-  autre.poste.ordre.match.manches.push({ gagnant: 0, kos: [1, 0] });
+  manche(autre.poste, 0, [1, 0]);
   autre.poste.signaler();
   autre.poste.rendre();
   await jusqua(() => apres.ordreDu(attendu.match), 'il repart');
@@ -289,7 +298,7 @@ test('rappeler un match : le poste l’apprend, et le match attend qu’on le re
   await jusqua(() => a.changements.includes('retire'), 'le poste le sait');
   await jusqua(() => a.poste.ordre, 'l’autre match part');
   assert.notEqual(regie.ordres[0].match, id);
-  a.poste.ordre.match.manches.push({ gagnant: 0, kos: [1, 0] });
+  manche(a.poste, 0, [1, 0]);
   a.poste.signaler();
   a.poste.rendre();
   await calme();
@@ -344,7 +353,7 @@ test('un match fini reste affiché ; le suivant attend que ses joueurs aient lâ
   const a = poste({ regie, places: 2 });
   await jusqua(() => a.poste.ordre, 'un match');
   const { ordre } = a.poste;
-  ordre.match.manches.push({ gagnant: 1, kos: [0, 2] });
+  manche(a.poste, 1, [0, 2]);
   a.poste.signaler({ etape: 'resultats' });
   await jusqua(() => regie.ordres.length === 0, 'le match est noté');
   await calme();
@@ -353,6 +362,30 @@ test('un match fini reste affiché ; le suivant attend que ses joueurs aient lâ
   assert.equal(prets(regie.actuel.tournoi).length, 1);
   a.poste.rendre();
   await jusqua(() => a.poste.ordre && a.poste.ordre !== ordre, 'le suivant arrive');
+});
+
+test('un résultat corrigé pendant que ses joueurs le lisent encore : leur poste se libère quand même', async (t) => {
+  const { regie: ouvrir, poste } = scene(t);
+  const actuel = donnees(4);
+  const regie = ouvrir(actuel);
+  await ouverte(regie);
+  const a = poste({ regie, places: 2 });
+  await jusqua(() => a.poste.ordre, 'un match');
+  const [{ match: id }] = regie.ordres;
+  const { ordre } = a.poste;
+  manche(a.poste, 0);
+  a.poste.signaler({ etape: 'resultats' });
+  await jusqua(() => !regie.ordres.length, 'le match est noté');
+  await calme();
+  actuel.reseau.reportes.push(id);
+  annuler(actuel.tournoi, id);
+  regie.suivre(actuel);
+  await calme();
+  assert.equal(a.poste.ordre, ordre, 'ils lisent toujours');
+  assert.deepEqual(trouver(actuel.tournoi, id).manches, [], 'le poste ne le raconte pas à nouveau');
+  a.poste.rendre();
+  await jusqua(() => a.poste.ordre && a.poste.ordre !== ordre, 'le match suivant');
+  assert.notEqual(regie.ordres[0].match, id);
 });
 
 test('chacun son écran : le premier poste ouvre une partie, le second apprend laquelle', async (t) => {
@@ -372,7 +405,7 @@ test('chacun son écran : le premier poste ouvre une partie, le second apprend l
   await jusqua(() => b.ordre.salon === autre, 'et le réapprend');
   assert.equal(a.ordre.salon, null);
   // Une manche racontée deux fois ne compte qu'une fois, qu'ils parlent ensemble ou non.
-  for (const p of [b, a]) p.ordre.match.manches.push({ gagnant: 0, kos: [2, 0] });
+  for (const p of [b, a]) manche(p, 0, [2, 0]);
   b.signaler();
   a.signaler();
   await calme();
@@ -380,10 +413,61 @@ test('chacun son écran : le premier poste ouvre une partie, le second apprend l
   const [match] = tournoi.matchs.filter((m) => m.manches.length);
   assert.equal(match.manches.length, 1);
   // Le second n'a pas vu finir la manche suivante : il l'apprend.
-  a.ordre.match.manches.push({ gagnant: 1, kos: [0, 2] });
+  manche(a, 1, [0, 2]);
   a.signaler();
   await jusqua(() => b.ordre.match.manches.length === 2, 'les deux postes comptent pareil');
   assert.deepEqual(b.ordre.match.manches, match.manches);
+});
+
+test('chacun son écran : l’un voit la fin d’un combat bien après l’autre, et personne ne lui reprend le match', async (t) => {
+  const { regie: ouvrir, poste } = scene(t);
+  const regie = ouvrir(donnees(4, { manches: 2 }));
+  await ouverte(regie);
+  const deux = [poste({ regie }), poste({ regie })];
+  await jusqua(() => deux.every((x) => x.poste.ordre), 'un match pour deux postes');
+  const [vite, tard] = deux.map((x) => x.poste);
+  const { ordre } = tard;
+  const match = trouver(regie.actuel.tournoi, regie.ordres[0].match);
+  for (const [i, cle] of ['a1', 'b2'].entries()) {
+    for (const p of [vite, tard]) p.signaler({ etape: 'combat' });
+    await calme();
+    for (const p of [vite, tard]) {
+      manche(p, 0, [1, 0], cle);
+      p.signaler({ etape: 'resultats' });
+      await calme(); // le résultat a fait tout le tour : la régie, puis l'autre poste
+      assert.equal(match.manches.length, i + 1, 'une manche ne compte qu’une fois');
+      assert.equal(tard.ordre, ordre, 'il joue encore');
+      assert.equal(tard.ordre.match.manches.length, i + 1, 'et sait où en est le match');
+    }
+  }
+  assert.ok(!deux.some((x) => x.changements.includes('retire')));
+  assert.deepEqual([vite.fini, tard.fini, regie.ordreDu(match.id)], [true, true, undefined]);
+  vite.rendre();
+  await calme();
+  assert.deepEqual([vite.ordre, tard.ordre], [null, ordre], 'chacun quitte les résultats quand il veut');
+  tard.rendre();
+  await jusqua(() => vite.ordre && tard.ordre, 'le match suivant');
+  assert.notEqual(tard.ordre.numero, ordre.numero);
+});
+
+test('un match se finit pendant que la page d’un des deux postes se relit : elle revient libre', async (t) => {
+  const { regie: ouvrir, poste } = scene(t);
+  const regie = ouvrir(donnees(3));
+  await ouverte(regie);
+  const [reste, part] = [poste({ regie }), poste({ regie })];
+  await jusqua(() => reste.poste.ordre && part.poste.ordre, 'un match pour deux postes');
+  for (const x of [reste, part]) x.poste.signaler({ etape: 'combat' });
+  await calme();
+  part.fermer();
+  manche(reste.poste, 1);
+  reste.poste.signaler({ etape: 'resultats' });
+  await calme();
+  const { nom } = part.poste;
+  const revenu = poste({ regie, cle: part.cle });
+  await jusqua(() => revenu.poste.nom, 'elle est revenue');
+  await calme();
+  assert.deepEqual([revenu.poste.nom, revenu.poste.ordre, revenu.changements.includes('ordre')], [nom, null, false]);
+  assert.ok(reste.poste.ordre, 'l’autre lit encore les résultats');
 });
 
 test('un poste qui se tait ne reçoit plus rien, puis on l’oublie ; celui qui joue garde son match', async (t) => {
@@ -455,7 +539,7 @@ test('coupures, pages relues, rappels et départs dans le désordre : le tournoi
     let actuel = donnees(5 + (graine % 4), { formule: parmi(Object.keys(FORMULES)), manches: requises }, hasard);
     let regie = ouvrir(actuel);
     await ouverte(regie);
-    const jouer = (p) => jouerTout(p, 15);
+    const jouer = (p) => jouerTout(p, Math.floor(hasard() * 20));
     const appareils = [2, 1, 1].map((places) => poste({ regie, places, jouer }));
     const ALEAS = {
       couper: () => parmi(appareils).ligne.prise?.onclose?.({ code: 1006 }),

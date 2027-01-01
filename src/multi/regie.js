@@ -7,8 +7,8 @@
 //   poste → régie : { t: 'etat', version, places, numero, etape, salon, manches, combattants, reporte }, ou { t: 'adieu' }
 import { ARENES } from '../data/arena.js';
 import { Ligne, nouvelleCle } from '../reseau/ligne.js';
-import { VERSION, combattantDe, manchesDe, salonDe } from './recu.js';
-import { joueursDe, nomMatch, noter, podium, prets, trouver, vainqueur } from './tournoi.js';
+import { VERSION, combattantDe, inedites, manchesDe, salonDe } from './recu.js';
+import { decide, joueursDe, nomMatch, noter, podium, prets, trouver, vainqueur } from './tournoi.js';
 
 export const ICI = 'ici'; // cet appareil, qui peut jouer aussi
 const ETAPES = ['appel', 'choix', 'combat', 'resultats'];
@@ -47,6 +47,7 @@ export class Regie {
   constructor({ adresse, actuel, options = {}, surChangement = () => {} }) {
     Object.assign(this, { actuel, surChangement });
     this.postes = new Map(); // identité → { id, n: son numéro sur le serveur, etat, entendu, la, dit }
+    this.joues = []; // ordres dont le match est fini : leurs postes n'en ont peut-être pas encore vu la fin
     this.code = null; // { code, fin, duree }
     this.secondes = 0;
     this.retours = actuel.reseau.ordres.length ? RETOUR : 0; // s avant de ne plus attendre ceux qui jouaient
@@ -74,6 +75,7 @@ export class Regie {
 
   // Un nouveau tournoi commence, avec les mêmes postes.
   suivre(actuel) {
+    if (actuel !== this.actuel) this.joues = [];
     this.actuel = actuel;
     this.verifier();
   }
@@ -89,7 +91,15 @@ export class Regie {
   }
 
   nom(poste) {
-    return poste.id === ICI ? 'Cet appareil' : `Poste ${this.rang(poste)}`;
+    return this.lieu([poste.id]);
+  }
+
+  // « Poste 2 », « Postes 2 et 3 », « Poste 2 et cet appareil »… même s'ils ne sont pas encore revenus. `ici` : comment
+  // appeler cet appareil.
+  lieu(ids, ici = 'cet appareil') {
+    const rangs = ids.filter((id) => id !== ICI).map((id) => this.reseau.rangs[id]);
+    const texte = [rangs.length && `Poste${rangs.length > 1 ? 's' : ''} ${rangs.join(' et ')}`, ids.includes(ICI) && ici].filter(Boolean).join(' et ');
+    return texte[0].toUpperCase() + texte.slice(1);
   }
 
   libre(poste) {
@@ -170,8 +180,7 @@ export class Regie {
     const ordre = this.ordres.find((o) => o.numero === numero && o.postes.includes(id));
     if (!ordre) return;
     const match = trouver(t, ordre.match);
-    // Deux postes racontent les mêmes manches : le premier qui parle les fait noter.
-    for (const { gagnant, kos } of manches.slice(match.manches.length)) noter(t, match.id, gagnant, kos);
+    for (const { gagnant, kos, cle } of inedites(manchesDe(match.manches), manches)) noter(t, match.id, gagnant, kos, cle);
     ordre.joueurs.forEach((joueur, i) => { derniers[joueur] = combattants[i] ?? derniers[joueur]; });
     if (reporte) this.retirer(ordre, true);
   }
@@ -250,6 +259,10 @@ export class Regie {
   // l'apprend. `partis` : ceux qu'on vient de donner à la main.
   verifier(partis = []) {
     const { actuel: { tournoi: t }, reseau } = this;
+    this.joues = [...this.joues, ...reseau.ordres].filter(({ match: id }) => {
+      const match = trouver(t, id);
+      return match && decide(match, t.manches);
+    });
     reseau.ordres = reseau.ordres.filter(({ match: id, joueurs }) => {
       const match = trouver(t, id);
       return match && vainqueur(t, match) === null && joueursDe(t, match).every((joueur, i) => joueur === joueurs[i]);
@@ -280,7 +293,7 @@ export class Regie {
   messagePour(poste) {
     const { tournoi: t } = this.actuel;
     const pseudo = (joueur) => t.joueurs[joueur].pseudo;
-    const ordre = this.ordreDe(poste);
+    const ordre = this.ordreDe(poste) ?? this.joues.find((o) => o.numero === poste.etat?.numero);
     const [champion = null] = podium(t) ?? [];
     return {
       t: 'poste', version: VERSION,

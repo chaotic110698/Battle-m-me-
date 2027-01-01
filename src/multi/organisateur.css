@@ -1,0 +1,51 @@
+/* Un tournoi en réseau, vu de l'appareil qui le gère : lu avec src/multi/organisateur.js. */
+
+/* Où se joue un match : dans le tableau, puis en grand, à gauche. */
+.en-cours:not(.choisi)::before { box-shadow: inset 0 0 0 2px var(--cyan); }
+.carte-match .lieu { position: absolute; top: 50%; right: 3em; width: 5em; translate: 0 -50%; padding: 0.15em 0; border-radius: 0.6em; font-size: 0.72em; font-weight: 700; line-height: 1.15; text-align: center; color: var(--nuit); background: var(--cyan); }
+.carte-match.en-cours em { margin-left: 4em; }
+.volet p.lieu { font: italic 700 clamp(20px, 4.6vh, 46px) / 1 var(--police); text-transform: uppercase; color: var(--cyan); }
+
+.volet .nav.ligne-match { display: flex; flex-direction: column; gap: 0.2em; padding: clamp(4px, 0.9vh, 10px) 12px; font-size: clamp(12px, 2.2vh, 24px); text-align: left; }
+.ligne-match small { font-size: 0.82em; font-weight: 700; color: var(--cyan); }
+h3 + .ligne-match ~ h3 ~ .ligne-match small { color: var(--doux); }
+.ligne-match b { overflow-wrap: anywhere; line-height: 1.15; }
+.ligne-match.muet small { color: var(--rose); }
+.ligne-match.choisi small { color: inherit !important; }
+
+/* ---------- la page des postes ---------- */
+.tournoi .volets:has(.entree) { grid-template-columns: clamp(200px, 30%, 520px) minmax(0, 1fr); }
+.volet .entree { flex-direction: column; align-items: stretch; gap: clamp(6px, 1.4vh, 16px); }
+.volet .carre { width: 100%; max-width: 40vh; }
+.volet .a-taper { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.6vh 14px; }
+.volet .a-taper > small:first-child { display: none; }
+.volet .a-taper strong { font-size: clamp(40px, 11vh, 110px); }
+.volet .sablier { flex: 1; min-width: 60px; }
+.volet .reste { width: 100%; }
+.postes { display: flex; flex-direction: column; gap: clamp(8px, 2vh, 22px); }
+.postes .liste { width: 100%; }
+.flotte { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(max(188px, 34vh), 100%), 1fr)); gap: clamp(6px, 1.4vh, 14px) 16px; }
+.poste { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr auto; align-items: baseline; align-content: start; gap: 0.1em 10px; padding: clamp(6px, 1.3vh, 14px) 18px; text-align: left; }
+.poste::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(var(--biais)); background: var(--plaque); box-shadow: inset 0 0 0 1px var(--trait); }
+.poste.en-cours:not(.choisi)::before { box-shadow: inset 0 0 0 2px var(--cyan); }
+.poste strong { font: italic 700 clamp(17px, 3.2vh, 32px) / 1.05 var(--police); text-transform: uppercase; letter-spacing: -0.02em; }
+.poste small { color: var(--doux); font-size: clamp(11px, 1.7vh, 18px); }
+.poste :is(b, em) { grid-column: 1 / -1; font-style: normal; font-weight: 700; font-size: clamp(13px, 2.2vh, 24px); line-height: 1.25; }
+.poste b { overflow-wrap: anywhere; }
+.poste em { color: var(--cyan); }
+.poste:not(.en-cours) em { color: var(--jaune); }
+.poste:not(.en-cours) b { order: 1; min-height: 1.25em; } /* libre : la place de son prochain match */
+.poste.muet em { color: var(--rose); }
+.poste.choisi :is(small, em) { color: inherit; }
+
+@media (max-height: 520px) {
+  .volet .carre { max-width: 42vh; }
+  .volet .a-taper strong { font-size: 40px; }
+  .poste { padding-inline: 14px; }
+}
+/* Trop étroit pour les noms et les postes : la liste d'à côté dit où l'on joue. */
+@media (max-width: 760px) {
+  .carte-match .lieu { display: none; }
+  .carte-match.en-cours em { margin-left: 0; }
+}
+@media (max-width: 560px) { .tournoi .volets:has(.entree) { grid-template-columns: minmax(0, 1fr); } }

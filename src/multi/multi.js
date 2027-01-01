@@ -7,6 +7,10 @@ import { manettes } from '../input/manettes.js';
 import { Appareils } from './appareils.js';
 import { Appel } from './appel.js';
 import { Choix } from './choix.js';
+import { TACHE, ecrire, lire } from './memoire.js';
+import { Organisateur } from './organisateur.js';
+import { salonDe } from './recu.js';
+import { Renfort } from './renfort.js';
 import { Tournois } from './tournois.js';
 import { Wifi } from './wifi.js';
 
@@ -16,9 +20,13 @@ export class Multi {
     Object.assign(this, { menus, navigation, reglages, jeu });
     this.appareils = new Appareils({ clavier, virtuelle, reglages, tactile });
     this.manches = [0, 0]; // victoires de chacun depuis que ces deux-là jouent ensemble
-    this.feuille = null; // le match de tournoi que l'on joue sur cet écran (feuille.js)
+    // Ce qui décide de la suite d'un combat : la feuille d'un match de tournoi (feuille.js, a-distance.js) ou une partie en
+    // Wi-Fi (wifi.js). `null` : deux joueurs sur cet écran, sans autre enjeu.
+    this.feuille = null;
     this.tournois = new Tournois(this);
     this.reseau = new Wifi(this);
+    this.organisateur = new Organisateur(this);
+    this.renfort = new Renfort(this);
   }
 
   // Chacun son écran. Pendant ces combats, `partie.rencontre` relie les deux appareils.
@@ -26,18 +34,37 @@ export class Multi {
     this.reseau.ouvrir(retour);
   }
 
-  // Le même, quand un QR code a donné le `code` de la partie.
+  // Le même, quand un QR code a donné le `code` de la partie. Un appareil prêté quitte alors son tournoi ; celui qui en gère
+  // un n'en part pas ainsi.
   rejoindre(retour, code) {
+    if (this.organisateur.regie) return;
+    this.renfort.laisser();
+    ecrire(TACHE, null, 'sessionStorage');
     this.reseau.rejoindre(retour, code);
   }
 
-  // Un tournoi sur cet appareil. Pendant ses matchs, `duel` porte des pseudos, et `feuille` dit ce qu'il advient des combats.
+  // Un tournoi sur cet appareil. Pendant ses matchs, `duel` porte des pseudos.
   tournoi(retour) {
     this.tournois.ouvrir(retour);
   }
 
+  // Un tournoi que cet appareil distribue à d'autres.
+  distribuer(retour) {
+    this.organisateur.ouvrir(retour);
+  }
+
+  // La page s'est relue en plein tournoi en réseau : cet appareil y reprend son rôle. La tâche n'est notée de nouveau qu'une
+  // fois l'écran ouvert : si c'est lui qui a fait fermer la page, cela ne recommencera pas sans fin.
+  reprendre(retour) {
+    const tache = lire(TACHE, 'sessionStorage');
+    ecrire(TACHE, null, 'sessionStorage');
+    if (tache?.regie) this.organisateur.reprendre(retour);
+    else if (typeof tache?.cle === 'string' && salonDe(tache.salon)) this.renfort.entrer(tache, retour);
+  }
+
   // Deux joueurs sur cet écran : règles, arène, combattants.
   deux(retour) {
+    this.feuille = null;
     this.manches = [0, 0];
     this.regles(retour);
   }
@@ -86,12 +113,12 @@ export class Multi {
 
   // Après un combat : les mêmes joueurs, dans la même arène.
   changer(arene, regles, duel) {
-    if (duel[0].pseudo) this.feuille.installer(duel.map((j) => j.appareil));
+    if (this.feuille) this.feuille.installer(duel.map((j) => j.appareil));
     else this.choisir(arene, regles, () => this.menus.menu('multi'), duel);
   }
 
   pause(partie, prefere) {
-    if (partie.rencontre) return void this.reseau.pause(partie);
+    if (partie.rencontre) return void this.feuille.pause(partie);
     const { menus, jeu } = this;
     const { duel, fiches, camps } = partie;
     const enTournoi = Boolean(duel[0].pseudo);
@@ -113,7 +140,7 @@ export class Multi {
       if (a === 'commandes') menus.commandes('manette', ici);
       else if (a.startsWith('coups')) menus.coups(fiches[a.at(-1)], ici);
       else if (a === 'manettes') this.redistribuer(partie, ici);
-      else if (a === 'quitter' && enTournoi) jeu.quitter(() => this.feuille.sortir(false));
+      else if (a === 'quitter' && enTournoi) jeu.quitter(() => this.feuille.sortir());
       else jeu[a]();
     });
     // Une manette part ou revient : l'écran le dit aussitôt.
@@ -133,8 +160,7 @@ export class Multi {
   }
 
   resultats(partie) {
-    if (partie.rencontre) this.reseau.resultats(partie);
-    else if (partie.duel[0].pseudo) this.feuille.resultats(partie);
+    if (this.feuille) this.feuille.resultats(partie);
     else {
       const { gagnant } = partie.monde.resultat;
       if (gagnant !== null) this.manches[gagnant] += 1;

@@ -48,6 +48,7 @@ let enPause = false;
 let dernier = null; // { arene, regles, choix } pour « Recommencer »
 let multi = null; // les écrans à plusieurs (src/multi), lus à part quand on les ouvre : le solo n'en dépend pas
 let coupure = null; // la carte graphique nous a été retirée ('enCours'), puis rendue vide ('finie') : voir `remonter`
+let repos = false; // cet appareil passe surtout son temps à attendre : rien ne bouge derrière ses menus
 
 // Modèles et textures d'une arène et de combattants : [[personnage, teinte], …]. Ce qui est déjà lu ne l'est pas deux fois.
 // Un téléphone oublie d'abord tout ce qui ne sert plus.
@@ -79,7 +80,7 @@ const montrerScene = (oui) => document.body.classList.toggle('scene', oui);
 
 // Anime le fond des menus ; les fichiers du prochain combat se chargent du même coup.
 async function animerMenus() {
-  if (navigator.connection?.saveData) return;
+  if (repos || navigator.connection?.saveData) return;
   const arene = ARENES.find((a) => a.id === reglages.arene) ?? ARENES[0];
   const favoris = [reglages.personnages.joueur, reglages.personnages.adversaire];
   // Le préféré du joueur, son adversaire, puis les autres ; un téléphone n'en montre que trois.
@@ -87,7 +88,7 @@ async function animerMenus() {
   const premieres = (ids) => ids.map((id) => [id, 0]);
   await charger(arene, premieres(rendu.leger ? troupe : favoris));
   if (!rendu.leger) await charger(arene, premieres(troupe));
-  if (partie || chargement.actif) return;
+  if (partie || chargement.actif || repos) return;
   await vitrine.ouvrir(arene, troupe.map(personnage));
   if (!vitrine.active) return;
   montrerScene(true);
@@ -173,6 +174,20 @@ const jeu = {
   quitter(suite = () => menus.menu('principal')) {
     fermerPartie();
     suite();
+    animerMenus();
+  },
+  // Arrête ce qui se joue, ou se prépare encore, sans que personne ici ne l'ait demandé : un tournoi reprend son match.
+  async interrompre(suite) {
+    while (chargement.actif) await new Promise((fin) => { setTimeout(fin, 50); });
+    if (partie) jeu.quitter(suite);
+    else suite();
+  },
+  // Pendant un tournoi en réseau, un téléphone garde sa batterie pour les combats.
+  reposer(oui) {
+    repos = oui;
+    if (partie || chargement.actif) return;
+    vitrine.fermer();
+    montrerScene(false);
     animerMenus();
   },
   son(nom) {
@@ -281,15 +296,26 @@ rendu.surveiller(couper, remonter);
 menus.accueil();
 setTimeout(animerMenus, 300);
 
-// Le QR code d'une partie en Wi-Fi ouvre cette page avec son code : …/#wifi=K7PX.
+// Le QR code d'une partie en Wi-Fi ouvre cette page avec son code : …/#wifi=K7PX. Renvoie vrai si l'on y va.
 function suivreInvitation() {
   const [, code] = /^#wifi=(\w+)$/.exec(window.location.hash) ?? [];
-  if (!code || partie || chargement.actif || !SERVEUR) return;
+  if (!code || partie || chargement.actif || !SERVEUR) return false;
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
   jeu.multi('rejoindre', () => menus.menu('multi'), code);
+  return true;
 }
 window.addEventListener('hashchange', suivreInvitation);
-suivreInvitation();
+
+// Cette page servait à un tournoi en réseau quand elle s'est fermée (src/multi/memoire.js) : elle y retourne.
+function retrouverTache() {
+  try {
+    if (!SERVEUR || !sessionStorage.getItem('battle-meme-tache')) return;
+  } catch {
+    return; // ce navigateur ne retient rien
+  }
+  jeu.multi('reprendre', () => menus.menu('multi'));
+}
+if (!suivreInvitation()) retrouverTache();
 
 let precedent = performance.now();
 let incidents = 0;
