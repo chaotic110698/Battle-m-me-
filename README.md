@@ -61,7 +61,10 @@ Les réglages sont conservés dans le navigateur.
 Le bot joue avec vos commandes et vos règles, sans dégâts ni vitesse en plus : seuls changent ses réflexes et la justesse de ses choix.
 Aux niveaux élevés il se protège beaucoup : la saisie (R1) est la meilleure réponse.
 
-**Choix du combattant** : après l'arène, une main se déplace au stick, à la souris, au doigt ou au clavier.
+**Choix de l'arène** : une main porte votre jeton. Survolez une icône, à droite, pour voir l'arène en grand à gauche ; posez-y le jeton (✕), et vous passez aux combattants.
+Au doigt, glissez d'une icône à l'autre pour les voir : lever le doigt pose le jeton.
+
+**Choix du combattant** : la même main se déplace au stick, à la souris, au doigt ou au clavier.
 Posez votre jeton sur un personnage (✕), reprenez-le avec ○. Pour changer l'adversaire, choisissez son cadre.
 Chaque personnage a huit teintes : L1 et R1 (A et E au clavier), ou les pastilles. Deux personnages identiques ne portent jamais la même.
 Le menu pause permet de changer de combattant et affiche la **liste des coups**.

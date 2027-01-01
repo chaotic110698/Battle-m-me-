@@ -18,3 +18,11 @@ const BOUTONS = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', '
 export const nomBouton = (i) => BOUTONS[i] ?? `Bouton ${i}`;
 
 export const echapper = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// Une arène en quelques mots : « 7 plateformes sur 2 étages ».
+export function resumeArene({ plateformes }) {
+  const hautes = plateformes.filter((p) => p.type === 'traversable');
+  if (!hautes.length) return 'Aucune plateforme';
+  const etages = new Set(hautes.map((p) => p.y)).size;
+  return `${hautes.length} plateforme${hautes.length > 1 ? 's' : ''}${etages > 1 ? ` sur ${etages} étages` : ''}`;
+}

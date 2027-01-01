@@ -56,6 +56,7 @@ export class Navigation {
     this.libre = false;
     this.position = { x: 0, y: 0 }; // bout du doigt de la main
     this.precedent = 0;
+    this.clicsDes = 0; // avant cet instant, les clics sont ignorés
     this.doigt = false;
     this.sourde = false; // la manette ne commande plus les menus : elle est en cours de configuration
     this.cedee = false; // l'écran affiché lit lui-même les appareils : à plusieurs, chacun a sa main (src/multi)
@@ -73,12 +74,24 @@ export class Navigation {
       if (cible && this.racine?.contains(cible)) this.designer(cible);
       else if (this.libre) this.choisir(null);
     });
+    // L'écran a changé de taille, un téléphone a tourné : la main reste sur ce qu'elle désigne.
+    window.addEventListener('resize', () => {
+      if (this.libre && this.element && document.body.dataset.entree !== 'souris') this.viser(this.element);
+    });
     // Souris, clavier et manette passent tous par un clic. `data-muet` : l'écran joue son propre son.
     window.addEventListener('click', (e) => {
+      // `detail` vaut 0 quand le clic vient du clavier ou de la manette (`element.click()`).
+      if (e.detail && performance.now() < this.clicsDes) {
+        e.stopImmediatePropagation();
+        return;
+      }
       const cible = e.target.closest?.('.nav:not([data-muet])');
       if (cible && this.racine?.contains(cible)) this.son(cible.changer ? 'curseur' : 'valide');
     }, true);
-    window.addEventListener('mousedown', () => this.mode(this.doigt ? 'tactile' : 'souris'));
+    window.addEventListener('mousedown', (e) => {
+      this.mode(this.doigt ? 'tactile' : 'souris');
+      this.position = { x: e.clientX, y: e.clientY };
+    });
     window.addEventListener('gamepadconnected', () => this.mode('manette'));
   }
 
@@ -97,11 +110,14 @@ export class Navigation {
     this.cedee = false;
     this.sourde = false;
     this.capture = null;
-    this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
     this.libre = Boolean(racine?.classList.contains('libre'));
+    // La souris ne se déplace pas toute seule : sur un écran libre, seul compte ce qu'elle survole déjà.
+    const aLaSouris = this.libre && document.body.dataset.entree === 'souris';
+    if (aLaSouris) this.choisir(this.survole());
+    else this.choisir(racine ? (prefere && racine.querySelector(prefere)) || this.elements()[0] : null);
     document.body.classList.toggle('main-libre', this.libre);
     this.main.hidden = !this.libre;
-    if (this.libre && document.body.dataset.entree !== 'souris') this.viser(this.element);
+    if (this.libre && !aLaSouris) this.viser(this.element);
   }
 
   // L'écran qui vient de s'ouvrir s'occupe seul des appareils, jusqu'au prochain : ni curseur, ni main d'ici là.
@@ -116,6 +132,23 @@ export class Navigation {
     jeton.hidden = !texte;
     jeton.textContent = texte ?? '';
     jeton.className = `jeton jeton-${classe}`;
+  }
+
+  // Ce qui se trouve sous le doigt de la main, ou null.
+  survole() {
+    const cible = document.elementFromPoint(this.position.x, this.position.y)?.closest('.nav');
+    return cible && this.racine.contains(cible) ? cible : null;
+  }
+
+  // Amène la main à ce point de l'écran ; elle désigne ce qu'elle y trouve.
+  deplacer(x, y) {
+    this.position = { x: Math.min(Math.max(x, 4), ecran.largeur - 4), y: Math.min(Math.max(y, 4), ecran.hauteur - 4) };
+    this.designer(this.survole());
+  }
+
+  // Un double-clic ouvre un écran au premier clic : le second ne doit rien y toucher.
+  ignorerClics(duree) {
+    this.clicsDes = performance.now() + duree;
   }
 
   viser(element) {
@@ -149,10 +182,14 @@ export class Navigation {
     }
     const liste = this.elements();
     if (!liste.includes(this.element)) {
-      if (this.libre && commande === 'valider') return;
-      this.choisir(liste[0]);
-      if (this.libre) this.viser(this.element);
-      return;
+      if (!this.libre) return this.choisir(liste[0]);
+      if (commande === 'valider') return;
+      // La main est dans le vide : elle va au plus proche, de ce côté-là.
+      const main = { left: this.position.x, top: this.position.y, width: 0, height: 0 };
+      const proche = liste[voisin([...liste.map((e) => e.getBoundingClientRect()), main], liste.length, commande)];
+      if (!proche) return;
+      this.designer(proche);
+      return this.viser(proche);
     }
     if (commande === 'valider') return this.element.click();
     if (this.element.changer && (commande === 'gauche' || commande === 'droite')) {
@@ -256,10 +293,7 @@ export class Navigation {
     if (!dx && !dy) return;
     this.mode('manette');
     const vitesse = ecran.largeur * VITESSE_MAIN * dt;
-    this.position.x = Math.min(Math.max(this.position.x + dx * vitesse, 4), ecran.largeur - 4);
-    this.position.y = Math.min(Math.max(this.position.y + dy * vitesse, 4), ecran.hauteur - 4);
-    const cible = document.elementFromPoint(this.position.x, this.position.y)?.closest('.nav');
-    this.designer(cible && this.racine.contains(cible) ? cible : null);
+    this.deplacer(this.position.x + dx * vitesse, this.position.y + dy * vitesse);
   }
 
   lireManettes(pads, maintenant) {
