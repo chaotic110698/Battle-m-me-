@@ -1,13 +1,12 @@
 // Contenu des écrans. Chaque méthode remplit `this.racine` et indique où mène « Retour ».
 import { MENUS } from '../data/modes.js';
-import { ARENES } from '../data/arena.js';
 import { OPTIONS_REGLES, OPTIONS_SPECIALES, REGLES_ENTRAINEMENT } from '../data/regles.js';
 import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribuer, reglagesParDefaut, sauverReglages } from '../reglages.js';
 import { PERSONNAGES, personnage } from '../data/personnages.js';
 import { NOMBRE_TEINTES, TEINTES, couleurDe } from '../data/teintes.js';
 import { portrait } from '../render/portraits.js';
+import { choisirArene } from './arenes.js';
 import { camps } from './camps.js';
-import { adresse } from '../render/ressources.js';
 import { listeDesCoups } from './coups.js';
 import { QUALITES } from '../render/rendu.js';
 import { nomTouche, nomBouton, echapper } from './libelles.js';
@@ -137,22 +136,7 @@ export class Menus {
 
   // `suite(arène, retour)` : l'écran d'après.
   arenes(regles, retour, suite = (arene, ici) => this.personnages(arene, regles, ici)) {
-    const plan = (a) => a.plateformes.map((p) => `<rect x="${p.x - p.largeur / 2}" y="${-p.y}" width="${p.largeur}" height="${p.type === 'solide' ? p.epaisseur : 0.7}"/>`).join('');
-    // Chaque carte porte aussi son image en grand, montrée derrière l'écran quand elle est choisie.
-    this.afficher('ecran arenes', `${this.entete('Choix de l’arène')}
-      <div class="grille">${ARENES.map((a, i) => {
-        const vue = adresse(`arenes/${a.id}-vignette.webp`);
-        return `<button class="nav carte-arene" type="button" data-id="${a.id}" data-droit style="--i:${i}">
-          <img class="fond" src="${vue}" alt=""><span class="cadre"><img src="${vue}" alt="" draggable="false"></span>
-          <svg viewBox="-17.5 -5.2 35 6.800">${plan(a)}</svg><strong>${a.nom}</strong></button>`;
-      }).join('')}</div>${this.pied()}`,
-    retour, `[data-id="${this.reglages.arene}"]`);
-    this.clic('.carte-arene', (bouton) => {
-      this.reglages.arene = bouton.dataset.id;
-      sauverReglages(this.reglages);
-      const arene = ARENES.find((a) => a.id === bouton.dataset.id);
-      suite(arene, () => this.arenes(regles, retour, suite));
-    });
+    choisirArene(this, { retour, suite: (arene) => suite(arene, () => this.arenes(regles, retour, suite)) });
   }
 
   // Choix des combattants : un curseur libre porte un jeton, que l'on pose sur un personnage.
