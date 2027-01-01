@@ -495,6 +495,32 @@ def darwin(C, pieces):
     return tesla(C, pieces, DECHIRURES_DARWIN, DESSOUS_DARWIN, ())
 
 
+# ---------- Isaac Newton : rien ne craque tout de suite. La poussière, puis des accrocs aux coudes et aux épaules, et les bas qui filent ----------
+DECHIRURES_NEWTON = {
+    'veste': [
+        ((-0.31, -0.02, 1.425), (-0.5, -0.5, -0.7), 0.060, 0.018, 0.46, (0.2, 0.7, -0.5)), ((0.29, -0.02, 1.470), (0.6, 0.4, -0.7), 0.055, 0.017, 0.54, None),
+        ((-0.41, 0.03, 1.300), (-0.4, -0.6, -0.5), 0.055, 0.018, 0.42, None), ((0.41, 0.03, 1.300), (0.4, -0.6, -0.5), 0.055, 0.018, 0.50, (-0.2, 0.6, -0.6)),
+        ((-0.185, 0.00, 1.260), (0.1, 0.75, 0.6), 0.070, 0.020, 0.52, (0, 0.4, -0.9)), ((0.185, 0.00, 1.240), (0.1, -0.75, 0.6), 0.075, 0.021, 0.45, None),
+        ((0.09, 0.13, 1.240), (0.75, 0, -0.6), 0.085, 0.022, 0.50, (0.3, 0, 0.9)), ((-0.13, 0.13, 1.350), (0.6, 0, 0.8), 0.065, 0.019, 0.61, None),
+        ((-0.145, -0.12, 1.300), (0.3, 0, -0.95), 0.055, 0.017, 0.64, None), ((0.145, -0.12, 1.400), (-0.4, 0, -0.9), 0.050, 0.016, 0.68, None),
+    ],
+    'gilet': [((0.060, -0.17, 1.160), (0.7, 0, 0.7), 0.045, 0.014, 0.58, None), ((-0.055, -0.17, 1.290), (0.6, 0, -0.7), 0.042, 0.013, 0.67, None)],
+    'culotte': [((-0.17, -0.09, 0.640), (0.9, 0, 0.3), 0.050, 0.019, 0.50, (0.1, -0.2, -0.9)), ((0.17, -0.09, 0.660), (0.9, 0, -0.3), 0.050, 0.018, 0.60, None), ((0.20, 0.02, 0.780), (0.1, 0.7, 0.6), 0.060, 0.018, 0.66, None)],
+    'bas': [((-0.16, -0.07, 0.360), (0.1, 0.1, -1), 0.070, 0.009, 0.44, None), ((0.16, -0.07, 0.310), (-0.1, 0.1, -1), 0.060, 0.008, 0.54, None), ((0.19, 0.04, 0.400), (0.1, 0.1, -1), 0.060, 0.008, 0.64, None)],
+    'cravate': [((0.010, -0.19, 1.440), (0.3, 0, -0.9), 0.030, 0.006, 0.48, None), ((-0.014, -0.19, 1.480), (0.5, 0, -0.8), 0.022, 0.005, 0.62, None)],
+    'peau': [((-0.050, -0.130, 1.740), (0.5, -0.5, -0.6), 0.016, 0.0012, 0.52, None), ((0.046, -0.135, 1.720), (-0.6, -0.5, -0.4), 0.014, 0.0012, 0.66, None)],
+}
+DESSOUS_NEWTON = {
+    'veste': CHEMISE, 'gilet': CHEMISE, 'culotte': CHEMISE, 'bas': PEAU, 'cravate': CHEMISE_PEAU, 'peau': GRIFFURE, 'mains': GRIFFURE,
+    **dict.fromkeys(('col', 'chaussures', 'parements', 'manchettes'), CUIR),
+}
+
+
+def newton(C, pieces):
+    """Mêmes valeurs que `epeiste`. Aucun appareil : rien ne brûle sur lui."""
+    return tesla(C, pieces, DECHIRURES_NEWTON, DESSOUS_NEWTON, ())
+
+
 # ---------- Albert Einstein : le scientifique désordonné. Tout se froisse, puis la poussière s'en mêle ; la veste ne craque qu'à la fin ----------
 # Mêmes colonnes que DECHIRURES. Une emmanchure qui se découd, une poche arrachée, quelques accrocs au pull : jamais de blessure.
 DECHIRURES_EINSTEIN = {

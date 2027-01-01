@@ -5,6 +5,7 @@ import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
 import { reponseDuTapis, userTapis } from './marais.js';
 import { analyser, apprendre, coupAmorti, vigueur } from './evolution.js';
+import { elanDe } from './elan.js';
 
 const RECUL_SAISIE = 4; // m/s : chacun s'écarte quand une prise se défait
 
@@ -149,6 +150,8 @@ export function frapper(contact, combattants, evenements) {
   }
   cible.arretImpact = attaque.arretImpact;
   attaquant.gagnerJauge(degats, false);
+  // Action, réaction : ce qu'il pousse le repousse un peu, bouclier compris.
+  if (attaque.reaction && !tir) attaquant.vx = -attaque.reaction * attaquant.sens;
 
   // Attaque ultime en cours : la cible reste immobile, seuls les dégâts comptent.
   if (attaque.fige) {
@@ -196,7 +199,10 @@ export function frapper(contact, combattants, evenements) {
     return 'captif';
   }
 
-  const force = cible.subirCoup(coupAmorti(cible, attaque, tir, direction), direction, attaquant.id, puissance);
+  const elan = elanDe(attaquant, attaque, action, tir);
+  const { ejection } = attaque;
+  const lancee = elan.recul === 1 ? attaque : { ...attaque, ejection: { ...ejection, base: ejection.base * elan.recul, croissance: ejection.croissance * elan.recul } };
+  const force = cible.subirCoup(coupAmorti(cible, lancee, tir, direction), direction, attaquant.id, puissance);
   apprendre(attaquant, attaque, action);
   if (!force) {
     evenements.push({ type: 'armure', ...position, secousse: 0.05 });
@@ -220,6 +226,7 @@ export function frapper(contact, combattants, evenements) {
     eclat: Boolean(tir), genre: tir?.tir.genre, // une petite explosion, là où le tir a touché
     foudre: attaque.foudre, // un éclair relie celui qui frappe à sa cible
     phenomene: attaque.phenomene, // quelques symboles s'échappent de l'impact
+    ...(elan.plein && { elan: true }), // tout l'élan accumulé est passé dans ce coup
     secousse: attaque.secousse * puissance,
     ralenti: attaque.ralenti ?? 0,
   });

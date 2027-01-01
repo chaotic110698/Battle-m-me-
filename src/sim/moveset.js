@@ -15,6 +15,17 @@ const verifierTir = (id, departs) => {
   for (const champ of CHAMPS_TIR) if (!departs.every((d) => [d[champ]].flat().every(Number.isFinite))) throw new Error(`Attaque « ${id} » : le tir a besoin d'un nombre pour « ${champ} ».`);
 };
 
+const nombres = (objet, ...cles) => cles.every((cle) => Number.isFinite(objet?.[cle]));
+
+// Ce que demandent les tirs d'Isaac Newton : une salve, un champ de gravité, une mine, un tir unique.
+function verifierTirParticulier(id, { salve, images, champ, mine, chute, unique, genre, duree, paliers }) {
+  if (salve && (salve.length !== images?.length || paliers)) throw new Error(`Attaque « ${id} » : une « salve » décrit chacun de ses tirs, dans l'ordre de « images », et n'a pas de paliers.`);
+  if (champ && !(nombres(champ, 'rayon', 'duree', 'force', 'poids') && champ.duree > 0)) throw new Error(`Attaque « ${id} » : « champ » a besoin de « rayon », « duree », « force » et « poids ».`);
+  if (chute && !nombres(chute, 'gravite', 'depart')) throw new Error(`Attaque « ${id} » : une « chute » a besoin de « gravite » et « depart ».`);
+  if (unique && !(['attend', 'remplace'].includes(unique) && genre)) throw new Error(`Attaque « ${id} » : « unique » vaut 'attend' ou 'remplace', et demande un « genre ».`);
+  if (mine && !(nombres(mine, 'armement', 'portee', 'delai', 'gravite', 'frein') && nombres(mine.attire, 'portee', 'force') && duree > mine.armement)) throw new Error(`Attaque « ${id} » : « mine » a besoin de « armement », « portee », « delai », « gravite », « frein », « attire », et d'une « duree » plus longue que l'armement.`);
+}
+
 function verifier(id, attaque, champs, animations) {
   if (!attaque) throw new Error(`Attaque « ${id} » introuvable.`);
   for (const champ of champs) {
@@ -40,7 +51,8 @@ export function verifierMoveset(moveset, animations) {
     }
     if (attaque.tir) {
       const { tir, duree } = attaque;
-      verifierTir(id, tir.paliers?.map(({ des = 0 }) => tirDe(tir, des)) ?? [tir]);
+      verifierTir(id, tir.paliers?.map(({ des = 0 }) => tirDe(tir, des)) ?? tir.salve?.map((propre) => ({ ...tir, ...propre })) ?? [tir]);
+      verifierTirParticulier(id, tir);
       if (tir.paliers?.some(({ des = 0 }, i, tous) => des > CHARGE.max || (i && des <= (tous[i - 1].des ?? 0)))) throw new Error(`Attaque « ${id} » : les paliers de charge vont du plus court au plus long, jusqu'à ${CHARGE.max} images.`);
       if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
     }
@@ -53,6 +65,9 @@ export function verifierMoveset(moveset, animations) {
     for (const champ of ['adapte', 'evolue', 'observe', 'animal']) if (attaque[champ] && moveset.jauge?.genre !== 'evolution') throw new Error(`Attaque « ${id} » : « ${champ} » demande une jauge d'évolution.`);
     if (attaque.adapte && !(attaque.adapte.debut >= 1 && attaque.adapte.debut < attaque.adapte.fin && attaque.adapte.fin < dureeTotale(attaque) && attaque.adapte.part?.length === 3)) throw new Error(`Attaque « ${id} » : « adapte » a besoin d'une fenêtre pendant le geste, et d'une « part » par palier.`);
     if (attaque.evolue && attaque.evolue.length !== 3) throw new Error(`Attaque « ${id} » : « evolue » donne une forme par palier.`);
+    if (attaque.accelere && !nombres(attaque.accelere, 'elan', 'puissance')) throw new Error(`Attaque « ${id} » : « accelere » a besoin de « elan » et de « puissance ».`);
+    if (attaque.chargeEn && !(attaque.charge && attaque.chargeEn > 0)) throw new Error(`Attaque « ${id} » : « chargeEn » demande un coup qui se charge.`);
+    if (attaque.trajet?.orbite && !(attaque.vise && nombres(attaque.trajet.orbite, 'rayon', 'periode'))) throw new Error(`Attaque « ${id} » : « orbite » demande un coup qu'on oriente (« vise »), un « rayon » et une « periode ».`);
     for (const champ of ['ralentit', 'transport', 'tapis']) {
       const { image } = attaque[champ] ?? { image: 1 };
       if (!(image >= 1 && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : « ${champ} » a lieu en dehors du geste.`);
@@ -70,6 +85,10 @@ export function verifierMoveset(moveset, animations) {
   if (jauge?.genre === 'evolution') {
     const [un, deux] = jauge.paliers ?? [];
     if (!(un > 0 && un < deux && deux < 100) || jauge.vigueur?.length !== 3 || !['physique', 'projectile', 'aerienne'].every((c) => Number.isFinite(jauge.adaptations?.[c]))) throw new Error('Jauge d’évolution : il faut deux « paliers », trois « vigueur » et une adaptation par catégorie de coup.');
+  }
+  if (jauge?.genre === 'elan') {
+    const [un, deux] = jauge.paliers ?? [];
+    if (!(un > 0 && un < deux && deux <= 100) || jauge.noms?.length !== 3 || jauge.recul?.length !== 3 || !nombres(jauge, 'monte', 'baisse', 'perte')) throw new Error('Jauge d’élan : il faut deux « paliers », trois « noms », trois « recul », et de combien elle « monte », « baisse » et perd (« perte »).');
   }
   const references = [commandes.sol, commandes.air].flatMap((t) => Object.values(t).flatMap(Object.values))
     .concat(Object.values(commandes.smash), Object.values(commandes.speciale ?? {}), [commandes.course, commandes.releve].filter(Boolean));

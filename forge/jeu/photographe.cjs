@@ -18,6 +18,7 @@ const POSES = {
   gigachad: { buste: -4, epauleG: 20, coudeG: 30, epauleD: -10, coudeD: 30, hancheG: 12, genouG: 6, hancheD: -12, genouD: 6 },
   tesla: { epauleG: 70, coudeG: 96, mainG: 1, hancheG: 15, genouG: 9, hancheD: -13, genouD: 8 },
   einstein: { epauleG: 60, coudeG: 90, mainG: 1, hancheG: 14, genouG: 10, hancheD: -12, genouD: 8 },
+  newton: { epauleG: 60, coudeG: 90, mainG: 1, hancheG: 14, genouG: 9, hancheD: -12, genouD: 7 },
   darwin: { epauleG: 60, coudeG: 90, mainG: 1, hancheG: 14, genouG: 9, hancheD: -12, genouD: 7 },
   // Dans son fauteuil : la place de ses deux pinces (src/data/personnages/hawking.js).
   hawking: { gx: 0.3, gy: 1.4, gz: 0.54, gp: 0.05, dx: -0.24, dy: 1.82, dz: 0.46, dp: 0.25 },
@@ -27,10 +28,11 @@ const TROUS = { hawking: { x: 0.3, y: 1.77, z: -0.54, rayon: 0.19 } }; // le tro
 const FIGURES = {
   gigachad: process.env.FIGURE ?? 'menton', tesla: process.env.FIGURE ?? 'spherePaume',
   einstein: { de: 'savant', tourne: 58, tronc: [5, 0, 3], tete: [-3, 4, 4], bras: { A: { poing: [0.31, -0.07, 0.19], coude: [-0.2, -0.95, 0.4], pouce: [-0.45, 0.2, 0.85], main: [0.85, 0.3, 0.35], epaule: [6, 4], doigts: 'ouverte' } } },
+  newton: { de: 'pommeObserve', tourne: 46, tete: [-1, 6, 2] },
   darwin: { de: 'note', tourne: 50, tronc: [5, 0, 0], tete: [2, 6, 4] },
 };
 const PUITS = { einstein: { hauteur: 0.25, rayon: 0.33, astre: 0.05 } }; // la trame de l'espace, creusée par un astre au-dessus de sa main
-const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 }, tesla: { sourire: 0.12 }, einstein: { sourire: 0.55 }, darwin: { sourire: 0.35 } }; // expression
+const VISAGES = { boxeur: { effort: 0.5 }, epeiste: { effort: 0.12 }, gigachad: { sourire: 0.75 }, tesla: { sourire: 0.12 }, einstein: { sourire: 0.55 }, darwin: { sourire: 0.35 }, newton: { sourire: 0.1 } }; // expression
 
 async function ouvrir(largeur, hauteur) {
   const navigateur = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });

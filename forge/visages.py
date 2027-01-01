@@ -193,3 +193,26 @@ DARWIN = dict(
     yeux='eyes_grey.png',
     sourcils='eyebrows_eyebrow001',
 )
+
+# Hommage : ni photo ni relevé, des réglages choisis à la main d'après ce qu'on raconte de lui, vers cinquante ans. Visage long et
+# fin, front haut, grand nez droit, yeux un peu saillants au regard fixe, joues creuses, lèvres minces et serrées, menton étroit et fendu.
+NEWTON = dict(
+    macro=dict(muscle=0.38, poids=0.20, taille=0.60, proportions=0.90, caucasian=1.0, age=0.68),
+    details={
+        **deux('armslegs', ('upperarm-scale-vert-incr', 0.15), ('lowerarm-scale-vert-incr', 0.15)),
+        'head/head-oval': 0.45, 'head/head-fat-decr': 0.45, 'head/head-scale-vert-incr': 0.20, 'head/head-scale-horiz-decr': 0.25,
+        'forehead/forehead-scale-vert-incr': 0.40, 'forehead/forehead-temple-decr': 0.15,
+        'chin/chin-width-decr': 0.50, 'chin/chin-height-incr': 0.25, 'chin/chin-prominent-incr': 0.20, 'chin/chin-cleft-incr': 0.30,
+        'eyebrows/eyebrows-trans-down': 0.10, 'eyebrows/eyebrows-trans-forward': 0.25, 'eyebrows/eyebrows-angle-up': 0.20,
+        **deux('eyes', ('eye-scale-incr', 0.12), ('eye-bag-incr', 0.30), ('eye-corner2-down', 0.10), ('eye-eyefold-angle-down', 0.25)),
+        **deux('cheek', ('cheek-bones-incr', 0.70), ('cheek-volume-decr', 0.50), ('cheek-inner-decr', 0.40)),
+        'nose/nose-scale-vert-incr': 0.45, 'nose/nose-scale-depth-incr': 0.25, 'nose/nose-width2-decr': 0.20, 'nose/nose-width1-decr': 0.15, 'nose/nose-hump-incr': 0.20, 'nose/nose-point-down': 0.15,
+        'mouth/mouth-scale-horiz-decr': 0.15, 'mouth/mouth-upperlip-volume-decr': 0.45, 'mouth/mouth-lowerlip-volume-decr': 0.20, 'mouth/mouth-laugh-lines-in': 0.45,
+        'neck/neck-scale-horiz-decr': 0.10, 'neck/neck-scale-vert-incr': 0.10,
+        'expression/units/caucasian/eyebrows-left-down': 0.10, 'expression/units/caucasian/eyebrows-right-down': 0.10,
+        'expression/units/caucasian/eye-left-slit': 0.06, 'expression/units/caucasian/eye-right-slit': 0.06,
+    },
+    peau=('skin_young_caucasian_male_bare.jpg', 'skin_middleage_caucasian_male_bare.jpg', 0.80),
+    yeux='eyes_brownlight.png',
+    sourcils='eyebrows_eyebrow001',
+)

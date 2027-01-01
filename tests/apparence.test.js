@@ -108,6 +108,7 @@ test('chaque mise en scène existe, avec ses poses, ses sons et ses effets', () 
     return (nom) => assert.match(source, new RegExp(`^  ${nom}[(:]`, 'm'), `${fichier} : « ${nom} »`);
   };
   const faune = readFileSync(new URL('../src/render/faune.js', import.meta.url), 'utf8');
+  const gravitation = readFileSync(new URL('../src/render/gravitation.js', import.meta.url), 'utf8');
   const [dessinee, montre] = [dessins('electricite'), dessins('phenomenes')];
   for (const { id, moveset } of PERSONNAGES) {
     const { animations = ANIMATIONS, victoires = ['victoire'], coups, bruits = {} } = moveset;
@@ -117,6 +118,7 @@ test('chaque mise en scène existe, avec ses poses, ses sons et ses effets', () 
       for (const [, figure] of scene.figures ?? []) assert.ok(figure === null || FIGURES[figure], `${id} : pose « ${figure} »`);
       for (const [, son] of scene.sons ?? []) assert.ok(sonDe({ type: 'son', son }), `${id} : son « ${son} »`);
       if (scene.faune) assert.ok(faune.includes(`faune === '${scene.faune}'`), `${id} : scène « ${scene.faune} »`);
+      if (scene.gravite) assert.ok(gravitation.includes(`gravite === '${scene.gravite}'`), `${id} : scène « ${scene.gravite} »`);
       if (scene.foudre) dessinee(scene.foudre);
       if (scene.phenomene) montre(scene.phenomene);
     }

@@ -7,7 +7,10 @@
 - ampoule : une ampoule à incandescence ; le verre et le filament sont à part.
 - carnet : un carnet de terrain relié de cuir, qui s'ouvre comme le livre ; ses pages sont couvertes de notes et de croquis.
 - naturaliste : ce que Darwin tire de sa sacoche : une loupe, une longue-vue, une ammonite, un sifflet de laiton, une feuille, un lorgnon.
-usage : python objets.py <bobine|montre|livre|violon|tableau|ampoule|carnet|naturaliste> [apercu]"""
+- canne : la canne d'Isaac Newton, en bois sombre, sous un pommeau de laiton ; elle est dessinée depuis son pommeau.
+- pomme : une pomme rouge, sa queue et sa feuille.
+- prisme : un prisme de verre entre deux montures de laiton ; le verre est à part.
+usage : python objets.py <bobine|montre|livre|violon|tableau|ampoule|carnet|naturaliste|canne|pomme|prisme> [apercu]"""
 import os
 import sys
 
@@ -455,6 +458,78 @@ def matieres_naturaliste(P):
     return out
 
 
+# ---------- ce que porte Isaac Newton ----------
+CANNE = 0.90  # m, du centre du pommeau au bout
+
+
+def canne(a):
+    boule = [(0.022 * math.cos(u), 0.022 * math.sin(u)) for u in np.linspace(-0.98, math.pi / 2, 26 if a.fin else 9)]
+    a.ici('laiton', 'objet').tour([(0.0108, -0.0630), (0.0126, -0.0615), (0.0126, -0.0575), (0.0112, -0.0560), (0.0112, -0.0285), (0.0135, -0.0265), (0.0135, -0.0225), (0.0105, -0.0200)] + boule, O, HT, 28 if a.fin else 16, 0.0006)
+    y = np.linspace(-0.062, 0.050 - CANNE, 60 if a.fin else 7)
+    noeuds = sum(0.0011 * np.exp(-((y + k) / 0.009) ** 2) for k in (0.21, 0.37, 0.52, 0.68)) if a.fin else 0
+    a.ici('bois').tour(np.stack([np.interp(y, [0.05 - CANNE, -0.062], [0.0070, 0.0108]) + noeuds, y], 1)[::-1], O, HT, 14 if a.fin else 9)
+    a.ici('laiton').tour([(0, -CANNE), (0.0052, -CANNE), (0.0062, 0.004 - CANNE), (0.0080, 0.051 - CANNE), (0.0066, 0.053 - CANNE)], O, HT, 12, 0.0005)
+
+
+def pomme(a):
+    an = np.linspace(0, math.pi, 41 if a.fin else 13)
+    r = 0.041 * np.sin(an) * (1.02 + 0.07 * np.cos(an))
+    y = -0.0375 * np.cos(an) + 0.0085 * np.exp(-(an / 0.34) ** 2) - 0.0135 * np.exp(-((math.pi - an) / 0.42) ** 2)
+    a.ici('peau_pomme', 'objet').tour(np.stack([np.maximum(r, 0), y], 1), O, HT, 36 if a.fin else 18)
+    a.ici('tige').tube([g(0, 0.022, 0), g(0.001, 0.036, 0.001), g(0.006, 0.048, 0.002)], 0.0016, 6)
+    t = np.linspace(0, 1, 15 if a.fin else 7)
+    large = 0.0115 * np.sin(np.pi * t ** 0.75) ** 0.9
+    contour = np.concatenate([np.stack([large, t * 0.040], 1), np.stack([-large, t * 0.040], 1)[::-1][1:-1]])
+    u = np.array(g(0.86, 0.50, 0.10))
+    u = u / np.linalg.norm(u)
+    v = np.cross(u, np.array(g(0.0, 0.0, 1.0)))
+    a.ici('feuille').plaque(contour, 0.0007, g(0.003, 0.041, 0.001), np.cross(v, u) / np.linalg.norm(v), u, 0)
+
+
+COTE_P, LONG_P = 0.021, 0.052  # rayon du triangle, demi-longueur du prisme
+
+
+def triangle(r):
+    return [(r * math.cos(math.radians(90 + 120 * k)), r * math.sin(math.radians(90 + 120 * k))) for k in range(3)]
+
+
+def monture(a):
+    a.ici('laiton', 'objet')
+    for s in (1, -1):
+        bas = min(s * LONG_P, s * (LONG_P + 0.008))
+        a.plaque(triangle(COTE_P * 1.22), 0.008, g(0, bas, 0), CAM, AV, 0.0010)
+        a.boule(g(0, s * (LONG_P + 0.011), 0), 0.0050, 12, etages=7)
+
+
+def verre_prisme(a):
+    a.ici('verre', 'objet').plaque(triangle(COTE_P), 2 * LONG_P, g(0, -LONG_P, 0), CAM, AV, 0.0008)
+
+
+def matieres_canne(P):
+    return {k: v for k, v in matieres_appareils(dict(P, bois=(0.030, 0.014, 0.008))).items() if k in ('laiton', 'bois')}
+
+
+def matieres_pomme(P):
+    out = {k: v for k, v in matieres_naturaliste(P).items() if k == 'feuille'}
+    m = Matiere('peau_pomme')
+    x, y, z = -1.0 * m.y, m.z, -1.0 * m.x
+    # Rouge sombre flammé, plus jaune du côté de l'ombre et près de la queue ; de petits points clairs.
+    flammes = m.bruit(1, 4, 0.6, m.vec(x * 150, y * 14, z * 150))
+    c = m.mel((0.330, 0.014, 0.014), (0.115, 0.004, 0.008), flammes.seuil(0.42, 0.66))
+    c = m.mel(c, (0.52, 0.25, 0.045), (z * -14 + 0.1 + (flammes - 0.5) * 1.4).borner() * 0.55)
+    creux = (x * x + z * z).puis(0.5).seuil(0.016, 0.006) * y.seuil(0.0, 0.006)
+    c = m.mel(c, (0.33, 0.23, 0.05), creux * 0.8)
+    c = m.mel(c, (0.62, 0.34, 0.16), m.cellules(330).seuil(0.16, 0.09) * 0.5)
+    out['peau_pomme'] = m.finir(c, 0.26, 0, m.bruit(60, 3) * 0.4, 0.0004)
+    m = Matiere('tige')
+    out['tige'] = m.finir(m.nuance((0.075, 0.042, 0.020), m.bruit(300, 4) * 0.8 + 0.6), 0.8)
+    return out
+
+
+def matieres_prisme(P):
+    return {k: v for k, v in matieres_appareils(P).items() if k in ('laiton', 'verre')}
+
+
 # ---------- tableau noir ----------
 CADRE_T = (0.98, 0.55, 1.42)  # demi-largeur, demi-hauteur et hauteur du centre de l'ardoise
 
@@ -549,6 +624,9 @@ OBJETS = {
     'livre': (dict(gauche=demi_livre(1), droite=demi_livre(-1), dos=dos_livre), matieres_livre, 768, 0.0012),
     'carnet': (dict(gauche=demi_livre(1), droite=demi_livre(-1), dos=dos_livre), matieres_carnet, 768, 0.0012),
     'naturaliste': (dict(loupe=loupe, longuevue=longuevue, fossile=fossile, sifflet=sifflet, feuille=feuille, lorgnon=lorgnon), matieres_naturaliste, 768, 0.0012),
+    'canne': (dict(canne=canne), matieres_canne, 512, 0.0012),
+    'pomme': (dict(pomme=pomme), matieres_pomme, 512, 0.0012),
+    'prisme': (dict(monture=monture, verre=verre_prisme), matieres_prisme, 256, 0.0010),
     'violon': (dict(violon=violon, archet=archet), matieres_violon, 768, 0.0035),
     'tableau': (dict(tableau=tableau, craie=craie), matieres_tableau, 768, 0.004),
     'ampoule': (dict(culot=culot, verre=verre_ampoule, filament=filament), matieres_ampoule, 256, 0.0015),
@@ -587,6 +665,9 @@ if APERCU:
             'livre': [('face', (-1.0, -0.45, 0.30), (0, -0.075, 0), 110, 500, 600), ('dos', (-0.7, 0.8, 0.35), (0, -0.06, 0), 110, 500, 600), ('ouvert', (0, -1.1, 0.25), (0, 0, 0), 100, 700, 600)],
             'carnet': [('face', (-1.0, -0.45, 0.30), (0, -0.075, 0), 110, 500, 600), ('ouvert', (0, -1.1, 0.25), (0, 0, 0), 100, 700, 600)],
             'naturaliste': [('face', (-0.9, -0.5, 0.30), (0, 0, 0.02), 95, 700, 700)],
+            'canne': [('face', (-2.4, -0.6, -0.30), (0, 0, -0.44), 110, 300, 900), ('gros', (-0.5, -0.25, 0.12), (0, 0, -0.03), 110, 600, 600)],
+            'pomme': [('face', (-0.45, -0.25, 0.20), (0, 0, 0.004), 120, 600, 600)],
+            'prisme': [('face', (-0.50, -0.30, 0.15), (0, 0, 0), 110, 500, 700)],
             'violon': [('face', (-2.4, 0.0, 0.30), (0, 0, 0.29), 115, 500, 900), ('trois', (-1.9, -1.4, 0.6), (0, 0, 0.29), 115, 600, 900), ('gros', (-0.9, -0.5, 0.5), (0, 0, 0.18), 100, 700, 700)],
             'tableau': [('trois', (-4.6, -2.4, 2.0), (0, 0, 0.98), 60, 900, 700)],
             'ampoule': [('trois', (-0.55, -0.30, 0.10), (0, 0, -0.005), 120, 500, 700)]}

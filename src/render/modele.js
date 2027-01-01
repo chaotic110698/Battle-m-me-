@@ -28,6 +28,7 @@ const DEGATS = {
   tesla: { corps: 'etoffe' },
   einstein: { corps: 'laine' },
   darwin: { corps: 'etoffe' },
+  newton: { corps: 'etoffe' },
 };
 
 const imageDe = (n) => `teinte${n}`; // sous ce nom, l'image recalculée d'une teinte

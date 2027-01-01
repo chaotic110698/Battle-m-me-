@@ -3,12 +3,13 @@ import { ecran } from '../ecran.js';
 import { couleurDe } from '../data/teintes.js';
 import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
+import { palierElan } from '../sim/elan.js';
 import { palierEvolution } from '../sim/evolution.js';
 import { nomTouche, icone, motBouton, echapper } from './libelles.js';
 
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
-const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais', evolution: 'Observation' }; // jauge propre à un personnage : son étiquette
+const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais', evolution: 'Observation', elan: 'Faible' }; // jauge propre à un personnage : son étiquette
 // Ce qu'une analyse a appris (src/sim/evolution.js) : un bouclier, une flèche ou un envol, dessinés dans un carré de 16.
 const ADAPTATIONS = {
   physique: { nom: 'physique', effet: 'le prochain coup au corps à corps fera moins mal', trace: '<path d="M8 1.5 13.5 4v4.2c0 3-2.2 5.2-5.5 6.3-3.3-1.1-5.5-3.3-5.5-6.3V4z"/>' },
@@ -30,6 +31,8 @@ export class Hud {
     this.entrainement = monde.regles.mode === 'entrainement';
     this.aDeux = camps[1].jeton === 'J2'; // l'aide des commandes ne parle qu'à une personne : à deux, elle se tait
     const jauge = (genre, titre, texte) => `<span class="jauge jauge-${genre}" title="${titre}"><i></i><b>${texte}</b></span>`;
+    // Celle qui lui est propre est une barre, rangée avec les autres ; l'élan, lui, est un cercle, à côté du portrait.
+    const propre = ({ moveset: { jauge: sienne } }, cercle) => (sienne && (sienne.genre === 'elan') === (cercle === 'elan') ? jauge(sienne.genre, sienne.nom, JAUGES[sienne.genre]) : '');
     racine.innerHTML = `
       <div class="ecran-cinema"></div>
       <div class="eclair"></div>
@@ -43,12 +46,13 @@ export class Hud {
           <p class="serie"><b></b><small></small></p>
           <img src="${portrait(fiches[i].id, camps[i].teinte).tete}" alt="" draggable="false">
           <strong></strong>
+          ${propre(fiches[i], 'elan')}
           <div class="colonne">
             <span class="nom"><em>${camps[i].jeton}</em> ${echapper(camps[i].pseudo ?? fiches[i].nom)}</span>
             <span class="detail"></span>
             <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
             <span class="jauges">
-              ${fiches[i].moveset.jauge ? jauge(fiches[i].moveset.jauge.genre, fiches[i].moveset.jauge.nom, JAUGES[fiches[i].moveset.jauge.genre]) : ''}
+              ${propre(fiches[i])}
               ${fiches[i].moveset.jauge?.adaptations ? '<span class="adaptation" hidden></span>' : ''}
               ${auxiliaire(fiches[i]) ? jauge('recharge', `${auxiliaire(fiches[i]).nom} : recharge`, auxiliaire(fiches[i]).etiquette) : ''}
               ${fiches[i].moveset.commandes.speciale?.final ? jauge('finale', 'Smash Final', 'Smash Final') : ''}
@@ -153,7 +157,7 @@ export class Hud {
       }
       this.majJauge(e.propre, c.jauge, c.auraPleine);
       const { noms } = c.moveset.jauge ?? {};
-      if (noms && change('palier', palierEvolution(c))) this.nommerPalier(e, noms, e.vu.palier);
+      if (noms && change('palier', palierEvolution(c) || palierElan(c))) this.nommerPalier(e, noms, e.vu.palier);
       if (e.adaptation && change('adaptation', c.adaptation)) this.noterAdaptation(e, c.adaptation);
       this.majJauge(e.finale, c.smashFinal ? 100 : c.jaugeFinale);
       if (e.recharge) this.majJauge(e.recharge, 100 * (1 - (c.recharges[this.auxiliaires[i].nom] ?? 0) / this.auxiliaires[i].recharge));
@@ -211,7 +215,7 @@ export class Hud {
     element.classList.toggle('pleine', arrondi >= 100 || active);
   }
 
-  // Un palier d'évolution : la jauge porte son nom.
+  // Un palier d'évolution, ou d'élan : la jauge porte son nom.
   nommerPalier({ propre }, noms, palier) {
     propre.dataset.palier = palier;
     propre.querySelector('b').textContent = noms[palier];

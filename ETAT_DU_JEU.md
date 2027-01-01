@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 581 tests, environ 25 s, sans navigateur |
+| `npm test` | 622 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -61,6 +61,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `projectiles.js`, `temps.js` | tirs ; zones où le temps ralentit, et nuages de bourre |
 | `marais.js` | la jauge et le tapis de Quenouille |
 | `evolution.js` | la jauge d'observation de Darwin, l'analyse d'un coup et les adaptations |
+| `elan.js`, `gravite.js` | la quantité de mouvement de Newton ; ce qui attire et alourdit : champs de gravité et mines |
 | `moveset.js` | lit et vérifie les données des coups |
 | `intentions.js`, `mannequin.js` | ce qu'un joueur « veut faire » à une image ; mannequin d'entraînement |
 | `calcul.js` | sinus, racines… identiques sur tous les navigateurs, pour le réseau |
@@ -72,7 +73,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `src/input/` | clavier, manettes, manette virtuelle, traduits en intentions (`commandes.js`) |
 | `src/commandes/` | reconnaissance des 70 commandes : gestes, contexte, priorités, mémoire |
 | `src/ia/` | le bot : ce qu'il voit, prévoit et décide |
-| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) ; `quenouille.js`, `vegetal.js`, `marecage.js`, `spores.js` pour la plante et son marais ; `animaux.js`, `faune.js`, `sacoche.js`, `epoques.js`, `naturaliste.js` pour Darwin |
+| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) ; `quenouille.js`, `vegetal.js`, `marecage.js`, `spores.js` pour la plante et son marais ; `animaux.js`, `faune.js`, `sacoche.js`, `epoques.js`, `naturaliste.js` pour Darwin ; `gravitation.js`, `systeme.js`, `mecanicien.js` pour Newton |
 | `src/ui/` | `menus.js`, `navigation.js` (curseur, et main des écrans « libres »), `arenes.js` (choix de l'arène), `combattants.js` (grille des personnages et portraits des cartes, communs au solo, à deux et au Wi-Fi), `chargement.js` (ouverture et passage vers un combat), `hud.js`, `coups.js` (liste des coups), `debug.js` |
 | `src/multi/` | écrans à plusieurs, chargés seulement à leur ouverture : deux joueurs, tournois, Wi-Fi, postes |
 | `src/reseau/` | liaison entre appareils (`salon.js`, `ligne.js`, `lien.js`) et combat synchronisé (`session.js`, `photo.js`) |
@@ -92,7 +93,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 - Selon les personnages : super-armure, contre, absorption, tirs, temps ralenti, jauges.
 - Modes de victoire : vies, chrono, points de vie. Gravité, vitesse et dégâts de départ réglables.
 
-### Personnages : neuf, avec huit teintes chacun
+### Personnages : dix, avec huit teintes chacun
 
 | `id` | Nom | Style |
 |---|---|---|
@@ -105,6 +106,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `einstein` | Albert Einstein | le plus léger ; espace, temps et lumière |
 | `quenouille` | Quenouille | contrôle de l'espace : feuilles longues, grenouilles, vague dont elle peut sauter, tapis qui contre ; jauge à trois paliers |
 | `darwin` | Charles Darwin | animaux sifflés, plante qui retient, analyse des coups reçus ; faible au début, sa jauge d'évolution à trois paliers change ses attaques |
+| `newton` | Isaac Newton | pièges et trajectoires : pomme qui alourdit, mine de gravité, prisme, récupération courbe ; aucun contre ; son élan, à trois paliers, repousse plus loin |
 
 Tous ont des dégâts visibles et des portraits. Tous ont un modèle réaliste, sauf Quenouille : son corps est dessiné par le code (`procedural: true`).
 
@@ -171,7 +173,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 581 tests passent. Aucun bug d'affichage connu.
+Les 622 tests passent. Aucun bug d'affichage connu.
 
 Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses projections ont une préparation de 0 image : `portion` (`render/mouvement.js`) y calculait 0 / 0 quand l'écran tombait pile sur une image du jeu, et ce « NaN » restait dans la lumière de sa bobine. Une valeur lissée avec `damp` ne se remet jamais d'un « NaN » : ne pas lui en donner.
 
@@ -187,8 +189,9 @@ Corrigé : **les grenouilles de Quenouille étaient doublées d'un trou noir** f
 - Stick Man n'a ni accroupi, ni chute rapide, ni chute au sol et relevé, ni attaque en course. C'est voulu : un test le vérifie.
 - « Épéiste » est un nom provisoire.
 - **Quenouille, écarts avec sa fiche** : pas de modèle `.glb` (corps dessiné par le code, donc moins détaillé que les autres). Le jeu n'a pas de provocation : l'éclosion se dépense seulement avec la prochaine spéciale. Le Smash Final se joue sur place, sans revenir au centre de l'arène. Aucune voix, c'est voulu : ce qu'elle pense s'écrit à l'écran. « Près de l'eau » veut dire près du vide, les arènes n'ayant pas d'eau.
-- Quenouille n'est pas dans les témoins (`tests/temoins.js`) : `tests/quenouille.test.js` la couvre. De même pour Darwin : `tests/darwin.test.js`.
+- Quenouille n'est pas dans les témoins (`tests/temoins.js`) : `tests/quenouille.test.js` la couvre. De même pour Darwin (`tests/darwin.test.js`) et Newton (`tests/newton.test.js`).
 - **Charles Darwin, écarts avec sa fiche** : ses animaux, sa plante, sa barque et son bureau sont dessinés par le code (`render/animaux.js`, `render/faune.js`), pas sortis de la forge : pas de fichier en plus, mais moins détaillés que les personnages. La jauge est une seule barre repérée à 34 et 67, dont le nom change, et non trois barres. Un animal sifflé est un tir : il attaque et repart, sans vivre dans l'arène ni avoir de points de vie. L'icône d'adaptation est près de la jauge. Le Smash Final se joue sur place. Il ajuste un lorgnon, qu'il ne porte pas le reste du temps. La sacoche s'abîme et se couvre de poussière ; ses feuilles dépassent dès le début. Aucune voix, c'est voulu.
+- **Isaac Newton, écarts avec sa fiche** : sa fiche met le coup neutre sur Carré ; dans ce jeu, Carré saute et l'attaque est sur ○. Elle ne dit rien des smashs, des coups en l'air, de l'attaque en course, des projections ni du relevé : ils ont été inventés dans son style (le levier, l'orbite, les marées, la comète…). Son corps, sa canne, sa pomme et son prisme sortent de la forge ; son pendule, sa mine, sa sphère céleste, son pommier et le système solaire sont dessinés par le code. Le champ de gravité attire et alourdit, sans jamais immobiliser. Les débris attirés par l'onde de ↓ ○ sont des particules, sans effet sur le combat. Le Smash Final touche autour de lui, à 7,6 m, et se joue sur place ; les adversaires n'y décrivent pas une vraie orbite : ils sont attirés, retenus et secoués pendant que les planètes tournent. Dégâts visibles : déchirures du manteau et de la chemise, poussière, essoufflement ; la coiffure, la cravate et la canne ne changent pas de forme. Aucune voix, c'est voulu.
 
 **Jamais vérifié en vrai**
 
@@ -264,6 +267,7 @@ poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
 - **Fiche** dans `data/personnages.js` : `id`, `nom`, `devise`, `teinte`, `moveset`, `apparence`, `apparenceCible`. `apparence.style` désigne le modèle `assets/modeles/<style>.glb` ; avec `procedural: true`, il n'y a pas de modèle, et le costume du même nom est le vrai corps.
 - **Moveset** : `coups`, `commandes`, `saisie`, `coupSaisie`, `projections`, `animations` ; en option `physique` (remplace des valeurs de `PHYSIQUE`), `mecaniques`, `jauge`, `bruits`, `victoires`.
 - `lache`, dans un coup à `trajet` : un saut pendant l'élan rend la main, et l'attaque continue seule sous la forme d'un tir (Charge du Marécage, de Quenouille).
+- `mine`, `champ`, `chute`, `salve`, `unique`, `accelere`, `reaction`, `orbite` : arrivés avec Newton, utilisables par tous. Un `champ` ne s'ouvre que si le tir touche vraiment un adversaire : ni sur un bouclier, ni au sol. Il devient une zone de `genre: 'gravite'` dans `monde.zones`, comme le temps ralenti. Une jauge de `genre: 'elan'` ne change que le recul, jamais les dégâts. `gravite`, dans une animation ou un coup, nomme ce qu'il faut montrer (`render/gravitation.js`) ; il ne décide de rien.
 - `evolue`, `observe`, `animal`, `adapte` : réservés à une `jauge` de `genre: 'evolution'` (Darwin). `evolue` donne la forme d'un coup à chaque palier. `carapace` protège de face pendant un coup, et sert à tous. `faune`, dans une animation, nomme l'animal ou le décor à montrer (`render/faune.js`) ; il ne décide de rien.
 - Étapes d'ajout : section « Ajouter un personnage » du README.
 - Changer les plateformes demande aussi de refaire le décor dans `forge/arenes.py`.

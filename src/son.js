@@ -64,6 +64,14 @@ const grener = ({ b }, nombre, duree, gain = 0.25, retard = 0) => {
   for (let i = 0; i < nombre; i += 1) b({ filtre: 'bandpass', q: 5, de: alea(2200, 5200), a: alea(1400, 2600), duree: 0.014, gain: gain * alea(0.3, 1), attaque: 0.001, retard: retard + duree * ((i + Math.random()) / nombre) ** 1.4 });
 };
 
+// La mécanique : une canne qui fend l'air, une bille d'acier qui en choque une autre, une masse qui courbe tout vers le bas.
+const fendre = ({ s, b }, { aigu = 1, gain = 0.6, retard = 0 } = {}) => { s({ de: 380 * aigu, sommet: 2500 * aigu, a: 460 * aigu, duree: 0.17, gain, q: 1.1, retard }); b({ filtre: 'bandpass', q: 3, de: 950 * aigu, a: 620 * aigu, duree: 0.05, gain: gain * 0.35, attaque: 0.02, retard: retard + 0.07 }); };
+const choquer = ({ m, b }, { f = 1900, gain = 0.16, retard = 0 } = {}) => { b({ filtre: 'bandpass', q: 3, de: 4200, a: 3000, duree: 0.012, gain: gain * 3, attaque: 0.001, retard }); m({ f, duree: 0.34, gain, retard }); };
+const peser = ({ t, s }, { f = 96, duree = 0.6, gain = 0.6, retard = 0 } = {}) => {
+  for (const ecart of [0.99, 1.01]) t({ de: f * 1.9 * ecart, a: f * 0.45, duree, gain: gain * 0.6, attaque: 0.05, retard, grain: 1.5, vibrato: [9, 30] });
+  s({ de: 900, sommet: 360, a: 90, duree, gain: gain * 0.7, q: 1.3, retard });
+};
+
 // Couches : `t` ton { type, de, a }, `b` bruit filtré { filtre, de, a, q }, `s` souffle d'un geste { de, sommet, a },
 // `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids ;
 // `tenue` : temps où le son garde sa force avant de s'éteindre ; `vibrato` d'un ton : [battements par seconde, centièmes de demi-ton].
@@ -702,6 +710,38 @@ const SONS = {
   poufAnimal: ({ b }) => { b({ filtre: 'bandpass', q: 0.7, de: 1900, a: 620, duree: 0.16, gain: 0.4, attaque: 0.01 }); for (let i = 0; i < 3; i += 1) b({ filtre: 'bandpass', q: 1.2, de: alea(2600, 4400), a: 1800, duree: 0.05, gain: 0.16, attaque: 0.01, retard: 0.03 + i * 0.05 }); },
   captureLiane: ({ b, t }) => { b({ filtre: 'bandpass', q: 1.4, de: 1500, a: 500, duree: 0.12, gain: 0.8 }); t({ type: 'triangle', de: 180, a: 92, duree: 0.2, gain: 0.5, grain: 1.5 }); for (let i = 0; i < 4; i += 1) b({ filtre: 'bandpass', q: 2, de: alea(1100, 2400), a: 800, duree: 0.03, gain: 0.34, retard: 0.05 + i * 0.045 }); },
   battementLiane: ({ b }) => b({ filtre: 'bandpass', q: 1.6, de: 1300, a: 700, duree: 0.05, gain: 0.3, attaque: 0.01 }),
+  // ---------- la mécanique de Newton ----------
+  canne: (c) => fendre(c),
+  canneLourde: (c) => { fendre(c, { aigu: 0.7, gain: 0.9 }); c.t({ de: 120, a: 60, duree: 0.16, gain: 0.3, retard: 0.06 }); },
+  canneSol: ({ b, t, m }) => { b({ filtre: 'bandpass', q: 1.8, de: 1400, a: 500, duree: 0.06, gain: 0.9, attaque: 0.001 }); t({ de: 170, a: 62, duree: 0.16, gain: 0.7, grain: 1.6 }); m({ f: 1480, duree: 0.14, gain: 0.04 }); },
+  pommeau: (c) => { fendre(c, { aigu: 0.85, gain: 0.5 }); choquer(c, { f: 1240, gain: 0.1, retard: 0.05 }); c.t({ de: 150, a: 58, duree: 0.18, gain: 0.55, retard: 0.05, grain: 1.5 }); },
+  pendule: (c) => { c.b({ filtre: 'bandpass', q: 5, de: 2600, a: 2100, duree: 0.03, gain: 0.3 }); choquer(c, { f: 2450, gain: 0.05, retard: 0.03 }); },
+  choc: (c) => { choquer(c, { gain: 0.2 }); choquer(c, { f: 2130, gain: 0.08, retard: 0.05 }); fendre(c, { aigu: 1.3, gain: 0.4, retard: 0.01 }); },
+  feuillage: ({ b }) => { for (let i = 0; i < 9; i += 1) b({ filtre: 'bandpass', q: 0.8, de: alea(2600, 5200), a: alea(1800, 3200), duree: alea(0.05, 0.11), gain: alea(0.1, 0.3), attaque: 0.02, retard: i * 0.032 }); },
+  pommeSol: ({ b, t }) => { t({ de: 210, a: 88, duree: 0.09, gain: 0.7 }); b({ de: 900, a: 260, duree: 0.06, gain: 0.5, attaque: 0.001 }); t({ de: 180, a: 92, duree: 0.06, gain: 0.25, retard: 0.17 }); },
+  pommeMain: ({ b, t }) => { b({ filtre: 'bandpass', q: 1.2, de: 1300, a: 520, duree: 0.05, gain: 0.6, attaque: 0.002 }); t({ de: 230, a: 130, duree: 0.05, gain: 0.35 }); },
+  lance: ({ s, t }) => { s({ de: 320, sommet: 1700, a: 420, duree: 0.24, gain: 0.7, q: 1 }); t({ type: 'triangle', de: 190, a: 330, duree: 0.16, gain: 0.16, attaque: 0.03 }); },
+  prisme: (c) => tinter(c, [1568, 2093, 2637], { ecart: 0.04, duree: 0.8, gain: 0.07 }),
+  rayons: (c) => { tinter(c, [1047, 1175, 1319, 1397, 1568, 1760, 1976], { ecart: 0.018, duree: 0.6, gain: 0.06 }); c.s({ de: 900, sommet: 5200, a: 2400, duree: 0.34, gain: 0.32, q: 1.2 }); },
+  gravite: (c) => peser(c),
+  ondeGravite: (c) => { peser(c, { f: 74, duree: 1.1, gain: 0.85 }); c.b({ de: 420, a: 50, duree: 0.8, gain: 0.6, attaque: 0.05, grain: 1.6 }); },
+  effondrement: (c) => { c.s({ de: 120, sommet: 2600, a: 300, duree: 0.34, gain: 0.6, q: 0.8 }); c.t({ de: 92, a: 25, duree: 1.5, gain: 1, retard: 0.14, grain: 2.6 }); c.b({ de: 3000, a: 60, duree: 1.3, gain: 0.9, retard: 0.14, grain: 2.4 }); tinter(c, [523, 784, 1047, 1568], { ecart: 0.06, duree: 1.6, gain: 0.05, retard: 0.3 }); },
+  fronde: (c) => { fendre(c, { aigu: 1.1, gain: 0.7 }); c.t({ type: 'triangle', de: 130, a: 420, duree: 0.3, gain: 0.3, attaque: 0.03 }); choquer(c, { f: 980, gain: 0.07 }); },
+  mine: ({ t, b }) => { t({ de: 160, a: 70, duree: 0.18, gain: 0.6, grain: 1.5 }); b({ filtre: 'bandpass', q: 1.5, de: 800, a: 320, duree: 0.2, gain: 0.35, attaque: 0.02 }); },
+  mineArmee: (c) => { tic(c, 0, 0.6, 0.5); c.t({ de: 150, a: 190, duree: 0.24, gain: 0.3, attaque: 0.03, vibrato: [12, 30] }); },
+  mineDeclenchee: (c) => { peser(c, { f: 150, duree: 0.3, gain: 0.7 }); tinter(c, [392], { duree: 0.4, gain: 0.08 }); },
+  champ: (c) => { peser(c, { f: 120, duree: 0.7, gain: 0.8 }); tinter(c, [330, 262], { ecart: 0.07, duree: 0.6, gain: 0.06 }); },
+  elanMoyen: ({ s, m }) => { s({ de: 400, sommet: 1800, a: 900, duree: 0.2, gain: 0.3, q: 1.2 }); m({ f: 880, timbre: VERRE, duree: 0.35, gain: 0.07 }); },
+  elanMaximal: (c) => { c.s({ de: 300, sommet: 3200, a: 1400, duree: 0.34, gain: 0.4, q: 1.1 }); tinter(c, [659, 988, 1319], { ecart: 0.055, duree: 0.6, gain: 0.08 }); },
+  bondPomme: ({ t, b }) => { t({ de: 250, a: 120, duree: 0.07, gain: 0.6 }); b({ de: 1000, a: 300, duree: 0.04, gain: 0.35, attaque: 0.001 }); },
+  tirPomme: ({ s }) => s({ de: 420, sommet: 1500, a: 500, duree: 0.16, gain: 0.4, q: 1.1 }),
+  poufPomme: ({ b, t }) => { b({ filtre: 'bandpass', q: 0.9, de: 1700, a: 520, duree: 0.09, gain: 0.6, attaque: 0.002 }); t({ de: 200, a: 90, duree: 0.07, gain: 0.35 }); for (let i = 0; i < 3; i += 1) b({ filtre: 'bandpass', q: 2, de: alea(1800, 3200), a: 1200, duree: 0.025, gain: 0.22, retard: 0.03 + i * 0.03 }); },
+  tirPendule: ({ s }) => s({ de: 700, sommet: 3200, a: 900, duree: 0.15, gain: 0.4, q: 1.4 }),
+  poufPendule: (c) => choquer(c, { f: 1700, gain: 0.1 }),
+  tirMine: ({ b }) => b({ filtre: 'bandpass', q: 2, de: 600, a: 380, duree: 0.16, gain: 0.35, attaque: 0.03 }),
+  poufMine: (c) => peser(c, { f: 130, duree: 0.25, gain: 0.5 }),
+  tirRayon: ({ s }) => s({ de: 2400, sommet: 6200, a: 3800, duree: 0.14, gain: 0.3, q: 1.6 }),
+  poufRayon: ({ b }) => b({ filtre: 'highpass', de: 6000, a: 5000, duree: 0.03, gain: 0.1, attaque: 0.005 }),
   // ---------- moments forts ----------
   // Trois coups de cloche de ring.
   jaugePleine: ({ b, m }) => { for (const i of [0, 1, 2]) { m({ f: 1090, timbre: CLOCHE, duree: 1.3, gain: 0.2, retard: i * 0.17 }); b({ filtre: 'bandpass', q: 2, de: 3000, a: 1500, duree: 0.02, gain: 0.4, retard: i * 0.17 }); } },
@@ -758,6 +798,9 @@ const MIXAGE = {
   nuage: [0.6, 0.3], maraisAgite: [1.7, 0.25], eclosion: [0.95, 0.45], ilsSontLa: [1.25, 0.55], microTirGrenouille: [1.9, 0.12], tirGrenouille: [1.6, 0.35], poufGrenouille: [1.15, 0.1], microTirVague: [1.3, 0.2], poufVague: [1.1, 0.2], evaporationGrenouille: [1, 0.45],
   carnet: [2.19, 0.1], papier: [1.82, 0.1], papiers: [1.6, 0.15], pagesFolles: [1.29, 0.3], plume: [2.14, 0.1], sacoche: [1.36, 0.1], fossile: [1.8, 0.1], laiton: [1.24, 0.1], sifflet: [2.19, 0.35], pinson: [2.11, 0.2], mouette: [2.99, 0.45], ailes: [1.29, 0.12], grandesAiles: [1.05, 0.2], lezard: [2.26, 0.1], iguane: [1.55, 0.1],
   queue: [1, 0.15], tortue: [1.17, 0.15], graines: [2.21, 0.1], liane: [1.51, 0.1], volcan: [0.78, 0.5], arbre: [1, 0.55], analyse: [2.32, 0.2], adaptationPrise: [2.19, 0.3], evolution: [5.01, 0.4], microTirPinson: [1.5, 0.1], poufAnimal: [1.51, 0.1], captureLiane: [1.66, 0.15], battementLiane: [3.39, 0.1],
+  canne: [0.93, 0.08], canneLourde: [0.79, 0.12], canneSol: [2.32, 0.12], pommeau: [0.93, 0.12], pendule: [5.69, 0.12], choc: [1.55, 0.2], feuillage: [1.17, 0.08], pommeSol: [2.43, 0.12], pommeMain: [3.8, 0.08], prisme: [2.19, 0.35], rayons: [1.33, 0.35],
+  gravite: [0.71, 0.25], ondeGravite: [0.74, 0.45], effondrement: [0.87, 0.7], fronde: [1.11, 0.12], mine: [1.51, 0.12], mineArmee: [1.32, 0.12], mineDeclenchee: [1.02, 0.12], champ: [0.86, 0.3], elanMoyen: [0.93, 0.12], elanMaximal: [0.81, 0.3], bondPomme: [3.09, 0.12],
+  tirPomme: [1.1, 0.12], poufPomme: [2.79, 0.12], tirPendule: [1.23, 0.12], poufPendule: [4.17, 0.12], tirMine: [1.32, 0.12], poufMine: [1.02, 0.12], tirRayon: [1.6, 0.12], poufRayon: [5.07, 0.12], lance: [0.71, 0.12],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -766,7 +809,8 @@ const MIXAGE = {
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
 // Quel son pour quel évènement du combat. Un tir électrique ou lumineux n'a pas les sons d'un trou noir.
-const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague', pinson: 'Pinson', lezard: 'Animal', iguane: 'Animal', tortue: 'Animal', liane: 'Liane' };
+const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague', pinson: 'Pinson', lezard: 'Animal', iguane: 'Animal', tortue: 'Animal', liane: 'Liane', pomme: 'Pomme', fruit: 'Pomme', pendule: 'Pendule', mine: 'Mine', rayon: 'Rayon' };
+const FAMILIERS = new Set(['Pomme', 'Pendule', 'Mine', 'Rayon']); // gros ou petits, chargés ou non, ils font le même bruit
 const ANIMAUX = new Set(['lezard', 'iguane', 'tortue', 'liane']); // ils sortent d'un nuage de feuilles
 export function sonDe(e) {
   const tir = (nom) => (`${nom}${PROPRES[e.genre]}` in SONS ? `${nom}${PROPRES[e.genre]}` : nom);
@@ -778,9 +822,9 @@ export function sonDe(e) {
     }
     case 'geste': return e.onde ? 'vague' : e.aura ? 'aura' : e.lame ? 'lame' : 'geste';
     case 'son': return e.son in SONS ? e.son : null;
-    case 'tir': return ANIMAUX.has(e.genre) ? tir('pouf') : tir(e.grand ? 'tir' : 'microTir');
-    case 'capture': case 'battement': return tir(e.type);
-    case 'evaporation': return e.grand ? tir('evaporation') : e.touche ? null : tir('pouf'); // l'explosion d'un petit s'entend déjà au contact
+    case 'tir': return ANIMAUX.has(e.genre) ? tir('pouf') : tir(e.grand || FAMILIERS.has(PROPRES[e.genre]) ? 'tir' : 'microTir');
+    case 'capture': case 'battement': case 'bond': return tir(e.type);
+    case 'evaporation': return e.grand && !FAMILIERS.has(PROPRES[e.genre]) ? tir('evaporation') : e.touche ? null : tir('pouf'); // l'explosion d'un petit s'entend déjà au contact
     case 'adaptation': return 'adaptationPrise';
     case 'bouclier': return e.perce ? 'perce' : 'bouclier';
     case 'atterrissage': return e.dur ? 'receptionDure' : 'reception';

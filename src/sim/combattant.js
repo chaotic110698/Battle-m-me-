@@ -4,6 +4,7 @@ import { asin, atan2, cos, hypot, sin } from './calcul.js';
 import { aEffets, dureeTotale, frappesDe, palierDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
 import { deroulerTapis, palierMarais } from './marais.js';
 import { formeDe, observer, userAdaptation } from './evolution.js';
+import { perdreElan } from './elan.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
@@ -67,7 +68,7 @@ export class Combattant {
     this.pourcentage = this.regles.degatsDepart;
     this.pvRestants = this.regles.pv;
     this.dernierAttaquant = null;
-    this.jauge = 0; // jauge propre au personnage (KO, aura, marais ou évolution), de 0 à 100
+    this.jauge = 0; // jauge propre au personnage (KO, aura, marais, évolution ou élan), de 0 à 100
     this.auraPleine = false; // atteinte une fois, l'aura renforce les spéciales jusqu'à ce qu'elle soit vide
     this.degatsJaugePleine = 0;
     this.signaux = []; // évènements à annoncer (jauge pleine…)
@@ -115,6 +116,8 @@ export class Combattant {
     this.eloigne = 0; // images passées loin de tout adversaire : sa jauge de marais finit par redescendre
     this.adaptation = null; // ce qu'il a appris du dernier coup analysé (evolution.js) : 'physique', 'projectile' ou 'aerienne'
     this.etudes = {}; // ce qu'il vient d'observer → combien de fois : l'intérêt s'émousse
+    this.sortis = []; // genres de ses tirs `unique` encore dans l'arène (projectiles.js) ; la liste est refaite à chaque image
+    this.arret = 0; // images passées immobile : son élan finit par retomber (elan.js)
     this.enGarde = false;
     this.etourdi = 0; // bouclier brisé
     this.tient = null; // identifiant de la victime saisie
@@ -464,6 +467,7 @@ export class Combattant {
     const coup = voulu.sature && palierMarais(this) ? this.moveset.coups[voulu.sature] : formeDe(this, voulu); // gorgée de spores, ou plus évolué
     this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, prolonge: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
     if (coup.vise) this.action.angle = coup.vise.angle;
+    if (coup.trajet?.orbite) this.action.orbite = this.sens; // le sens dans lequel il tourne, même s'il vise ailleurs
     if (coup.aura && this.auraPleine) this.depenserAura();
     if (coup.duvet && palierMarais(this)) this.action.ampleur = this.moveset.jauge.allonge; // fixée pour tout le geste
     for (const cle of ['rapide', 'puissante', 'speciale', 'saisie', 'smash']) this.memoire[cle] = 0;
@@ -482,6 +486,11 @@ export class Combattant {
     action.image += 1;
     if (action.image === preparation) {
       if (coup.elan && this.sol) this.vx = coup.elan * this.sens;
+      // Stick poussé vers l'avant : il y met tout son poids.
+      if (coup.accelere && this.sol && intentions.axeX * this.sens > 0.3) {
+        this.vx = coup.accelere.elan * this.sens;
+        action.puissance = (action.puissance ?? 1) * coup.accelere.puissance;
+      }
       // Une seule fois par saut : le coup retient la chute.
       if (coup.suspend && !this.sol && !this.utilises.has('suspension')) {
         this.utilises.add('suspension');
@@ -489,7 +498,9 @@ export class Combattant {
       }
     }
     if (coup.retournement && action.image === preparation + active) this.sens *= -1;
-    if (coup.tir?.images.includes(action.image)) {
+    // Plusieurs tirs peuvent partir à la même image : elle est alors citée autant de fois.
+    for (const image of coup.tir?.images ?? []) {
+      if (image !== action.image) continue;
       action.rang = (action.rang ?? -1) + 1;
       this.tirs.push({ coup, action, rang: action.rang });
     }
@@ -561,7 +572,8 @@ export class Combattant {
       this.action = null; // le bouclier annule la charge
       return true;
     }
-    if (!(coup.chargeTouche ? intentions.specialeTenu : intentions.smashTenu === action.direction)) return false;
+    const tenue = coup.chargeTouche === 'rapide' ? intentions.rapideTenu : coup.chargeTouche ? intentions.specialeTenu : intentions.smashTenu === action.direction;
+    if (!tenue) return false;
     if (coup.recolte) {
       if (this.jauge >= 100) return false;
       this.jauge = Math.min(100, this.jauge + coup.recolte);
@@ -575,7 +587,7 @@ export class Combattant {
     } else {
       if (action.charge >= CHARGE.max) return false;
       const avant = coup.tir && palierDe(coup.tir, action.charge);
-      action.charge += 1;
+      action.charge = Math.min(CHARGE.max, action.charge + (coup.chargeEn ? CHARGE.max / coup.chargeEn : 1));
       const palier = coup.tir && palierDe(coup.tir, action.charge);
       if (palier > avant) evenements.push({ type: 'palier', id: this.id, x: this.x, y: this.y, sens: this.sens, palier, force: palier });
     }
@@ -682,9 +694,20 @@ export class Combattant {
   }
 
   // En l'air, il reste suspendu le temps de viser ; puis il file tout droit dans la direction de son bras.
-  suivreVisee({ debut, vitesse, frein = 0.35 }, fin) {
-    const { image, charge, angle } = this.action;
+  // Avec `orbite` { rayon, periode }, il tourne en attendant, même parti du sol ; avec `courbe`, sa course s'incline
+  // de tant de degrés par image, comme celle d'une comète.
+  suivreVisee({ debut, vitesse, frein = 0.35, orbite, courbe = 0 }, fin) {
+    const { image, tenue, charge } = this.action;
+    if (image < debut && orbite) {
+      const tour = (2 * Math.PI * (image + tenue)) / orbite.periode;
+      const allure = (2 * Math.PI * orbite.rayon) / (orbite.periode * DT);
+      this.vx = cos(tour) * allure * this.action.orbite;
+      this.vy = sin(tour) * allure + PHYSIQUE.gravite * this.regles.gravite * DT;
+      if (this.vy > 0) this.sol = null;
+      return true;
+    }
     if (image > fin || (image < debut && this.sol)) return false;
+    const angle = this.action.angle + courbe * Math.max(0, image - debut);
     if (image < debut) {
       this.vx = rapprocher(this.vx, 0, 40 * DT);
       this.vy = PHYSIQUE.gravite * this.regles.gravite * DT; // annule la chute
@@ -843,6 +866,7 @@ export class Combattant {
       this.jaugeFinale = Math.min(100, this.jaugeFinale + degats * (subi ? 0.9 : 0.6));
       if (this.jaugeFinale >= 100) this.donnerSmashFinal();
     }
+    if (subi) perdreElan(this, degats);
     if (this.moveset.jauge?.genre !== 'ko') return; // l'aura ne monte qu'en posant (`recolte`), le marais par `nourrir`
     if (this.jauge >= 100) {
       // Trop encaisser en la gardant pleine la fait retomber.
@@ -980,7 +1004,7 @@ export class Combattant {
     this.memoire.speciale = 0;
     const coup = coups[speciale[cle]];
     if (this.utilises.has(coup.nom)) return;
-    if (this.recharges[coup.nom]) {
+    if (this.recharges[coup.nom] || this.attendSonTir(coup)) {
       this.signaux.push('rechargeEnCours'); // pas encore prête : un crépitement, rien de plus
       return;
     }
@@ -994,6 +1018,11 @@ export class Combattant {
     }
     this.lancer(eclot ? coups[coup.eclosion] : coup, { bouton: 'speciale' });
     this.enGarde = false;
+  }
+
+  // Ce coup lance un tir `unique: 'attend'`, et le précédent est encore dans l'arène.
+  attendSonTir({ tir }) {
+    return tir?.unique === 'attend' && this.sortis.includes(tir.genre);
   }
 
   piloter(intentions, evenements, { nouveauBas = false, nouveauBouclier = false } = {}) {

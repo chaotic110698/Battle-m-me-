@@ -16,6 +16,7 @@ export const ORIGINES = {
   tesla: [0x1a1a1d, 0x28282d, 0x4d505f], // costume ; gilet ; cravate
   einstein: [0x624935, 0xaaa397, 0x3b2e23], // veste ; pull ; pantalon
   darwin: [0x46341f, 0x1e1c1b, 0x2c2926], // redingote ; gilet et cravate ; pantalon
+  newton: [0x2b211c, 0x513927, 0x1f1d1d], // manteau ; gilet ; culotte
   quenouille: [0x54331c, 0x6f9a4a, 0xf0e2c2], // épi ; tige et feuilles ; bourre (dessinée par le code : rien à reteindre)
 };
 
@@ -33,6 +34,7 @@ const SUITES = {
   tesla: ([costume, gilet, cravate]) => ({ costume, accent: cravate, doublure: nuance(costume, 0.72), lambeaux: [costume, 0xe9e4d8, costume, gilet], pastille: [costume, gilet] }),
   quenouille: ([couleur, accent, duvet]) => ({ couleur, accent, duvet, lambeaux: [accent, duvet, couleur, duvet], pastille: [couleur, accent] }),
   darwin: ([costume, gilet]) => ({ costume, accent: gilet, doublure: nuance(costume, 0.5), lambeaux: [costume, 0xe9e4d8, costume, 0xd8c69a], pastille: [costume, gilet] }),
+  newton: ([costume, gilet]) => ({ costume, accent: gilet, doublure: nuance(gilet, 0.7), lambeaux: [costume, 0xf0ebdf, costume, gilet], pastille: [costume, gilet] }),
   einstein: ([costume, pull]) => ({ costume, accent: pull, doublure: nuance(costume, 0.5), fils: nuance(costume, 1.5), lambeaux: [costume, pull, 0xe9e4d8, costume], pastille: [costume, pull] }),
 };
 
@@ -106,6 +108,16 @@ const LISTES = {
     { nom: 'Basalte', zones: [0x33343a, 0x8a2f26, 0x232428], fond: '#9a9ca8', eclat: 0xff9a6a },
     { nom: 'Orchidée', zones: [0x5a3358, 0xb7c08a, 0x322b34], fond: '#b070ae', eclat: 0xe9b4ff },
     { nom: 'Écume', zones: [0xc4c2b8, 0x2f4a5c, 0x70706c], fond: '#d2d8dc', eclat: 0xdff2ff },
+  ],
+  newton: [
+    { nom: 'Cambridge', pastille: [0x2b211c, 0x8e5a4a] },
+    { nom: 'Woolsthorpe', pastille: [0x49342a, 0x253044] },
+    { nom: 'Pomme d’api', zones: [0x7a1a20, 0xd8b45a, 0x2a2020], fond: '#d8505a', eclat: 0xffb0a0 },
+    { nom: 'Royal Society', zones: [0x1f3264, 0xc9c2b0, 0x23283a], fond: '#5a7ed0', eclat: 0xa9c8ff },
+    { nom: 'Verger', zones: [0x2f4a2a, 0xb98a4a, 0x2c2a24], fond: '#69a85a', eclat: 0xc8ff9a },
+    { nom: 'Spectre', zones: [0x4a2c6e, 0x3aa8b0, 0x262032], fond: '#9a6ae0', eclat: 0xd8b0ff },
+    { nom: 'Hôtel de la Monnaie', zones: [0xa87e34, 0x3a2418, 0x46382a], fond: '#e0b04a', eclat: 0xffe08a },
+    { nom: 'Comète', zones: [0xc2c4cc, 0x2c3a5c, 0x5c6070], fond: '#ccd4e6', eclat: 0xe2efff },
   ],
   einstein: [
     { nom: 'Tweed', pastille: [0x624935, 0xaaa397] },

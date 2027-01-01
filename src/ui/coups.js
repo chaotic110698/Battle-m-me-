@@ -4,13 +4,14 @@ import { nomBouton, stylesMontres } from './libelles.js';
 const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
 // Ce que fait la touche si on la garde.
-const tenir = (coup) => (coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
+const tenir = (coup) => (coup.chargeEn ? ' (maintenir un instant pour l’armer)' : coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
   : coup.boucle ? ' (maintenir pour tirer sans arrêt)' : coup.tient ? ' (maintenir pour le garder ouvert)'
     : coup.abrege ? ' (encore une fois pour lâcher prise)' : coup.prolonge ? ' (garder la direction pour aller plus loin)' : coup.lache ? ' (sauter : la vague continue seule)' : '');
 
-// Un tir : selon le palier de charge, sans charge puis à pleine charge, un par un, ou au contact puis en éclatant.
-function degatsDuTir({ boucle, tir: { degats, eclatement, paliers } }) {
+// Un tir : selon le palier de charge, sans charge puis à pleine charge, un par un, tous ceux d'une salve, ou au contact puis en éclatant.
+function degatsDuTir({ boucle, tir: { degats, eclatement, paliers, salve } }) {
   if (paliers) return paliers.map((p) => nombre(p.degats ?? degats)).join(', ').replace(/, ([^,]*)$/, ' ou $1');
+  if (salve) return new Set(salve.map((t) => t.degats ?? degats)).size > 1 ? salve.map((t) => nombre(t.degats ?? degats)).join(' + ') : `${salve.length} × ${nombre(degats)}`;
   if (Array.isArray(degats)) return degats.map(nombre).join(' à ');
   if (boucle) return `${nombre(degats)} par tir`;
   return eclatement?.degats ? `${nombre(degats)} + ${nombre(eclatement.degats)}` : nombre(degats);
@@ -93,6 +94,11 @@ export function listeDesCoups({ moveset }, manette) {
     if (moveset.jauge?.genre === 'evolution') {
       const [, adaptation, selection] = moveset.jauge.noms;
       lignes.push({ commande: 'animaux, analyse, esquive au dernier moment', nom: 'Il observe : ses animaux évoluent', degats: `paliers ${adaptation} et ${selection}` });
+    }
+    if (moveset.jauge?.genre === 'elan') {
+      const [, moyen, maximal] = moveset.jauge.recul;
+      const plus = (recul) => `+${Math.round((recul - 1) * 100)} %`;
+      lignes.push({ commande: 'courir, rouler, esquiver en bougeant', nom: 'L’élan monte : ses coups classiques repoussent plus loin', degats: `recul ${plus(moyen)}, puis ${plus(maximal)} une fois` });
     }
     if (moveset.mecaniques?.paradoxe) lignes.push({ commande: 'esquive au dernier moment', nom: 'Paradoxe temporel', degats: `son image reste ${nombre(moveset.mecaniques.paradoxe / 60)} s` });
     if (speciale.final) {

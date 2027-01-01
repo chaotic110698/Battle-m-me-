@@ -143,13 +143,14 @@ export class Partie {
       this.lumieres = new Lumieres(eclats);
       scene.add(...this.lumieres.objets);
     }
-    this.vues.forEach(({ electricite, phenomenes, marecage, faune }, i) => {
+    this.vues.forEach(({ electricite, phenomenes, marecage, faune, gravitation }, i) => {
       if (electricite) electricite.sol = sol;
       const zones = () => this.monde.zones.filter((z) => z.auteur === i);
       if (phenomenes) Object.assign(phenomenes, { sol, zones });
       const tirs = () => (this.scenario ? [] : this.monde.projectiles.filter((p) => p.auteur === i));
       if (marecage) Object.assign(marecage, { sol, nuages: zones, tirs });
       if (faune) Object.assign(faune, { sol, tirs });
+      if (gravitation) Object.assign(gravitation, { sol, zones, tirs });
     });
   }
 

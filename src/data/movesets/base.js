@@ -35,7 +35,8 @@
 // boucle      : { max, sortie } recommence tant que ○ est tenu ou martelé (✕ tenu, pour une spéciale).
 // maintien, martele : coup lancé si ○ reste tenu, ou s'il est appuyé très vite plusieurs fois.
 // suite       : peut dépendre de la direction { neutre, haut, bas } ; fenetreSuite : [début, fin[.
-// chargeTouche: 'speciale' si la charge se fait avec ✕ ; bonusCharge : puissance ajoutée au maximum.
+// chargeTouche: 'speciale' si la charge se fait avec ✕, 'rapide' si c'est en gardant ○ ; chargeEn : images pour une charge complète
+//               (90 si rien n'est dit) ; bonusCharge : puissance ajoutée au maximum.
 // uneFois     : une seule fois par saut. chuteLibre : plus d'action jusqu'au sol ensuite.
 // suspend     : vitesse verticale minimale en l'air. persiste : l'atterrissage n'interrompt pas.
 // degatsBouclier, chargeBouclier : points de bouclier retirés. briseGarde : passe à travers.
@@ -50,6 +51,8 @@
 //               `animal` : ce coup est donné par un animal, un peu plus vigoureux à chaque palier ;
 //               `adapte` { debut, fin, part, observe } : touché entre ces deux images, il n'encaisse que cette part des dégâts
 //               (une par palier), n'est pas interrompu, et retient la catégorie du coup : physique, projectile ou aérienne.
+// accelere    : { elan, puissance } le stick poussé vers l'avant au moment de frapper, il avance à cette vitesse et frappe plus fort.
+// reaction    : m/s dont celui qui frappe est repoussé quand il touche, bouclier compris.
 // carapace    : { debut, fin, part } entre ces images, un coup venu de devant ne l'interrompt pas, et ne fait
 //               que cette part de ses dégâts ; de dos, rien ne change.
 // abrege      : { des, vx, vy } rappuyer sur ✕ à partir de l'image `des` met fin au `trajet` ; il garde cette vitesse, puis retombe.
@@ -59,7 +62,8 @@
 // declenche, fige, enchaine, ultime : étapes d'une attaque ultime ; `titre` : son nom s'affiche quand elle commence à frapper, après son `cri`.
 // zoneCharge  : ce que la charge ajoute à la zone d'arrivée, quand elle est complète.
 // vise        : { max, angle, portee } on garde ✕ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
-//               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
+//               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`, et peut avoir
+//               une `orbite` { rayon, periode } : il tourne en visant ; et une `courbe` : degrés par image dont sa course s'incline.
 // tient       : le geste reste en place tant que ✕ est tenu, au plus ce nombre d'images.
 // trebuche    : celui qui est touché debout sur le sol tombe. pesanteur : { portee, force } ceux qui sont en l'air autour
 //               de lui tombent plus vite (m/s de plus à chaque image) pendant qu'il frappe.
@@ -80,8 +84,18 @@
 //               `nuage` : la zone `ralentit` qu'il laisse en éclatant.
 //               `rampe` : { gravite } il court sur le sol, et tombe au bord ; `encaisse` : combien de tirs plus petits il avale
 //               avant de s'arrêter (sans ce champ, autant qu'il en rencontre).
+//               `chute` : { gravite, depart } il tombe, au travers des plateformes que l'on traverse, jusqu'au bout de sa `portee`.
+//               `salve` : plusieurs tirs différents, un par nombre de `images` (le même, répété, les fait partir ensemble) ;
+//               chacun complète ou remplace les valeurs communes. `angle` : il part incliné, en degrés vers le haut.
+//               `unique` : un seul à la fois ; 'attend' : pas de nouveau tant qu'il est dehors, 'remplace' : le nouveau l'efface.
+//               `champ` : { rayon, duree, force, poids } la gravité augmente là où il touche un adversaire, et là seulement : on y
+//               est tiré vers le centre (m/s) et on y retombe plus vite (m/s² ajoutés) ; un peu plus s'il a rebondi avant.
+//               `mine` : { armement, portee, delai, attire, gravite, frein } il glisse au sol et s'arrête ; passé `armement` images,
+//               un adversaire à moins de `portee` m la réveille : elle attire pendant `delai` images, puis éclate (`eclatement`).
+//               `duree` : le temps qu'elle attend, au plus.
 //               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js),
-//               'grenouille' ou 'vague' (src/render/marecage.js), 'pinson', 'lezard', 'iguane', 'tortue' ou 'liane' (src/render/faune.js) ;
+//               'grenouille' ou 'vague' (src/render/marecage.js), 'pinson', 'lezard', 'iguane', 'tortue' ou 'liane' (src/render/faune.js),
+//               'pomme', 'fruit', 'pendule', 'rayon' ou 'mine' (src/render/gravitation.js) ;
 //               un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où ✕ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
