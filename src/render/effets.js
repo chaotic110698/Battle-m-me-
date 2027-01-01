@@ -9,6 +9,7 @@ import { aEffets } from '../sim/moveset.js';
 import { REACTIONS as ELECTRIQUES, suivreElectricite, suivreSpheres } from './etincelles.js';
 import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
 import { COURBURES, RAYONNEMENTS, suivreLumieres, suivrePhenomenes } from './rayonnement.js';
+import { BOURRES, GRENOUILLES, MARAIS, suivreMarecage } from './spores.js';
 
 const BLANC = 0xffffff;
 const OR = 0xffb52e;
@@ -39,7 +40,7 @@ const SUIE = 0x3a3430;
 const CHALEUR = 0xc98a58; // fumée éclairée par une flamme
 const LIEU = new THREE.Vector3();
 // Ce que devient un tir selon sa nature ; sans elle, c'est un trou noir, qui s'évapore.
-const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS };
+const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, bourre: BOURRES };
 
 export class Effets {
   constructor(scene, arene, rendu) {
@@ -167,7 +168,7 @@ export class Effets {
 
   // Coup reçu : la matière du corps vole, d'autant plus qu'il est déjà abîmé.
   blesser({ x, y, sens, niveau, angle: vers = sens > 0 ? 0.6 : Math.PI - 0.6 }, vue) {
-    const pire = vue?.modele?.blessures?.pire ?? 0;
+    const pire = vue?.modele?.blessures?.pire ?? vue?.plante?.usure ?? 0;
     const nombre = (JAILLIT[niveau] ?? JAILLIT.moyen) * (0.3 + pire);
     if (!vue?.matiere) return;
     this.jaillir(vue, x, y, nombre, vers, 4 + nombre * 0.25);
@@ -460,8 +461,8 @@ export class Effets {
     const eclatDe = (i) => vues[i]?.eclat ?? OR;
     const propre = eclatDe(id);
     const { dernierAttaquant } = combattants[id] ?? {};
-    if (COURBURES[type]) {
-      COURBURES[type](this, evenement, { couleur: propre });
+    if (COURBURES[type] ?? MARAIS[type]) {
+      (COURBURES[type] ?? MARAIS[type])(this, evenement, { couleur: propre });
       return;
     }
     // Une sphère électrique, un dôme ou un photon ne se dissipent pas comme un trou noir.
@@ -733,6 +734,7 @@ export class Effets {
       if (vues[i]?.flammes && vues[i].objet.visible) this.suivreFlammes(vues[i].flammes, images, vues[i].eclat);
       if (vues[i]?.electricite) suivreElectricite(this, c, vues[i], images);
       if (vues[i]?.phenomenes) suivrePhenomenes(this, c, vues[i]);
+      if (vues[i]?.marecage) suivreMarecage(this, c, vues[i], images);
       this.suivreEjection(c, images);
     });
     if (trous) this.suivreTrous(trous.actifs, images);

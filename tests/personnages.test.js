@@ -13,12 +13,12 @@ import { Sons, sonDe } from '../src/son.js';
 import { PHYSIQUE } from '../src/data/config.js';
 import { banc, BORD } from './banc.js';
 
-const NOUVEAUX = ['boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla', 'einstein'];
+const NOUVEAUX = ['boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla', 'einstein', 'quenouille'];
 const nomDe = (id, coup) => personnage(id).moveset.coups[coup].nom;
 const commandesDe = (id) => personnage(id).moveset.commandes;
 
 test('chaque personnage est complet : moveset valide, nom, apparence', () => {
-  assert.deepEqual(PERSONNAGES.map((p) => p.id), ['stickman', 'boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla', 'einstein']);
+  assert.deepEqual(PERSONNAGES.map((p) => p.id), ['stickman', 'boxeur', 'epeiste', 'gigachad', 'hawking', 'tesla', 'einstein', 'quenouille']);
   for (const p of PERSONNAGES) {
     assert.doesNotThrow(() => verifierMoveset(p.moveset, p.moveset.animations ?? ANIMATIONS), p.nom);
     assert.ok(p.nom && p.devise && p.teinte && p.apparence.style && p.apparenceCible.cible);
@@ -36,15 +36,15 @@ test('un moveset mal écrit est refusé au démarrage', () => {
 
 // Commande → coup, pour tous les personnages au jeu complet.
 const AU_SOL = [
-  ['○', 'rond', [0, 0], { boxeur: 'jab1', epeiste: 'taille1', gigachad: 'jab1', hawking: 'bras1', tesla: 'direct', einstein: 'coude' }, 'JAB'],
-  ['→ léger + ○', 'rond', [0.5, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }, 'FORWARD_TILT'],
-  ['↑ léger + ○', 'rond', [0, 0.5], { boxeur: 'tiltHaut', epeiste: 'hautTilt', gigachad: 'doubleBiceps', hawking: 'crunch', tesla: 'verticale', einstein: 'ascenseur' }, 'UP_TILT'],
-  ['↓ léger + ○', 'rond', [0, -0.5], { boxeur: 'tiltBas', epeiste: 'basTilt', gigachad: 'grandEcart', hawking: 'decollage', tesla: 'champ', einstein: 'equivalence' }, 'DOWN_TILT'],
-  ['R1', 'r1', [0, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }],
-  ['✕', 'croix', [0, 0], { boxeur: 'ruee', epeiste: 'perce', gigachad: 'arnold', hawking: 'trouNoir', tesla: 'bobine', einstein: 'photoelectrique' }, 'NEUTRAL_SPECIAL'],
-  ['→ + ✕', 'croix', [1, 0], { boxeur: 'bondi', epeiste: 'danse1', gigachad: 'poitrine', hawking: 'rafale', tesla: 'impulsions', einstein: 'relativite' }, 'SIDE_SPECIAL'],
-  ['↑ + ✕', 'croix', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension', einstein: 'repli' }, 'UP_SPECIAL'],
-  ['↓ + ✕', 'croix', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome', einstein: 'dilatation' }, 'DOWN_SPECIAL'],
+  ['○', 'rond', [0, 0], { boxeur: 'jab1', epeiste: 'taille1', gigachad: 'jab1', hawking: 'bras1', tesla: 'direct', einstein: 'coude', quenouille: 'rafale1' }, 'JAB'],
+  ['→ léger + ○', 'rond', [0.5, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure', quenouille: 'fouet' }, 'FORWARD_TILT'],
+  ['↑ léger + ○', 'rond', [0, 0.5], { boxeur: 'tiltHaut', epeiste: 'hautTilt', gigachad: 'doubleBiceps', hawking: 'crunch', tesla: 'verticale', einstein: 'ascenseur', quenouille: 'bourgeon' }, 'UP_TILT'],
+  ['↓ léger + ○', 'rond', [0, -0.5], { boxeur: 'tiltBas', epeiste: 'basTilt', gigachad: 'grandEcart', hawking: 'decollage', tesla: 'champ', einstein: 'equivalence', quenouille: 'balayage' }, 'DOWN_TILT'],
+  ['R1', 'r1', [0, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure', quenouille: 'fouet' }],
+  ['✕', 'croix', [0, 0], { boxeur: 'ruee', epeiste: 'perce', gigachad: 'arnold', hawking: 'trouNoir', tesla: 'bobine', einstein: 'photoelectrique', quenouille: 'amphibi' }, 'NEUTRAL_SPECIAL'],
+  ['→ + ✕', 'croix', [1, 0], { boxeur: 'bondi', epeiste: 'danse1', gigachad: 'poitrine', hawking: 'rafale', tesla: 'impulsions', einstein: 'relativite', quenouille: 'maremoto' }, 'SIDE_SPECIAL'],
+  ['↑ + ✕', 'croix', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension', einstein: 'repli', quenouille: 'tourbillon' }, 'UP_SPECIAL'],
+  ['↓ + ✕', 'croix', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome', einstein: 'dilatation', quenouille: 'barriere' }, 'DOWN_SPECIAL'],
 ];
 // Ces trois mécaniques sont celles de tout le monde.
 for (const { id } of PERSONNAGES) {

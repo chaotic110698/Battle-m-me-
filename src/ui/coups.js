@@ -20,7 +20,8 @@ function degatsDe(coup) {
   if (coup.recolte) return 'remplit la jauge';
   if (coup.contre) return 'contre';
   if (coup.absorbe) return coup.absorbeUne ? `absorbe une attaque, puis ${nombre(coup.recharge / 60)} s de recharge` : 'absorbe les coups';
-  if (coup.ralentit) return `ralentit ${nombre(coup.ralentit.duree / 60)} s, puis ${nombre(coup.recharge / 60)} s de recharge`;
+  if (coup.tapis) return `renvoie un coup pendant ${nombre(coup.tapis.duree / 60)} s, puis ${nombre((coup.recharge - coup.tapis.duree) / 60)} s de repos`;
+  if (coup.ralentit && coup.sansZone) return `ralentit ${nombre(coup.ralentit.duree / 60)} s, puis ${nombre(coup.recharge / 60)} s de recharge`;
   if (coup.tir) return degatsDuTir(coup);
   if (coup.boucle) return `${nombre(coup.degats)} par coup`;
   if (coup.rehit) {
@@ -85,6 +86,7 @@ export function listeDesCoups({ moveset }, manette) {
     if (typeof pas.suite === 'object') lignes[1].nom += ` : encore ${special} jusqu’à 4 fois, avec ↑ ou ↓ pour varier`;
     if (speciale.ko) lignes.push(ligne(`${special}, jauge KO pleine`, coups[speciale.ko]), ligne(`${special} en l’air, jauge KO pleine`, coups[speciale.koAir]));
     if (moveset.jauge?.parts) lignes.push({ commande: `${special}, aura pleine`, nom: 'Spéciales à pleine puissance, sans charger', degats: `${moveset.jauge.parts} fois` });
+    if (moveset.jauge?.genre === 'marais') lignes.push({ commande: `${special}, marais éclos`, nom: 'La même spéciale, en plus grand', degats: 'vide la jauge' });
     if (moveset.mecaniques?.paradoxe) lignes.push({ commande: 'esquive au dernier moment', nom: 'Paradoxe temporel', degats: `son image reste ${nombre(moveset.mecaniques.paradoxe / 60)} s` });
     if (speciale.final) {
       const final = coups[speciale.final];

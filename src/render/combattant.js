@@ -21,6 +21,7 @@ import { Ressort, groupement, poseDe, poseSuite, portion, sceneDe } from './mouv
 import { construireCorps, construireSquelette } from './costumes.js';
 import { Electricite } from './electricite.js';
 import { creerBulle, creerLueur, creerTrainee } from './lueurs.js';
+import { Marecage } from './marecage.js';
 import { Modele, modelePret } from './modele.js';
 import { Phenomenes } from './phenomenes.js';
 import { Reflet } from './reflet.js';
@@ -103,12 +104,13 @@ export class CombattantVue {
     }
     if (apparence.crayon) this.crayon = new Crayon(apparence.crayon);
     if (apparence.electrique) this.electricite = new Electricite(this, apparence.eclat);
+    if (this.plante) this.marecage = new Marecage(apparence); // son corps est dessiné par le code (quenouille.js)
     if (apparence.objets) this.accessoires = new Accessoires(this, apparence.objets);
     if (apparence.savant) {
       this.phenomenes = new Phenomenes(this, apparence.eclat);
       if (this.modele) this.reflet = new Reflet(this.modele.mailles, this.energie);
     }
-    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.reflet].flatMap((o) => o?.objets ?? [])];
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.reflet].flatMap((o) => o?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
     this.trainees = [this.creerTrainee()];
@@ -135,6 +137,7 @@ export class CombattantVue {
     this.imagePosee = null; // dernière image d'attaque dessinée
     this.corps = new Souplesse({ arme: Boolean(this.poignet), sac: apparence.sac });
     this.figure = new Figure(); // pose en volume, tournée vers la caméra
+    if (this.plante) this.trainees.push(this.creerTrainee()); // elle fouette des deux feuilles à la fois
     if (apparence.fauteuil) this.installer(apparence);
   }
 
@@ -184,7 +187,7 @@ export class CombattantVue {
   // Lumière qui court sur le corps, en plus de celle de la scène.
   illuminer(couleur, force) {
     if (this.modele) this.modele.flash.value.copy(couleur).multiplyScalar(force);
-    else for (const { emissive } of this.lumineux) emissive.copy(couleur).multiplyScalar(force * 0.5);
+    else for (const { emissive } of this.lumineux) emissive.copy(couleur).multiplyScalar(force * (this.plante ? 0.14 : 0.5)); // sombre, elle blanchirait
   }
 
   laisserFantome(couleur, duree) {
@@ -248,6 +251,8 @@ export class CombattantVue {
     this.majPose(c, attaque, h, nette, coup);
     this.majVisage(c, h);
     this.majEnergie(c, attaque);
+    this.plante?.maj(this, c, attaque, h);
+    this.marecage?.maj(c, attaque, this.objet.position, this.objet.visible, alpha, h);
     this.objet.updateMatrixWorld(true);
     this.electricite?.maj(c, attaque, alpha, Math.min(dt, 0.05));
     this.accessoires?.maj(c, h);
@@ -440,7 +445,7 @@ export class CombattantVue {
   }
 
   selonDegats(animation) {
-    const degats = this.modele?.blessures?.total ?? 0;
+    const degats = this.modele?.blessures?.total ?? this.plante?.degats ?? 0;
     return animation?.selonDegats?.findLast(({ des }) => degats >= des) ?? animation ?? {};
   }
 
@@ -609,7 +614,7 @@ export class CombattantVue {
   // Sillage derrière le poing ou le pied qui frappe, ou derrière les deux (`membre2`).
   majTrainee(c, attaque, h) {
     const animation = attaque && animationsDe(c)[attaque.animation];
-    this.trainees.forEach((trainee, i) => this.majSillage(trainee, i ? animation?.membre2 : animation?.membre, c, attaque, h));
+    this.trainees.forEach((trainee, i) => this.majSillage(trainee, i ? animation?.membre2 : animation?.membre ?? (animation?.epi && 'epi'), c, attaque, h));
   }
 
   majSillage(trainee, membre, c, attaque, h) {
@@ -656,6 +661,7 @@ export class CombattantVue {
 
   // Bout et racine du membre qui frappe, dans le monde.
   membreVu(membre, sens) {
+    if (this.plante) return this.plante.membre(membre);
     const [bout, axe] = [new THREE.Vector3(), new THREE.Vector3()];
     if (!this.enVolume) {
       this.extremites[membre].getWorldPosition(bout);
@@ -728,6 +734,7 @@ export class CombattantVue {
     this.electricite?.detruire();
     this.accessoires?.detruire();
     this.phenomenes?.detruire();
+    this.marecage?.detruire();
     this.reflet?.detruire();
     this.tissus?.detruire();
     this.modele?.detruire();

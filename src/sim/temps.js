@@ -22,10 +22,11 @@ export function avancerZones(monde, evenements) {
   // Mis hors de combat, son auteur l'emporte avec lui.
   monde.zones = monde.zones.filter((z) => z.reste > 0 && !monde.combattants[z.auteur].estKO);
   for (const c of monde.combattants) {
-    for (const { rayon, duree, part } of c.zones.splice(0)) {
-      const zone = { id: monde.numeroTir++, auteur: c.id, x: c.x, y: c.y + c.hauteur / 2, pied: c.y, rayon, part, duree, reste: duree };
+    // Autour de lui, ou là où l'un de ses tirs vient d'éclater. `genre` : un nuage de bourre freine aussi, sans toucher au temps.
+    for (const { rayon, duree, part, genre, x = c.x, y = c.y + c.hauteur / 2 } of c.zones.splice(0)) {
+      const zone = { id: monde.numeroTir++, auteur: c.id, x, y, pied: c.y, rayon, part, duree, reste: duree, ...(genre && { genre }) };
       monde.zones.push(zone);
-      evenements.push({ type: 'tempsRalenti', id: c.id, x: zone.x, y: zone.y, rayon, duree });
+      evenements.push({ type: genre ? 'nuage' : 'tempsRalenti', id: c.id, x: zone.x, y: zone.y, rayon, duree, ...(genre && { genre }) });
     }
   }
 }

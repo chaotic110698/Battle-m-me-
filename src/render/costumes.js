@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OS } from '../data/squelette.js';
 import { EPEE } from '../sim/lame.js';
+import { quenouille } from './quenouille.js';
 import { Etoffe } from './ruban.js';
 
 const COTES = [['G', -1], ['D', 1]];
@@ -487,7 +488,7 @@ function einstein(s, o, { couleur, costume, accent }) {
   s.etoffes = [];
 }
 
-const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein };
+const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein, quenouille };
 
 // Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
 export function construireSquelette(racine, { style }) {

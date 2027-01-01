@@ -7,12 +7,14 @@
 // `sac` : épaisseur, en mètres, de ce qu'il porte dans le dos : tombé à la renverse, il est couché dessus.
 // `electrique` : des arcs courent sur ses appareils, et ses coups lancent des éclairs (src/render/electricite.js).
 // `savant` : l'espace, le temps et la lumière répondent à ses gestes (src/render/phenomenes.js).
+// `procedural` : aucun fichier de modèle, son corps est dessiné par le code (src/render/quenouille.js) et s'abîme avec lui.
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
 import { MOVESET_EINSTEIN } from './personnages/einstein.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
 import { MOVESET_HAWKING } from './personnages/hawking.js';
+import { MOVESET_QUENOUILLE } from './personnages/quenouille.js';
 import { MOVESET_STICKMAN } from './personnages/stickman.js';
 import { MOVESET_TESLA } from './personnages/tesla.js';
 
@@ -80,6 +82,16 @@ export const PERSONNAGES = [
     moveset: MOVESET_EINSTEIN,
     apparence: { style: 'einstein', couleur: 0xe6bd9f, accent: 0x9a9384, costume: 0x624935, doublure: 0x2f231b, fils: 0xa88f6c, eclat: 0xffd07a, savant: true, objets: ['montre', 'livre', 'violon', 'tableau', 'ampoule'], sourire: 0.25, matiere: 'tissu', lambeaux: [0x624935, 0xa39c8c, 0xe9e4d8, 0x624935] },
     apparenceCible: { style: 'einstein', couleur: 0xe6bd9f, accent: 0x5a1f26, costume: 0x3f4650, doublure: 0x1f2329, fils: 0x7d8794, eclat: 0xa9d2ff, savant: true, objets: ['montre', 'livre', 'violon', 'tableau', 'ampoule'], sourire: 0.25, cible: true, matiere: 'tissu', lambeaux: [0x3f4650, 0x5a1f26, 0xe9e4d8, 0x3f4650] },
+  },
+  {
+    id: 'quenouille',
+    nom: 'Quenouille',
+    devise: 'Le Totem Velouté du Marécage Intergalactique',
+    teinte: '#8fbf5a',
+    moveset: MOVESET_QUENOUILLE,
+    // `couleur` : l'épi, `accent` : la tige et les feuilles, `duvet` : la bourre, sous le velours.
+    apparence: { style: 'quenouille', procedural: true, couleur: 0x54331c, accent: 0x6f9a4a, duvet: 0xf0e2c2, eclat: 0xffd76a, matiere: 'tissu', lambeaux: [0x6f9a4a, 0xf0e2c2, 0x54331c, 0xf0e2c2] },
+    apparenceCible: { style: 'quenouille', procedural: true, couleur: 0x3b2a33, accent: 0x9a4038, duvet: 0xd8cfd0, eclat: 0xff9a7a, cible: true, matiere: 'tissu', lambeaux: [0x9a4038, 0xd8cfd0, 0x3b2a33, 0xd8cfd0] },
   },
 ];
 

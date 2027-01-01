@@ -4,6 +4,7 @@ import { OS } from '../data/squelette.js';
 import { cos, sin } from './calcul.js';
 
 const EPAULE = OS.bassin + OS.dos + OS.epaule;
+const MILIEU = 1; // m : hauteur du milieu du corps
 const RAD = Math.PI / 180;
 const CHAMPS_DUREE = ['duree.preparation', 'duree.active', 'duree.recuperation'];
 const CHAMPS_ZONE = ['zone.x', 'zone.y', 'zone.rayon'];
@@ -40,7 +41,7 @@ export function verifierMoveset(moveset, animations) {
       if (tir.paliers?.some(({ des = 0 }, i, tous) => des > CHARGE.max || (i && des <= (tous[i - 1].des ?? 0)))) throw new Error(`Attaque « ${id} » : les paliers de charge vont du plus court au plus long, jusqu'à ${CHARGE.max} images.`);
       if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
     }
-    for (const champ of ['ralentit', 'transport']) {
+    for (const champ of ['ralentit', 'transport', 'tapis']) {
       const { image } = attaque[champ] ?? { image: 1 };
       if (!(image >= 1 && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : « ${champ} » a lieu en dehors du geste.`);
     }
@@ -48,7 +49,7 @@ export function verifierMoveset(moveset, animations) {
     // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
     if (attaque.charge && attaque.trajet?.debut < attaque.duree.preparation) throw new Error(`Attaque « ${id} » : l'élan commence pendant la charge.`);
     const suites = typeof attaque.suite === 'object' ? ['neutre', 'haut', 'bas'].map((d) => attaque.suite[d]) : [attaque.suite];
-    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte];
+    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte, attaque.tapis?.contre.riposte, attaque.eclosion, attaque.sature];
     for (const suivant of suivants) {
       if (suivant && !coups[suivant]) throw new Error(`Attaque « ${id} » : suite « ${suivant} » introuvable.`);
     }
@@ -112,7 +113,14 @@ export function frappeEnCours({ coup: attaque, image, tour = 0 }) {
 
 // Où frappe un cercle à cette image : { x, y, rayon } depuis les pieds, x vers l'avant.
 // Sert aux coups comme au rendu de l'aura, qui se tient exactement là.
-export function zoneDe(detail, { image, charge = 0, angle = 0 }) {
+// `ampleur` : des feuilles gonflées de duvet portent plus loin ; la zone grandit autour du milieu du corps.
+export function zoneDe(detail, action) {
+  const zone = zoneSimple(detail, action);
+  const { ampleur } = action;
+  return ampleur ? { x: zone.x * ampleur, y: MILIEU + (zone.y - MILIEU) * ampleur, rayon: zone.rayon * ampleur } : zone;
+}
+
+function zoneSimple(detail, { image, charge = 0, angle = 0 }) {
   const { zone, zoneFin, zoneCharge, vise, duree } = detail;
   if (vise) return { x: cos(angle * RAD) * vise.portee, y: EPAULE + sin(angle * RAD) * vise.portee, rayon: zone.rayon };
   if (!zoneFin) return zone;

@@ -2,6 +2,7 @@
 import { PHYSIQUE, CORPS, COMBAT, BOUCLIER, SAISIE, CAPTIVITE, CHARGE, ROULADE, VISEE, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { asin, atan2, cos, hypot, sin } from './calcul.js';
 import { aEffets, dureeTotale, frappesDe, palierDe, phaseAttaque, postureDe, suiteDe } from './moveset.js';
+import { deroulerTapis, palierMarais } from './marais.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
@@ -65,7 +66,7 @@ export class Combattant {
     this.pourcentage = this.regles.degatsDepart;
     this.pvRestants = this.regles.pv;
     this.dernierAttaquant = null;
-    this.jauge = 0; // jauge propre au personnage (KO ou aura), de 0 à 100
+    this.jauge = 0; // jauge propre au personnage (KO, aura ou marais), de 0 à 100
     this.auraPleine = false; // atteinte une fois, l'aura renforce les spéciales jusqu'à ce qu'elle soit vide
     this.degatsJaugePleine = 0;
     this.signaux = []; // évènements à annoncer (jauge pleine…)
@@ -109,6 +110,8 @@ export class Combattant {
     this.captif = null; // retenu par un trou noir ou par la foudre : { trou, reste, ferme, genre }
     this.repit = 0; // images pendant lesquelles aucun tir ne peut plus le retenir
     this.recharges = {}; // coup → images avant de pouvoir le refaire (`recharge`)
+    this.tapis = null; // le tapis de roseaux qu'il a déroulé (marais.js) : { coup, x, y, rayon, duree, reste, rendu }
+    this.eloigne = 0; // images passées loin de tout adversaire : sa jauge de marais finit par redescendre
     this.enGarde = false;
     this.etourdi = 0; // bouclier brisé
     this.tient = null; // identifiant de la victime saisie
@@ -224,7 +227,7 @@ export class Combattant {
   // Double indépendant, pour essayer une suite de commandes sans toucher au vrai combat.
   copie() {
     const c = Object.assign(Object.create(Combattant.prototype), this);
-    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges', 'reflet']) if (c[cle]) c[cle] = { ...c[cle] };
+    for (const cle of ['impulsion', 'tenue', 'memoire', 'martelage', 'esquive', 'roulade', 'captif', 'recharges', 'reflet', 'tapis']) if (c[cle]) c[cle] = { ...c[cle] };
     if (c.rebord) c.rebord = { ...c.rebord, montee: c.rebord.montee && { ...c.rebord.montee } };
     if (c.action) c.action = { ...c.action, touches: new Set(c.action.touches) };
     c.utilises = new Set(this.utilises);
@@ -364,6 +367,7 @@ export class Combattant {
     }
     const { transport } = this.action?.coup ?? {};
     if (transport && this.action.image === transport.image) this.changerDeLieu(transport, intentions, arene, evenements);
+    if (this.action && this.action.image === this.action.coup.tapis?.image) deroulerTapis(this, this.action.coup, arene, evenements);
     const vitesseChute = this.vy;
     deplacer(this, arene, DT * this.temps, this.regles.gravite);
     if ((this.roulade || this.aTerre > 0) && appui) this.resterSurLeSol(appui);
@@ -432,8 +436,10 @@ export class Combattant {
     }
   }
 
-  // Certaines spéciales ne servent pas deux fois de suite : on annonce quand elles sont de nouveau prêtes. Un reflet s'efface.
+  // Certaines spéciales ne servent pas deux fois de suite : on annonce quand elles sont de nouveau prêtes. Un reflet s'efface,
+  // un tapis s'enfonce.
   recharger() {
+    if (this.tapis && (this.tapis.reste -= 1) <= 0) this.tapis = null;
     if (this.reflet && (this.reflet.reste -= 1) <= 0) this.reflet = null;
     for (const [nom, reste] of Object.entries(this.recharges)) {
       if (reste > 1) this.recharges[nom] = reste - 1;
@@ -444,10 +450,12 @@ export class Combattant {
     }
   }
 
-  lancer(coup, options = {}) {
+  lancer(voulu, options = {}) {
+    const coup = voulu.sature && palierMarais(this) ? this.moveset.coups[voulu.sature] : voulu; // gorgée de spores
     this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, prolonge: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
     if (coup.vise) this.action.angle = coup.vise.angle;
     if (coup.aura && this.auraPleine) this.depenserAura();
+    if (coup.duvet && palierMarais(this)) this.action.ampleur = this.moveset.jauge.allonge; // fixée pour tout le geste
     for (const cle of ['rapide', 'puissante', 'speciale', 'saisie', 'smash']) this.memoire[cle] = 0;
     if (coup.uneFois && !this.sol) this.utilises.add(coup.nom);
     if (coup.recharge) this.recharges[coup.nom] = coup.recharge;
@@ -615,7 +623,7 @@ export class Combattant {
   }
 
   // Déplacement imposé par certaines attaques.
-  suivreTrajet() {
+  suivreTrajet({ axeX = 0 } = {}) {
     const trajet = this.action?.coup.trajet;
     if (!trajet) return false;
     const { image, charge, coup, prolonge, touches } = this.action;
@@ -628,6 +636,7 @@ export class Combattant {
     if (image < trajet.debut || image >= fin) return false;
     const elan = coup.charge ? 0.6 + (0.8 * charge) / CHARGE.max : coup.prolonge ? (touches.size ? 0.4 : 1 + (coup.prolonge.gain * prolonge) / coup.prolonge.max) : 1;
     this.vx = trajet.vx * elan * this.sens;
+    if (trajet.incline) this.vx += trajet.incline * axeX;
     if (trajet.vy !== undefined) {
       this.vy = trajet.vy;
       if (trajet.vy > 0) this.sol = null;
@@ -794,7 +803,7 @@ export class Combattant {
       this.jaugeFinale = Math.min(100, this.jaugeFinale + degats * (subi ? 0.9 : 0.6));
       if (this.jaugeFinale >= 100) this.donnerSmashFinal();
     }
-    if (this.moveset.jauge?.genre !== 'ko') return; // l'aura ne monte qu'en posant (`recolte`)
+    if (this.moveset.jauge?.genre !== 'ko') return; // l'aura ne monte qu'en posant (`recolte`), le marais par `nourrir`
     if (this.jauge >= 100) {
       // Trop encaisser en la gardant pleine la fait retomber.
       if (subi) this.degatsJaugePleine += degats;
@@ -811,6 +820,16 @@ export class Combattant {
     this.degatsJaugePleine = 0;
     this.auraPleine = this.moveset.jauge.genre === 'aura';
     this.signaux.push(this.auraPleine ? 'auraPleine' : 'jaugePleine');
+  }
+
+  // Le marais monte : une feuille a touché, un tir a été avalé, ou l'eau est proche.
+  nourrir(points) {
+    const { jauge } = this.moveset;
+    if (jauge?.genre !== 'marais' || this.jauge >= 100 || this.action?.coup.ultime) return;
+    const avant = this.jauge;
+    this.jauge = Math.min(100, avant + points);
+    if (this.jauge >= 100) this.remplirJauge();
+    else if (avant < jauge.agitation && this.jauge >= jauge.agitation) this.signaux.push('maraisAgite');
   }
 
   // Aura au maximum : la spéciale part à pleine puissance sans charge, et consomme une part de la jauge.
@@ -927,7 +946,13 @@ export class Combattant {
     }
     if (cle === 'final') this.smashFinal = false;
     if (cle === 'ko' || cle === 'koAir') this.jauge = 0;
-    this.lancer(coup, { bouton: 'speciale' });
+    // Marais éclos : la spéciale prend sa forme la plus forte, et la jauge repart de zéro.
+    const eclot = coup.eclosion && palierMarais(this) === 2;
+    if (eclot) {
+      this.jauge = 0;
+      this.signaux.push('eclosion');
+    }
+    this.lancer(eclot ? coups[coup.eclosion] : coup, { bouton: 'speciale' });
     this.enGarde = false;
   }
 
@@ -944,7 +969,7 @@ export class Combattant {
       : { acceleration: physique.accelerationAir, friction: physique.frictionAir };
     if (this.action) {
       // Pendant une attaque : on freine au sol, on garde un peu de contrôle en l'air.
-      if (this.suivreTrajet()) return;
+      if (this.suivreTrajet(intentions)) return;
       const { coup: { glisse }, touches } = this.action;
       // Lancé à toute allure, il s'arrête quand il peut ; un choc l'aide.
       if (glisse) this.vx = rapprocher(this.vx, 0, glisse * (touches.size ? 3 : 1) * DT);
@@ -1017,7 +1042,7 @@ export class Combattant {
     if (this.action) {
       this.enGarde = false;
       this.culbute = false;
-      this.suivreTrajet();
+      this.suivreTrajet(intentions);
     }
 
     if (this.descenteEnAttente > 0 && --this.descenteEnAttente === 0 && this.sol?.type === 'traversable') {
@@ -1205,6 +1230,7 @@ export class Combattant {
     this.imagesKO = COMBAT.imagesAvantReapparition;
     this.captif = null;
     this.reflet = null;
+    this.tapis = null;
     this.vx = 0;
     this.vy = 0;
     this.action = null;

@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 487 tests, environ 25 s, sans navigateur |
+| `npm test` | 524 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -57,7 +57,8 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `combattant.js` | états, déplacements, dégâts, éjection, bouclier, jauges |
 | `combat.js`, `lame.js` | contact des coups, saisies, projections ; zones de l'épée |
 | `physique.js` | gravité et collisions avec les plateformes |
-| `projectiles.js`, `temps.js` | tirs ; zones où le temps ralentit |
+| `projectiles.js`, `temps.js` | tirs ; zones où le temps ralentit, et nuages de bourre |
+| `marais.js` | la jauge et le tapis de Quenouille |
 | `moveset.js` | lit et vérifie les données des coups |
 | `intentions.js`, `mannequin.js` | ce qu'un joueur « veut faire » à une image ; mannequin d'entraînement |
 | `calcul.js` | sinus, racines… identiques sur tous les navigateurs, pour le réseau |
@@ -69,7 +70,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `src/input/` | clavier, manettes, manette virtuelle, traduits en intentions (`commandes.js`) |
 | `src/commandes/` | reconnaissance des 70 commandes : gestes, contexte, priorités, mémoire |
 | `src/ia/` | le bot : ce qu'il voit, prévoit et décide |
-| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) |
+| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) ; `quenouille.js`, `vegetal.js`, `marecage.js`, `spores.js` pour la plante et son marais |
 | `src/ui/` | `menus.js`, `navigation.js` (curseur, et main des écrans « libres »), `arenes.js` (choix de l'arène), `combattants.js` (grille des personnages et portraits des cartes, communs au solo, à deux et au Wi-Fi), `chargement.js` (ouverture et passage vers un combat), `hud.js`, `coups.js` (liste des coups), `debug.js` |
 | `src/multi/` | écrans à plusieurs, chargés seulement à leur ouverture : deux joueurs, tournois, Wi-Fi, postes |
 | `src/reseau/` | liaison entre appareils (`salon.js`, `ligne.js`, `lien.js`) et combat synchronisé (`session.js`, `photo.js`) |
@@ -89,7 +90,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 - Selon les personnages : super-armure, contre, absorption, tirs, temps ralenti, jauges.
 - Modes de victoire : vies, chrono, points de vie. Gravité, vitesse et dégâts de départ réglables.
 
-### Personnages : sept, avec huit teintes chacun
+### Personnages : huit, avec huit teintes chacun
 
 | `id` | Nom | Style |
 |---|---|---|
@@ -100,8 +101,9 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `hawking` | Stephen Hawking | trous noirs à distance, bras robotiques de près |
 | `tesla` | Nikola Tesla | électricité, mi-distance |
 | `einstein` | Albert Einstein | le plus léger ; espace, temps et lumière |
+| `quenouille` | Quenouille | contrôle de l'espace : feuilles longues, grenouilles, tapis qui contre ; jauge à trois paliers |
 
-Tous ont un modèle réaliste, des dégâts visibles et des portraits.
+Tous ont des dégâts visibles et des portraits. Tous ont un modèle réaliste, sauf Quenouille : son corps est dessiné par le code (`procedural: true`).
 
 ### Arènes
 
@@ -162,7 +164,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 487 tests passent. Aucun bug d'affichage connu.
+Les 524 tests passent. Aucun bug d'affichage connu.
 
 Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses projections ont une préparation de 0 image : `portion` (`render/mouvement.js`) y calculait 0 / 0 quand l'écran tombait pile sur une image du jeu, et ce « NaN » restait dans la lumière de sa bobine. Une valeur lissée avec `damp` ne se remet jamais d'un « NaN » : ne pas lui en donner.
 
@@ -175,6 +177,8 @@ Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses pr
 - Dash, danse de dash, foxtrot, pivot, saisie en course et saisie pivot : seulement approchés par un mouvement proche.
 - Stick Man n'a ni accroupi, ni chute rapide, ni chute au sol et relevé, ni attaque en course. C'est voulu : un test le vérifie.
 - « Épéiste » est un nom provisoire.
+- **Quenouille, écarts avec sa fiche** : pas de modèle `.glb` (corps dessiné par le code, donc moins détaillé que les autres). Le jeu n'a pas de provocation : l'éclosion se dépense seulement avec la prochaine spéciale. Le Smash Final se joue sur place, sans revenir au centre de l'arène. Aucune voix : ses cris s'écrivent à l'écran. « Près de l'eau » veut dire près du vide, les arènes n'ayant pas d'eau.
+- Quenouille n'est pas dans les témoins (`tests/temoins.js`) : `tests/quenouille.test.js` la couvre.
 
 **Jamais vérifié en vrai**
 
@@ -248,7 +252,7 @@ poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
 
 ### Format d'un personnage
 
-- **Fiche** dans `data/personnages.js` : `id`, `nom`, `devise`, `teinte`, `moveset`, `apparence`, `apparenceCible`. `apparence.style` désigne le modèle `assets/modeles/<style>.glb`.
+- **Fiche** dans `data/personnages.js` : `id`, `nom`, `devise`, `teinte`, `moveset`, `apparence`, `apparenceCible`. `apparence.style` désigne le modèle `assets/modeles/<style>.glb` ; avec `procedural: true`, il n'y a pas de modèle, et le costume du même nom est le vrai corps.
 - **Moveset** : `coups`, `commandes`, `saisie`, `coupSaisie`, `projections`, `animations` ; en option `physique` (remplace des valeurs de `PHYSIQUE`), `mecaniques`, `jauge`, `bruits`, `victoires`.
 - Étapes d'ajout : section « Ajouter un personnage » du README.
 - Changer les plateformes demande aussi de refaire le décor dans `forge/arenes.py`.

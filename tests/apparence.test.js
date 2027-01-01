@@ -25,6 +25,8 @@ const osDe = ({ skins, nodes }) => new Set(skins.flatMap((s) => s.joints).map((i
 
 // Un combattant assis a un deuxième modèle : son fauteuil. C'est lui qui s'abîme.
 const modelesDe = ({ style, fauteuil }) => (fauteuil ? [style, `${style}-fauteuil`] : [style]);
+// Une plante n'a pas de fichier : son corps est dessiné par le code (src/render/quenouille.js).
+const modelises = PERSONNAGES.filter((p) => !p.apparence.procedural);
 const OS_FAUTEUIL = ['chassis', 'siege', 'tuyere', ...['capot', 'roue', 'fourche', 'roulette', 'tourelle', 'bras', 'avant', 'tige1', 'tige2', 'poignet', 'doigt1', 'doigt2', 'doigt3'].flatMap((os) => [`${os}G`, `${os}D`])];
 
 // Formes de la main dont un personnage se sert : celles de ses poses en volume, et la main ouverte de ses coups.
@@ -39,14 +41,14 @@ const OS_ATTENDUS = ['bassin', 'dos1', 'dos2', 'torse', 'cou', 'tete', ...COTES.
 
 test('chaque personnage a son modèle, ses textures et ses portraits', () => {
   for (const { id, apparence } of PERSONNAGES) {
-    for (const modele of modelesDe(apparence)) for (const suite of ['.glb', '-couleur.webp', '-cible.webp', '-normale.webp', '-orm.webp']) present(`modeles/${modele}${suite}`);
+    if (!apparence.procedural) for (const modele of modelesDe(apparence)) for (const suite of ['.glb', '-couleur.webp', '-cible.webp', '-normale.webp', '-orm.webp']) present(`modeles/${modele}${suite}`);
     for (const tenue of ['', '-cible']) for (const cadre of ['tete', 'corps']) present(`portraits/${id}${tenue}-${cadre}.webp`);
   }
 });
 
 test('chaque personnage a sa façon de s\'abîmer, dans ses deux tenues', () => {
   for (const { apparence, apparenceCible } of PERSONNAGES) {
-    present(`modeles/${modelesDe(apparence).at(-1)}-degats.webp`);
+    if (!apparence.procedural) present(`modeles/${modelesDe(apparence).at(-1)}-degats.webp`);
     assert.equal(apparenceCible.matiere, apparence.matiere);
     assert.ok(['metal', 'sang', 'tissu', 'huile'].includes(apparence.matiere), apparence.style);
     // Ce qui s'arrache a la couleur de la tenue portée.
@@ -55,7 +57,7 @@ test('chaque personnage a sa façon de s\'abîmer, dans ses deux tenues', () => 
 });
 
 test('chaque modèle a le squelette commun et les expressions du visage', () => {
-  for (const { apparence, moveset } of PERSONNAGES) {
+  for (const { apparence, moveset } of modelises) {
     const modele = lireGlb(`modeles/${apparence.style}.glb`);
     const os = osDe(modele);
     for (const nom of OS_ATTENDUS) assert.ok(os.has(nom), `${apparence.style} : os « ${nom} » absent`);

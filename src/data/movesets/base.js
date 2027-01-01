@@ -22,8 +22,11 @@
 // avance, stature : de combien le corps se penche en avant, et sa taille ; la zone vulnérable les suit.
 // etourdissement : durée minimale, en images, pendant laquelle la cible ne peut pas agir.
 // armure, intangible : [début, fin[ images où l'on n'est pas interrompu, ou pas touché.
-// contre      : { debut, fin, riposte, facteur }.
+// contre      : { debut, fin, riposte, facteur }. `mot` s'affiche en grand quand il réussit ; `secousse` : celle de la caméra.
 // trajet      : { debut, duree, vx, vy, vxFin, vyFin } déplacement imposé, et vitesse gardée en sortant.
+//               `incline` : ce que le stick ajoute ou retire à vx (m/s), poussé à fond.
+// pointe      : le bout d'un coup frappe autrement : ses propres `degats`, `ejection`… Avec une `zone`, c'est un deuxième cercle,
+//               essayé avant l'autre ; sans elle, c'est la pointe de l'épée (src/sim/lame.js).
 // prolonge    : { max, gain, puissance } l'élan dure tant que le stick reste poussé vers l'avant, au plus `max` images ; il
 //               gagne alors jusqu'à `gain` en vitesse et `puissance` en force ; toucher quelqu'un y met fin. `glisse` : freinage (m/s²) après l'élan.
 // transport   : { image, x, y, vy } à cette image, il est d'un coup `y` m plus haut, et jusqu'à `x` m du côté du stick.
@@ -34,8 +37,15 @@
 // uneFois     : une seule fois par saut. chuteLibre : plus d'action jusqu'au sol ensuite.
 // suspend     : vitesse verticale minimale en l'air. persiste : l'atterrissage n'interrompt pas.
 // degatsBouclier, chargeBouclier : points de bouclier retirés. briseGarde : passe à travers.
+//               `genre: 'bourre'` : un nuage de graines, qui freine de la même façon sans toucher au temps.
+// marais, duvet, sature, eclosion : pour une jauge `genre: 'marais'` (src/sim/marais.js). `marais` : points gagnés en touchant ;
+//               `duvet` : la portée grandit dès le deuxième palier ; `sature` : coup qui remplace celui-ci dès ce palier ;
+//               `eclosion` : forme que prend cette spéciale quand la jauge est pleine, et qui la vide.
+// tapis       : { image, rayon, duree, contre } déroule au sol un tapis ; tant qu'il est dessus sans attaquer, un coup reçu est
+//               rendu (`contre`, une seule fois) et les tirs nourrissent sa jauge. Saisies, brise-garde et explosions passent.
+// fend        : les tirs adverses jusqu'à ce rayon disparaissent devant lui pendant qu'il frappe.
 // recharge    : images avant de pouvoir refaire ce coup spécial ; `etiquette` : le nom, très court, de sa jauge à l'écran.
-// declenche, fige, enchaine, ultime : étapes d'une attaque ultime ; `titre` : son nom s'affiche quand elle commence à frapper.
+// declenche, fige, enchaine, ultime : étapes d'une attaque ultime ; `titre` : son nom s'affiche quand elle commence à frapper, après son `cri`.
 // zoneCharge  : ce que la charge ajoute à la zone d'arrivée, quand elle est complète.
 // vise        : { max, angle, portee } on garde ✕ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
 //               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
@@ -55,7 +65,10 @@
 //               `paliers` : la charge ne compte que par paliers, [{ des: images de charge, … }], chacun avec ses propres valeurs.
 //               `explose` : il éclate dès qu'il touche. `longueur` : un faisceau, qui touche sur toute sa longueur ;
 //               `traverse` : il passe au travers des tirs jusqu'à ce rayon. `lumiere` : le temps ralenti ne le freine pas.
-//               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js) ;
+//               `bonds` : { gravite, depart, elan, nombre } il retombe et rebondit sur les plateformes, `nombre` fois ;
+//               `nuage` : la zone `ralentit` qu'il laisse en éclatant.
+//               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js),
+//               'grenouille' (src/render/marecage.js) ;
 //               un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où ✕ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
@@ -66,7 +79,8 @@
 //               rasant (poussière au sol), vrille (anneaux autour du corps), concentration (éclat à la
 //               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre),
 //               stand (double d'aura, avec son `echelle`), onde (vague d'aura), dessin (tracé au crayon, src/render/crayon.js),
-//               foudre (éclairs, src/render/foudre.js), phenomene (lois de la physique, src/render/phenomenes.js).
+//               foudre (éclairs, src/render/foudre.js), phenomene (lois de la physique, src/render/phenomenes.js),
+//               marecage ('pluie' ou 'choc', src/render/marecage.js).
 
 export const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
   nom,
