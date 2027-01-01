@@ -8,7 +8,7 @@ Pour le détail : [`README.md`](README.md) (jouer, coups, organisation), [`docs/
 **LMAO : Legendary Meme Arena Odyssey** (« LMAO » en abrégé, autrefois « Battle Même ») : jeu de combat d'arène en 2,5D, façon Smash Bros, dans le navigateur. Les personnages sont en 3D (Three.js), mais tout se joue sur un plan, de profil. Les coups font monter un pourcentage ; plus il est haut, plus on est éjecté loin. On perd une vie en sortant du cadre.
 L'interface est en français ; personnages et coups sont propres au jeu. On joue seul contre un bot, à deux, en tournoi ou en Wi-Fi.
 
-- **Jouer en ligne** : https://chaotic110698.github.io/Battle-m-me-/
+- **Jouer en ligne** : https://chaotic110698.github.io/lmao-odyssey/
 - **Chez soi** (Node.js 20.19+ ou 22.12+) :
 
 | Commande | Effet |
@@ -278,7 +278,8 @@ poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
 
 - Le nom complet est « LMAO : Legendary Meme Arena Odyssey », l'abrégé « LMAO ».
 - Tout ce que garde le navigateur passe par `src/stockage.js` : on lit `lmao-…`, sinon l'ancien `battle-meme-…`, et l'on écrit sous `lmao-…`. L'ancienne copie n'est effacée que si le joueur efface la donnée. Ne pas retirer cette reprise : des joueurs y perdraient réglages, manettes, pseudos ou tournoi (`tests/stockage.test.js`).
-- **Gardent l'ancien nom, exprès** : le dépôt GitHub et l'adresse du jeu (`/Battle-m-me-/`), dont dépendent les liens, les raccourcis et les QR codes ; le serveur Wi-Fi `battle-meme.battlememe.workers.dev` (`serveur/wrangler.jsonc`, `src/data/serveur.js`), qu'un autre nom rendrait introuvable.
+- **Le dépôt GitHub s'appelle maintenant `lmao-odyssey`**, et le jeu est à l'adresse `/lmao-odyssey/`. L'ancienne adresse du jeu (`/Battle-m-me-/`) répond 404 : les anciens liens, raccourcis et QR codes sont à refaire. GitHub redirige encore l'ancienne adresse du dépôt, tant qu'aucun autre dépôt ne reprend ce nom.
+- **Garde l'ancien nom, exprès** : le serveur Wi-Fi `battle-meme.battlememe.workers.dev` (`serveur/wrangler.jsonc`, `src/data/serveur.js`), qu'un autre nom rendrait introuvable.
 - La phrase d'accueil du serveur a changé dans le code ; celui qui est en ligne dira l'ancien nom jusqu'à son prochain déploiement. Le jeu ne la lit pas.
 
 ### Réseau
@@ -291,6 +292,12 @@ poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
 
 - Personnages et coups originaux, sans copier ceux d'un jeu existant.
 - Hawking, Tesla et Einstein sont des hommages respectueux. Hawking n'est jamais blessé : seul son fauteuil s'abîme.
+
+### Licences
+
+- Code : PolyForm Noncommercial 1.0.0 (`LICENSE`, texte officiel : ne pas le modifier). Assets : à part, dans `ASSETS-LICENSE.md` (originaux en CC BY-NC-SA 4.0).
+- Toute ressource ajoutée doit permettre cet usage ; si elle vient d'un tiers, l'inscrire dans `ASSETS-LICENSE.md` et dans les crédits du README.
+- README : garder l'avertissement « non affilié à Nintendo », sans feuille de route datée ni promesse de sortie.
 
 ### Avant chaque push
 
