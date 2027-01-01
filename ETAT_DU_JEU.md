@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 476 tests, environ 25 s, sans navigateur |
+| `npm test` | 481 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -140,6 +140,13 @@ Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assis
 - Un combattant est une capsule verticale de 1,8 m sur 0,35 m de rayon (1,45 m de haut pour Hawking). Les coups sont des cercles, des segments ou une lame.
 - Les combattants **se traversent** : aucun code ne les repousse l'un l'autre.
 
+### Caméra de combat (`src/render/camera.js`)
+
+- Au corps à corps, un combattant prend environ 29 % de la hauteur de l'écran ; le plan s'élargit avec l'écart et la hauteur. Le sol reste toujours visible, et les pieds restent au-dessus des scores.
+- Elle s'ouvre du côté où l'on court, recule vite, et ne se rapproche qu'après 0,6 s de calme, pour ne pas « pomper ». Elle pivote à peine dans le sens de l'action et se serre un instant sur les coups violents.
+- Tous les réglages sont en tête du fichier : `CADRE` et `MARGE` (à quelle distance), `AVANCE`, `REACTION` et `DERIVE` (comment elle bouge). Plus près que 9,5 m, on perd la plateforme du dessus.
+- Elle ne fait que lire l'état des combattants : la régler ne touche pas aux témoins. `tests/camera.test.js` vérifie le cadrage.
+
 ### Audio
 
 Impacts, pouvoirs, ambiance et écho propres à chaque arène, tous synthétisés. Aucun fichier son.
@@ -147,7 +154,9 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Aucun bug reproductible connu à cette date ; les 476 tests passent.
+Les 481 tests passent. Un bug d'affichage connu :
+
+- **Nikola Tesla devient parfois tout noir** après quelques coups reçus, et le reste. Vu en 1280 × 720 avec le rendu logiciel de Chromium, contre Giga Chad ; jamais essayé sur une vraie carte graphique. La caméra n'y est pour rien. Piste : `render/blessures.js`, non vérifiée.
 
 **Pas encore fait**
 
