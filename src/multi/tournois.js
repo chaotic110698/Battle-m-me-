@@ -19,7 +19,6 @@ import {
   FORMULES, JOUEURS, aCommence, annuler, classement, corrigible, creer, declarerForfait, finie, joueursDe, lettre, nomMatch, nomSource, nomTour, noter,
   peutRevenir, phase, podium, prets, relire, revenir as reintegrer, score, termine, trouver, vainqueur,
 } from './tournoi.js';
-import { annoncer, taire } from './voix.js';
 
 const CLE = 'battle-meme-tournoi';
 const HASARD = 'hasard';
@@ -31,10 +30,9 @@ const REGLAGES = [
   { cle: 'manches', nom: 'Pour gagner un match', valeurs: [1, 2, 3], texte: (v) => pluriel(v, 'manche') },
   { cle: 'petiteFinale', nom: 'Petite finale', valeurs: [true, false], texte: ouiNon },
   { cle: 'arene', nom: 'Arène', valeurs: [HASARD, ...ARENES.map((a) => a.id)], texte: (v) => ARENES.find((a) => a.id === v)?.nom ?? 'Au hasard' },
-  { cle: 'voix', nom: 'Annonce vocale', valeurs: [true, false], texte: ouiNon },
 ];
 
-// Le tournoi enregistré, s'il y en a un d'utilisable : { tournoi, regles, arene, voix, combattants, reseau }. `reseau` ne sert
+// Le tournoi enregistré, s'il y en a un d'utilisable : { tournoi, regles, arene, combattants, reseau }. `reseau` ne sert
 // qu'à qui le gère en réseau (regie.js).
 function retrouver() {
   const lu = lire(CLE);
@@ -42,7 +40,7 @@ function retrouver() {
   if (!tournoi) return null;
   const connu = (c) => (PERSONNAGES.some((p) => p.id === c?.[0]) && c[1] >= 0 && c[1] < NOMBRE_TEINTES ? c : null);
   return {
-    tournoi, regles: { ...REGLES_PAR_DEFAUT, ...lu.regles }, arene: lu.arene ?? HASARD, voix: lu.voix !== false,
+    tournoi, regles: { ...REGLES_PAR_DEFAUT, ...lu.regles }, arene: lu.arene ?? HASARD,
     combattants: tournoi.joueurs.map((_, j) => connu(lu.combattants?.[j])), reseau: reseauDe(lu.reseau),
   };
 }
@@ -184,10 +182,10 @@ export class Tournois {
     menus.clic('.suite', () => this.tirer(this.inscrits, choix));
   }
 
-  tirer(pseudos, { formule, manches, petiteFinale, arene, voix }) {
+  tirer(pseudos, { formule, manches, petiteFinale, arene }) {
     const tournoi = creer({ pseudos, formule, manches, petiteFinale });
     this.actuel = {
-      tournoi, regles: this.multi.reglesDuel(), arene, voix, combattants: pseudos.map(() => null),
+      tournoi, regles: this.multi.reglesDuel(), arene, combattants: pseudos.map(() => null),
       reseau: reseauDe({ ...this.actuel?.reseau, ordres: [], reportes: [] }), // les mêmes postes
     };
     this.vue = {};
@@ -453,13 +451,13 @@ export class Tournois {
   }
 
   retirer() {
-    const { tournoi: { joueurs, ...reste }, arene, voix } = this.actuel;
-    this.tirer(joueurs.map((j) => j.pseudo), { ...reste, arene, voix });
+    const { tournoi: { joueurs, ...reste }, arene } = this.actuel;
+    this.tirer(joueurs.map((j) => j.pseudo), { ...reste, arene });
   }
 
   // Une feuille pour ce match, avec le dernier combattant de chacun. Tout ce qui s'y écrit vaut pour le tournoi.
   appeler() {
-    const { multi, vue: { match: id }, actuel: { tournoi: t, regles, arene, voix, combattants } } = this;
+    const { multi, vue: { match: id }, actuel: { tournoi: t, regles, arene, combattants } } = this;
     const match = trouver(t, id);
     const joueurs = joueursDe(t, match);
     const [ensuite] = prets(t, joueurs);
@@ -477,22 +475,18 @@ export class Tournois {
         if (quoi !== 'etape') this.garder();
       },
       sortir: () => {
-        taire();
         if (termine(t)) this.podium();
         else this.tableau();
       },
       mot: () => (termine(t) ? 'Voir le podium' : vainqueur(t, match) !== null ? 'Continuer' : 'Revenir au tableau'),
     });
-    const appel = multi.feuille.appeler();
-    if (!voix) return;
-    const places = appel.places.map(({ nom, appareil }) => (appareil ? `${nom}, ${multi.appareils.nom(appareil)}` : nom));
-    annoncer(`${nomMatch(t, match)}. ${places.join('. ')}.`, this.reglages.sons);
+    multi.feuille.appeler();
   }
 
   // ---------- la fin ----------
 
   podium() {
-    const { menus, actuel: { tournoi: t, combattants, voix } } = this;
+    const { menus, actuel: { tournoi: t, combattants } } = this;
     const [premier, deuxieme, troisiemes] = podium(t);
     const champion = combattants[premier];
     const places = [[premier], [deuxieme], troisiemes].filter((p) => p.length);
@@ -501,7 +495,6 @@ export class Tournois {
         <ol>${places.map((joueurs, i) => `<li><em>${['1er', '2e', '3e'][i]}</em><b>${joueurs.map((j) => echapper(this.pseudo(j))).join(' et ')}</b></li>`).join('')}</ol>
         ${bouton('encore', 'Nouveau tournoi', ' gros')}${bouton('revenir', 'Voir le tableau')}${bouton('quitter', 'Quitter')}</div>`, () => this.quitter());
     menus.clic('[data-a]', ({ dataset: { a } }) => this[a]());
-    if (voix) annoncer(`${this.pseudo(premier)} remporte le tournoi !`, this.reglages.sons);
   }
 
   // Le tableau, ouvert sur ce qu'il y a à jouer.

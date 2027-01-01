@@ -102,7 +102,6 @@ Le joueur du clavier choisit aussi à la souris. Les choix faits à deux sont re
 - **Tout s'enregistre à mesure** : fermez le jeu, le tournoi reprendra où il en était. Une égalité se rejoue.
 - **Poules** : une seule jusqu'à 5 joueurs, puis deux, trois ou quatre. Le classement compare les victoires, les matchs entre joueurs à égalité, l'écart de manches, puis l'écart de K.O.
 - **En cas d'erreur**, on annule la dernière manche. Un joueur peut changer de pseudo, déclarer forfait ou revenir.
-- L'annonce vocale utilise la voix française de l'appareil, s'il en a une : aucun pseudo ne part sur Internet.
 
 ### Un tournoi sur plusieurs appareils
 
@@ -375,7 +374,7 @@ Tout est dans `src/multi/`. Le solo n'en charge rien : une erreur là-bas ne peu
 
 - `appareils.js` : le clavier, chaque manette et l'écran tactile. `commandes(appareil)` donne des commandes qui n'écoutent que lui.
 - `choix.js` : l'écran des combattants à deux mains. `appel.js` : qui prend quel appareil. `multi.js` : règles, pause et résultats.
-- `tournoi.js` : tirage, poules, tableau, forfaits et podium, sans rien afficher. `tournois.js` : ses écrans. `feuille.js` : un match, de l'appel au résultat. `pseudos.js` et `saisie.js` : les noms et leur grille de lettres. `voix.js` : l'annonce des joueurs.
+- `tournoi.js` : tirage, poules, tableau, forfaits et podium, sans rien afficher. `tournois.js` : ses écrans. `feuille.js` : un match, de l'appel au résultat. `pseudos.js` et `saisie.js` : les noms et leur grille de lettres.
 - `partie.js` reçoit `duel`, la liste des personnes et de leurs commandes. Sans elle, le second combattant est le bot ou le mannequin.
 - `tests/multi.test.js` vérifie que chaque appareil ne commande que son joueur, et qu'aucun camp n'est avantagé : deux joueurs aux gestes en miroir obtiennent toujours le même résultat. `tests/tournoi.test.js` joue des tournois entiers, de 3 à 16 joueurs.
 
