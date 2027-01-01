@@ -15,6 +15,7 @@ export const ORIGINES = {
   'hawking-fauteuil': [0x103840, 0x6fffef, 0xffb165], // peinture ; voyants et filets ; foyer du propulseur
   tesla: [0x1a1a1d, 0x28282d, 0x4d505f], // costume ; gilet ; cravate
   einstein: [0x624935, 0xaaa397, 0x3b2e23], // veste ; pull ; pantalon
+  quenouille: [0x54331c, 0x6f9a4a, 0xf0e2c2], // épi ; tige et feuilles ; bourre (dessinée par le code : rien à reteindre)
 };
 
 // Une couleur, plus claire ou plus sombre.
@@ -29,6 +30,7 @@ const SUITES = {
   gigachad: ([slip, lisere, couleur]) => ({ slip, accent: lisere, couleur, pastille: [slip, lisere] }),
   hawking: ([costume, , accent], [peinture, voyant]) => ({ costume, accent, lambeaux: [peinture, 0x24282f, 0xb9bdbd, peinture], pastille: [peinture, voyant] }),
   tesla: ([costume, gilet, cravate]) => ({ costume, accent: cravate, doublure: nuance(costume, 0.72), lambeaux: [costume, 0xe9e4d8, costume, gilet], pastille: [costume, gilet] }),
+  quenouille: ([couleur, accent, duvet]) => ({ couleur, accent, duvet, lambeaux: [accent, duvet, couleur, duvet], pastille: [couleur, accent] }),
   einstein: ([costume, pull]) => ({ costume, accent: pull, doublure: nuance(costume, 0.5), fils: nuance(costume, 1.5), lambeaux: [costume, pull, 0xe9e4d8, costume], pastille: [costume, pull] }),
 };
 
@@ -102,6 +104,16 @@ const LISTES = {
     { nom: 'Bruyère', zones: [0x553054, 0xa3b4a0, 0x2f2833], fond: '#b070b0', eclat: 0xeab0ff },
     { nom: 'Moutarde', zones: [0x3e3a36, 0xd29a1e, 0x2b2a2c], fond: '#e8b23a', eclat: 0xffcf5e },
     { nom: 'Craie', zones: [0xc6c1b6, 0x25272d, 0x6e6a64], fond: '#d4d6de', eclat: 0xe8f0ff },
+  ],
+  quenouille: [
+    { nom: 'Marécage', pastille: [0x54331c, 0x6f9a4a] },
+    { nom: 'Tourbière', pastille: [0x3b2a33, 0x9a4038] },
+    { nom: 'Brume', zones: [0x46566e, 0x8fb8c4, 0xe6f0f6], fond: '#8fb8d8', eclat: 0xbfe6ff },
+    { nom: 'Automne', zones: [0xa8431a, 0xd8a02c, 0xffe9c0], fond: '#f0a03a', eclat: 0xffb84a },
+    { nom: 'Planète G', zones: [0x1f5a3a, 0xa8e03a, 0xe8ffc8], fond: '#9ee84a', eclat: 0xc8ff5a },
+    { nom: 'Planète C', zones: [0x5a2a86, 0x35b8b0, 0xf0d8ff], fond: '#a878f0', eclat: 0xd8a0ff },
+    { nom: 'Import Italia', zones: [0xb01e2a, 0x1f8a4a, 0xfaf6ea], fond: '#ff6a5a', eclat: 0xfff0c8 },
+    { nom: 'Gel', zones: [0xe4e2da, 0x5f7f92, 0xffffff], fond: '#dce8f0', eclat: 0xe8f6ff },
   ],
 };
 

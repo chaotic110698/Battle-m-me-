@@ -143,9 +143,11 @@ export class Partie {
       this.lumieres = new Lumieres(eclats);
       scene.add(...this.lumieres.objets);
     }
-    this.vues.forEach(({ electricite, phenomenes }, i) => {
+    this.vues.forEach(({ electricite, phenomenes, marecage }, i) => {
       if (electricite) electricite.sol = sol;
-      if (phenomenes) Object.assign(phenomenes, { sol, zones: () => this.monde.zones.filter((z) => z.auteur === i) });
+      const zones = () => this.monde.zones.filter((z) => z.auteur === i);
+      if (phenomenes) Object.assign(phenomenes, { sol, zones });
+      if (marecage) Object.assign(marecage, { sol, nuages: zones, tirs: () => (this.scenario ? [] : this.monde.projectiles.filter((p) => p.auteur === i)) });
     });
   }
 
@@ -291,8 +293,8 @@ export class Partie {
     const { type, id, niveau, secousse = 0, ralenti = 0 } = evenement;
     if (evenement.couche) return; // le choc s'entend quand le corps touche vraiment le sol (voir maj)
     this.effets.reagir(evenement, this.vues, this.monde.combattants);
-    const { matiere, modele } = this.vues[id] ?? {};
-    const arrache = type === 'coup' && niveau !== 'faible' && modele?.blessures?.pire > 0.18;
+    const { matiere, modele, plante } = this.vues[id] ?? {};
+    const arrache = type === 'coup' && niveau !== 'faible' && (modele?.blessures?.pire ?? plante?.usure) > 0.18;
     this.sonner(id, evenement, arrache ? matiere : null);
     if (type === 'coup') this.vues[id].encaisser(evenement);
     if (type === 'armureActive') this.vues[id].flash(4);
@@ -302,8 +304,15 @@ export class Partie {
       this.gros = type === 'coup';
     }
     if (type === 'coup' && niveau === 'ko') this.hud.eclair('or');
-    if (type === 'contre') this.hud.eclair('bleu');
-    if (type === 'ultime') this.hud.titre(this.monde.combattants[id].attaqueEnCours?.nom ?? '', couleurDe(this.fiches[id], this.camps[id].teinte));
+    const teinte = () => couleurDe(this.fiches[id], this.camps[id].teinte);
+    if (type === 'contre') {
+      this.hud.eclair('bleu');
+      if (evenement.mot) this.hud.titre(evenement.mot, teinte());
+    }
+    if (type === 'ultime') {
+      const { nom = '', cri } = this.monde.combattants[id].attaqueEnCours ?? {};
+      this.hud.titre(cri ? `« ${cri} » ${nom}` : nom, teinte());
+    }
   }
 
   // Son d'un évènement. Certains combattants en font un autre que les autres : un fauteuil n'a pas de pas (`bruits` du moveset).

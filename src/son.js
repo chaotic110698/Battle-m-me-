@@ -40,6 +40,17 @@ const frotter = ({ t, b }, f, retard, tenue, gain = 0.2) => {
   b({ filtre: 'bandpass', q: 1.4, de: 3900, a: 3200, duree: tenue + 0.1, tenue, gain: gain * 0.16, attaque: 0.04, retard });
 };
 
+// Le marais : une grenouille qui coasse, de la vase remuée, des bulles qui crèvent.
+const coasser = ({ t }, f = 150, retard = 0, gain = 0.5, battements = 7) => {
+  for (let i = 0; i < battements; i += 1) {
+    const g = gain * Math.sin(((i + 0.7) / battements) * Math.PI);
+    t({ type: 'sawtooth', de: f * (1 + i * 0.03), a: f * (0.94 + i * 0.03), duree: 0.034, gain: g, attaque: 0.004, retard: retard + i * 0.03, voile: [1100, 1900, 700] });
+  }
+};
+const bulles = ({ t }, nombre, duree, gain = 0.2, retard = 0) => {
+  for (let i = 0; i < nombre; i += 1) { const f = alea(180, 560); t({ de: f, a: f * alea(1.7, 2.6), duree: 0.06, gain: gain * alea(0.4, 1), attaque: 0.006, retard: retard + (duree * (i + Math.random())) / nombre }); }
+};
+
 // Couches : `t` ton { type, de, a }, `b` bruit filtré { filtre, de, a, q }, `s` souffle d'un geste { de, sommet, a },
 // `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids ;
 // `tenue` : temps où le son garde sa force avant de s'éteindre ; `vibrato` d'un ton : [battements par seconde, centièmes de demi-ton].
@@ -571,6 +582,53 @@ const SONS = {
     for (const f of [261.6, 392, 523, 659, 784, 1046]) for (const ecart of [0.997, 1.003]) c.t({ type: 'sawtooth', de: f * ecart, a: f * ecart, duree: 2.8, gain: 0.05, retard: 0.06, attaque: 0.05, voile: [900, 5200, 300] });
     tinter(c, [1046, 1318, 1568, 2093, 2637, 3136], { ecart: 0.06, duree: 2, gain: 0.07, retard: 0.1 });
   },
+  // ---------- le marais de Quenouille ----------
+  froisse: ({ b }) => { for (let i = 0; i < 4; i += 1) b({ filtre: 'bandpass', q: 1.2, de: alea(2600, 5200), a: alea(1500, 2600), duree: 0.07, gain: alea(0.15, 0.4), attaque: 0.012, retard: i * 0.035 }); },
+  roseau: ({ b, s }) => { s({ de: 700, sommet: 3900, a: 1100, duree: 0.16, gain: 0.5, q: 1.3 }); b({ filtre: 'highpass', de: 4200, a: 2400, duree: 0.03, gain: 0.55, retard: 0.07 }); },
+  epi: ({ t, s }) => { s({ de: 180, sommet: 820, a: 200, duree: 0.24, gain: 0.55, q: 0.9 }); t({ de: 120, a: 70, duree: 0.14, gain: 0.35, retard: 0.05 }); },
+  eclabousse: (c) => { c.b({ filtre: 'bandpass', q: 0.8, de: 900, a: 2600, duree: 0.13, gain: 0.5, attaque: 0.01 }); c.b({ de: 1500, a: 260, duree: 0.24, gain: 0.5, retard: 0.03 }); bulles(c, 4, 0.2, 0.16, 0.06); },
+  vase: (c) => { c.b({ de: 620, a: 180, duree: 0.34, gain: 0.7, attaque: 0.05, grain: 1.5 }); c.t({ de: 90, a: 150, duree: 0.24, gain: 0.34, attaque: 0.04 }); bulles(c, 6, 0.34, 0.24); },
+  surf: (c) => { c.b({ filtre: 'bandpass', q: 0.7, de: 420, a: 1500, duree: 0.5, tenue: 0.1, gain: 0.8, attaque: 0.06 }); c.b({ filtre: 'highpass', de: 3000, a: 1800, duree: 0.42, gain: 0.22, attaque: 0.1 }); bulles(c, 7, 0.45, 0.16); },
+  gonfle: ({ t, s }) => { t({ type: 'triangle', de: 110, a: 310, duree: 0.42, gain: 0.3, attaque: 0.1, vibrato: [22, 30] }); s({ de: 200, sommet: 900, a: 1300, duree: 0.4, gain: 0.2, q: 1.4 }); },
+  pop: ({ t, b }) => { t({ de: 210, a: 760, duree: 0.075, gain: 0.75, attaque: 0.002 }); b({ filtre: 'bandpass', q: 1.6, de: 1900, a: 900, duree: 0.03, gain: 0.7 }); },
+  bourre: ({ b, t }) => { b({ filtre: 'bandpass', q: 0.6, de: 1500, a: 500, duree: 0.34, gain: 0.55, attaque: 0.015 }); t({ de: 150, a: 70, duree: 0.13, gain: 0.3 }); },
+  duvet: ({ s }) => { for (let i = 0; i < 4; i += 1) s({ de: 500 + i * 160, sommet: 2100 + i * 380, a: 700, duree: 0.2, gain: 0.34, q: 1.1, retard: i * 0.095 }); },
+  geyser: (c) => { c.s({ de: 240, sommet: 3300, a: 900, duree: 0.5, gain: 0.6, q: 0.8 }); c.b({ de: 2600, a: 300, duree: 0.5, gain: 0.5, attaque: 0.03 }); c.t({ de: 70, a: 190, duree: 0.24, gain: 0.5, grain: 1.6 }); bulles(c, 5, 0.4, 0.16, 0.08); },
+  croa: (c) => { coasser(c, alea(135, 175)); coasser(c, alea(180, 215), 0.26, 0.4, 5); },
+  renversant: (c) => {
+    c.t({ de: 240, a: 760, duree: 0.13, gain: 0.5, attaque: 0.004 });
+    c.b({ de: 3600, a: 140, duree: 0.5, gain: 0.75, grain: 2.4, retard: 0.03 });
+    c.t({ de: 150, a: 42, duree: 0.5, gain: 0.8, grain: 2.2, retard: 0.03 });
+    [0, 0.11, 0.24].forEach((retard, i) => c.t({ type: 'sawtooth', de: [220, 262, 330][i], a: [210, 250, 350][i], duree: i === 2 ? 0.34 : 0.09, gain: 0.24, attaque: 0.012, retard: 0.05 + retard, voile: [[700, 1500, 800], [500, 2200, 900], [900, 2600, 700]][i] }));
+  },
+  boit: (c) => { c.s({ de: 2400, sommet: 900, a: 240, duree: 0.26, gain: 0.5, q: 1.8 }); bulles(c, 5, 0.3, 0.3, 0.05); },
+  tapis: (c) => { c.b({ filtre: 'bandpass', q: 0.9, de: 2800, a: 1200, duree: 0.24, gain: 0.5, attaque: 0.02 }); c.t({ de: 130, a: 62, duree: 0.2, gain: 0.5, retard: 0.08, grain: 1.5 }); bulles(c, 3, 0.2, 0.2, 0.1); },
+  bond: (c) => { c.t({ de: 130, a: 330, duree: 0.11, gain: 0.5, attaque: 0.004 }); c.b({ de: 1300, a: 340, duree: 0.1, gain: 0.5 }); },
+  nuage: ({ b, s }) => { b({ filtre: 'bandpass', q: 0.6, de: 900, a: 380, duree: 0.7, gain: 0.5, attaque: 0.05 }); s({ de: 400, sommet: 1800, a: 500, duree: 0.6, gain: 0.24, q: 0.8 }); },
+  maraisAgite: (c) => { bulles(c, 9, 0.5, 0.3); coasser(c, 150, 0.16, 0.4); },
+  eclosion: (c) => {
+    c.s({ de: 300, sommet: 4200, a: 1600, duree: 0.6, gain: 0.5, q: 0.9 });
+    c.t({ de: 80, a: 240, duree: 0.34, gain: 0.5, attaque: 0.1, grain: 1.8 });
+    [392, 523, 659, 880].forEach((f, i) => c.t({ type: 'triangle', de: f, a: f, duree: 0.8, gain: 0.12, retard: 0.08 + i * 0.05, attaque: 0.02 }));
+    coasser(c, 130, 0.12, 0.45);
+  },
+  // « Ils sont là ! » : trois syllabes rauques, et tout le marais qui répond.
+  ilsSontLa: (c) => {
+    [[0, 205, 215, 0.12, [420, 2300, 500]], [0.17, 190, 180, 0.16, [700, 1100, 500]], [0.38, 250, 205, 0.55, [900, 1500, 900]]].forEach(([retard, de, a, duree, voile]) => {
+      for (const ecart of [0.99, 1.01, 0.5]) c.t({ type: 'sawtooth', de: de * ecart, a: a * ecart, duree, gain: 0.3, attaque: 0.02, retard, voile, vibrato: [7, 30] });
+    });
+    c.b({ de: 900, a: 90, duree: 1.3, gain: 0.5, retard: 0.45, grain: 2 });
+    [150, 122, 176, 98].forEach((f, i) => coasser(c, f, 0.62 + i * 0.19, 0.42, 8));
+  },
+  microTirGrenouille: (c) => { coasser(c, 230, 0, 0.5, 4); c.t({ de: 190, a: 460, duree: 0.09, gain: 0.5, attaque: 0.003 }); },
+  tirGrenouille: (c) => { coasser(c, 118, 0, 0.6, 8); c.t({ de: 90, a: 260, duree: 0.16, gain: 0.7, attaque: 0.005, grain: 1.6 }); c.b({ de: 1800, a: 300, duree: 0.24, gain: 0.5 }); },
+  poufGrenouille: (c) => { c.b({ filtre: 'bandpass', q: 0.8, de: 1600, a: 600, duree: 0.14, gain: 0.5 }); bulles(c, 2, 0.1, 0.2); },
+  evaporationGrenouille: (c) => {
+    c.b({ de: 4200, a: 160, duree: 0.7, gain: 0.85, grain: 2.4 });
+    c.t({ de: 210, a: 48, duree: 0.45, gain: 0.8, grain: 2 });
+    c.b({ filtre: 'bandpass', q: 0.6, de: 1200, a: 420, duree: 0.9, gain: 0.45, attaque: 0.06, retard: 0.08 });
+    bulles(c, 7, 0.5, 0.22, 0.1);
+  },
   // ---------- déplacements ----------
   pas: ({ t, b, matiere }) => {
     if (matiere === 'neige') { b({ filtre: 'bandpass', q: 0.9, de: 2600, a: 1300, duree: 0.13, gain: 0.32, attaque: 0.02 }); t({ de: 150, a: 105, duree: 0.09, gain: 0.16 }); } else { b({ filtre: 'bandpass', q: 1, de: 2100, a: 1100, duree: 0.035, gain: 0.3 }); b({ de: 700, a: 200, duree: 0.07, gain: 0.3 }); }
@@ -642,6 +700,9 @@ const MIXAGE = {
   livre: [1.84, 0.08], pages: [0.68, 0.2], courbure: [0.64, 0.25], grandeCourbure: [1, 0.4], gravite: [0.56, 0.25], ascenseur: [0.89, 0.25], grains: [1.38, 0.2], relativite: [0.68, 0.35], repli: [0.28, 0.3], deplie: [1.12, 0.35],
   montre: [0.72, 0.08], montreVide: [1.22, 0.05], temps: [0.94, 0.55], formule: [1.7, 0.4], craie: [0.67, 0.1], violon: [0.68, 0.5], declic: [1.8, 0.12], paradoxe: [0.91, 0.5], deviation: [0.73, 0.3], tinte: [2.16, 0.3], palierLumiere: [1.1, 0.3],
   microTirLumiere: [3.55, 0.15], tirLumiere: [1.08, 0.35], evaporationLumiere: [1, 0.45], poufLumiere: [1.8, 0.2], tirEnergie: [0.72, 0.4], captureEnergie: [1, 0.35], battementEnergie: [1.46, 0.2], evaporationEnergie: [1.04, 0.85],
+  froisse: [1.4, 0.06], roseau: [0.62, 0.08], epi: [0.5, 0.08], eclabousse: [1.1, 0.15], vase: [0.6, 0.15], surf: [1.3, 0.2], gonfle: [1.3, 0.12], pop: [1, 0.12],
+  bourre: [0.8, 0.15], duvet: [0.95, 0.15], geyser: [1.2, 0.3], croa: [1.5, 0.2], renversant: [1.05, 0.5], boit: [1.9, 0.25], tapis: [1, 0.15], bond: [1.2, 0.12],
+  nuage: [0.6, 0.3], maraisAgite: [1.7, 0.25], eclosion: [0.95, 0.45], ilsSontLa: [1.25, 0.55], microTirGrenouille: [1.9, 0.12], tirGrenouille: [1.6, 0.35], poufGrenouille: [1.15, 0.1], evaporationGrenouille: [1, 0.45],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -650,7 +711,7 @@ const MIXAGE = {
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
 // Quel son pour quel évènement du combat. Un tir électrique ou lumineux n'a pas les sons d'un trou noir.
-const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie' };
+const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille' };
 export function sonDe(e) {
   const tir = (nom) => (`${nom}${PROPRES[e.genre]}` in SONS ? `${nom}${PROPRES[e.genre]}` : nom);
   switch (e.type) {

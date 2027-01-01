@@ -49,7 +49,7 @@ test('les deux premières teintes sont les tenues d’avant ; les six autres n�
       for (const [cle, valeur] of Object.entries(fiche.apparence)) {
         const nouvelle = habit[cle];
         assert.equal(typeof nouvelle, typeof valeur, `${fiche.id} : ${cle}`);
-        if (['style', 'objets', 'matiere', 'sac', 'sourire', 'electrique', 'savant', 'fauteuil'].includes(cle)) assert.deepEqual(nouvelle, valeur, `${fiche.id} : ${cle}`);
+        if (['style', 'objets', 'matiere', 'sac', 'sourire', 'electrique', 'savant', 'fauteuil', 'procedural'].includes(cle)) assert.deepEqual(nouvelle, valeur, `${fiche.id} : ${cle}`);
         if (cle === 'lambeaux') assert.equal(nouvelle.length, valeur.length, `${fiche.id} : un morceau d’étoffe par zone abîmée`);
       }
     }
@@ -60,7 +60,7 @@ test('chaque teinte a de quoi s’afficher : ses zones, leur carte et ses portra
   for (const { id, apparence } of PERSONNAGES) {
     const modeles = apparence.fauteuil ? [id, `${id}-fauteuil`] : [id];
     for (const modele of modeles) {
-      assert.ok(fichier(`modeles/${modele}-zones.webp`), `${modele} : pas de carte des zones`);
+      if (!apparence.procedural) assert.ok(fichier(`modeles/${modele}-zones.webp`), `${modele} : pas de carte des zones`);
       assert.equal(ORIGINES[modele].length, 3);
       for (const n of [0, 1]) assert.equal(zonesDe(modele, n), undefined, 'les deux premières ont leur image');
       for (const n of TOUTES.slice(2)) assert.equal(zonesDe(modele, n).length, 3, `${modele} : teinte ${n}`);

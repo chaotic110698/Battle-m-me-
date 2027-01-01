@@ -40,12 +40,13 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Les portraits | `node jeu/photographe.cjs poses boxeur`, `python portraits.py boxeur corps`, `python portraits.py boxeur tete`, les deux mêmes avec `boxeur-cible`, puis `node jeu/emballer.mjs portraits` |
 | Les parties d'un personnage que le jeu sait reteindre (peau, tissu, gants…) | `python boxeur.py zones`, puis `node jeu/emballer.mjs zones` |
 | Les portraits de ses six autres teintes | `node jeu/photographe.cjs teintes boxeur`, `python portraits.py boxeur-3 corps`, `python portraits.py boxeur-3 tete`, de même jusqu'à `boxeur-8`, puis `node jeu/emballer.mjs portraits` |
+| Les portraits d'un personnage dessiné par le code (Quenouille), dans ses huit teintes | `node jeu/portraits-plante.cjs quenouille` ; rien à emballer |
 | Vignettes des arènes | `node jeu/photographe.cjs trois` (ou `plate`, `duo`), puis `node jeu/emballer.mjs photos` |
 
 - `apercu`, ajouté à la fin, donne une image rapide au lieu du calcul complet : commencez toujours par là.
 - `loin` (la colonnade du fond) n'existe que pour `trois`. `python polir.py trois` nettoie son ciel après `fond`.
 - `emballer.mjs portraits` remplace seulement les portraits recalculés.
-- `photographe.cjs` a besoin du jeu ouvert (`npm run dev` dans un autre terminal) et de [Playwright](https://playwright.dev/).
+- `photographe.cjs` et `portraits-plante.cjs` ont besoin du jeu ouvert (`npm run dev` dans un autre terminal) et de [Playwright](https://playwright.dev/).
 
 ## Où changer quoi
 

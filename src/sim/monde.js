@@ -1,6 +1,7 @@
 // La partie : une arène et une liste de combattants, avancée image par image.
 import { Combattant } from './combattant.js';
 import { resoudreCoups } from './combat.js';
+import { vivreMarais } from './marais.js';
 import { avancerProjectiles } from './projectiles.js';
 import { avancerZones, ralentir } from './temps.js';
 import { intentionsVides } from './intentions.js';
@@ -31,6 +32,7 @@ export class Monde {
     resoudreCoups(this.combattants, evenements);
     avancerZones(this, evenements);
     avancerProjectiles(this, evenements);
+    vivreMarais(this);
     for (const c of this.combattants) {
       for (const type of c.signaux.splice(0)) evenements.push({ type, id: c.id, x: c.x, y: c.y + 1 });
     }

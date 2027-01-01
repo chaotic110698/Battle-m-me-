@@ -3,6 +3,7 @@ import { CORPS, CHARGE, PHYSIQUE, SAISIE } from '../data/config.js';
 import { atan2, hypot } from './calcul.js';
 import { aEffets, frappeEnCours, zoneDe } from './moveset.js';
 import { zonesLame, distanceAuCorps } from './lame.js';
+import { reponseDuTapis, userTapis } from './marais.js';
 
 const RECUL_SAISIE = 4; // m/s : chacun s'écarte quand une prise se défait
 
@@ -28,6 +29,11 @@ export function zonesActives(combattant) {
     // `corps` : cercles d'appoint autour du personnage, en général moins puissants que la lame.
     const appoint = (detail.corps ?? []).map((zone) => cercle(zone, { ...detail, degats: detail.degats * (zone.facteur ?? 0.7) }));
     return [...zonesLame(combattant, frappe), ...appoint];
+  }
+  // Le bout d'un long coup peut frapper autrement que le reste : il passe en premier.
+  if (detail.pointe?.zone) {
+    const { zone: bout, ...propre } = detail.pointe;
+    return [cercle(zoneDe({ ...detail, zone: bout, zoneFin: null }, combattant.action), { ...detail, ...propre }), cercle(zoneDe(detail, combattant.action), detail)];
   }
   const zone = zoneDe(detail, combattant.action);
   // Bras tendu vers une direction choisie : la cible part de ce côté-là.
@@ -89,8 +95,8 @@ function pointImpact(zone, cible) {
   return { x: zone.x + (zone.x2 - zone.x) * t, y: Math.min(Math.max(y, cible.y + 0.2), cible.y + CORPS.hauteur) };
 }
 
-function contrer({ attaquant, cible, attaque, puissance, tir }, position, evenements) {
-  const { contre } = cible.action.coup;
+// `contre` : { riposte, facteur, mot, secousse }, celui du geste en cours ou du tapis sous ses pieds.
+function contrer({ attaquant, cible, attaque, puissance, tir }, contre, position, evenements) {
   const riposte = cible.moveset.coups[contre.riposte];
   const degats = attaque.degats * puissance * contre.facteur;
   cible.sens = Math.sign(attaquant.x - cible.x) || cible.sens;
@@ -98,7 +104,7 @@ function contrer({ attaquant, cible, attaque, puissance, tir }, position, evenem
   cible.lancer(riposte, { puissance: Math.min(2.5, Math.max(1, degats / riposte.degats)) });
   if (!tir) attaquant.arretImpact = 10;
   cible.arretImpact = 6;
-  evenements.push({ type: 'contre', ...position, y: cible.y + 1.3, secousse: 0.15, ralenti: 24 });
+  evenements.push({ type: 'contre', ...position, y: cible.y + 1.3, mot: contre.mot, secousse: contre.secousse ?? 0.15, ralenti: 24 });
 }
 
 // Ce que devient un contact. Renvoie son issue : 'contre', 'absorbe', 'fige', 'garde', 'ultime', 'captif', 'armure' ou 'touche'.
@@ -110,8 +116,21 @@ export function frapper(contact, combattants, evenements) {
 
   const fenetre = cible.action?.coup.contre;
   if (fenetre && cible.action.image >= fenetre.debut && cible.action.image < fenetre.fin && !attaque.briseGarde && !attaque.fige) {
-    contrer(contact, position, evenements);
+    contrer(contact, fenetre, position, evenements);
     return 'contre';
+  }
+  // Debout sur son tapis de roseaux : il rend un coup, et boit les tirs.
+  const reponse = reponseDuTapis(cible, attaque, tir);
+  if (reponse === 'contre') {
+    const { contre } = cible.tapis.coup.tapis;
+    userTapis(cible);
+    contrer(contact, contre, position, evenements);
+    return 'contre';
+  }
+  if (reponse === 'absorbe') {
+    cible.nourrir(cible.moveset.jauge.tir + 2 * degats);
+    evenements.push({ type: 'absorption', ...position, force: degats, secousse: 0.05 });
+    return 'absorbe';
   }
   if (!tir) attaquant.arretImpact = attaque.arretImpact;
   // Le coup disparaît dans un trou noir ou sur un dôme électrique : ni dégâts, ni recul, ni riposte.
@@ -180,6 +199,7 @@ export function frapper(contact, combattants, evenements) {
     cible.vx = vx + ((porte ? zone.x : attaquant.x) + attaquant.sens * x - cible.x) * 8;
     cible.vy = vy + ((porte ? zone.y : attaquant.y) + y - cible.y) * 8;
   }
+  if (attaque.marais) attaquant.nourrir(attaque.marais);
   const niveau = niveauDe(attaque);
   evenements.push({
     type: 'coup', ...position, force, niveau, partie: attaque.partie, couleur: attaque.couleur ?? attaque.lame?.couleur, critique: attaque.critique,

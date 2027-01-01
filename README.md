@@ -3,7 +3,7 @@
 ![Les combattants dans les ruines](src/assets/ecran/accueil.webp)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Sept combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla et Albert Einstein. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Huit combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein et Quenouille. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien. Les tournois vont jusqu'à 16 joueurs, sur un ou plusieurs appareils.
 
 **Jouer en ligne : <https://chaotic110698.github.io/Battle-m-me-/>**
@@ -272,7 +272,19 @@ Avec ✕, il dessine ses attaques :
 - **Paradoxe temporel** : une esquive réussie au dernier moment laisse sa silhouette sur place pendant une seconde. Elle ne frappe pas, elle trompe, même le bot.
 - Smash Final, *E = mc²* : il écrit l'équation dans l'air, une sphère attire tout ce qui l'entoure, puis libère son énergie.
 
-Tesla et Einstein font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, l'un joue avec une étincelle ou consulte sa montre, qui donne l'heure ; l'autre a une idée, ou regarde la sienne tourner à l'envers.
+**Quenouille**, le totem velouté du marécage intergalactique. Une plante, sans visage : deux reflets jaunes s'allument dans une ombre de son épi. Mi-lourde, elle tient l'espace avec ses feuilles, ses grenouilles et son tapis ; elle se déplace mal en l'air, et n'aime pas qu'on lui colle aux racines.
+
+- ○ ○ ○ *rafale de roseaux* : deux feuilles, puis l'épi. Gardez ○ : un nuage de bourre ralentit ceux qui y restent.
+- → ○ *fouet du marais* : le bout des feuilles frappe plus fort que leur milieu, et fait trébucher.
+- ↓ ○ *balayage de tourbe* : les racines fauchent des deux côtés. ↑ ○ *bourgeon fusée* : haut, mais étroit.
+- ✕ *éclosion amphibi-spore*, maintenu : une petite grenouille au ras du sol, un crapaud qui rebondit deux fois et avale les petits tirs, puis une grenouille-canon qui éclate en nuage.
+- → ✕ *charge du marécage* : elle surfe sur une vague de vase, qui fend les petits tirs. Arrêtée, elle est à découvert.
+- ↓ ✕ *barrière d'importation* : deux secondes de tapis. Qui la frappe dessus est renvoyé (« Ren-ver-sant ! »), et les tirs la nourrissent ; les saisies, les brise-garde et les explosions passent. La jauge « Tapis » montre quand il est de nouveau prêt.
+- ↑ ✕ *tourbillon de duvet* : elle monte en diagonale, et le stick l'incline. Rien ne la protège.
+- **Jauge de marais** : elle monte en touchant avec les feuilles, en buvant des tirs et près du vide ; elle redescend loin du combat. À la moitié, les coups de feuilles portent 15 % plus loin et le bourgeon frappe deux fois. Pleine, la prochaine spéciale est plus grande, puis la jauge se vide.
+- Smash Final, *planète G / planète C* : « Ils sont là ! » Le ciel du marais descend, des géantes s'y dressent, les épis pleuvent, et tout éclate en spores.
+
+Tesla, Einstein et Quenouille font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance, et deux yeux jaunes clignent.
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, ✕ seul le déclenche.
 
@@ -327,6 +339,8 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
    Cape, écharpe et rubans se décrivent dans `src/data/etoffes.js`.
 4. Un corps de secours dans `src/render/costumes.js`, montré si le modèle ne se charge pas.
 
+Sans modèle 3D, un personnage peut être entièrement dessiné par le code, comme `quenouille` (`src/render/quenouille.js`) : sa fiche porte alors `procedural: true`, et ses portraits viennent de `forge/jeu/portraits-plante.cjs`.
+
 ## Organisation
 
 ```
@@ -365,6 +379,7 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Fauteuil et bras robotiques, trous noirs, flammes | `render/fauteuil.js`, `render/trous.js`, `render/flammes.js` |
 | Éclairs, sphères, dôme et bobine | `render/electricite.js`, `render/foudre.js`, `render/plasma.js`, `render/spheres.js`, `render/etincelles.js` |
 | Lentilles, lumière, temps ralenti, images laissées derrière lui | `render/phenomenes.js`, `render/espace.js`, `render/lumiere.js`, `render/rayonnement.js`, `render/reflet.js` |
+| Marais : jauge et tapis ; corps de Quenouille, grenouilles, spores | `sim/marais.js` ; `render/quenouille.js`, `render/vegetal.js`, `render/marecage.js`, `render/spores.js` |
 | Formules tracées à la main | `data/ecriture.js` (les signes et les formules), `render/ecriture.js` |
 | Objets tenus en main (montre, livre, craie, violon) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |

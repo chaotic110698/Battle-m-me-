@@ -7,7 +7,7 @@ import { nomTouche, icone, motBouton, echapper } from './libelles.js';
 
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
-const JAUGES = { ko: 'K.O.', aura: 'Aura' }; // jauge propre à un personnage : son étiquette
+const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais' }; // jauge propre à un personnage : son étiquette
 const auxiliaire = ({ moveset: { coups, commandes } }) => Object.values(commandes.speciale ?? {}).map((id) => coups[id]).find((coup) => coup?.recharge); // coup à attendre avant de le refaire
 
 // Du blanc au rouge sombre, `t` de 0 à 1.
