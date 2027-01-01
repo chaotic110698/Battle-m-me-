@@ -54,8 +54,10 @@ export function poseSuite({ poses }, image) {
   return interpoler(de, vers, fin === Infinity ? 0 : adoucir((image - debut) / (fin - debut)));
 }
 
-// Avancement (0 à 1) d'une portion de la roulade, adouci.
+// Avancement (0 à 1) entre deux images, adouci. Une durée nulle est déjà écoulée : une projection n'a pas de préparation,
+// et 0 / 0 donnerait un « NaN » qui noircirait tout le personnage.
 export function portion(image, debut, fin) {
+  if (fin === debut) return image >= fin ? 1 : 0;
   return adoucir(borner((image - debut) / (fin - debut)));
 }
 
