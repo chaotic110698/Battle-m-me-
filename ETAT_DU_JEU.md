@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 485 tests, environ 25 s, sans navigateur |
+| `npm test` | 487 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -162,9 +162,9 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 485 tests passent. Un bug d'affichage connu :
+Les 487 tests passent. Aucun bug d'affichage connu.
 
-- **Nikola Tesla devient parfois tout noir** après quelques coups reçus, et le reste. Vu en 1280 × 720 avec le rendu logiciel de Chromium, contre Giga Chad ; jamais essayé sur une vraie carte graphique. La caméra n'y est pour rien. Piste : `render/blessures.js`, non vérifiée.
+Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses projections ont une préparation de 0 image : `portion` (`render/mouvement.js`) y calculait 0 / 0 quand l'écran tombait pile sur une image du jeu, et ce « NaN » restait dans la lumière de sa bobine. Une valeur lissée avec `damp` ne se remet jamais d'un « NaN » : ne pas lui en donner.
 
 **Pas encore fait**
 

@@ -4,6 +4,8 @@ import { personnage } from '../src/data/personnages.js';
 import { CHARGE } from '../src/data/config.js';
 import { zonesActives } from '../src/sim/combat.js';
 import { palierDe, tirDe } from '../src/sim/moveset.js';
+import { portion } from '../src/render/mouvement.js';
+import { Pouvoir } from '../src/render/pouvoir.js';
 import { banc } from './banc.js';
 
 const { moveset } = personnage('tesla');
@@ -256,4 +258,28 @@ test('ses poings pèsent peu : seuls les plus rapides, Boxeur et Épéiste, frap
   };
   for (const id of ['gigachad', 'hawking', 'stickman']) assert.ok(enchainement('tesla') < enchainement(id), id);
   assert.ok(moveset.physique.poids < 1);
+});
+
+test('une durée nulle est déjà écoulée : jamais de « NaN »', () => {
+  assert.equal(portion(0, 0, 0), 1);
+  assert.equal(portion(3, 0, 0), 1);
+  assert.equal(portion(4, 5, 5), 0);
+  proche(portion(5, 0, 10), 0.5);
+});
+
+// Un seul « NaN » resterait dans la lumière de sa bobine, et le rendrait tout noir jusqu'à la fin du combat.
+test('ce que montre un pouvoir se calcule à toutes les images de tous les coups, projections comprises', () => {
+  for (const id of ['tesla', 'einstein']) {
+    const { moveset: m } = personnage(id);
+    const pouvoir = new Pouvoir({ objet: { position: { x: 0, y: 0 } }, coteVu: () => 'D' }, 0xffffff);
+    for (const coup of [...Object.values(m.coups), ...Object.values(m.projections)]) {
+      const { preparation, active, recuperation } = coup.duree;
+      for (let image = 0; image <= preparation + active + recuperation; image += 1) {
+        for (const alpha of [0, 0.5]) { // 0 : l'écran tombe pile sur une image du jeu
+          const instant = pouvoir.lire({ x: 0, y: 0, sens: 1, arretImpact: 0, action: { coup, image, charge: 0 }, moveset: m }, coup, alpha);
+          for (const cle of ['avant', 't', 'force', 'charge']) assert.ok(instant[cle] >= 0 && instant[cle] <= 1, `${id}, ${coup.nom}, image ${image} : ${cle} = ${instant[cle]}`);
+        }
+      }
+    }
+  }
 });
