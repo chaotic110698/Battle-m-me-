@@ -1,3 +1,5 @@
+import { STYLES, stylesPour } from '../data/manettes.js';
+
 // Noms affichés des touches et des boutons.
 const TOUCHES = {
   Space: 'Espace', ShiftLeft: 'Maj G', ShiftRight: 'Maj D', ControlLeft: 'Ctrl G', ControlRight: 'Ctrl D',
@@ -13,9 +15,33 @@ export function nomTouche(code) {
     ?? code.replace(/^Key|^Digit/, '').replace('Numpad', 'Pavé ');
 }
 
-// Noms d'une manette PS5.
-const BOUTONS = ['✕', '○', '□', '△', 'L1', 'R1', 'L2', 'R2', 'Create', 'Options', 'L3', 'R3', 'Croix ↑', 'Croix ↓', 'Croix ←', 'Croix →', 'PS', 'Pavé'];
-export const nomBouton = (i) => BOUTONS[i] ?? `Bouton ${i}`;
+// Les boutons portent le nom et la couleur de la manette montrée : voir src/data/manettes.js.
+let styles = stylesPour({});
+export const stylesMontres = () => styles;
+export const nomBouton = (i, style = styles.menus) => STYLES[style].boutons[i] ?? `Bouton ${i}`;
+
+// Un bouton dans une page : il change tout seul quand on change de manette. `combat` : une commande de combat, et non de menu.
+const attributs = (i, combat) => `data-nom-bouton="${i}"${combat ? ' data-combat' : ''}`;
+export const icone = (i, combat = false) => {
+  const style = combat ? styles.combat : styles.menus;
+  const couleur = STYLES[style].couleurs[i];
+  return `<kbd class="icone" ${attributs(i, combat)}${couleur ? ` style="--bouton:${couleur}"` : ''}>${nomBouton(i, style)}</kbd>`;
+};
+// La même chose au milieu d'une phrase, sans cadre ni couleur.
+export const motBouton = (i) => `<span ${attributs(i)}>${nomBouton(i)}</span>`;
+
+// À appeler quand la manette ou les réglages ont pu changer. Renvoie vrai si l'affichage a changé.
+export function montrerStyles(nouveaux, page = globalThis.document) {
+  if (Object.keys(nouveaux).every((cle) => nouveaux[cle] === styles[cle])) return false;
+  styles = nouveaux;
+  page?.querySelectorAll('[data-nom-bouton]').forEach((e) => {
+    const style = 'combat' in e.dataset ? styles.combat : styles.menus;
+    const i = Number(e.dataset.nomBouton);
+    e.textContent = nomBouton(i, style);
+    if (e.matches('.icone')) e.style.setProperty('--bouton', STYLES[style].couleurs[i] ?? '');
+  });
+  return true;
+}
 
 export const echapper = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 

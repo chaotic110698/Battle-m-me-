@@ -6,13 +6,13 @@ export const PARAMETRES = {
   seuilDash: 0.8, // inclinaison à atteindre pour un geste « rapide »
   seuilNeutre: 0.35, // point de départ d'un geste rapide
   fenetreDash: 4, // images maximum entre le repos et le seuil de dash
-  fenetreSmash: 6, // geste rapide puis □ : smash
+  fenetreSmash: 6, // geste rapide puis ○ : smash
   dureeDash: 14, // après le geste rapide, on « dashe » ; ensuite on court
   fenetreDashDance: 16, // entre deux dashs alternés ou répétés
   appuiCourt: 5, // saut relâché avant : petit saut
   fenetreCombinaison: 3, // deux appuis « simultanés »
   fenetreDoubleSaut: 8, // double saut immédiat
-  fenetreRepetition: 24, // entre deux □ pour compter des coups répétés
+  fenetreRepetition: 24, // entre deux ○ pour compter des coups répétés
   buffer: 6, // durée de mémorisation d'une commande impossible à exécuter
   fenetreTech: 12, // avant la collision
   fenetreBReverse: 5,

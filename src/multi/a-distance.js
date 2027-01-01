@@ -1,7 +1,7 @@
 // Un match de tournoi joué sur deux postes, un joueur devant chacun. Le premier poste ouvre une partie ; la régie dit au
 // second laquelle, et il l'y rejoint. Tant que le match doit se jouer ici, on recommence aussi souvent qu'il le faut.
 import { SERVEUR } from '../data/serveur.js';
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone } from '../ui/libelles.js';
 import { ajouter, boutonsDe, minuter, titreDe } from './feuille.js';
 import { Rencontre } from './rencontre.js';
 import { decide, score } from './tournoi.js';
@@ -118,7 +118,7 @@ export class ADistance extends VisAVis {
     menus.afficher('ecran appel', `${menus.entete(nom)}
       <div class="appeles">${[0, 1].map((i) => (i === cote ? `<button class="nav appele" type="button" data-muet>${qui(i)}<b>C’est ici</b><small>Je suis prêt</small></button>`
     : `<div class="appele ailleurs">${qui(i)}<b>${echapper(ou || 'Autre poste')}</b></div>`)).join('<i>VS</i>')}</div>
-      <footer><span><kbd>✕</kbd> c’est moi, je suis prêt</span><span><kbd>○</kbd> reporter ce match</span></footer>`, () => this.retour(), 'button.appele');
+      <footer><span>${icone(0)} c’est moi, je suis prêt</span><span>${icone(1)} reporter ce match</span></footer>`, () => this.retour(), 'button.appele');
     menus.clic('button.appele', () => {
       this.present = true;
       this.jeu.son('pret');

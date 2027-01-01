@@ -2,7 +2,7 @@
 // QR code. Ensuite, tous les deux avancent ensemble (vis-a-vis.js).
 import './wifi.css';
 import { SERVEUR } from '../data/serveur.js';
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone } from '../ui/libelles.js';
 import { bouton, cartes } from './briques.js';
 import { CODE } from './code.js';
 import { ENSEIGNE, tenir } from './enseigne.js';
@@ -66,7 +66,7 @@ export class Wifi extends VisAVis {
     };
     const saisie = new Saisie(this, { bouton: 'C’est bon', valeur: this.pseudo, accepter: garder });
     menus.afficher('ecran commun inscription renommer', `${menus.entete('Mon pseudo')}<div class="volets">${saisie.html}</div>
-      <footer><span><kbd>✕</kbd> choisir</span>${saisie.aide}<span><kbd>○</kbd> annuler</span></footer>`, retour, '.lettres .nav');
+      <footer><span>${icone(0)} choisir</span>${saisie.aide}<span>${icone(1)} annuler</span></footer>`, retour, '.lettres .nav');
     saisie.brancher();
     if (this.pseudo) saisie.zone.insertAdjacentHTML('beforeend', bouton('sans', 'Ne pas avoir de pseudo', ' defaut'));
     menus.clic('[data-a="sans"]', () => garder(''));
@@ -83,7 +83,7 @@ export class Wifi extends VisAVis {
     this.vue = null;
     const saisie = new Saisie(this, { genre: CODE, accepter: (code) => this.entrer(code, retour) });
     menus.afficher('ecran commun inscription codeur', `${menus.entete('Rejoindre')}<div class="volets">${saisie.html}</div>
-      <footer><span><kbd>✕</kbd> choisir</span>${saisie.aide}<span><kbd>○</kbd> retour</span></footer>`, retour, '.lettres .nav');
+      <footer><span>${icone(0)} choisir</span>${saisie.aide}<span>${icone(1)} retour</span></footer>`, retour, '.lettres .nav');
     saisie.brancher();
     if (mot) saisie.maj(mot);
   }

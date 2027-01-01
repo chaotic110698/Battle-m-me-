@@ -3,7 +3,7 @@ import { ecran } from '../ecran.js';
 import { couleurDe } from '../data/teintes.js';
 import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
-import { nomTouche, nomBouton, echapper } from './libelles.js';
+import { nomTouche, icone, motBouton, echapper } from './libelles.js';
 
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
@@ -28,7 +28,7 @@ export class Hud {
       <div class="eclair"></div>
       <p class="titre-coup"></p>
       <section class="aide"></section>
-      <button class="bouton-pause" type="button">❚❚ <span>Pause</span> <small>Échap / Options</small></button>
+      <button class="bouton-pause" type="button">❚❚ <span>Pause</span> <small>Échap / ${motBouton(9)}</small></button>
       <p class="chrono" hidden></p>
       <p class="annonce"></p>
       <section class="scores">${monde.combattants.map((c, i) => `
@@ -75,7 +75,7 @@ export class Hud {
     const { aide } = this;
     aide.hidden = !this.reglages.aide || this.aDeux;
     this.cadreAide = null;
-    const manette = (id) => (this.reglages.manette[id] ?? []).map((i) => `<kbd>${nomBouton(i)}</kbd>`).join(' ');
+    const manette = (id) => (this.reglages.manette[id] ?? []).map((i) => icone(i, true)).join(' ');
     const clavier = (id) => this.reglages.clavier[id].map((c) => `<kbd>${echapper(nomTouche(c))}</kbd>`).join(' ');
     const { commandes } = this.fiches[0].moveset;
     const lignes = ACTIONS.filter((a) => !a.clavierSeul && (this.entrainement || a.id !== 'reinitialiser') && (a.id !== 'speciale' || commandes.speciale))

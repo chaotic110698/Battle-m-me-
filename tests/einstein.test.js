@@ -29,38 +29,38 @@ function portee(id, sens = 1) {
   }
   return loin;
 }
-// Garde △ juste assez longtemps pour atteindre ce palier, et s'arrête quand la lumière part.
+// Garde ✕ juste assez longtemps pour atteindre ce palier, et s'arrête quand la lumière part.
 function lancerLumiere(palier, position, options) {
   const b = banc('einstein', options, { x: -3, xm: 3, ...position });
   const images = palier ? coups.photoelectrique.duree.preparation + PALIERS[palier] + 2 : 3;
-  for (let i = 0; i < images && !tirsDe(b).length; i += 1) b.jouer({ b: ['triangle'] });
+  for (let i = 0; i < images && !tirsDe(b).length; i += 1) b.jouer({ b: ['croix'] });
   b.jusqua(() => tirsDe(b).length > 0, 30);
   return b;
 }
 // Ouvre la zone de temps ralenti autour de lui.
 function ralentir(position, options) {
   const b = banc('einstein', { adversaire: 'boxeur', ...options }, { x: 0, xm: 2, ...position });
-  b.appuyer('triangle', { g: [0, -1] });
+  b.appuyer('croix', { g: [0, -1] });
   b.jusqua(() => b.monde.zones.length > 0, 30);
   return b;
 }
 
 // ---------- attaques classiques ----------
-test('□ □ □ : un coude, un livre, puis ses pages repoussent', () => {
+test('○ ○ ○ : un coude, un livre, puis ses pages repoussent', () => {
   const b = banc('einstein');
-  for (let i = 0; i < 3; i += 1) { b.appuyer('carre'); b.jouer(null, 8); }
+  for (let i = 0; i < 3; i += 1) { b.appuyer('rond'); b.jouer(null, 8); }
   b.jouer(null, 40);
   assert.deepEqual(b.lances, ['coude', 'livre', 'demonstration'].map(nom));
   proche(b.m.pourcentage, coups.coude.degats + coups.livre.degats + coups.demonstration.degats);
   assert.ok(b.m.x > 1.4, `repoussé jusqu’à ${b.m.x.toFixed(2)} m`);
 });
 
-test('côté + □ : l’espace courbé touche un peu plus loin qu’un coup, et pousse dans la direction', () => {
+test('côté + ○ : l’espace courbé touche un peu plus loin qu’un coup, et pousse dans la direction', () => {
   assert.ok(portee('courbure') > portee('coude') + 0.5 && portee('courbure') < 3, `${portee('courbure').toFixed(2)} m`);
   for (const sens of [1, -1]) {
     const b = banc('einstein', {}, { x: 0, xm: 1.6 * sens, sens });
     b.jouer({ g: [0.5 * sens, 0] }, 1);
-    b.appuyer('carre', { g: [0.5 * sens, 0] });
+    b.appuyer('rond', { g: [0.5 * sens, 0] });
     b.jouer(null, 30);
     assert.deepEqual(b.lances, [nom('courbure')]);
     assert.equal(b.coups().length, 1);
@@ -86,7 +86,7 @@ test('l’espace courbé fait dévier les petits tirs, sans les renvoyer ni les 
   }
   // Un gros tir ne dévie pas.
   const gros = banc('tesla', { adversaire: 'einstein' }, { x: -6, xm: 3 });
-  gros.jouer({ b: ['triangle'] }, 60);
+  gros.jouer({ b: ['croix'] }, 60);
   gros.jusqua(() => tirsDe(gros).some((p) => p.x > 0.2), 60);
   gros.m.lancer(coups.courbure);
   gros.jouer(null, 40);
@@ -94,11 +94,11 @@ test('l’espace courbé fait dévier les petits tirs, sans les renvoyer ni les 
   assert.ok(gros.m.pourcentage > 5);
 });
 
-test('bas + □ : l’onde court des deux côtés, et fait tomber qui était debout', () => {
+test('bas + ○ : l’onde court des deux côtés, et fait tomber qui était debout', () => {
   for (const xm of [1.3, -1.3]) {
     const b = banc('einstein', { adversaire: 'boxeur' }, { x: 0, xm });
     b.jouer({ g: [0, -0.5] }, 3);
-    b.appuyer('carre', { g: [0, -0.5] });
+    b.appuyer('rond', { g: [0, -0.5] });
     b.jusqua(() => b.m.aTerre > 0, 40);
     assert.deepEqual(b.lances, [nom('equivalence')]);
     assert.equal(b.coups().length, 1);
@@ -106,7 +106,7 @@ test('bas + □ : l’onde court des deux côtés, et fait tomber qui était deb
   }
 });
 
-test('bas + □ : tout pèse plus lourd autour de lui, et on tombe plus vite', () => {
+test('bas + ○ : tout pèse plus lourd autour de lui, et on tombe plus vite', () => {
   const chute = (coup) => {
     const b = banc('einstein', { adversaire: 'boxeur' }, { x: 0, xm: 1.8, ym: 2.2 });
     b.m.vy = 6;
@@ -116,11 +116,11 @@ test('bas + □ : tout pèse plus lourd autour de lui, et on tombe plus vite', (
   assert.ok(chute(coups.equivalence) < chute(null) - 8, `${chute(coups.equivalence)} images au lieu de ${chute(null)}`);
 });
 
-test('haut + □ : l’ascenseur monte, porte sa victime, et la lance vers le haut', () => {
+test('haut + ○ : l’ascenseur monte, porte sa victime, et la lance vers le haut', () => {
   const zones = [];
   const vide = banc('einstein', {}, { x: 0, xm: 6 });
   vide.jouer({ g: [0, 0.5] }, 1);
-  vide.appuyer('carre', { g: [0, 0.5] });
+  vide.appuyer('rond', { g: [0, 0.5] });
   for (let i = 0; i < 30; i += 1) { zones.push(...zonesActives(vide.j)); vide.jouer(null, 1); }
   assert.deepEqual(vide.lances, [nom('ascenseur')]);
   assert.ok(zones.at(-1).y > zones[0].y + 1.6, 'la plateforme s’élève');
@@ -135,7 +135,7 @@ test('haut + □ : l’ascenseur monte, porte sa victime, et la lance vers le ha
 });
 
 // ---------- l'effet photoélectrique ----------
-test('△ seul : trois paliers, trois façons de se comporter', () => {
+test('✕ seul : trois paliers, trois façons de se comporter', () => {
   assert.equal(PALIERS.length, 3);
   const vus = [0, 1, 2].map((n) => {
     const b = lancerLumiere(n, { xm: 12 });
@@ -179,7 +179,7 @@ test('le faisceau traverse les petits tirs sans les détruire ; un gros trou noi
   assert.ok(b.m.pourcentage >= 11, 'il arrive au bout');
   assert.ok(b.j.pourcentage > 0, 'et l’impulsion aussi');
   const trou = banc('hawking', { adversaire: 'einstein' }, { x: -6, xm: 6 });
-  trou.jouer({ b: ['triangle'] }, 100);
+  trou.jouer({ b: ['croix'] }, 100);
   trou.jusqua(() => tirsDe(trou).length > 0, 30);
   assert.ok(tirsDe(trou)[0].rayon > 0.45);
   trou.m.lancer(coups.photoelectrique, { charge: PALIERS[1] });
@@ -209,7 +209,7 @@ test('l’émission éclate au contact et touche aussi ceux qui sont tout près'
 });
 
 // ---------- la dilatation du temps ----------
-test('△ + bas : pendant deux secondes, l’adversaire se déplace bien moins vite dans la zone, et lui non', () => {
+test('✕ + bas : pendant deux secondes, l’adversaire se déplace bien moins vite dans la zone, et lui non', () => {
   const b = ralentir({ xm: 2.6 });
   assert.deepEqual(b.lances, [nom('dilatation')]);
   const [zone] = b.monde.zones;
@@ -262,7 +262,7 @@ test('la zone reste où elle est née, freine les tirs adverses, mais pas la lum
 test('la montre doit se remonter : une seule zone, puis une longue attente', () => {
   const b = ralentir({ xm: 7 });
   b.jouer(null, 60);
-  b.appuyer('triangle', { g: [0, -1] });
+  b.appuyer('croix', { g: [0, -1] });
   b.jouer(null, 30);
   assert.equal(b.monde.zones.length, 1);
   assert.equal(b.compte('rechargeEnCours'), 1);
@@ -272,10 +272,10 @@ test('la montre doit se remonter : une seule zone, puis une longue attente', () 
 });
 
 // ---------- la relativité restreinte ----------
-test('△ + côté : il va plus loin si l’on garde la direction, et s’arrête d’autant moins bien', () => {
+test('✕ + côté : il va plus loin si l’on garde la direction, et s’arrête d’autant moins bien', () => {
   const elan = (tenir) => {
     const b = banc('einstein', {}, { x: -14, xm: 15 });
-    b.appuyer('triangle', { g: [1, 0], tenir: 2 });
+    b.appuyer('croix', { g: [1, 0], tenir: 2 });
     let vitesse = 0;
     let depart = null;
     for (let i = 0; i < 80 && b.j.action; i += 1) {
@@ -292,10 +292,10 @@ test('△ + côté : il va plus loin si l’on garde la direction, et s’arrêt
   assert.ok(long.arret > 4, `il lui faut ${long.arret.toFixed(1)} m pour s’arrêter`);
 });
 
-test('△ + côté : la collision projette dans la direction de la course, plus fort s’il a pris de l’élan', () => {
+test('✕ + côté : la collision projette dans la direction de la course, plus fort s’il a pris de l’élan', () => {
   const collision = (xm) => {
     const b = banc('einstein', {}, { x: -8, xm });
-    b.appuyer('triangle', { g: [1, 0] });
+    b.appuyer('croix', { g: [1, 0] });
     b.jusqua(() => b.coups().length > 0, 60, { g: [1, 0] });
     assert.ok(b.m.vx > 3);
     b.jusqua(() => !b.j.action, 90);
@@ -305,23 +305,23 @@ test('△ + côté : la collision projette dans la direction de la course, plus 
   assert.ok(collision(-1) > collision(-6) * 1.15);
 });
 
-test('△ + côté près du vide : à garder la direction, il tombe', () => {
+test('✕ + côté près du vide : à garder la direction, il tombe', () => {
   const b = banc('einstein', {}, { x: BORD - 6, xm: -6 });
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   b.jouer({ g: [1, 0] }, 26);
   b.jouer(null, 40);
   assert.ok(b.j.x > BORD && !b.j.sol);
   const prudent = banc('einstein', {}, { x: BORD - 6, xm: -6 });
-  prudent.appuyer('triangle', { g: [1, 0], tenir: 2 });
+  prudent.appuyer('croix', { g: [1, 0], tenir: 2 });
   prudent.jouer(null, 70);
   assert.ok(prudent.j.sol, 'un petit coup de stick suffit à rester sur le terrain');
 });
 
 // ---------- la courbure de l'espace-temps ----------
-test('△ + haut : il disparaît, puis réapparaît plus haut, du côté choisi', () => {
+test('✕ + haut : il disparaît, puis réapparaît plus haut, du côté choisi', () => {
   for (const cote of [0, 1, -1]) {
     const b = banc('einstein', {}, { x: 0, xm: 9 });
-    b.appuyer('triangle', { g: [0.3 * cote, 0.95] });
+    b.appuyer('croix', { g: [0.3 * cote, 0.95] });
     let saut = 0;
     let absent = 0;
     for (let i = 0; i < 40 && !b.compte('transport'); i += 1) {
@@ -339,7 +339,7 @@ test('△ + haut : il disparaît, puis réapparaît plus haut, du côté choisi'
   }
 });
 
-test('△ + haut : son arrivée bouscule ceux qui sont tout près, et il ne lui reste qu’à retomber', () => {
+test('✕ + haut : son arrivée bouscule ceux qui sont tout près, et il ne lui reste qu’à retomber', () => {
   const b = banc('einstein', {}, { x: 0, xm: 0.9, ym: 5.4 });
   b.j.lancer(coups.repli);
   b.jusqua(() => { b.m.y = 5.4; b.m.vy = 0; b.m.sol = null; return b.compte('transport') > 0; }, 40);
@@ -347,12 +347,12 @@ test('△ + haut : son arrivée bouscule ceux qui sont tout près, et il ne lui 
   assert.equal(b.coups().length, 1);
   assert.ok(b.m.pourcentage < 8, 'des dégâts légers');
   const seul = banc('einstein').enLAir({ y: 7 });
-  seul.appuyer('triangle', { g: [0, 1] });
+  seul.appuyer('croix', { g: [0, 1] });
   seul.jouer(null, 58);
   assert.equal(seul.j.libre, true);
 });
 
-test('△ + haut passe à travers les plateformes, et ne laisse jamais dans le sol', () => {
+test('✕ + haut passe à travers les plateformes, et ne laisse jamais dans le sol', () => {
   const [sol] = ARENE.plateformes;
   for (let y = -8; y < 0; y += 0.5) {
     for (const x of [0, BORD - 0.2, BORD + 0.3, BORD + 1]) {
@@ -440,7 +440,7 @@ test('l’image trompe parfois le bot, et bien plus souvent le débutant', () =>
 test('Smash Final : la sphère attire, retient, puis projette tout ce qui est proche', () => {
   const b = banc('einstein', {}, { x: -3, xm: 3.5 });
   b.j.smashFinal = true;
-  b.appuyer('triangle');
+  b.appuyer('croix');
   b.jusqua(() => tirsDe(b).length > 0, 80);
   assert.equal(b.compte('ultime'), 1);
   const [sphere] = tirsDe(b);
@@ -455,7 +455,7 @@ test('Smash Final : la sphère attire, retient, puis projette tout ce qui est pr
   assert.ok(b.j.action && b.jusqua(() => !b.j.action, 90) > 25);
   const distant = banc('einstein', {}, { x: -10, xm: 9 });
   distant.j.smashFinal = true;
-  distant.appuyer('triangle');
+  distant.appuyer('croix');
   distant.jouer(null, 200);
   assert.equal(distant.m.pourcentage, 0, 'de loin, on y échappe');
 });

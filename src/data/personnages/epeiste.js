@@ -173,7 +173,7 @@ epee('perce', 'Perce-bouclier', [16, 4, 30], { estoc: 0 }, [9, 12], [[40, 6, 0.0
   [{ ...appui, torsion: -30, avance: -0.16, hancheD: 40, genouD: 62, genouG: 44, epauleG: 78, coudeG: 14 }, { ...fente, avance: 0.42, torsion: 34 }],
   { charge: true, chargeTouche: 'speciale', bonusCharge: 1.2, degatsBouclier: 2, chargeBouclier: 1, trajet: { debut: 16, duree: 6, vx: 11 }, persiste: true, niveau: 'fort', secousse: 0.2 });
 
-// Danse des lames : quatre pas, chacun orientable (stick haut ou bas en appuyant sur △).
+// Danse des lames : quatre pas, chacun orientable (stick haut ou bas en appuyant sur ✕).
 const pas = (couleur, suivants) => ({ bouton: 'speciale', suite: suivants, elan: 4, etourdissement: 20, suspend: 1.5, persiste: true, couleur, ascendant: couleur === BLEU, rasant: couleur === VERT });
 const danse = (id, nom, duree, lame, degats, projections, postures, { couleur, bouton, ...options }) => (
   epee(id, nom, duree, { ...lame, couleur }, degats, projections, postures, options)
@@ -253,7 +253,7 @@ export const MOVESET_EPEISTE = {
   commandes: {
     sol: {
       rapide: { neutre: 'taille1', avant: 'coteTilt', haut: 'hautTilt', bas: 'basTilt' },
-      // L1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
+      // R1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
       puissante: { neutre: 'coteTilt', haut: 'hautTilt', bas: 'basTilt' },
     },
     course: 'courseTaille',

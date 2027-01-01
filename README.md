@@ -59,7 +59,7 @@ Les réglages sont conservés dans le navigateur.
 
 **Niveau du bot** : Débutant, Facile, Normal, Difficile ou Expert. Il se choisit avec les règles, sur l'écran des combattants ou en pause.
 Le bot joue avec vos commandes et vos règles, sans dégâts ni vitesse en plus : seuls changent ses réflexes et la justesse de ses choix.
-Aux niveaux élevés il se protège beaucoup : la saisie (R1) est la meilleure réponse.
+Aux niveaux élevés il se protège beaucoup : la saisie (L1) est la meilleure réponse.
 
 **Choix de l'arène** : une main porte votre jeton. Survolez une icône, à droite, pour voir l'arène en grand à gauche ; posez-y le jeton (✕), et vous passez aux combattants.
 
@@ -143,23 +143,28 @@ Un écran de chargement se montre à l'ouverture, puis avant un combat seulement
 
 ## Commandes par défaut
 
-| Action | Clavier (AZERTY) | Manette PS5 |
-|---|---|---|
-| Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix |
-| Marcher, incliner à peine | Maj gauche + direction | Stick incliné |
-| Se retourner sur place | bref appui | petit coup de stick |
-| Sprint | E avec une direction, ou deux appuis en maintenant le second | L3 (stick gauche enfoncé), ou deux impulsions en maintenant la seconde |
-| Saut, double saut | Espace (2e bouton : N) | ✕ ou ○ |
-| Attaque normale | J | □ |
-| Attaque spéciale | U | △ |
-| Coup de pied (Stick Man), coup appuyé (les autres) | K | L1 |
-| Bouclier | L | L2 ou R2 |
-| Roulade d'esquive | L + Q ou D | L2 / R2 + stick ← → |
-| Saisir | I | R1 |
-| Smash, projection | Flèches | Stick droit (ou stick gauche vif + □) |
-| Replacer le mannequin (entraînement) | R | Create |
-| Zones de frappe / mode debug | H / F2 | — |
-| Pause | Échap | Options |
+| Action | Clavier (AZERTY) | PS5 | Xbox | Switch |
+|---|---|---|---|---|
+| Se déplacer, viser | Q / D / Z / S | Stick gauche ou croix | idem | idem |
+| Marcher, incliner à peine | Maj gauche + direction | Stick incliné | idem | idem |
+| Se retourner sur place | bref appui | petit coup de stick | idem | idem |
+| Sprint | E avec une direction, ou deux appuis en maintenant le second | L3 (stick gauche enfoncé), ou deux impulsions en maintenant la seconde | LS | stick gauche enfoncé |
+| Attaque normale (bouton de droite) | J | ○ | B | A |
+| Attaque spéciale (bouton du bas) | U | ✕ | A | B |
+| Saut, double saut (boutons de gauche et du haut) | Espace (2e bouton : N) | □ ou △ | X ou Y | Y ou X |
+| Saisir | I | L1 | LB | L |
+| Coup de pied (Stick Man), coup appuyé (les autres) | K | R1 | RB | R |
+| Bouclier | L | L2 ou R2 | LT ou RT | ZL ou ZR |
+| Roulade d'esquive | L + Q ou D | bouclier + stick ← → | idem | idem |
+| Smash, projection | Flèches | Stick droit (ou stick gauche vif + ○) | idem, avec B | idem, avec A |
+| Replacer le mannequin (entraînement) | R | Create | Affichage | − |
+| Zones de frappe / mode debug | H / F2 | — | — | — |
+| Pause | Échap | Options | Menu | + |
+
+Un bouton a le même rôle à la même place sur les trois manettes ; dans les menus, celui du bas valide et celui de droite revient. Plus loin, ce document emploie les noms PS5.
+Qui n'avait jamais changé les anciens boutons par défaut reçoit ceux-ci ; des boutons choisis soi-même sont gardés.
+
+**Réglages → Manette → Boutons affichés** : `Automatique` reconnaît la manette branchée et montre ses noms et ses couleurs dans tous les écrans. Si elle est mal reconnue (Steam, par exemple, présente souvent une DualSense comme une Xbox), choisissez `PS5`, `Xbox` ou `Switch`. Seul l'affichage change.
 
 Tout se change dans **Réglages** (le stick droit et la pause sont fixes). La manette n'est détectée qu'après un premier appui sur un bouton.
 
@@ -169,7 +174,9 @@ Les navigateurs ne rangent pas tous les boutons dans le même ordre : le jeu tra
 
 ### Manette virtuelle (téléphone, tablette)
 
-**Réglages → Manette → Manette virtuelle** : deux sticks (déplacement, smash) et les boutons PS5 s'affichent pendant le combat. Elle se comporte comme une vraie manette et peut s'utiliser en même temps. Le bouton ↺ replace le mannequin ; la pause est le bouton en haut à droite.
+**Réglages → Manette → Manette virtuelle** : deux sticks (déplacement, smash) et les boutons s'affichent pendant le combat. Elle se comporte comme une vraie manette et peut s'utiliser en même temps. Le bouton ↺ replace le mannequin ; la pause est le bouton en haut à droite.
+
+**Disposition de la manette virtuelle** : les boutons d'une PS5, d'une Xbox ou d'une Switch, ou une vraie disposition GameCube, avec un gros A entouré de B, X et Y. A frappe, B fait les spéciales, X et Y sautent, Z saisit, L et R protègent, le stick C donne les smash ; ZL, ajouté à gauche, donne le coup appuyé.
 
 Un stick part de l'endroit touché et suit le pouce : inutile de viser son centre. Il arrive qu'un téléphone ne signale pas qu'un doigt s'est levé ; le toucher suivant, n'importe où sur l'écran, relâche alors tout ce qui était resté enfoncé.
 
@@ -191,95 +198,95 @@ Le mode debug (F2 ou Réglages → Jeu et debug) affiche en direct ce que le jeu
 
 Coups et valeurs propres à ce jeu. Tous les coups et leurs dégâts : pause, puis « Liste des coups ».
 
-**Stick Man**, polyvalent. □ enchaîne les poings, L1 les pieds.
+**Stick Man**, polyvalent. ○ enchaîne les poings, R1 les pieds.
 
 | Coup | Commande |
 |---|---|
-| Direct droit, direct gauche, uppercut | □ trois fois |
-| Pied droit, pied gauche, coup de pied retourné | L1 trois fois |
-| Poing en l'air / au ras du sol | haut ou bas + □ |
-| Pied au ciel / balayage | haut ou bas + L1 |
+| Direct droit, direct gauche, uppercut | ○ trois fois |
+| Pied droit, pied gauche, coup de pied retourné | R1 trois fois |
+| Poing en l'air / au ras du sol | haut ou bas + ○ |
+| Pied au ciel / balayage | haut ou bas + R1 |
 
-Avec △, il dessine ses attaques :
+Avec ✕, il dessine ses attaques :
 
-- △ **trait de génie** : une flèche qui part devant lui. Maintenu, le trait est plus épais, plus fort et plus long.
-- → △ **flip-book** : une ruée en quatre poses, une page par coup.
-- ↑ △ **gribouillis** : une tornade de traits l'emporte vers le haut, avec ceux qu'elle touche.
-- ↓ △ **coup de gomme** : il s'efface, traverse l'adversaire et le frappe dans le dos.
+- ✕ **trait de génie** : une flèche qui part devant lui. Maintenu, le trait est plus épais, plus fort et plus long.
+- → ✕ **flip-book** : une ruée en quatre poses, une page par coup.
+- ↑ ✕ **gribouillis** : une tornade de traits l'emporte vers le haut, avec ceux qu'elle touche.
+- ↓ ✕ **coup de gomme** : il s'efface, traverse l'adversaire et le frappe dans le dos.
 - Smash Final, **point final** : il rature l'adversaire, puis met un point énorme à la fin.
 
 **Boxeur**, robot à peau humaine, très rapide et puissant au sol, faible en l'air.
 
-- □ maintenu ou martelé : rafale de jabs. Le smash de côté s'incline vers le haut ou le bas.
+- ○ maintenu ou martelé : rafale de jabs. Le smash de côté s'incline vers le haut ou le bas.
 - **Super-armure** : pendant ses smash, un coup reçu fait des dégâts mais ne l'interrompt pas.
-- △ direct chargé, → △ crochet bondissant, ↑ △ uppercut ascendant, ↓ △ esquive et contre.
-- **Jauge KO** : elle se remplit en frappant et en encaissant. Pleine, △ devient un uppercut qui traverse le bouclier. Trop encaisser en la gardant la fait retomber.
+- ✕ direct chargé, → ✕ crochet bondissant, ↑ ✕ uppercut ascendant, ↓ ✕ esquive et contre.
+- **Jauge KO** : elle se remplit en frappant et en encaissant. Pleine, ✕ devient un uppercut qui traverse le bouclier. Trop encaisser en la gardant la fait retomber.
 
 **Épéiste** (nom provisoire), mousquetaire du roi ; ses adversaires portent le rouge des gardes du Cardinal. Longue portée et précision.
 
 - **Pointe** : le bout de la lame frappe bien plus fort que la lame, et la poignée un peu moins.
-- △ perce-bouclier (chargé, il brise un bouclier entier), ↑ △ envolée tranchante, ↓ △ parade et riposte.
-- → △ **danse des lames** : jusqu'à quatre pas en rappuyant sur △, avec ↑ ou ↓ pour varier chaque pas.
-- ↓ □ en l'air, pointe juste sous les pieds : l'adversaire est rabattu vers le bas.
+- ✕ perce-bouclier (chargé, il brise un bouclier entier), ↑ ✕ envolée tranchante, ↓ ✕ parade et riposte.
+- → ✕ **danse des lames** : jusqu'à quatre pas en rappuyant sur ✕, avec ↑ ou ↓ pour varier chaque pas.
+- ↓ ○ en l'air, pointe juste sous les pieds : l'adversaire est rabattu vers le bas.
 - En course, il range son épée à la ceinture. Une attaque la dégaine aussitôt, sans perdre une image.
 
 **Giga Chad**, le plus lourd : un peu lent, très difficile à faire sortir. Il frappe en posant, et son aura frappe pour lui.
 
-- □ □ □ : trois coups de poing, l'autre main sur la hanche. → □ □ □ : *crab*, *side triceps*, *abdominals & thigh*. Une petite aura prend la même pose et frappe devant lui.
-- ↓ □ grand écart immédiat, qui touche des deux côtés. ↑ □ *front double biceps* : l'aura le soulève et il frappe au-dessus de lui.
-- △ *Arnold* : une parade. Touché, il répond par une vague d'aura.
-- → △ *side chest* : son aura traverse le terrain sur une courte distance, plus claire et plus forte selon la charge.
-- ↑ △ *archer* : gardez △ et orientez le stick, il s'envole dans la direction de son bras tendu.
-- ↓ △ maintenu, les doigts sous le menton : la **jauge d'aura** monte. Pleine, ses trois prochaines spéciales partent à pleine puissance, sans charge.
+- ○ ○ ○ : trois coups de poing, l'autre main sur la hanche. → ○ ○ ○ : *crab*, *side triceps*, *abdominals & thigh*. Une petite aura prend la même pose et frappe devant lui.
+- ↓ ○ grand écart immédiat, qui touche des deux côtés. ↑ ○ *front double biceps* : l'aura le soulève et il frappe au-dessus de lui.
+- ✕ *Arnold* : une parade. Touché, il répond par une vague d'aura.
+- → ✕ *side chest* : son aura traverse le terrain sur une courte distance, plus claire et plus forte selon la charge.
+- ↑ ✕ *archer* : gardez ✕ et orientez le stick, il s'envole dans la direction de son bras tendu.
+- ↓ ✕ maintenu, les doigts sous le menton : la **jauge d'aura** monte. Pleine, ses trois prochaines spéciales partent à pleine puissance, sans charge.
 
 **Stephen Hawking**, en hommage à l'astrophysicien. Dans son fauteuil, il tient ses adversaires à distance avec ses trous noirs ; de près, deux bras robotiques frappent pour lui. Assis, il est plus difficile à toucher en hauteur.
 
-- □ □ □ : une pince, l'autre, puis les deux. → □ □ : les bras s'allongent, étage après étage, pour toucher de loin.
-- ↓ □ *décollage* : les bras soulèvent le fauteuil et le propulseur crache une flamme de chaque côté. ↑ □ *big crunch* : les deux bras partent de la droite et de la gauche, et se rejoignent au-dessus de lui.
-- △ *trou noir* : maintenez pour le faire grossir. Plus il est gros, plus il va loin, fait mal et retient longtemps sa victime ; puis il s'évapore.
-- → △ *micro-trous noirs* : gardez △, ils partent l'un après l'autre et explosent au contact.
-- ↓ △ *horizon des événements* : le trou noir avale le coup, sans dégâts et sans rien renvoyer. Gardez △ pour le tenir plus longtemps.
-- ↑ △ *mise à feu* : le propulseur l'emporte vers le haut, avec ceux qu'il touche.
+- ○ ○ ○ : une pince, l'autre, puis les deux. → ○ ○ : les bras s'allongent, étage après étage, pour toucher de loin.
+- ↓ ○ *décollage* : les bras soulèvent le fauteuil et le propulseur crache une flamme de chaque côté. ↑ ○ *big crunch* : les deux bras partent de la droite et de la gauche, et se rejoignent au-dessus de lui.
+- ✕ *trou noir* : maintenez pour le faire grossir. Plus il est gros, plus il va loin, fait mal et retient longtemps sa victime ; puis il s'évapore.
+- → ✕ *micro-trous noirs* : gardez ✕, ils partent l'un après l'autre et explosent au contact.
+- ↓ ✕ *horizon des événements* : le trou noir avale le coup, sans dégâts et sans rien renvoyer. Gardez ✕ pour le tenir plus longtemps.
+- ↑ ✕ *mise à feu* : le propulseur l'emporte vers le haut, avec ceux qu'il touche.
 - Smash Final, *singularité* : un trou noir énorme attire tout ce qui l'entoure, puis s'évapore d'un coup.
 
 **Nikola Tesla**, en hommage à l'ingénieur et inventeur. Des gants électromagnétiques aux poignets, une grande bobine portée comme un sac à dos : redoutable à moyenne distance, plus fragile de près contre les rapides.
 
-- □ □ □ : un poing, une petite décharge, puis ses deux mains libèrent une impulsion qui repousse.
-- → □ *arc électrique* : un éclair relie un instant sa main à l'adversaire, un peu plus loin qu'un coup ordinaire.
-- ↑ □ *décharge verticale* : un arc part de chaque main, et les deux se rejoignent au-dessus de lui. ↓ □ *champ électromagnétique* : une main vers le sol, l'impulsion court à ras de terre des deux côtés.
-- △ *bobine de Tesla*, maintenu : trois paliers. Une petite sphère rapide, une sphère entourée d'arcs qui va plus loin, puis une grosse sphère qui électrocute un instant.
-- → △ *transmission sans fil* : gardez △, de petites impulsions se suivent très vite.
-- ↓ △ *dôme électromagnétique* : il avale une attaque sans rien renvoyer. La jauge « Dôme » montre quand il est de nouveau prêt.
-- ↑ △ *ascension* : un anneau magnétique le propulse presque droit vers le haut, une colonne d'électricité sous lui.
+- ○ ○ ○ : un poing, une petite décharge, puis ses deux mains libèrent une impulsion qui repousse.
+- → ○ *arc électrique* : un éclair relie un instant sa main à l'adversaire, un peu plus loin qu'un coup ordinaire.
+- ↑ ○ *décharge verticale* : un arc part de chaque main, et les deux se rejoignent au-dessus de lui. ↓ ○ *champ électromagnétique* : une main vers le sol, l'impulsion court à ras de terre des deux côtés.
+- ✕ *bobine de Tesla*, maintenu : trois paliers. Une petite sphère rapide, une sphère entourée d'arcs qui va plus loin, puis une grosse sphère qui électrocute un instant.
+- → ✕ *transmission sans fil* : gardez ✕, de petites impulsions se suivent très vite.
+- ↓ ✕ *dôme électromagnétique* : il avale une attaque sans rien renvoyer. La jauge « Dôme » montre quand il est de nouveau prêt.
+- ↑ ✕ *ascension* : un anneau magnétique le propulse presque droit vers le haut, une colonne d'électricité sous lui.
 - Smash Final, *l'orage artificiel* : une bobine géante se dresse derrière lui et la foudre tombe partout.
 
 **Albert Einstein**, en hommage au physicien. Le plus léger et le plus insaisissable : il courbe l'espace, ralentit le temps et disparaît. Ses poings ne font pas grand mal ; tout est dans le bon moment. Difficile pour débuter.
 
-- □ □ □ *la démonstration* : un coup de coude, un coup de livre, puis le livre s'ouvre d'un coup et ses pages repoussent l'adversaire.
-- → □ *la courbure de l'espace* : une lentille d'espace pousse devant lui. Elle dévie aussi les petits tirs, sans les renvoyer.
-- ↑ □ *l'ascenseur* : une cabine transparente monte devant lui et soulève l'adversaire. ↓ □ *le principe d'équivalence* : il tape du pied, l'onde touche des deux côtés et fait retomber plus vite ceux qui sont en l'air.
-- △ *l'effet photoélectrique*, maintenu : trois comportements. Un photon très rapide, un faisceau qui traverse les petits tirs, puis une impulsion qui explose et touche tout autour.
-- → △ *la relativité restreinte* : une ruée. Gardez la direction pour aller plus loin, mais il s'arrêtera plus difficilement : gare au bord.
-- ↓ △ *la dilatation du temps* : pendant deux secondes, les adversaires et leurs tirs ralentissent dans un cercle autour de sa montre. On peut s'y défendre, et en sortir. La jauge « Temps » montre quand il peut recommencer.
-- ↑ △ *la courbure de l'espace-temps* : il disparaît et réapparaît plus haut ; le stick l'oriente un peu.
+- ○ ○ ○ *la démonstration* : un coup de coude, un coup de livre, puis le livre s'ouvre d'un coup et ses pages repoussent l'adversaire.
+- → ○ *la courbure de l'espace* : une lentille d'espace pousse devant lui. Elle dévie aussi les petits tirs, sans les renvoyer.
+- ↑ ○ *l'ascenseur* : une cabine transparente monte devant lui et soulève l'adversaire. ↓ ○ *le principe d'équivalence* : il tape du pied, l'onde touche des deux côtés et fait retomber plus vite ceux qui sont en l'air.
+- ✕ *l'effet photoélectrique*, maintenu : trois comportements. Un photon très rapide, un faisceau qui traverse les petits tirs, puis une impulsion qui explose et touche tout autour.
+- → ✕ *la relativité restreinte* : une ruée. Gardez la direction pour aller plus loin, mais il s'arrêtera plus difficilement : gare au bord.
+- ↓ ✕ *la dilatation du temps* : pendant deux secondes, les adversaires et leurs tirs ralentissent dans un cercle autour de sa montre. On peut s'y défendre, et en sortir. La jauge « Temps » montre quand il peut recommencer.
+- ↑ ✕ *la courbure de l'espace-temps* : il disparaît et réapparaît plus haut ; le stick l'oriente un peu.
 - **Paradoxe temporel** : une esquive réussie au dernier moment laisse sa silhouette sur place pendant une seconde. Elle ne frappe pas, elle trompe, même le bot.
 - Smash Final, *E = mc²* : il écrit l'équation dans l'air, une sphère attire tout ce qui l'entoure, puis libère son énergie.
 
 Tesla et Einstein font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, l'un joue avec une étincelle ou consulte sa montre, qui donne l'heure ; l'autre a une idée, ou regarde la sienne tourner à l'envers.
 
-**Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, △ seul le déclenche.
+**Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, ✕ seul le déclenche.
 
-**Déplacements avancés**, pour tous : petit saut (appui bref), esquive sur place (bouclier + ↓), esquive aérienne (bouclier en l'air, avec ou sans direction), accrochage au rebord. Du rebord : ← ou → vers le terrain remonte, □ attaque en remontant, le bouclier roule, ✕ saute, ↓ lâche.
+**Déplacements avancés**, pour tous : petit saut (appui bref), esquive sur place (bouclier + ↓), esquive aérienne (bouclier en l'air, avec ou sans direction), accrochage au rebord. Du rebord : ← ou → vers le terrain remonte, ○ attaque en remontant, le bouclier roule, □ saute, ↓ lâche.
 Pour tous sauf Stick Man, qui garde un jeu plus simple : marche, accroupi, chute rapide (↓ en retombant), chute au sol et relevé, réception au bouclier.
 
 ## Règles du combat
 
 | Action | Commande |
 |---|---|
-| Attaques aériennes | en l'air : □ ou L1, avec ou sans direction |
+| Attaques aériennes | en l'air : ○ ou R1, avec ou sans direction |
 | Smash (chargeable) | stick droit, maintenu |
-| Projections | R1, puis stick droit dans la direction voulue |
-| Coup en saisie | □ pendant que vous tenez l'adversaire |
+| Projections | L1, puis stick droit dans la direction voulue |
+| Coup en saisie | ○ pendant que vous tenez l'adversaire |
 | Se dégager | stick à gauche puis à droite, rapidement |
 
 - **Smash** : la charge ajoute jusqu'à 40 % de dégâts et de force, et part seule après 1,5 s. En l'air, le stick droit donne l'attaque aérienne de cette direction.

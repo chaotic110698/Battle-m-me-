@@ -105,7 +105,7 @@ test('petit saut contre saut complet, et double saut', () => {
   assert.deepEqual(double.ids(), ['DOUBLE_JUMP', 'DOUBLE_JUMP', 'INSTANT_DOUBLE_JUMP']);
 });
 
-test('✕ + ○, saut + □ et saut dirigé', () => {
+test('□ + △, saut + ○ et saut dirigé', () => {
   const auto = banc();
   auto.jouer(1, ['saut']);
   auto.jouer(8, ['saut', 'saut2']);
@@ -298,7 +298,7 @@ test('les commandes sans animation sont signalées sans erreur et peuvent être 
   assert.ok(PAR_ID.UP_SPECIAL);
 });
 
-test('stick + □ vite déclenche le smash dans le jeu, pas le coup normal', () => {
+test('stick + ○ vite déclenche le smash dans le jeu, pas le coup normal', () => {
   const m = monde();
   const [j, cible] = m.combattants;
   const systeme = new SystemeCommandes();
@@ -312,7 +312,7 @@ test('stick + □ vite déclenche le smash dans le jeu, pas le coup normal', () 
   image(['rapide'], D, { axeX: 1, rapide: true });
   assert.equal(j.attaqueEnCours.nom, 'Smash de côté');
   for (let i = 0; i < 30; i += 1) image(['rapide'], D, { axeX: 1 });
-  assert.ok(j.action.charge > 10, 'tenir □ charge le smash');
+  assert.ok(j.action.charge > 10, 'tenir ○ charge le smash');
 });
 
 test('manette débranchée puis rebranchée : aucun appui fantôme', () => {
@@ -344,7 +344,7 @@ test('manette débranchée puis rebranchée : aucun appui fantôme', () => {
 test('d’anciens réglages passent à la disposition PS5 sans conflit', () => {
   const ancien = { manette: { rapide: [2], puissante: [1, 3] }, clavier: { saut: ['KeyU'], haut: ['KeyW'] } };
   const r = chargerReglages({ getItem: () => JSON.stringify(ancien) });
-  assert.deepEqual([r.manette.puissante, r.manette.speciale, r.manette.saut2], [[4], [3], [1]]);
+  assert.deepEqual([r.manette.puissante, r.manette.speciale, r.manette.saut2], [[5], [0], [3]]);
   assert.deepEqual(r.clavier.saut, ['KeyU']);
   assert.deepEqual(r.clavier.speciale, []);
 });

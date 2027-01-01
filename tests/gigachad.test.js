@@ -13,31 +13,31 @@ const { moveset } = personnage('gigachad');
 const { coups, jauge } = moveset;
 const nom = (id) => coups[id].nom;
 const proche = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, message ?? `${a} au lieu de ${b}`);
-const MONTEE = Math.ceil(100 / coups.menton.recolte); // images à garder △ + bas pour remplir l'aura
+const MONTEE = Math.ceil(100 / coups.menton.recolte); // images à garder ✕ + bas pour remplir l'aura
 
-test('□ □ □ : trois coups de poing qui s’enchaînent tous', () => {
+test('○ ○ ○ : trois coups de poing qui s’enchaînent tous', () => {
   const b = banc('gigachad');
-  for (let i = 0; i < 3; i += 1) { b.appuyer('carre'); b.jouer(null, 8); }
+  for (let i = 0; i < 3; i += 1) { b.appuyer('rond'); b.jouer(null, 8); }
   b.jouer(null, 40);
   assert.deepEqual(b.lances, ['jab1', 'jab2', 'jab3'].map(nom));
   proche(b.m.pourcentage, coups.jab1.degats + coups.jab2.degats + coups.jab3.degats);
 });
 
-test('côté + □ puis □ □ : trois poses, trois petites auras qui portent plus loin que lui', () => {
+test('côté + ○ puis ○ ○ : trois poses, trois petites auras qui portent plus loin que lui', () => {
   const b = banc('gigachad', {}, { x: 0, xm: 1.5 });
   b.jouer({ g: [0.5, 0] }, 2);
-  b.appuyer('carre', { g: [0.5, 0] });
-  for (let i = 0; i < 2; i += 1) { b.jouer(null, 12); b.appuyer('carre'); }
+  b.appuyer('rond', { g: [0.5, 0] });
+  for (let i = 0; i < 2; i += 1) { b.jouer(null, 12); b.appuyer('rond'); }
   b.jouer(null, 50);
   assert.deepEqual(b.lances, ['crabe', 'triceps', 'abdos'].map(nom));
   assert.equal(b.coups().length, 3, 'tout l’enchaînement touche');
   assert.equal(b.evenements.filter((e) => e.type === 'geste' && e.aura).length, 3);
 });
 
-test('haut + □ : l’aura le soulève de sa hauteur et il frappe ce qui est au-dessus de lui', () => {
+test('haut + ○ : l’aura le soulève de sa hauteur et il frappe ce qui est au-dessus de lui', () => {
   const b = banc('gigachad', {}, { x: 0, xm: 0.1, ym: 3 });
   b.jouer({ g: [0, 0.5] }, 3);
-  b.appuyer('carre', { g: [0, 0.5] });
+  b.appuyer('rond', { g: [0, 0.5] });
   let haut = 0;
   for (let i = 0; i < 40; i += 1) { b.jouer(null); haut = Math.max(haut, b.j.y); }
   assert.deepEqual(b.lances, [nom('doubleBiceps')]);
@@ -46,10 +46,10 @@ test('haut + □ : l’aura le soulève de sa hauteur et il frappe ce qui est au
   assert.ok(b.coups()[0].angle > 1.2, 'projeté vers le haut');
 });
 
-test('bas + □ : grand écart immédiat, des deux côtés à la fois', () => {
+test('bas + ○ : grand écart immédiat, des deux côtés à la fois', () => {
   const b = banc('gigachad', {}, { x: 0, xm: 5 });
   b.jouer({ g: [0, -0.5] }, 10);
-  b.jouer({ b: ['carre'], g: [0, -0.5] }, 1);
+  b.jouer({ b: ['rond'], g: [0, -0.5] }, 1);
   b.jusqua(() => zonesActives(b.j).length, 5);
   assert.deepEqual(zonesActives(b.j).map((z) => Math.sign(z.x)).sort(), [-1, 1]);
   for (const xm of [0.95, -0.95]) {
@@ -78,21 +78,21 @@ test('il est le plus lourd : le même coup l’envoie bien moins loin que les au
   assert.ok(vitesse('gigachad') < vitesse('stickman') && vitesse('gigachad') < vitesse('epeiste'), 'et un peu plus lent');
 });
 
-test('△ + bas : l’aura monte tant qu’on garde la pose, et rien d’autre ne la remplit', () => {
+test('✕ + bas : l’aura monte tant qu’on garde la pose, et rien d’autre ne la remplit', () => {
   const b = banc('gigachad', {}, { x: -5, xm: 6 });
-  b.jouer({ b: ['triangle'], g: [0, -1] }, 60);
+  b.jouer({ b: ['croix'], g: [0, -1] }, 60);
   const moitie = b.j.jauge;
   assert.ok(moitie > 15 && moitie < 50, `${moitie} % en une seconde`);
   b.jouer(null, 60);
   assert.equal(b.j.jauge, moitie, 'relâcher suffit à s’arrêter, l’aura gagnée reste');
   assert.equal(b.coup, null);
   // Le bouclier l'interrompt aussitôt.
-  b.jouer({ b: ['triangle'], g: [0, -1] }, 20);
-  b.jouer({ b: ['triangle', 'r2'], g: [0, -1] }, 2);
+  b.jouer({ b: ['croix'], g: [0, -1] }, 20);
+  b.jouer({ b: ['croix', 'r2'], g: [0, -1] }, 2);
   assert.equal(b.coup, null);
   // Frapper ou encaisser ne la fait pas monter.
   const frappe = banc('gigachad');
-  frappe.appuyer('carre');
+  frappe.appuyer('rond');
   frappe.j.subirCoup(coups.jab1, 1, 1);
   frappe.jouer(null, 30);
   assert.equal(frappe.j.jauge, 0);
@@ -101,7 +101,7 @@ test('△ + bas : l’aura monte tant qu’on garde la pose, et rien d’autre n
 // Un Giga Chad à l'aura pleine, obtenue en posant.
 function plein(position) {
   const b = banc('gigachad', {}, { x: -5, xm: 6 });
-  b.jouer({ b: ['triangle'], g: [0, -1] }, MONTEE + 20);
+  b.jouer({ b: ['croix'], g: [0, -1] }, MONTEE + 20);
   b.jouer(null, 60);
   assert.ok(b.j.auraPleine && b.j.jauge === 100);
   assert.equal(b.compte('auraPleine'), 1);
@@ -119,7 +119,7 @@ test('aura pleine : trois spéciales à pleine puissance sans les charger, puis 
     b.m.placer({ x: 0.9, y: 0, sens: -1 });
     b.m.pourcentage = 0;
     b.jouer(null, 1);
-    b.appuyer('triangle', { g: [1, 0] });
+    b.appuyer('croix', { g: [1, 0] });
     b.jouer(null, 60);
     const pleine = n <= jauge.parts;
     proche(b.m.pourcentage, coups.poitrine.degats * (pleine ? 1 + coups.poitrine.bonusCharge : 1), `spéciale n° ${n} : ${b.m.pourcentage} %`);
@@ -128,17 +128,17 @@ test('aura pleine : trois spéciales à pleine puissance sans les charger, puis 
   assert.equal(b.j.jauge, 0);
   // Prendre la pose ne coûte pas d'aura ; être sorti du terrain la fait perdre.
   const pose = plein();
-  pose.appuyer('triangle', { g: [0, -1] });
+  pose.appuyer('croix', { g: [0, -1] });
   pose.jouer(null, 50);
   assert.equal(pose.j.jauge, 100);
   pose.j.reinitialiser();
   assert.ok(!pose.j.auraPleine && pose.j.jauge === 0);
 });
 
-test('△ + côté : plus on charge, plus l’aura frappe fort et loin', () => {
+test('✕ + côté : plus on charge, plus l’aura frappe fort et loin', () => {
   const tirer = (images, xm) => {
     const b = banc('gigachad', {}, { x: 0, xm });
-    b.jouer({ b: ['triangle'], g: [1, 0] }, images);
+    b.jouer({ b: ['croix'], g: [1, 0] }, images);
     b.jouer(null, 60);
     return b.m.pourcentage;
   };
@@ -148,10 +148,10 @@ test('△ + côté : plus on charge, plus l’aura frappe fort et loin', () => {
   assert.ok(tirer(200, 4) > 0, 'à portée une fois chargé');
 });
 
-test('△ : la parade renvoie une vague qui souffle l’adversaire, et ne lui coûte aucun dégât', () => {
+test('✕ : la parade renvoie une vague qui souffle l’adversaire, et ne lui coûte aucun dégât', () => {
   const direct = personnage('stickman').moveset.coups.poing1;
   const b = banc('gigachad', {}, { x: -0.5, xm: 0.6 });
-  b.appuyer('triangle');
+  b.appuyer('croix');
   b.jouer(null, 4);
   b.m.lancer(direct);
   b.jouer(null, 60);
@@ -163,17 +163,17 @@ test('△ : la parade renvoie une vague qui souffle l’adversaire, et ne lui co
   assert.ok(b.evenements.some((e) => e.type === 'geste' && e.onde));
   // Sans coup reçu, il reste planté là un moment.
   const vide = banc('gigachad', {}, { xm: 6 });
-  vide.appuyer('triangle');
+  vide.appuyer('croix');
   vide.jouer(null, 60);
   assert.deepEqual(vide.lances, [nom('arnold')]);
   assert.equal(vide.m.pourcentage, 0);
 });
 
-test('△ + haut : le joystick oriente le bras, puis il part dans cette direction', () => {
+test('✕ + haut : le joystick oriente le bras, puis il part dans cette direction', () => {
   const partir = (g, { y = 9, tenir = 24 } = {}) => { // assez haut pour ne toucher aucune plateforme
     const b = banc('gigachad').enLAir({ y, x: 0 });
-    b.jouer({ b: ['triangle'], g: [0, 1] }, 3);
-    b.jouer({ b: ['triangle'], g }, tenir);
+    b.jouer({ b: ['croix'], g: [0, 1] }, 3);
+    b.jouer({ b: ['croix'], g }, tenir);
     const vise = { x: b.j.x, y: b.j.y, angle: b.j.action.angle, sens: b.j.sens };
     b.jouer(null, 9);
     return { b, vise, angle: (Math.atan2(b.j.y - vise.y, (b.j.x - vise.x) * vise.sens) * 180) / Math.PI };
@@ -191,8 +191,8 @@ test('△ + haut : le joystick oriente le bras, puis il part dans cette directio
   b.jouer(null, 40);
   assert.ok(b.j.libre || b.j.sol);
   const sol = banc('gigachad', {}, { xm: 6 });
-  sol.jouer({ b: ['triangle'], g: [0, 1] }, 3);
-  sol.jouer({ b: ['triangle'], g: [0.6, -0.8] }, 20);
+  sol.jouer({ b: ['croix'], g: [0, 1] }, 3);
+  sol.jouer({ b: ['croix'], g: [0.6, -0.8] }, 20);
   assert.equal(sol.j.action.angle, 0);
   // Viser plus longtemps porte plus loin ; mais pas indéfiniment.
   const portee = (tenir) => {
@@ -202,15 +202,15 @@ test('△ + haut : le joystick oriente le bras, puis il part dans cette directio
   };
   assert.ok(portee(40) > portee(4) * 1.05);
   const long = banc('gigachad').enLAir({ y: 5 });
-  long.jouer({ b: ['triangle'], g: [0, 1] }, coups.archer.vise.max + 40);
+  long.jouer({ b: ['croix'], g: [0, 1] }, coups.archer.vise.max + 40);
   assert.ok(long.j.action === null || long.j.action.image >= coups.archer.duree.preparation);
 });
 
 test('il revient de loin en visant le terrain', () => {
   const b = banc('gigachad', {}, { x: 0, xm: 0 });
   b.j.placer({ x: BORD + 3, y: -1.5, sens: -1 });
-  b.jouer({ b: ['triangle'], g: [0, 1] }, 3);
-  b.jouer({ b: ['triangle'], g: [-0.7, 0.75] }, 20);
+  b.jouer({ b: ['croix'], g: [0, 1] }, 3);
+  b.jouer({ b: ['croix'], g: [-0.7, 0.75] }, 20);
   b.jusqua(() => b.j.sol || b.j.rebord, 120, { g: [-1, 0] });
 });
 
@@ -233,7 +233,7 @@ test('le double d’aura se tient exactement là où le coup frappe', () => {
 test('Smash Final : toutes les poses, puis un dernier coup terrible', () => {
   const b = banc('gigachad', {}, { x: -1, xm: 1.2 });
   b.j.donnerSmashFinal();
-  b.appuyer('triangle');
+  b.appuyer('croix');
   b.jouer(null, 200);
   assert.ok(b.m.pourcentage > 35, `${b.m.pourcentage} %`);
   assert.ok(b.coups((e) => e.niveau === 'ko').length === 1);

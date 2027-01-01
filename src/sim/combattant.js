@@ -16,7 +16,7 @@ const REBORD = { portee: 1, bas: 2.4, suspension: 1.9, ecart: 0.35, attente: 12,
 const TAPIS = { duree: 90, attente: 18, reception: 12, glisse: 0.5, frein: 22 }; // on glisse un peu avant de s'immobiliser
 const CULBUTE = 11; // éjection (m/s) à partir de laquelle on culbute : toucher le sol ainsi met à terre
 const PERTE_JAUGE = 15; // dégâts encaissés qui font retomber une jauge KO pleine
-const MARTELAGE = { ecart: 8, appuis: 3 }; // □ répété : images maximum entre deux appuis, et nombre d'appuis
+const MARTELAGE = { ecart: 8, appuis: 3 }; // ○ répété : images maximum entre deux appuis, et nombre d'appuis
 const RESTE_ABSORBE = 12; // images qu'il reste à un bouclier qui n'absorbe qu'une attaque, une fois touché : la fin de cette attaque
 
 // Part de la distance parcourue à chaque image : départ vif, élan conservé, puis léger freinage.
@@ -132,7 +132,7 @@ export class Combattant {
     this.etourdissement = 0;
     this.arretImpact = 0;
     this.memoire = { saut: 0, rapide: 0, puissante: 0, speciale: 0, saisie: 0, smash: 0 };
-    this.martelage = { appuis: 0, depuis: Infinity }; // □ appuyé plusieurs fois de suite, vite
+    this.martelage = { appuis: 0, depuis: Infinity }; // ○ appuyé plusieurs fois de suite, vite
     this.smashDemande = null;
     this.etat = 'repos';
     this.imageEtat = 0;
@@ -478,7 +478,7 @@ export class Combattant {
     if (action.image === coup.ralentit?.image) this.zones.push(coup.ralentit);
     this.annoncerAction(evenements);
     if (!intentions.rapideTenu) action.relache = true;
-    // □ jamais relâché : la rafale prend le relais.
+    // ○ jamais relâché : la rafale prend le relais.
     if (coup.maintien && !action.relache && !action.suite && action.image >= preparation + active + 4) {
       this.lancer(this.moveset.coups[coup.maintien], { bouton: 'rapide' });
       return;

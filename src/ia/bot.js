@@ -74,8 +74,8 @@ const specialePrete = (c, cle) => {
 const SAUT = (t) => (t === 0 ? { saut: true, sautTenu: true } : { sautTenu: t < 12 });
 const enHaut = (vers) => ({ speciale: true, axeX: 0.35 * vers, axeY: 0.8 });
 
-// Sa parade, s'il en a une : { cle, debut, tient }. Smash Final prêt, △ seul ne la donne plus.
-// Elle renvoie le coup, ou l'avale ; `tient` : elle dure tant que △ reste appuyé.
+// Sa parade, s'il en a une : { cle, debut, tient }. Smash Final prêt, ✕ seul ne la donne plus.
+// Elle renvoie le coup, ou l'avale ; `tient` : elle dure tant que ✕ reste appuyé.
 function paradeDe({ moveset, smashFinal, recharges }) {
   const { speciale } = moveset.commandes;
   const cle = speciale && ['bas', 'neutre'].find((k) => moveset.coups[speciale[k]].contre || moveset.coups[speciale[k]].absorbe);
@@ -617,7 +617,7 @@ export class Bot {
     for (const option of commandesDe(moi.moveset)[lieu]) {
       const { geste, coup, genre, cle } = option;
       if (!geste.images.length || (option.reserve && !option.reserve(moi))) continue;
-      const remplace = moi.smashFinal || (moi.jauge >= 100 && moi.moveset.commandes.speciale?.ko); // △ seul donne alors autre chose
+      const remplace = moi.smashFinal || (moi.jauge >= 100 && moi.moveset.commandes.speciale?.ko); // ✕ seul donne alors autre chose
       if (genre === 'speciale' && cle === 'neutre' && remplace) continue;
       if ((coup.uneFois && moi.utilises.has(coup.nom)) || moi.recharges[coup.nom]) continue;
       const cote = option.tourne ? vers : moi.sens;

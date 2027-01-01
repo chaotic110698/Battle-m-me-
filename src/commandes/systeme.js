@@ -56,7 +56,7 @@ export class SystemeCommandes {
     for (const c of commandes) {
       if (c.statut === 'BUFFERED') continue;
       const gauche = e.sticks.gauche.direction;
-      // Smash au stick gauche + □ : il remplace le coup normal.
+      // Smash au stick gauche + ○ : il remplace le coup normal.
       if (/_SMASH$/.test(c.id) && PAR_ID[c.id].categorie === 'attaque' && !c.entree.startsWith('R-STICK')) {
         const direction = SMASH[c.id] ?? gauche;
         intentions.rapide = false;
@@ -73,7 +73,7 @@ export class SystemeCommandes {
         intentions.projection = PROJECTIONS[c.id] ?? (c.id === 'FORWARD_THROW' ? avant : arriere);
       }
     }
-    // La charge dure tant qu'on tient □ ou la direction.
+    // La charge dure tant qu'on tient ○ ou la direction.
     if (this.smashEnCharge) {
       if (e.estTenu('rapide') || e.sticks.gauche.direction === this.smashEnCharge) intentions.smashTenu ??= this.smashEnCharge;
       else this.smashEnCharge = null;

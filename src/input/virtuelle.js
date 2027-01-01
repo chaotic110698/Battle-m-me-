@@ -1,19 +1,11 @@
 // Manette virtuelle tactile. Elle imite une manette standard (mêmes boutons, mêmes axes) :
 // tout le reste du jeu la traite comme une manette branchée. Les doigts sont suivis dans doigts.js.
+import { STYLES } from '../data/manettes.js';
 import { Doigts } from './doigts.js';
 
-const BOUTONS = [
-  { i: 0, texte: '✕', classe: 'croix' },
-  { i: 1, texte: '○', classe: 'rond' },
-  { i: 2, texte: '□', classe: 'carre' },
-  { i: 3, texte: '△', classe: 'triangle' },
-  { i: 4, texte: 'L1', classe: 'l1' },
-  { i: 6, texte: 'L2', classe: 'l2' },
-  { i: 5, texte: 'R1', classe: 'r1' },
-  { i: 7, texte: 'R2', classe: 'r2' },
-  { i: 10, texte: 'L3', classe: 'l3' },
-  { i: 8, texte: '↺', classe: 'create' },
-];
+// Le numéro de chaque bouton et sa place à l'écran (classes `v-…` de style.css). Son nom et sa couleur viennent du style.
+const BOUTONS = { 0: 'bas', 1: 'droite', 2: 'gauche', 3: 'haut', 4: 'l1', 6: 'l2', 5: 'r1', 7: 'r2', 10: 'l3', 8: 'create' };
+const REPLACER = '↺';
 const STICKS = ['gauche', 'droit'];
 const DEPLACEMENT = 44; // pixels : course du dessin d'un stick
 const SOURIS = 'souris'; // la souris compte comme un doigt, pour essayer sans écran tactile
@@ -27,19 +19,29 @@ export class ManetteVirtuelle {
     this.element.hidden = true;
     this.element.addEventListener('contextmenu', (e) => e.preventDefault());
     this.tetes = STICKS.map((nom) => this.stick(nom));
-    this.boutons = new Map(BOUTONS.map((bouton) => [String(bouton.i), this.bouton(bouton)]));
+    this.boutons = new Map(Object.entries(BOUTONS).map(([i, place]) => [i, this.bouton(i, place)]));
+    this.habiller('ps5');
     parent.append(this.element);
     this.ecouter();
   }
 
-  bouton({ i, texte, classe }) {
+  bouton(i, place) {
     const element = document.createElement('div');
-    element.className = `v-bouton v-${classe}`;
-    element.textContent = texte;
+    element.className = `v-bouton v-${place}`;
     element.dataset.bouton = i;
     element.dataset.commande = i;
     this.element.append(element);
     return element;
+  }
+
+  // Les noms, les couleurs et la disposition d'une manette : voir src/data/manettes.js. Le rôle des boutons ne change pas.
+  habiller(style) {
+    const { boutons, couleurs } = STYLES[style];
+    this.element.dataset.style = style;
+    for (const [i, element] of this.boutons) {
+      element.textContent = i === '8' ? REPLACER : boutons[i];
+      element.style.setProperty('--bouton', couleurs[i] ?? '#fff');
+    }
   }
 
   stick(nom) {

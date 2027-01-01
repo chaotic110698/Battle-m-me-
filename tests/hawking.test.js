@@ -13,11 +13,11 @@ const nom = (id) => coups[id].nom;
 const proche = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, message ?? `${a} au lieu de ${b}`);
 const tirsDe = (b) => b.monde.projectiles;
 
-// Garde △ pendant `images` images au plus (chargé à fond, le trou noir part tout seul) et s'arrête quand il part.
+// Garde ✕ pendant `images` images au plus (chargé à fond, le trou noir part tout seul) et s'arrête quand il part.
 const PLEIN = 200;
 function lancerTrou(images, position, options) {
   const b = banc('hawking', options, { x: -3, xm: 3, ...position });
-  for (let i = 0; i < images && !tirsDe(b).length; i += 1) b.jouer({ b: ['triangle'] });
+  for (let i = 0; i < images && !tirsDe(b).length; i += 1) b.jouer({ b: ['croix'] });
   b.jusqua(() => tirsDe(b).length > 0, 30);
   return b;
 }
@@ -37,15 +37,15 @@ test('chaque pince reste à la portée de son bras, dans toutes les poses', () =
   assert.ok(BRAS_ROBOT.rallonge > 0.5, 'bras télescopiques');
 });
 
-test('□ □ □ : une pince, l’autre, puis les deux', () => {
+test('○ ○ ○ : une pince, l’autre, puis les deux', () => {
   const b = banc('hawking');
-  for (let i = 0; i < 3; i += 1) { b.appuyer('carre'); b.jouer(null, 8); }
+  for (let i = 0; i < 3; i += 1) { b.appuyer('rond'); b.jouer(null, 8); }
   b.jouer(null, 40);
   assert.deepEqual(b.lances, ['bras1', 'bras2', 'etau'].map(nom));
   proche(b.m.pourcentage, coups.bras1.degats + coups.bras2.degats + coups.etau.degats);
 });
 
-test('côté + □ : le bras s’allonge et touche bien plus loin que □', () => {
+test('côté + ○ : le bras s’allonge et touche bien plus loin que ○', () => {
   const portee = (id) => {
     let loin = 0;
     for (let xm = 0.6; xm < 4; xm += 0.05) {
@@ -59,19 +59,19 @@ test('côté + □ : le bras s’allonge et touche bien plus loin que □', () =
   assert.ok(portee('allonge1') > portee('bras1') + 0.6, `${portee('allonge1')} m contre ${portee('bras1')} m`);
   const b = banc('hawking', {}, { x: 0, xm: 2.2 });
   b.jouer({ g: [0.5, 0] }, 2);
-  b.appuyer('carre', { g: [0.5, 0] });
+  b.appuyer('rond', { g: [0.5, 0] });
   b.jouer(null, 12);
-  b.appuyer('carre');
+  b.appuyer('rond');
   b.jouer(null, 40);
   assert.deepEqual(b.lances, ['allonge1', 'allonge2'].map(nom));
   assert.equal(b.coups().length, 2, 'le second suit le premier');
 });
 
-test('bas + □ : une flamme de chaque côté, qui brûle en plusieurs fois', () => {
+test('bas + ○ : une flamme de chaque côté, qui brûle en plusieurs fois', () => {
   for (const xm of [0.9, -0.9]) {
     const b = banc('hawking', {}, { x: 0, xm });
     b.jouer({ g: [0, -0.5] }, 3);
-    b.appuyer('carre', { g: [0, -0.5] });
+    b.appuyer('rond', { g: [0, -0.5] });
     b.jouer(null, 40);
     assert.deepEqual(b.lances, [nom('decollage')]);
     assert.equal(b.coups().length, 4);
@@ -79,10 +79,10 @@ test('bas + □ : une flamme de chaque côté, qui brûle en plusieurs fois', ()
   }
 });
 
-test('haut + □ : les bras partent des deux côtés et se rejoignent au-dessus de lui', () => {
+test('haut + ○ : les bras partent des deux côtés et se rejoignent au-dessus de lui', () => {
   const b = banc('hawking', {}, { x: 0, xm: 5 });
   b.jouer({ g: [0, 0.5] }, 3);
-  b.jouer({ b: ['carre'], g: [0, 0.5] }, 1);
+  b.jouer({ b: ['rond'], g: [0, 0.5] }, 1);
   b.jusqua(() => zonesActives(b.j).length, 12);
   const debut = zonesActives(b.j).map((z) => z.x);
   assert.ok(debut[0] * debut[1] < 0 && Math.abs(debut[0]) > 0.8, 'un de chaque côté');
@@ -96,7 +96,7 @@ test('haut + □ : les bras partent des deux côtés et se rejoignent au-dessus 
   assert.ok(touche.coups()[0].angle > 1.2, 'projeté vers le haut');
 });
 
-test('△ : le trou noir grossit avec la charge, va plus loin et fait plus mal', () => {
+test('✕ : le trou noir grossit avec la charge, va plus loin et fait plus mal', () => {
   const [court, long] = [2, PLEIN].map((images) => {
     const b = lancerTrou(images, { x: -12, xm: 14 });
     const [p] = tirsDe(b);
@@ -113,7 +113,7 @@ test('△ : le trou noir grossit avec la charge, va plus loin et fait plus mal',
   proche(long.degats, tir.degats[1]);
 });
 
-test('△ : touché, l’adversaire est immobilisé au centre, puis le trou noir s’évapore', () => {
+test('✕ : touché, l’adversaire est immobilisé au centre, puis le trou noir s’évapore', () => {
   for (const images of [2, PLEIN]) {
     const b = lancerTrou(images, { x: 0, xm: 3 });
     b.jusqua(() => b.m.captif, 60);
@@ -138,7 +138,7 @@ test('△ : touché, l’adversaire est immobilisé au centre, puis le trou noir
 
 const intentions = () => ({ axeX: 0, axeY: 0, versX: 0, versY: 0 });
 
-test('△ : retenu au centre du trou noir, jamais dans le sol ; Hawking, lui, reste libre', () => {
+test('✕ : retenu au centre du trou noir, jamais dans le sol ; Hawking, lui, reste libre', () => {
   const b = lancerTrou(PLEIN, { x: 0, xm: 4 });
   b.jusqua(() => b.m.captif, 60);
   const [p] = tirsDe(b);
@@ -147,7 +147,7 @@ test('△ : retenu au centre du trou noir, jamais dans le sol ; Hawking, lui, re
   assert.ok(Math.abs(b.m.x - p.x) < 0.1 && Math.abs(b.m.y + 0.9 - p.y) < 0.12 && b.m.y >= 0);
 });
 
-test('△ : se débattre abrège l’attente ; un autre coup en sort ; et on ne peut pas être repris aussitôt', () => {
+test('✕ : se débattre abrège l’attente ; un autre coup en sort ; et on ne peut pas être repris aussitôt', () => {
   const duree = (secouer) => {
     const b = lancerTrou(PLEIN, { x: 0, xm: 3 });
     b.jusqua(() => b.m.captif, 60);
@@ -176,7 +176,7 @@ test('△ : se débattre abrège l’attente ; un autre coup en sort ; et on ne 
   assert.ok(b.m.pourcentage > 0);
 });
 
-test('△ : le bouclier l’arrête, l’esquive le laisse passer', () => {
+test('✕ : le bouclier l’arrête, l’esquive le laisse passer', () => {
   const garde = lancerTrou(2, { x: 0, xm: 2.5 });
   garde.jouer(null, 40, { ...intentions(), bouclier: true });
   assert.equal(garde.compte('capture'), 0);
@@ -192,9 +192,9 @@ test('△ : le bouclier l’arrête, l’esquive le laisse passer', () => {
   assert.equal(esquive.m.pourcentage, 0);
 });
 
-test('△ + côté : une rafale de petits trous noirs qui explosent au contact, tant qu’on garde △', () => {
+test('✕ + côté : une rafale de petits trous noirs qui explosent au contact, tant qu’on garde ✕', () => {
   const b = banc('hawking', {}, { x: 0, xm: 4 });
-  b.jouer({ b: ['triangle'], g: [1, 0] }, 60);
+  b.jouer({ b: ['croix'], g: [1, 0] }, 60);
   const tirs = b.compte('tir');
   assert.ok(tirs >= 6, `${tirs} tirs en une seconde`);
   assert.ok(b.coups((e) => e.eclat).length >= 4, 'de petites explosions');
@@ -205,27 +205,27 @@ test('△ + côté : une rafale de petits trous noirs qui explosent au contact, 
   assert.equal(b.compte('capture'), 0, 'trop petits pour retenir');
   // Sans fin, même si on ne lâche jamais.
   const long = banc('hawking', {}, { x: 0, xm: 16 });
-  long.jouer({ b: ['triangle'], g: [1, 0] }, 125);
+  long.jouer({ b: ['croix'], g: [1, 0] }, 125);
   assert.equal(long.compte('tir'), coups.rafale.boucle.max + 1);
   assert.equal(long.m.pourcentage, 0, 'portée limitée');
 });
 
-test('△ + côté : la rafale use le bouclier une seule fois, et n’enferme pas', () => {
+test('✕ + côté : la rafale use le bouclier une seule fois, et n’enferme pas', () => {
   const b = banc('hawking', {}, { x: 0, xm: 3 });
-  for (let i = 0; i < 90; i += 1) b.jouer({ b: ['triangle'], g: [1, 0] }, 1, { ...intentions(), bouclier: true });
+  for (let i = 0; i < 90; i += 1) b.jouer({ b: ['croix'], g: [1, 0] }, 1, { ...intentions(), bouclier: true });
   assert.equal(b.m.bouclier, 2);
   const libre = banc('hawking', {}, { x: 0, xm: 3 });
-  libre.jouer({ b: ['triangle'], g: [1, 0] }, 30);
-  libre.jusqua(() => libre.m.etourdissement > 0, 30, { b: ['triangle'], g: [1, 0] });
-  libre.jusqua(() => libre.m.etourdissement === 0 && libre.m.arretImpact === 0, 12, { b: ['triangle'], g: [1, 0] });
+  libre.jouer({ b: ['croix'], g: [1, 0] }, 30);
+  libre.jusqua(() => libre.m.etourdissement > 0, 30, { b: ['croix'], g: [1, 0] });
+  libre.jusqua(() => libre.m.etourdissement === 0 && libre.m.arretImpact === 0, 12, { b: ['croix'], g: [1, 0] });
 });
 
-test('△ + bas : les coups disparaissent, sans dégâts et sans rien renvoyer', () => {
+test('✕ + bas : les coups disparaissent, sans dégâts et sans rien renvoyer', () => {
   const smash = personnage('stickman').moveset.coups.smashCote;
   const b = banc('hawking', {}, { x: 0, xm: 1.4 });
-  b.jouer({ b: ['triangle'], g: [0, -1] }, 8);
+  b.jouer({ b: ['croix'], g: [0, -1] }, 8);
   b.m.lancer(smash);
-  b.jouer({ b: ['triangle'], g: [0, -1] }, 40);
+  b.jouer({ b: ['croix'], g: [0, -1] }, 40);
   assert.equal(b.compte('absorption'), 1);
   assert.equal(b.j.pourcentage, 0);
   assert.equal(b.m.pourcentage, 0, 'rien n’est renvoyé');
@@ -234,20 +234,20 @@ test('△ + bas : les coups disparaissent, sans dégâts et sans rien renvoyer',
   assert.equal(b.coup, null);
   // Ouvert deux fois plus tard, il est trop tard ; et il ne tient pas éternellement.
   const fin = banc('hawking', {}, { x: 0, xm: 5 });
-  fin.jouer({ b: ['triangle'], g: [0, -1] }, coups.horizon.tient + 40);
+  fin.jouer({ b: ['croix'], g: [0, -1] }, coups.horizon.tient + 40);
   assert.equal(fin.coup, null);
   // Une saisie passe outre.
   const saisi = banc('hawking', {}, { x: 0, xm: 0.9 });
-  saisi.jouer({ b: ['triangle'], g: [0, -1] }, 8);
+  saisi.jouer({ b: ['croix'], g: [0, -1] }, 8);
   saisi.m.lancer(saisi.m.moveset.saisie, { saisie: true });
-  saisi.jouer({ b: ['triangle'], g: [0, -1] }, 20);
+  saisi.jouer({ b: ['croix'], g: [0, -1] }, 20);
   assert.equal(saisi.j.tenuPar, saisi.m.id);
 });
 
-test('△ + bas avale aussi les trous noirs d’un autre Hawking ; entre eux, le plus gros l’emporte', () => {
+test('✕ + bas avale aussi les trous noirs d’un autre Hawking ; entre eux, le plus gros l’emporte', () => {
   const b = banc('hawking', { adversaire: 'hawking' }, { x: 0, xm: 4 });
   b.m.lancer(coups.trouNoir, { bouton: 'speciale' });
-  b.jouer({ b: ['triangle'], g: [0, -1] }, 60);
+  b.jouer({ b: ['croix'], g: [0, -1] }, 60);
   assert.equal(b.compte('absorption'), 1);
   assert.equal(b.j.pourcentage, 0);
 
@@ -264,9 +264,9 @@ test('△ + bas avale aussi les trous noirs d’un autre Hawking ; entre eux, le
   assert.deepEqual([egal.j.pourcentage, egal.m.pourcentage], [0, 0], 'ils s’annulent');
 });
 
-test('△ + haut : le propulseur l’emporte et frappe ce qui est au-dessus de lui', () => {
+test('✕ + haut : le propulseur l’emporte et frappe ce qui est au-dessus de lui', () => {
   const b = banc('hawking', {}, { x: 0, xm: 0.2, ym: 2.6 });
-  b.jouer({ b: ['triangle'], g: [0, 1] }, 3);
+  b.jouer({ b: ['croix'], g: [0, 1] }, 3);
   let haut = 0;
   for (let i = 0; i < 60; i += 1) { b.jouer(null); haut = Math.max(haut, b.j.y); }
   assert.deepEqual(b.lances, [nom('propulsion')]);
@@ -278,7 +278,7 @@ test('△ + haut : le propulseur l’emporte et frappe ce qui est au-dessus de l
 test('Smash Final : l’étoile s’effondre, tout y tombe, puis elle s’évapore d’un coup', () => {
   const b = banc('hawking', {}, { x: 0, xm: 9 });
   b.j.smashFinal = true;
-  b.appuyer('triangle');
+  b.appuyer('croix');
   assert.deepEqual(b.lances, [nom('singularite')]);
   b.jusqua(() => tirsDe(b).length, 60);
   const x = b.m.x;
@@ -309,7 +309,7 @@ test('un double du combattant (pour le bot) ne lance rien dans le vrai combat', 
 
 test('un tir part de l’endroit où on le voit grossir', () => {
   const b = banc('hawking', {}, { x: 0, xm: 12 });
-  b.jouer({ b: ['triangle'] }, 60);
+  b.jouer({ b: ['croix'] }, 60);
   const { x, y, rayon } = placeDuTir(coups.trouNoir.tir, b.j.action.charge / CHARGE.max);
   const lieu = { x: b.j.x + x, y: b.j.y + y };
   b.jusqua(() => tirsDe(b).length, 10);

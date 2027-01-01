@@ -11,30 +11,30 @@ const { coups } = moveset;
 const nom = (id) => coups[id].nom;
 const proche = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, message ?? `${a} au lieu de ${b}`);
 
-test('□ □ □ posés : trois jabs différents, qui s’enchaînent tous', () => {
+test('○ ○ ○ posés : trois jabs différents, qui s’enchaînent tous', () => {
   const b = banc('boxeur');
-  for (let i = 0; i < 3; i += 1) { b.appuyer('carre'); b.jouer(null, 9); }
+  for (let i = 0; i < 3; i += 1) { b.appuyer('rond'); b.jouer(null, 9); }
   b.jouer(null, 40);
   assert.deepEqual(b.lances, [nom('jab1'), nom('jab2'), nom('jab3')]);
   assert.equal(b.coups().length, 3);
   proche(b.m.pourcentage, coups.jab1.degats + coups.jab2.degats + coups.jab3.degats);
 });
 
-test('□ maintenu ou martelé : la rafale, puis sa fin', () => {
+test('○ maintenu ou martelé : la rafale, puis sa fin', () => {
   const maintenu = banc('boxeur');
-  maintenu.jouer({ b: ['carre'] }, 60);
+  maintenu.jouer({ b: ['rond'] }, 60);
   maintenu.jouer(null, 60);
   assert.ok(maintenu.lances.includes(nom('rafale')) && maintenu.lances.at(-1) === nom('rafaleFin'), maintenu.lances.join());
   assert.ok(maintenu.coups().length > 8);
 
   const martele = banc('boxeur');
-  for (let i = 0; i < 14; i += 1) { martele.jouer({ b: ['carre'] }, 2); martele.jouer(null, 3); }
+  for (let i = 0; i < 14; i += 1) { martele.jouer({ b: ['rond'] }, 2); martele.jouer(null, 3); }
   martele.jouer(null, 60);
   assert.ok(martele.lances.includes(nom('rafale')), martele.lances.join());
   assert.ok(!martele.lances.includes(nom('jab3')), 'la rafale remplace le troisième jab');
   // Même tenue sans fin, la rafale s'arrête.
   const infini = banc('boxeur');
-  infini.jouer({ b: ['carre'] }, 200);
+  infini.jouer({ b: ['rond'] }, 200);
   assert.ok(infini.lances.includes(nom('rafaleFin')));
 });
 
@@ -84,7 +84,7 @@ test('charge : jusqu’à +40 % sur les smash, plus d’élan et de dégâts pou
 
   const ruee = (images) => {
     const b = banc('boxeur', {}, { x: -5, xm: 6 });
-    b.jouer({ b: ['triangle'] }, images);
+    b.jouer({ b: ['croix'] }, images);
     const depart = b.j.x;
     b.jouer(null, 12);
     return b.j.x - depart;
@@ -92,9 +92,9 @@ test('charge : jusqu’à +40 % sur les smash, plus d’élan et de dégâts pou
   assert.ok(ruee(13 + CHARGE.max) > ruee(3) * 1.6, 'plus loin une fois chargé');
   // Le bouclier annule la charge.
   const annule = banc('boxeur', {}, { xm: 6 });
-  annule.jouer({ b: ['triangle'] }, 30);
+  annule.jouer({ b: ['croix'] }, 30);
   assert.equal(annule.coup, nom('ruee'));
-  annule.jouer({ b: ['triangle', 'r2'] }, 2);
+  annule.jouer({ b: ['croix', 'r2'] }, 2);
   assert.equal(annule.coup, null);
 });
 
@@ -150,7 +150,7 @@ test('contre : seulement contre un vrai coup, d’autant plus fort que l’attaq
   proche(fort.m.pourcentage, adverses.smashCote.degats * 1.3);
   // Raté : rien ne sort, et on est à découvert.
   const rate = banc('boxeur', {}, { xm: 5 });
-  rate.appuyer('triangle', { g: [0, -1] });
+  rate.appuyer('croix', { g: [0, -1] });
   rate.jouer(null, 23);
   assert.equal(rate.compte('contre'), 0);
   assert.equal(rate.coup, nom('esquiveContre'), 'encore en récupération');
@@ -160,7 +160,7 @@ test('contre : seulement contre un vrai coup, d’autant plus fort que l’attaq
   assert.ok(tard.j.pourcentage > 0);
 });
 
-test('jauge KO : elle monte en frappant et en encaissant, puis change △', () => {
+test('jauge KO : elle monte en frappant et en encaissant, puis change ✕', () => {
   const b = banc('boxeur');
   b.j.gagnerJauge(10, false);
   const frappe = b.j.jauge;
@@ -170,7 +170,7 @@ test('jauge KO : elle monte en frappant et en encaissant, puis change △', () =
   assert.equal(b.j.jauge, 100);
   b.jouer(null, 1);
   assert.equal(b.compte('jaugePleine'), 1);
-  b.appuyer('triangle');
+  b.appuyer('croix');
   assert.equal(b.coup, nom('uppercutKO'));
   assert.equal(b.j.jauge, 0, 'elle se vide dès le lancement');
   b.jouer(null, 40);
@@ -179,13 +179,13 @@ test('jauge KO : elle monte en frappant et en encaissant, puis change △', () =
 
   const air = banc('boxeur').enLAir();
   air.j.remplirJauge();
-  air.appuyer('triangle');
+  air.appuyer('croix');
   assert.equal(air.coup, nom('uppercutKOAir'));
   assert.ok(coups.uppercutKOAir.degats < coups.uppercutKO.degats * 0.6, 'bien plus faible en l’air');
   // Une direction garde la spéciale habituelle.
   const cote = banc('boxeur', {}, { xm: 5 });
   cote.j.remplirJauge();
-  cote.appuyer('triangle', { g: [1, 0] });
+  cote.appuyer('croix', { g: [1, 0] });
   assert.equal(cote.coup, nom('bondi'));
   assert.equal(cote.j.jauge, 100);
   // Encaisser trop de coups en la gardant pleine la fait retomber.
@@ -198,7 +198,7 @@ test('l’uppercut KO traverse le bouclier, les autres coups non', () => {
   const contreBouclier = (preparer) => {
     const b = banc('boxeur');
     preparer(b);
-    b.jouer({ b: ['triangle'] }, 3, { ...gardeLevee });
+    b.jouer({ b: ['croix'] }, 3, { ...gardeLevee });
     b.jouer(null, 40, { ...gardeLevee });
     return b;
   };
@@ -212,28 +212,28 @@ const gardeLevee = { axeX: 0, axeY: 0, bouclier: true };
 
 test('spéciales aériennes : une fois par saut, puis chute libre après l’uppercut', () => {
   const b = banc('boxeur').enLAir({ y: 8 });
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   assert.equal(b.coup, nom('bondi'));
   b.jusqua(() => !b.j.action, 80);
   b.placer({ x: 0, y: 8, xm: 7 });
   b.j.utilises.add(nom('bondi'));
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   assert.equal(b.coup, null, 'pas de deuxième crochet avant le sol');
-  b.appuyer('triangle', { g: [0, 1] });
+  b.appuyer('croix', { g: [0, 1] });
   assert.equal(b.coup, nom('ascension'));
   b.jusqua(() => b.j.etat === 'chuteLibre', 80);
+  b.appuyer('rond');
   b.appuyer('carre');
-  b.appuyer('croix');
   assert.equal(b.j.etat, 'chuteLibre', 'plus rien à faire jusqu’au sol');
   b.jusqua(() => b.j.sol, 200);
   b.jouer(null, 3);
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   assert.equal(b.coup, nom('bondi'), 'de nouveau disponible');
 });
 
 test('uppercut ascendant : plusieurs coups qui gardent la cible, puis l’éjection', () => {
   const b = banc('boxeur', {}, { x: 0, xm: 0.6 });
-  b.appuyer('triangle', { g: [0, 1] });
+  b.appuyer('croix', { g: [0, 1] });
   b.jouer(null, 60);
   assert.ok(b.coups().length >= 4, `${b.coups().length} coups`);
   assert.equal(b.coups().at(-1).niveau, 'moyen');
@@ -249,7 +249,7 @@ test('les airs restent son point faible, et sa remontée est courte', () => {
   const hauteur = (id) => {
     const b = banc(id).enLAir({ y: 0.5 });
     b.placer({ x: -2.3, xm: 7 });
-    b.appuyer('triangle', { g: [0, 1] });
+    b.appuyer('croix', { g: [0, 1] });
     let max = 0;
     for (let i = 0; i < 60; i += 1) { b.jouer(null); max = Math.max(max, b.j.y); }
     return max;
@@ -261,7 +261,7 @@ test('les airs restent son point faible, et sa remontée est courte', () => {
 test('Smash Final : l’élan doit toucher, puis la séquence se termine par une énorme éjection', () => {
   const b = banc('boxeur', {}, { x: -1, xm: 1 });
   b.j.donnerSmashFinal();
-  b.appuyer('triangle');
+  b.appuyer('croix');
   assert.ok(b.commandesVues.includes('FINAL_SMASH'));
   assert.equal(b.j.smashFinal, false);
   b.jusqua(() => b.compte('ultime') === 1, 60);
@@ -273,7 +273,7 @@ test('Smash Final : l’élan doit toucher, puis la séquence se termine par une
 
   const rate = banc('boxeur', {}, { x: -6, xm: 7 });
   rate.j.donnerSmashFinal();
-  rate.appuyer('triangle');
+  rate.appuyer('croix');
   rate.jouer(null, 90);
   assert.equal(rate.compte('ultime'), 0);
   assert.equal(rate.m.pourcentage, 0);

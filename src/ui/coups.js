@@ -1,5 +1,5 @@
 // Liste des coups d'un personnage, tirée de ses données : elle est toujours à jour.
-import { nomBouton } from './libelles.js';
+import { nomBouton, stylesMontres } from './libelles.js';
 
 const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
@@ -37,7 +37,7 @@ function degatsDe(coup) {
 // Renvoie des sections { titre, lignes: [{ commande, nom, degats }] }.
 export function listeDesCoups({ moveset }, manette) {
   const { coups, commandes: { sol, air, smash, course, speciale, releve }, saisie, coupSaisie, projections } = moveset;
-  const [normal, second, special, prise] = ['rapide', 'puissante', 'speciale', 'saisie'].map((a) => nomBouton(manette[a][0]));
+  const [normal, second, special, prise] = ['rapide', 'puissante', 'speciale', 'saisie'].map((a) => nomBouton(manette[a][0], stylesMontres().combat));
   const ligne = (commande, coup) => ({ commande, nom: coup.nom, degats: degatsDe(coup) });
   // Un enchaînement tient sur une ligne : noms et dégâts à la suite.
   const chaine = (bouton, id) => {

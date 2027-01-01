@@ -111,7 +111,7 @@ export const ANIMATIONS_EINSTEIN = {
     plan: { avance: [16, 60], recule: [120, 210], distance: 2.3, hauteur: 1.5 },
   },
 
-  // □ □ □ : un coup de coude, un coup de livre, puis le livre s'ouvre d'un coup.
+  // ○ ○ ○ : un coup de coude, un coup de livre, puis le livre s'ouvre d'un coup.
   coude: attaque('gantD', { torsion: -26, buste: 2, epauleD: -24, coudeD: 118, epauleG: 52, coudeG: 90 },
     { torsion: 40, buste: 15, avance: 0.2, epauleD: 94, coudeD: 140, mainD: 0, epauleG: 8, coudeG: 80, hancheG: 30, genouG: 28, hancheD: -25, genouD: 8 }, { torsion: 12, epauleD: 44, coudeD: 100 }),
   livre: attaque('gantD', { torsion: -26, buste: -4, epauleD: 142, coudeD: 72, epauleG: 62, coudeG: 60 },
@@ -119,7 +119,7 @@ export const ANIMATIONS_EINSTEIN = {
   demonstration: attaque(null, { buste: 0, epauleG: 62, coudeG: 100, epauleD: 58, coudeD: 104 },
     { buste: 13, tete: -4, avance: 0.18, epauleG: 86, coudeG: 24, epauleD: 84, coudeD: 26, ...ouvertes, ...fente }, { epauleG: 64, coudeG: 60, epauleD: 58, coudeD: 64 }, { figures: [[0, 'livreFerme'], [8, 'livreOuvert'], [24, null]] }),
 
-  // Côté + □ : le bras tendu, la main dessine un cercle. Bas + □ : il tape du pied. Haut + □ : un doigt vers le ciel.
+  // Côté + ○ : le bras tendu, la main dessine un cercle. Bas + ○ : il tape du pied. Haut + ○ : un doigt vers le ciel.
   courbure: attaque('gantD', { torsion: -22, buste: 0, epauleD: 30, coudeD: 112, mainD: 1, epauleG: 30, coudeG: 60 }, {}, { torsion: 10, epauleD: 60, coudeD: 52, mainD: 1 }, { actives: cercle, alterne: 1 }),
   equivalence: attaque('botteD', { buste: 2, tete: 10, epauleG: 62, coudeG: 60, epauleD: -30, coudeD: 60, hancheD: 74, genouD: 92, hancheG: -6, genouG: 14 },
     { descente: 0.09, buste: 16, tete: 10, avance: 0.08, epauleG: 40, coudeG: 20, epauleD: 30, coudeD: 18, ...ouvertes, paumeG: 70, paumeD: 70, hancheD: 26, genouD: 30, hancheG: -16, genouG: 34 }, { buste: 10 }),
@@ -157,7 +157,7 @@ export const ANIMATIONS_EINSTEIN = {
   redresse: attaque('gantD', { ...accroupi, buste: 44, tete: -16, epauleG: 60, coudeG: 30, epauleD: 60, coudeD: 20, ...ouvertes },
     { ...accroupi, buste: 34, tete: -24, epauleG: 90, coudeG: 4, epauleD: -64, coudeD: 6, ...ouvertes, paumeG: 60, paumeD: 60 }, {}),
 
-  // Spéciales △.
+  // Spéciales ✕.
   photoelectrique: attaque('gantD', { buste: 4, epauleG: 62, coudeG: 48, epauleD: 48, coudeD: 62, ...ouvertes },
     { torsion: 12, buste: 14, tete: -4, avance: 0.16, epauleG: 92, coudeG: 12, epauleD: 96, coudeD: 8, ...ouvertes, paumeG: 72, paumeD: 72, ...fente }, { epauleD: 62, coudeD: 48, epauleG: 60, coudeG: 52, ...ouvertes }, { figures: [[1, 'lumiere'], [9, null]] }),
   // La montre sort, un doigt presse le mécanisme ; il la regarde encore un instant, puis la range.
@@ -224,7 +224,7 @@ const COUPS = {
   enChute: loi('Chute libre', 'enChute', 'chute', [13, 7, 21], 9.5, [0.06, -0.08, 0.48], [-74, 6, 0.066], { niveau: 'moyen', secousse: 0.22, sons: [[13, 'gravite']] }),
   redresse: loi('Retour à l’équilibre', 'redresse', 'equivalence', [6, 10, 20], 6.5, [1.0, 0.5, 0.5], [50, 5.2, 0.044], { miroir: true, rasant: true, sons: [[6, 'gravite']] }),
 
-  // △ seul : ce que devient la lumière dépend de l'énergie reçue. Un grain, un rayon, ou une impulsion qui arrache des particules.
+  // ✕ seul : ce que devient la lumière dépend de l'énergie reçue. Un grain, un rayon, ou une impulsion qui arrache des particules.
   photoelectrique: coup('L’effet photoélectrique', 'photoelectrique', [9, 3, 13], 0, [0, 0, 0.1], [0, 0, 0], {
     charge: true, chargeTouche: 'speciale', sansZone: true, persiste: true, couleur: LUMIERE, phenomene: 'photoelectrique',
     tir: {
@@ -236,15 +236,15 @@ const COUPS = {
       ],
     },
   }),
-  // △ + bas : la montre à gousset. Pendant deux secondes, le temps passe moins vite autour de lui, sauf pour lui.
+  // ✕ + bas : la montre à gousset. Pendant deux secondes, le temps passe moins vite autour de lui, sauf pour lui.
   dilatation: coup('La dilatation du temps', 'dilatation', [14, 6, 20], 0, [0, 0, 0.1], [0, 0, 0], {
     ralentit: { image: 14, rayon: 3.2, duree: 120, part: 0.42 }, recharge: 540, etiquette: 'Temps', sansZone: true, persiste: true, couleur: LUMIERE, phenomene: 'dilatation', sons: [[3, 'montre'], [14, 'temps']],
   }),
-  // △ + côté : plus on garde la direction, plus il va vite et loin, et plus il a du mal à s'arrêter.
+  // ✕ + côté : plus on garde la direction, plus il va vite et loin, et plus il a du mal à s'arrêter.
   relativite: loi('La relativité restreinte', 'relativite', 'relativite', [9, 9, 22], 8.5, [0.42, 1.0, 0.58], [36, 6.8, 0.09], {
     trajet: { debut: 9, duree: 9, vx: 17, vy: 0 }, prolonge: { max: 13, gain: 0.5, puissance: 0.4 }, glisse: 58, uneFois: true, persiste: true, niveau: 'moyen', secousse: 0.2, sons: [[7, 'relativite']],
   }),
-  // △ + haut : il disparaît, et l'espace le rend plus haut. Rien ne l'arrête entre les deux ; ensuite, il ne peut que retomber.
+  // ✕ + haut : il disparaît, et l'espace le rend plus haut. Rien ne l'arrête entre les deux ; ensuite, il ne peut que retomber.
   repli: loi('La courbure de l’espace-temps', 'repli', 'repli', [26, 5, 22], 6, [0, 0.95, 0.95], [70, 5.4, 0.046], {
     transport: { image: 26, x: 2.6, y: 5.4 }, trajet: { debut: 1, duree: 28, vx: 0, vy: 0, vyFin: 2 }, efface: [13, 26], intangible: [13, 27], uneFois: true, chuteLibre: true, persiste: true,
     niveau: 'faible', sons: [[3, 'repli'], [26, 'deplie']],
@@ -280,7 +280,7 @@ export const MOVESET_EINSTEIN = {
   commandes: {
     sol: {
       rapide: { neutre: 'coude', avant: 'courbure', haut: 'ascenseur', bas: 'equivalence' },
-      // L1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
+      // R1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
       puissante: { neutre: 'courbure', haut: 'ascenseur', bas: 'equivalence' },
     },
     course: 'elan',

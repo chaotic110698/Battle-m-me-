@@ -93,20 +93,20 @@ export const ANIMATIONS_HAWKING = {
     trou: { x: 0.02, y: 1.98, rayon: 0.24, de: 26, a: 70 },
   },
 
-  // □ □ □ : une pince, l'autre, puis les deux.
+  // ○ ○ ○ : une pince, l'autre, puis les deux.
   bras1: attaque('gantD', d(-0.3, 1.52, 0.52), d(1.2, 1.24, 0.2), d(0.5, 1.5, 0.46)),
   bras2: attaque('gantG', { ...g(-0.34, 1.56, 0.5), ...d(0.4, 1.46, 0.48) }, { ...g(1.24, 1.2, 0.16), ...d(0.3, 1.5, 0.5), bascule: 2 }, g(0.5, 1.5, 0.42)),
   etau: attaque('gantD', { ...g(-0.5, 1.98, 0.36, 0.1), ...d(-0.42, 1.9, 0.4, 0.1), bascule: -5 }, { ...g(1.28, 1.3, 0.12), ...d(1.3, 0.96, 0.14), bascule: 6 },
     { ...g(0.6, 1.5, 0.4, 0.6), ...d(0.7, 1.3, 0.44, 0.6) }, { membre2: 'gantG' }),
 
-  // Côté + □ : l'avant-bras s'allonge, étage après étage.
+  // Côté + ○ : l'avant-bras s'allonge, étage après étage.
   allonge1: attaque('gantD', { ...d(0.36, 1.26, 0.42), bascule: -3 }, { ...d(2.0, 1.22, 0.16), bascule: 3 }, d(0.8, 1.36, 0.42, 0.6), { progressif: true }),
   allonge2: attaque('gantG', { ...g(0.3, 1.3, 0.4), ...d(0.5, 1.4, 0.48, 0.6), bascule: -4 }, { ...g(2.18, 1.2, 0.12), ...d(-0.2, 1.5, 0.5), bascule: 5 }, g(0.8, 1.4, 0.4, 0.6), { progressif: true }),
 
-  // Bas + □ : les bras le soulèvent, le propulseur crache une flamme de chaque côté.
+  // Bas + ○ : les bras le soulèvent, le propulseur crache une flamme de chaque côté.
   decollage: attaque(null, { ...g(-0.5, 0.5, 0.62, 0), ...d(0.5, 0.5, 0.62, 0), assise: -0.08 }, { ...g(-0.62, 0.07, 0.6, 0), ...d(0.62, 0.07, 0.62, 0), hauteur: 0.55, jets: 1 },
     { ...g(-0.5, 0.4, 0.6, 0), ...d(0.5, 0.4, 0.6, 0) }),
-  // Haut + □ : un bras part de chaque côté, et ils se rejoignent au-dessus de lui.
+  // Haut + ○ : un bras part de chaque côté, et ils se rejoignent au-dessus de lui.
   crunch: attaque('gantD', { ...g(-1.3, 0.62, 0.2, 0), ...d(1.3, 0.62, 0.2, 0), assise: -0.06 }, { ...g(-0.09, 2.42, 0.06, 0.9), ...d(0.09, 2.42, 0.06, 0.9), assise: 0.05 },
     { ...g(-0.3, 2.1, 0.36, 0.4), ...d(0.32, 2.0, 0.4, 0.4) }, { membre2: 'gantG', progressif: true }),
   belier: attaque(null, { ...g(-0.7, 1.5, 0.4), ...d(-0.6, 1.4, 0.44), bascule: -8, pousse: 0.6 }, { ...g(0.92, 0.98, 0.3), ...d(0.96, 0.84, 0.34), bascule: 5, pousse: 1.2 }, { bascule: -3 }),
@@ -128,7 +128,7 @@ export const ANIMATIONS_HAWKING = {
   // Relevé : les bras poussent sur le sol et balaient tout autour.
   redresse: attaque('gantD', { ...g(-0.9, 0.2, 0.4, 0.4), ...d(0.6, 0.2, 0.5, 0.4), bascule: -18, hauteur: 0.06 }, { ...g(-1.2, 0.5, 0.06), ...d(1.2, 0.5, 0.06) }, {}, { membre2: 'gantG', tour: 360 }),
 
-  // Spéciales △ : les trous noirs.
+  // Spéciales ✕ : les trous noirs.
   trouNoir: attaque(null, tenirTrou(0.98, 1.36), { ...g(1.4, 1.62, 0.12, 0), ...d(1.42, 1.2, 0.14, 0), bascule: 5 }, { ...g(0.7, 1.7, 0.36, 0.2), ...d(0.8, 1.5, 0.4, 0.2) }),
   rafale: attaque(null, { ...g(0.9, 1.46, 0.22, 0), ...d(0.96, 1.16, 0.24, 0) }, {}, {}, {
     actives: [{ ...g(0.92, 1.44, 0.2, 0.2), ...d(1.24, 1.14, 0.18, 0) }, { ...g(1.2, 1.4, 0.16, 0), ...d(0.96, 1.18, 0.22, 0.2) }].map(pose), alterne: 8,
@@ -194,7 +194,7 @@ const COUPS = {
   }),
   redresse: coup('Redressement', 'redresse', [6, 10, 20], 7, [1.12, 0.5, 0.5], [50, 5.6, 0.045], { miroir: true, rasant: true, sons: [[4, 'verin']] }),
 
-  // △ seul : plus la charge est longue, plus le trou noir est gros, va loin, fait mal et retient longtemps.
+  // ✕ seul : plus la charge est longue, plus le trou noir est gros, va loin, fait mal et retient longtemps.
   trouNoir: coup('Trou noir', 'trouNoir', [16, 4, 20], 0, [0, 0, 0.1], [0, 0, 0], {
     charge: true, chargeTouche: 'speciale', sansZone: true, persiste: true, couleur: DISQUE,
     tir: {
@@ -202,7 +202,7 @@ const COUPS = {
       ejection: { angle: 62, base: 4.2, croissance: 0.03 }, chargeBouclier: 1, secousse: 0.12,
     },
   }),
-  // △ + côté : tant qu'on garde △, de tout petits trous noirs partent l'un après l'autre et explosent au contact.
+  // ✕ + côté : tant qu'on garde ✕, de tout petits trous noirs partent l'un après l'autre et explosent au contact.
   rafale: coup('Micro-trous noirs', 'rafale', [9, 8, 14], 0, [0, 0, 0.1], [0, 0, 0], {
     boucle: { max: 11, sortie: 'finRafale' }, sansZone: true, persiste: true, couleur: DISQUE,
     tir: {
@@ -211,9 +211,9 @@ const COUPS = {
     },
   }),
   finRafale: coup('Micro-trous noirs', 'finRafale', [1, 1, 15], 0, [0, 0, 0.1], [0, 0, 0], { sansZone: true, persiste: true }),
-  // △ + bas : tout ce qui le frappe disparaît dans le trou noir, sans dégâts ; rien n'est renvoyé.
+  // ✕ + bas : tout ce qui le frappe disparaît dans le trou noir, sans dégâts ; rien n'est renvoyé.
   horizon: coup('Horizon des événements', 'horizon', [6, 8, 15], 0, [0, 0, 0.1], [0, 0, 0], { absorbe: [4, 14], tient: 90, chargeTouche: 'speciale', sansZone: true, persiste: true, couleur: DISQUE }),
-  // △ + haut : le propulseur l'emporte, pinces en avant.
+  // ✕ + haut : le propulseur l'emporte, pinces en avant.
   propulsion: coup('Mise à feu', 'propulsion', [7, 22, 20], 1.8, [0.04, 1.95, 0.7], [85, 2, 0], {
     rehit: 5, dernier: { degats: 5, ejection: { angle: 80, base: 6.5, croissance: 0.06 }, niveau: 'moyen' }, aspire: { x: 0.1, y: 1.7 },
     trajet: { debut: 7, duree: 22, vx: 2, vy: 12.4, vyFin: 4 }, uneFois: true, chuteLibre: true, persiste: true, ascendant: true, couleur: DISQUE, sons: [[6, 'propulseur']],
@@ -247,7 +247,7 @@ export const MOVESET_HAWKING = {
   commandes: {
     sol: {
       rapide: { neutre: 'bras1', avant: 'allonge1', haut: 'crunch', bas: 'decollage' },
-      // L1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
+      // R1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
       puissante: { neutre: 'allonge1', haut: 'crunch', bas: 'decollage' },
     },
     course: 'belier',

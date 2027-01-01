@@ -78,8 +78,8 @@ function entreBots(ids, arene, niveaux, regles, graine, images, voir) {
 }
 
 // Un joueur aux gestes tirés au sort : { boutons, gauche, droit }, tenus quelques images. De temps en temps, il fait ce que
-// ferait un vrai joueur : marteler □, saisir puis projeter, se débattre, foncer puis frapper, charger un smash.
-const R = { saut: 0, rapide: 2, speciale: 3, puissante: 4, saisie: 5, bouclier: 7 };
+// ferait un vrai joueur : marteler ○, saisir puis projeter, se débattre, foncer puis frapper, charger un smash.
+const R = { saut: 2, rapide: 1, speciale: 0, puissante: 5, saisie: 4, bouclier: 7 };
 const DIRECTIONS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const SUITES = [
   (hasard) => Array.from({ length: 14 }, (_, i) => [2 + (i % 2) * (1 + Math.floor(hasard() * 5)), i % 2 ? {} : { boutons: [R.rapide] }]),
@@ -112,8 +112,8 @@ export function gestes(hasard) {
       return [Math.cos(angle) * force, Math.sin(angle) * force];
     };
     const boutons = [];
-    if (hasard() < 0.6) boutons.push([0, 2, 2, 3, 3, 4, 5, 7, 10][Math.floor(hasard() * 9)]);
-    if (hasard() < 0.12) boutons.push([0, 1, 2, 6][Math.floor(hasard() * 4)]);
+    if (hasard() < 0.6) boutons.push([2, 1, 1, 0, 0, 5, 4, 7, 10][Math.floor(hasard() * 9)]);
+    if (hasard() < 0.12) boutons.push([2, 3, 1, 6][Math.floor(hasard() * 4)]);
     geste = complet({ boutons, gauche: stick(0.75), droit: stick(0.12) });
     return geste;
   };
@@ -137,7 +137,7 @@ function seul(ids, arene, regles, graine, images, voir, { auClavier = false, com
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => (auClavier ? [] : [pad]) } });
   const empreinte = new Empreinte();
   const touches = reglages.clavier;
-  const parBouton = { 0: 'saut', 1: 'saut2', 2: 'rapide', 3: 'speciale', 4: 'puissante', 5: 'saisie', 6: 'bouclier', 7: 'bouclier', 10: 'sprint' };
+  const parBouton = { 0: 'speciale', 1: 'rapide', 2: 'saut', 3: 'saut2', 4: 'saisie', 5: 'puissante', 6: 'bouclier', 7: 'bouclier', 10: 'sprint' };
   let tenues = new Set();
   try {
     for (let t = 0; t < images && !monde.resultat; t += 1) {

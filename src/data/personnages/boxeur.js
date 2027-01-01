@@ -160,14 +160,14 @@ const frappe = (animation, i, cote, images, degats, rayon, [angle, base, croissa
 };
 
 const COUPS = {
-  // Jabs : □ □ □. □ maintenu ou martelé : rafale.
+  // Jabs : ○ ○ ○. ○ maintenu ou martelé : rafale.
   jab1: poing('Jab', 'jab1', [2, 2, 10], 1.8, 0.42, [65, 2, 0.004], { suite: 'jab2', maintien: 'rafale', elan: 3, etourdissement: 13 }),
   jab2: poing('Jab du droit', 'jab2', [2, 2, 11], 1.8, 0.42, [65, 2, 0.004], { suite: 'jab3', martele: 'rafale', elan: 4, etourdissement: 14 }),
   jab3: poing('Direct final', 'jab3', [4, 3, 18], 4.5, 0.52, [45, 6, 0.06], { elan: 6, niveau: 'moyen' }),
   rafale: poing('Rafale de jabs', 'rafale', [2, 8, 2], 0.6, 0.5, [80, 1, 0], { rehit: 4, boucle: { max: 10, sortie: 'rafaleFin' }, aspire: { x: 1.05, y: 0.05 }, etourdissement: 12, couleur: JAUNE, secousse: 0.04 }),
   rafaleFin: poing('Fin de rafale', 'jab3', [4, 4, 22], 4, 0.62, [40, 7, 0.065], { elan: 8, niveau: 'moyen' }),
 
-  // Stick légèrement incliné + □.
+  // Stick légèrement incliné + ○.
   tiltCote: poing('Une-deux', 'uneDeux', [4, 11, 14], 3, 0.46, [50, 2, 0.004], {
     elan: 5, frappes: [
       frappe('uneDeux', 0, 'G', [0, 3], 3, 0.46, [70, 2, 0.004], { etourdissement: 14 }),
@@ -197,7 +197,7 @@ const COUPS = {
   airHaut: poing('Pointe aérienne', 'airHaut', [5, 4, 14], 3.5, 0.42, [85, 3, 0.018], { ascendant: true }),
   airBas: poing('Marteau aérien', 'airBas', [8, 4, 18], 4, 0.42, [-60, 2.5, 0.015]),
 
-  // Spéciales △.
+  // Spéciales ✕.
   ruee: poing('Direct chargé', 'ruee', [14, 10, 26], 9, 0.52, [40, 6, 0.075], {
     charge: true, chargeTouche: 'speciale', bonusCharge: 1.3, trajet: { debut: 14, duree: 10, vx: 13 }, persiste: true, secousse: 0.25, niveau: 'fort',
   }),
@@ -213,7 +213,7 @@ const COUPS = {
   }),
   riposte: poing('Contre-attaque', 'riposte', [5, 5, 24], 9, 0.6, [40, 7, 0.085], { elan: 12, intangible: [0, 10], persiste: true, secousse: 0.3, niveau: 'fort' }),
 
-  // Jauge KO pleine : remplace △ seul.
+  // Jauge KO pleine : remplace ✕ seul.
   uppercutKO: poing('Uppercut KO', 'uppercutKO', [10, 5, 36], 30, 0.7, [68, 11, 0.12], { briseGarde: true, armure: [0, 10], elan: 8, secousse: 0.7, ralenti: 34, niveau: 'ko', ascendant: true, concentration: true }),
   uppercutKOAir: poing('Uppercut KO aérien', 'uppercutKO', [10, 4, 36], 16, 0.55, [70, 8, 0.095], { persiste: true, secousse: 0.4, ralenti: 14, niveau: 'ko', ascendant: true, concentration: true }),
 
@@ -240,12 +240,12 @@ export const MOVESET_BOXEUR = {
     vitesseSaut: 10.6, vitesseDoubleSaut: 9, accelerationAir: 85, frictionAir: 34, accelerationProjete: 20, frictionProjete: 6,
   },
   mecaniques: { marche: true, accroupi: true, esquives: true, rebord: true, miseAuSol: true, chuteRapide: true, petitSaut: true, regardAerien: true },
-  jauge: { genre: 'ko', nom: 'Jauge KO' }, // monte en frappant et en encaissant ; pleine, elle change △
+  jauge: { genre: 'ko', nom: 'Jauge KO' }, // monte en frappant et en encaissant ; pleine, elle change ✕
   coups: COUPS,
   commandes: {
     sol: {
       rapide: { neutre: 'jab1', avant: 'tiltCote', haut: 'tiltHaut', bas: 'tiltBas' },
-      // L1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
+      // R1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
       puissante: { neutre: 'tiltCote', haut: 'tiltHaut', bas: 'tiltBas' },
     },
     course: 'course',

@@ -39,7 +39,7 @@ for (const id of IDS) {
     const montrees = vues(b.monde, ['boxeur', id]);
     const garde = { ...b.commandes.intentions(), bouclier: true };
     for (let i = 0; i < 900; i += 1) {
-      b.jouer({ b: i % 9 < 3 ? ['carre'] : [] }, 1, b.m.etourdi ? undefined : garde);
+      b.jouer({ b: i % 9 < 3 ? ['rond'] : [] }, 1, b.m.etourdi ? undefined : garde);
       b.monde.combattants.forEach((c, k) => montrees[k].maj(c, 0.5, 1 / 60));
       if (Math.abs(b.j.x - b.m.x) > 1.2) b.j.placer({ x: b.m.x - 0.9, y: 0, sens: 1 });
       if (b.compte('brisure') && i > 700) break;

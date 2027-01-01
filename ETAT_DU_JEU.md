@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 481 tests, environ 25 s, sans navigateur |
+| `npm test` | 485 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -38,6 +38,7 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 
 | Fichier | Rôle |
 |---|---|
+| `manettes.js` | styles de manette : noms et couleurs des boutons, reconnaissance PS5 / Xbox / Switch |
 | `config.js` | physique, bouclier, roulade, saisie, charge, touches et boutons par défaut |
 | `arena.js`, `ambiances.js` | arènes : plateformes et limites ; lumières, air et sons |
 | `regles.js`, `modes.js` | règles d'un combat ; arborescence des menus |
@@ -110,14 +111,21 @@ Trois, toutes de 34 m de long : `trois` (Champ des ruines, 7 plateformes), `duo`
 
 Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assistant pour les manettes mal reconnues.
 
-| Action | Manette PS5 | Clavier AZERTY |
-|---|---|---|
-| Se déplacer, viser | stick gauche | Z Q S D |
-| Saut | ✕ ou ○ | Espace ou N |
-| Normale / spéciale / pied ou coup appuyé | □ / △ / L1 | J / U / K |
-| Bouclier / saisie / sprint | L2 ou R2 / R1 / L3 | L / I / E |
-| Smash, projections | stick droit | flèches |
-| Pause | Options | Échap |
+| Action | Place | PS5 | Xbox | Switch | Clavier AZERTY |
+|---|---|---|---|---|---|
+| Se déplacer, viser | stick gauche | | | | Z Q S D |
+| Attaque normale | bouton de droite | ○ | B | A | J |
+| Attaque spéciale | bouton du bas | ✕ | A | B | U |
+| Saut | boutons de gauche et du haut | □ △ | X Y | Y X | Espace ou N |
+| Saisie / pied ou coup appuyé | tranches gauche / droite | L1 / R1 | LB / RB | L / R | I / K |
+| Bouclier | gâchettes | L2 R2 | LT RT | ZL ZR | L |
+| Sprint | stick gauche enfoncé | L3 | LS | Stick G | E |
+| Smash, projections | stick droit | | | | flèches |
+| Pause | | Options | Menu | + | Échap |
+
+- **Boutons affichés** (Réglages → Manette) : automatique d'après la manette branchée, ou PS5, Xbox, Switch. Les noms et les couleurs changent dans tous les écrans, le dessin de la manette et la liste des coups ; les rôles, jamais.
+- **Manette virtuelle** : les mêmes styles, ou une disposition GameCube (gros A, stick C jaune). A frappe, B fait les spéciales, X et Y sautent, Z saisit, ZL donne le coup appuyé.
+- Dans les menus, le bouton du bas valide et celui de droite revient, même sur Switch (donc B valide, A revient).
 
 ### Menus et modes
 
@@ -154,7 +162,7 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 481 tests passent. Un bug d'affichage connu :
+Les 485 tests passent. Un bug d'affichage connu :
 
 - **Nikola Tesla devient parfois tout noir** après quelques coups reçus, et le reste. Vu en 1280 × 720 avec le rendu logiciel de Chromium, contre Giga Chad ; jamais essayé sur une vraie carte graphique. La caméra n'y est pour rien. Piste : `render/blessures.js`, non vérifiée.
 
@@ -170,7 +178,7 @@ Les 481 tests passent. Un bug d'affichage connu :
 
 **Jamais vérifié en vrai**
 
-- Les sons à l'oreille ; une DualSense, un téléphone ou un iPhone réels.
+- Les sons à l'oreille ; une DualSense, une manette Xbox ou Switch, un téléphone ou un iPhone réels.
 - Firefox et Safari.
 - La fluidité sur une vraie carte graphique.
 - Le Wi-Fi entre deux appareils physiques : il a été essayé entre navigateurs, avec le vrai serveur.
@@ -211,6 +219,12 @@ Les 481 tests passent. Un bug d'affichage connu :
 - La simulation avance **toujours par pas de 1/60 s**. `Partie.maj(dt)` accumule le temps réel, joue autant d'images que nécessaire, puis l'affichage interpole entre les deux dernières positions.
 - `dt` est limité à 0,1 s dans `main.js`. Ne jamais l'utiliser dans `src/sim/` : on y compte en images.
 - Vitesse du jeu et ralentis agissent sur l'accumulateur, pas sur le pas.
+
+### Boutons de manette
+
+- Le code désigne un bouton par son numéro, c'est-à-dire sa **place** ; les commentaires, tests et documents emploient les noms PS5.
+- Dans une page, ne jamais écrire « ✕ » ou « L1 » en dur : `icone(i)`, `motBouton(i)` ou `nomBouton(i)` (`src/ui/libelles.js`) suivent la manette montrée.
+- Changer encore les boutons par défaut demande d'augmenter `dispositionManette` et de convertir les anciens réglages dans `chargerReglages`.
 
 ### Simulation et affichage
 
