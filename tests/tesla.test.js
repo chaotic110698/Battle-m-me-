@@ -13,26 +13,26 @@ const proche = (a, b, message) => assert.ok(Math.abs(a - b) < 1e-6, message ?? `
 const tirsDe = (b) => b.monde.projectiles;
 const PALIERS = coups.bobine.tir.paliers.map(({ des = 0 }) => des);
 
-// Garde △ pendant `images` images, et s'arrête quand la sphère part.
+// Garde ✕ pendant `images` images, et s'arrête quand la sphère part.
 function lancerSphere(images, position, options) {
   const b = banc('tesla', options, { x: -3, xm: 3, ...position });
-  for (let i = 0; i < images && !tirsDe(b).length; i += 1) b.jouer({ b: ['triangle'] });
+  for (let i = 0; i < images && !tirsDe(b).length; i += 1) b.jouer({ b: ['croix'] });
   b.jusqua(() => tirsDe(b).length > 0, 30);
   return b;
 }
-// Images où garder △ pour atteindre exactement ce palier.
+// Images où garder ✕ pour atteindre exactement ce palier.
 const jusquAuPalier = (n) => coups.bobine.duree.preparation + PALIERS[n] + 2;
 
-test('□ □ □ : un poing, une petite décharge, puis une impulsion qui repousse', () => {
+test('○ ○ ○ : un poing, une petite décharge, puis une impulsion qui repousse', () => {
   const b = banc('tesla');
-  for (let i = 0; i < 3; i += 1) { b.appuyer('carre'); b.jouer(null, 8); }
+  for (let i = 0; i < 3; i += 1) { b.appuyer('rond'); b.jouer(null, 8); }
   b.jouer(null, 40);
   assert.deepEqual(b.lances, ['direct', 'decharge', 'impulsion'].map(nom));
   proche(b.m.pourcentage, coups.direct.degats + coups.decharge.degats + coups.impulsion.degats);
   assert.ok(b.m.x > 1.2, `repoussé jusqu’à ${b.m.x.toFixed(2)} m`);
 });
 
-test('côté + □ : l’arc touche un peu plus loin qu’un coup, tout le long de l’éclair', () => {
+test('côté + ○ : l’arc touche un peu plus loin qu’un coup, tout le long de l’éclair', () => {
   const portee = (id) => {
     let loin = 0;
     for (let xm = 0.6; xm < 4; xm += 0.05) {
@@ -48,7 +48,7 @@ test('côté + □ : l’arc touche un peu plus loin qu’un coup, tout le long 
   for (const xm of [0.75, 1.5, 2.3]) {
     const b = banc('tesla', {}, { x: 0, xm });
     b.jouer({ g: [0.5, 0] }, 1);
-    b.appuyer('carre', { g: [0.5, 0] });
+    b.appuyer('rond', { g: [0.5, 0] });
     b.jouer(null, 25);
     assert.deepEqual(b.lances, [nom('arc')]);
     assert.equal(b.coups().length, 1, `à ${xm} m`);
@@ -68,11 +68,11 @@ test('un éclair est un trait : il suit le côté où l’on regarde', () => {
   }
 });
 
-test('bas + □ : l’impulsion court au ras du sol, des deux côtés', () => {
+test('bas + ○ : l’impulsion court au ras du sol, des deux côtés', () => {
   for (const xm of [1.4, -1.4]) {
     const b = banc('tesla', {}, { x: 0, xm });
     b.jouer({ g: [0, -0.5] }, 3);
-    b.appuyer('carre', { g: [0, -0.5] });
+    b.appuyer('rond', { g: [0, -0.5] });
     b.jouer(null, 30);
     assert.deepEqual(b.lances, [nom('champ')]);
     assert.equal(b.coups().length, 1);
@@ -84,10 +84,10 @@ test('bas + □ : l’impulsion court au ras du sol, des deux côtés', () => {
   assert.equal(haut.coups().length, 0, 'sauter suffit à l’éviter');
 });
 
-test('haut + □ : la décharge verticale touche au-dessus de lui, pas devant', () => {
+test('haut + ○ : la décharge verticale touche au-dessus de lui, pas devant', () => {
   const b = banc('tesla', {}, { x: 0, xm: 0.1, ym: 2.6 });
   b.jouer({ g: [0, 0.5] }, 1);
-  b.appuyer('carre', { g: [0, 0.5] });
+  b.appuyer('rond', { g: [0, 0.5] });
   b.jouer(null, 20);
   assert.deepEqual(b.lances, [nom('verticale')]);
   assert.equal(b.coups().length, 1);
@@ -98,7 +98,7 @@ test('haut + □ : la décharge verticale touche au-dessus de lui, pas devant', 
   assert.equal(devant.coups().length, 0);
 });
 
-test('△ seul : trois paliers de charge, trois sphères', () => {
+test('✕ seul : trois paliers de charge, trois sphères', () => {
   assert.deepEqual(PALIERS, [0, 32, 80]);
   const spheres = [0, 1, 2].map((n) => {
     const b = lancerSphere(n ? jusquAuPalier(n) : 3, { xm: 12 });
@@ -148,21 +148,21 @@ test('la plus grosse électrocute un instant, là où elle touche', () => {
 
 test('la charge se lâche sur le bouclier, et un coup reçu l’interrompt', () => {
   const b = banc('tesla', {}, { x: -3, xm: 3 });
-  b.jouer({ b: ['triangle'] }, 50);
+  b.jouer({ b: ['croix'] }, 50);
   assert.ok(b.j.action?.charge > 20);
-  b.jouer({ b: ['triangle', 'r2'] }, 6);
+  b.jouer({ b: ['croix', 'r2'] }, 6);
   b.jouer(null, 40);
   assert.equal(tirsDe(b).length, 0, 'charge abandonnée');
   const frappe = banc('tesla', {}, { x: 0, xm: 1 });
-  frappe.jouer({ b: ['triangle'] }, 40);
+  frappe.jouer({ b: ['croix'] }, 40);
   frappe.m.lancer(frappe.m.moveset.coups[frappe.m.moveset.commandes.sol.rapide.neutre]);
-  frappe.jouer({ b: ['triangle'] }, 12);
+  frappe.jouer({ b: ['croix'] }, 12);
   assert.equal(frappe.j.action, null, 'vulnérable pendant la charge');
 });
 
-test('△ + bas : le dôme avale une attaque, pas deux, et rien n’est renvoyé', () => {
+test('✕ + bas : le dôme avale une attaque, pas deux, et rien n’est renvoyé', () => {
   const b = banc('tesla', {}, { x: 0, xm: 1 });
-  b.appuyer('triangle', { g: [0, -1] });
+  b.appuyer('croix', { g: [0, -1] });
   b.jouer(null, 4);
   assert.deepEqual(b.lances, [nom('dome')]);
   const jab = b.m.moveset.coups[b.m.moveset.commandes.sol.rapide.neutre];
@@ -188,16 +188,16 @@ test('le dôme avale toutes les frappes d’une même attaque', () => {
   assert.equal(b.j.pourcentage, 0, multiple.nom);
 });
 
-test('le dôme doit se recharger : △ + bas ne donne d’abord qu’un crépitement', () => {
+test('le dôme doit se recharger : ✕ + bas ne donne d’abord qu’un crépitement', () => {
   const b = banc('tesla', {}, { x: 0, xm: 8 });
-  b.appuyer('triangle', { g: [0, -1] });
+  b.appuyer('croix', { g: [0, -1] });
   b.jouer(null, 60);
   assert.equal(b.j.action, null);
-  b.appuyer('triangle', { g: [0, -1] });
+  b.appuyer('croix', { g: [0, -1] });
   assert.deepEqual(b.lances, [nom('dome')], 'un seul dôme');
   assert.equal(b.compte('rechargeEnCours'), 1);
   b.jusqua(() => b.compte('rechargePrete') > 0, coups.dome.recharge);
-  b.appuyer('triangle', { g: [0, -1] });
+  b.appuyer('croix', { g: [0, -1] });
   b.jouer(null, 4);
   assert.equal(b.lances.length, 2);
   // Rien d'autre n'attend, et une nouvelle vie remet tout à neuf.
@@ -205,9 +205,9 @@ test('le dôme doit se recharger : △ + bas ne donne d’abord qu’un crépite
   assert.deepEqual(b.j.recharges, {});
 });
 
-test('△ + côté : une rafale rapide de petites impulsions', () => {
+test('✕ + côté : une rafale rapide de petites impulsions', () => {
   const b = banc('tesla', {}, { x: -3, xm: 1.5 });
-  b.jouer({ b: ['triangle'], g: [1, 0] }, 60);
+  b.jouer({ b: ['croix'], g: [1, 0] }, 60);
   const tirs = b.evenements.filter((e) => e.type === 'tir');
   assert.ok(tirs.length >= 6, `${tirs.length} impulsions en une seconde`);
   assert.ok(tirs.every((e) => e.genre === 'foudre' && !e.grand));
@@ -218,9 +218,9 @@ test('△ + côté : une rafale rapide de petites impulsions', () => {
   assert.ok(b.m.x - 1.5 < 2.5, `à peine repoussé : ${(b.m.x - 1.5).toFixed(2)} m`);
 });
 
-test('△ + haut : l’anneau le propulse presque droit vers le haut, et touche au passage', () => {
+test('✕ + haut : l’anneau le propulse presque droit vers le haut, et touche au passage', () => {
   const b = banc('tesla', {}, { x: 0, xm: 0.2, ym: 1.5 });
-  b.appuyer('triangle', { g: [0, 1] });
+  b.appuyer('croix', { g: [0, 1] });
   let sommet = 0;
   for (let i = 0; i < 70; i += 1) { b.jouer({ g: [1, 0] }); sommet = Math.max(sommet, b.j.y); }
   assert.deepEqual(b.lances, [nom('ascension')]);
@@ -228,7 +228,7 @@ test('△ + haut : l’anneau le propulse presque droit vers le haut, et touche 
   assert.ok(b.coups().length >= 3);
   // Une seule fois par saut, et plus rien ensuite jusqu'au sol.
   const seul = banc('tesla', {}, { x: 0, xm: 8 }).enLAir({ y: 8 });
-  seul.appuyer('triangle', { g: [0, 1] });
+  seul.appuyer('croix', { g: [0, 1] });
   seul.jouer(null, 52);
   assert.equal(seul.j.libre, true, 'chute libre');
 });
@@ -236,13 +236,13 @@ test('△ + haut : l’anneau le propulse presque droit vers le haut, et touche 
 test('Smash Final : tout ce qui est proche est foudroyé, puis éjecté', () => {
   const b = banc('tesla', {}, { x: -3, xm: 2 });
   b.j.smashFinal = true;
-  b.appuyer('triangle');
+  b.appuyer('croix');
   b.jouer(null, 200);
   assert.equal(b.compte('ultime'), 1);
   assert.ok(b.m.pourcentage > 38 && b.m.pourcentage < 52, `${b.m.pourcentage.toFixed(1)} %`);
   const loin = banc('tesla', {}, { x: -5, xm: 5 });
   loin.j.smashFinal = true;
-  loin.appuyer('triangle');
+  loin.appuyer('croix');
   loin.jouer(null, 200);
   assert.equal(loin.m.pourcentage, 0, 'de loin, on y échappe');
 });

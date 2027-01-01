@@ -3,12 +3,15 @@
 // « standard », la seule que connaît le reste du jeu :
 //   boutons 0 ✕  1 ○  2 □  3 △  4 L1  5 R1  6 L2  7 R2  8 Create  9 Options  10 L3  11 R3  12-15 croix ↑ ↓ ← →  16 PS
 //   axes    0 et 1 stick gauche, 2 et 3 stick droit (vers la droite et vers le bas).
+// Les noms sont ceux d'une PS5 ; seule compte la place du bouton (voir src/data/manettes.js).
 //
 // Un plan dit où lire chacun d'eux :
 //   'b3'          bouton 3
 //   'g4'          gâchette lue sur l'axe 4, qui vaut -1 au repos
 //   'a7+', 'a7-'  axe 7, tel quel ou inversé
 //   'c9:2'        croix lue sur l'axe 9 : 0 haut, 2 droite, 4 bas, 6 gauche
+import { NINTENDO, SONY } from '../data/manettes.js';
+
 const NOMBRE_BOUTONS = 17;
 const boutons = (sources) => Object.fromEntries(sources.map((source, i) => [i, source]).filter(([, source]) => source));
 const suite = (n) => Array.from({ length: n }, (_, i) => `b${i}`);
@@ -67,8 +70,8 @@ export class Repos {
 export function devinerPlan(pad, repos, systeme = plateforme()) {
   if (pad.mapping === 'standard' || pad.mapping === undefined) return STANDARD;
   const nombre = pad.buttons.length;
-  const sony = /(^|[^0-9a-f])0?54c([^0-9a-f]|$)|dualsense|dualshock|playstation|^wireless controller|-wireless controller|\bps[345]\b/i.test(pad.id);
-  const nintendo = /(^|[^0-9a-f])0?57e([^0-9a-f]|$)|nintendo|pro controller|joy-?con/i.test(pad.id);
+  const sony = SONY.test(pad.id);
+  const nintendo = NINTENDO.test(pad.id);
   let ordre = 'playstation';
   if (systeme === 'android' || nintendo) ordre = 'standard';
   else if (systeme === 'linux') ordre = nombre <= 11 ? 'xbox' : sony || nombre === 13 ? 'linux' : 'playstation';

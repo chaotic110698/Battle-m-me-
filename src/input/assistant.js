@@ -2,7 +2,8 @@
 // (voir dispositions.js). Sert quand le navigateur range une manette dans un ordre inconnu.
 import { nomBouton } from '../ui/libelles.js';
 
-const bouton = (i) => ({ bouton: i, texte: `Appuyez sur ${nomBouton(i)}` });
+// Les textes se lisent au moment de les montrer : les noms des boutons dépendent de la manette.
+const bouton = (i) => ({ bouton: i, get texte() { return `Appuyez sur ${nomBouton(i)}`; } });
 const stick = (axe, texte) => ({ axe, texte, genre: 'a' });
 
 export const ETAPES = [
@@ -11,7 +12,7 @@ export const ETAPES = [
   stick(1, 'Poussez le stick gauche vers le bas'),
   stick(2, 'Poussez le stick droit vers la droite'),
   stick(3, 'Poussez le stick droit vers le bas'),
-  { bouton: 10, texte: 'Enfoncez le stick gauche comme un bouton (L3)', genre: 'b' },
+  { bouton: 10, get texte() { return `Enfoncez le stick gauche comme un bouton (${nomBouton(10)})`; }, genre: 'b' },
 ];
 const DUREE_ETAPE = 12000; // ms avant de passer un bouton qui n'existe pas
 const POUSSE = 0.65;

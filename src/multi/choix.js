@@ -5,7 +5,7 @@ import { personnage } from '../data/personnages.js';
 import { sauverReglages } from '../reglages.js';
 import { camps } from '../ui/camps.js';
 import { PORTRAIT, roster } from '../ui/combattants.js';
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone, motBouton } from '../ui/libelles.js';
 import { VITESSE_MAIN } from '../ui/navigation.js';
 import { CLAVIER, ECRAN } from './appareils.js';
 import { dessinerCamp, palette, saluer, voisine } from './estrade.js';
@@ -49,14 +49,14 @@ export class Choix {
     menus.afficher('ecran personnages a-deux', `${menus.entete('Choix des combattants')}
       <div class="camps">${this.presents.map(({ cle, nom, jeton }, i) => `<div class="nav camp camp-${cle}" data-place="${i}" data-muet>
         ${PORTRAIT}
-        <div class="invite"><b>Appuyez sur ✕</b><small>${echapper(nom)} : prenez une manette</small><button class="nav prendre" type="button" data-place="${i}" data-muet>${auto}</button></div>
+        <div class="invite"><b>Appuyez sur ${motBouton(0)}</b><small>${echapper(nom)} : prenez une manette</small><button class="nav prendre" type="button" data-place="${i}" data-muet>${auto}</button></div>
         <div class="fiche"><button class="nav avec" type="button" data-place="${i}" title="Laisser cette place" data-muet></button>
           <span><em class="jeton jeton-${cle}">${jeton}</em> <b>${echapper(nom)}</b></span><strong></strong><small></small></div></div>`).join('')}</div>
       ${CAMPS.map(palette).join('')}
       ${roster()}
-      <div class="place-depart"><button class="nav depart" type="button" data-muet hidden><span>Prêts à combattre</span><small>Options, ou choisissez ce bouton</small></button></div>
+      <div class="place-depart"><button class="nav depart" type="button" data-muet hidden><span>Prêts à combattre</span><small>${motBouton(9)}, ou choisissez ce bouton</small></button></div>
       ${this.presents.map(({ cle, jeton }) => `<div class="main-duel main-${cle}" hidden><em class="jeton jeton-${cle}">${jeton}</em>${main}</div>`).join('')}
-      <footer><span><kbd>✕</kbd> poser son jeton</span><span><kbd>○</kbd> le reprendre, puis laisser sa place</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span></footer>`,
+      <footer><span>${icone(0)} poser son jeton</span><span>${icone(1)} le reprendre, puis laisser sa place</span><span>${icone(4)} ${icone(5)} changer de teinte</span></footer>`,
     () => this.retour());
     this.navigation.ceder();
     this.mains = [...menus.racine.querySelectorAll('.main-duel')];

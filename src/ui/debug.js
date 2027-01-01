@@ -1,7 +1,9 @@
 // Panneau « mode debug » : ce que le jeu comprend des commandes, en direct.
-import { echapper } from './libelles.js';
+import { MANETTE } from '../data/config.js';
+import { STYLES, reconnaitre } from '../data/manettes.js';
+import { echapper, nomBouton, stylesMontres } from './libelles.js';
 
-const NOMS = { saut: '✕', saut2: '○', rapide: '□', speciale: '△', puissante: 'L1', saisie: 'R1', bouclier: 'L2/R2', sprint: 'L3', reinitialiser: 'CREATE', marcher: 'MARCHE' };
+const nom = (action) => MANETTE[action]?.map((i) => nomBouton(i, stylesMontres().combat)).join('/') ?? action.toUpperCase();
 
 export class PanneauDebug {
   constructor(racine) {
@@ -19,10 +21,10 @@ export class PanneauDebug {
     const derniere = historique.find((h) => h.principale) ?? historique[0];
     const ms = (images) => (images === null ? '—' : `${Math.round((images * 1000) / 60)} ms`);
     const lignes = [
-      `MANETTE : ${manette ? (/054c|dualsense|wireless controller/i.test(manette) ? 'PS5 DualSense' : manette.slice(0, 28)) : 'aucune (clavier)'}`,
+      `MANETTE : ${manette ? `${manette.slice(0, 28)} (${STYLES[reconnaitre(manette)].nom})` : 'aucune (clavier)'}`,
       `ÉTAT : ${ctx.etat} (${ctx.auSol ? 'GROUNDED' : 'AIRBORNE'})`,
       `ORIENTATION : ${ctx.orientation > 0 ? 'RIGHT' : 'LEFT'}`,
-      `TOUCHES : ${[...e.tenus.keys()].map((b) => NOMS[b] ?? b).join(' ') || '—'}`,
+      `TOUCHES : ${[...e.tenus.keys()].map((b) => nom(b)).join(' ') || '—'}`,
       `STICK G : ${stick(e.sticks.gauche)}`,
       `STICK D : ${stick(e.sticks.droit)}`,
       `INPUT : ${derniere?.entree ?? '—'}`,

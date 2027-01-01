@@ -1,6 +1,6 @@
 // L'appel : le jeu nomme les deux joueurs et dit à chacun quel appareil prendre. Un appui sur ✕ et le voilà prêt.
 // Pousser à gauche ou à droite change de côté ; un appareil libre prend la place qui reste.
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone, nomBouton } from '../ui/libelles.js';
 import { CLAVIER, ECRAN } from './appareils.js';
 
 const PRETS = 700; // ms : le temps de se voir prêts tous les deux
@@ -20,7 +20,7 @@ export class Appel {
       <div class="appeles">${this.places.map(({ nom }, i) => `<button class="nav appele" type="button" data-place="${i}" data-muet>
         <em class="jeton jeton-${COTES[i]}">J${i + 1}</em><strong>${echapper(nom)}</strong><b></b><small></small></button>`).join('<i>VS</i>')}</div>
       ${note && `<p class="info note">${echapper(note)}</p>`}
-      <footer><span><kbd>✕</kbd> c’est moi, je suis prêt</span><span><kbd>◀</kbd> <kbd>▶</kbd> changer de côté</span><span><kbd>○</kbd> annuler</span></footer>`, retour);
+      <footer><span>${icone(0)} c’est moi, je suis prêt</span><span><kbd>◀</kbd> <kbd>▶</kbd> changer de côté</span><span>${icone(1)} annuler</span></footer>`, retour);
     navigation.ceder();
     menus.clic('.appele', (b) => this.confirmer(this.places[b.dataset.place], navigation.doigt ? ECRAN : CLAVIER));
     menus.vivant = (maintenant) => this.vivre(maintenant);
@@ -91,7 +91,7 @@ export class Appel {
       carte.classList.toggle('pret', pret);
       carte.classList.toggle('absent', !appareil);
       carte.querySelector('b').textContent = appareil ? this.appareils.nom(appareil) : 'Pas d’appareil';
-      carte.querySelector('small').textContent = pret ? 'Prêt !' : appareil === CLAVIER ? 'Appuyez sur Entrée' : appareil === ECRAN ? 'Touchez ici' : appareil ? 'Appuyez sur ✕' : 'Branchez une manette, puis appuyez sur ✕';
+      carte.querySelector('small').textContent = pret ? 'Prêt !' : appareil === CLAVIER ? 'Appuyez sur Entrée' : appareil === ECRAN ? 'Touchez ici' : appareil ? `Appuyez sur ${nomBouton(0)}` : `Branchez une manette, puis appuyez sur ${nomBouton(0)}`;
     });
   }
 }

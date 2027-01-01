@@ -94,7 +94,7 @@ const tremble = (point, i, graine, ampleur) => ({ x: point.x + onde(i * 0.55, gr
 // Chaque dessin reçoit à chaque image `e` : { c, coup, image, debut, x, y, sens, main, graine }, ou null
 // quand le coup est fini ; `debut` est vrai à la première image du coup. `h` : secondes écoulées.
 
-// ---------- △ : une flèche ----------
+// ---------- ✕ : une flèche ----------
 class Fleche {
   constructor(teinte) {
     this.lignes = [0, 1, 2].map(() => new Trait(teinte, 44));
@@ -148,7 +148,7 @@ class Fleche {
   }
 }
 
-// ---------- △ + côté : des pages qui défilent ----------
+// ---------- ✕ + côté : des pages qui défilent ----------
 class Pages {
   constructor(teinte) {
     this.feuilles = Array.from({ length: 4 }, () => ({ trait: new Trait(teinte, 58), papier: new THREE.Mesh(PAGE, papier()), age: Infinity }));
@@ -212,7 +212,7 @@ const papier = () => new THREE.ShaderMaterial({
   ...REGLAGES,
 });
 
-// ---------- △ + haut : une tornade de gribouillis ----------
+// ---------- ✕ + haut : une tornade de gribouillis ----------
 class Tornade {
   constructor(teinte) {
     this.traits = [0, 1, 2].map(() => new Trait(teinte, 150));
@@ -246,7 +246,7 @@ class Tornade {
   }
 }
 
-// ---------- △ + bas : les pointillés de son passage ----------
+// ---------- ✕ + bas : les pointillés de son passage ----------
 class Pointilles {
   constructor(teinte) {
     this.traits = [new Trait(teinte, 64)];

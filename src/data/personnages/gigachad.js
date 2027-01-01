@@ -75,7 +75,7 @@ export const ANIMATIONS_GIGACHAD = {
   jab3: attaque('gantD', { torsion: -44, buste: -10, tete: -6, epauleD: -58, coudeD: 98, ...fente, hancheG: 20 },
     { torsion: 42, buste: 24, avance: 0.4, epauleD: 116, coudeD: 0, epauleG: -20, coudeG: 90, ...fente }, { torsion: 14, buste: 6, epauleD: 60, coudeD: 60 }),
 
-  // Côté + □ : trois poses, et l'aura qui s'en échappe.
+  // Côté + ○ : trois poses, et l'aura qui s'en échappe.
   crabe: posture('crabe', { buste: 26, tete: -18, epauleG: 34, coudeG: 78, epauleD: 30, coudeD: 80, descente: 0.08 }),
   triceps: posture('triceps', { buste: -4, epauleG: -18, coudeG: 6, epauleD: -26, coudeD: 34, genouD: 30 }),
   abdos: posture('abdos', { buste: 10, tete: 8, epauleG: 128, coudeG: 142, epauleD: 124, coudeD: 144, hancheG: 34, genouG: 26 }),
@@ -112,7 +112,7 @@ export const ANIMATIONS_GIGACHAD = {
     preparation: { ...enLAir, buste: 34, hancheG: 100, genouG: 130, hancheD: 92, genouD: 128, epauleG: 60, coudeG: 110 }, recuperation: enLAir,
   }),
 
-  // Spéciales △.
+  // Spéciales ✕.
   arnold: posture('arnold', { buste: 22, tete: 4, epauleG: 128, coudeG: 84, epauleD: -120, coudeD: 100, ...fente, descente: 0.12 }),
   ondeAura: posture([[0, 'arnold'], [3, 'doubleBiceps']], { ...biceps, buste: -14, tete: -14 }),
   poitrine: posture('poitrine', { buste: -8, tete: 2, epauleG: 30, coudeG: 92, epauleD: 10, coudeD: 90, genouD: 30 }),
@@ -155,17 +155,17 @@ const aura = (nom, animation, duree, degats, [x, y, rayon], [xFin, yFin, rayonFi
 });
 
 const COUPS = {
-  // □ □ □ : trois coups de poing, l'autre main sur la hanche.
+  // ○ ○ ○ : trois coups de poing, l'autre main sur la hanche.
   jab1: poing('Direct du patron', 'jab1', [5, 3, 13], 4, 0.46, [64, 2.4, 0.004], { suite: 'jab2', elan: 4, etourdissement: 17, niveau: 'faible' }),
   jab2: poing('Crochet du patron', 'jab2', [5, 3, 14], 4.5, 0.48, [64, 2.4, 0.004], { suite: 'jab3', elan: 5, etourdissement: 20, niveau: 'faible' }),
   jab3: poing('Coup de massue', 'jab3', [9, 4, 22], 8, 0.56, [42, 7, 0.078], { elan: 8, niveau: 'moyen', secousse: 0.2 }),
 
-  // Côté + □, puis □ □ : chaque pose projette une petite aura.
+  // Côté + ○, puis ○ ○ : chaque pose projette une petite aura.
   crabe: aura('Crab pose', 'crabe', [7, 8, 14], 5, [0.75, 1.05, 0.44], [1.5, 1.05, 0.46], [66, 2.2, 0.004], { suite: 'triceps', elan: 4, etourdissement: 21 }),
   triceps: aura('Side triceps', 'triceps', [6, 8, 14], 5, [0.75, 1.05, 0.44], [1.65, 1.05, 0.46], [66, 2.2, 0.004], { suite: 'abdos', elan: 5, etourdissement: 23 }),
   abdos: aura('Abdominals & thigh', 'abdos', [8, 10, 22], 8, [0.75, 1.1, 0.5], [1.9, 1.1, 0.6], [40, 7, 0.082], { elan: 5, niveau: 'moyen', stand: { echelle: 0.62 } }),
 
-  // Haut + □ : l'aura le soulève de sa propre hauteur. Bas + □ : il touche des deux côtés à la fois.
+  // Haut + ○ : l'aura le soulève de sa propre hauteur. Bas + ○ : il touche des deux côtés à la fois.
   doubleBiceps: coup('Front double biceps', 'doubleBiceps', [5, 10, 20], 9, [0.05, 2.1, 0.66], [88, 7, 0.062], {
     trajet: { debut: 5, duree: 10, vx: 0, vy: 10.8, vyFin: 2 }, ascendant: true, couleur: AURA, niveau: 'moyen', stand: { socle: true, echelle: 1 },
   }),
@@ -184,21 +184,21 @@ const COUPS = {
   bicepsAir: coup('Double biceps aérien', 'bicepsAir', [7, 7, 18], 9, [0.05, 2.05, 0.66], [87, 6, 0.074], { couleur: AURA, ascendant: true, niveau: 'moyen' }),
   ecartPlonge: coup('Grand écart plongeant', 'ecartPlonge', [13, 8, 22], 12, [0.45, 0.1, 0.55], [-68, 6, 0.066], { miroir: true, couleur: AURA, niveau: 'moyen', stature: 1.1 }),
 
-  // △ seul : parade. Touché, il répond par une vague d'aura qui balaie tout devant lui.
+  // ✕ seul : parade. Touché, il répond par une vague d'aura qui balaie tout devant lui.
   arnold: coup('Arnold', 'arnold', [5, 26, 20], 0, [0, 0, 0.1], [0, 0, 0], { contre: { debut: 5, fin: 31, riposte: 'ondeAura', facteur: 1.1 }, sansZone: true, persiste: true }),
   ondeAura: coup('Vague d’aura', 'ondeAura', [4, 14, 20], 6, [0.8, 1.05, 0.85], [38, 12, 0.045], {
     zoneFin: { x: 2.5, y: 1.1, rayon: 1.3 }, onde: true, stand: { echelle: 0.9, echelleFin: 1.5 }, aura: true, bonusCharge: 0.8, intangible: [0, 14], persiste: true, couleur: AURA, niveau: 'fort', secousse: 0.3,
   }),
-  // △ + côté : plus la charge est longue, plus l'aura est claire, forte, et va loin.
+  // ✕ + côté : plus la charge est longue, plus l'aura est claire, forte, et va loin.
   poitrine: aura('Side chest', 'poitrine', [14, 18, 22], 9, [0.8, 1.05, 0.55], [2.7, 1.05, 0.6], [40, 6.5, 0.07], {
     charge: true, chargeTouche: 'speciale', bonusCharge: 1, zoneCharge: { x: 1.1, y: 0.05, rayon: 0.25 }, aura: true, persiste: true, niveau: 'fort', secousse: 0.25, stand: { echelle: 0.86 },
   }),
-  // △ + haut : on garde △ pour orienter le bras, puis il s'envole dans cette direction.
+  // ✕ + haut : on garde ✕ pour orienter le bras, puis il s'envole dans cette direction.
   archer: coup('Archer', 'archer', [10, 16, 18], 9, [0, 0, 0.6], [0, 6.5, 0.066], {
     vise: { max: 50, angle: 68, portee: 0.72 }, trajet: { debut: 10, vitesse: 15.5, duree: 16 }, chargeTouche: 'speciale', bonusCharge: 0.5, aura: true,
     uneFois: true, chuteLibre: true, persiste: true, couleur: AURA, niveau: 'moyen',
   }),
-  // △ + bas : les doigts sous le menton, il laisse monter son aura.
+  // ✕ + bas : les doigts sous le menton, il laisse monter son aura.
   menton: coup('Aura farming', 'menton', [12, 8, 12], 0, [0, 0, 0.1], [0, 0, 0], { recolte: 0.55, chargeTouche: 'speciale', sansZone: true, persiste: true }),
 
   // Smash Final : s'il touche, toutes les poses y passent, en géant.
@@ -224,13 +224,13 @@ export const MOVESET_GIGACHAD = {
     vitesseSaut: 11.9, vitesseDoubleSaut: 10.8, accelerationAir: 90, frictionAir: 38, accelerationProjete: 32, frictionProjete: 9, poids: 1.22,
   },
   mecaniques: { marche: true, accroupi: true, esquives: true, rebord: true, miseAuSol: true, chuteRapide: true, petitSaut: true, regardAerien: true },
-  // Ne monte qu'en gardant △ + bas. Pleine, elle se dépense en trois spéciales à pleine puissance, sans charge.
+  // Ne monte qu'en gardant ✕ + bas. Pleine, elle se dépense en trois spéciales à pleine puissance, sans charge.
   jauge: { genre: 'aura', nom: 'Jauge d’aura', parts: 3 },
   coups: COUPS,
   commandes: {
     sol: {
       rapide: { neutre: 'jab1', avant: 'crabe', haut: 'doubleBiceps', bas: 'grandEcart' },
-      // L1 : les mêmes poses sans avoir à doser l'inclinaison du stick.
+      // R1 : les mêmes poses sans avoir à doser l'inclinaison du stick.
       puissante: { neutre: 'crabe', haut: 'doubleBiceps', bas: 'grandEcart' },
     },
     course: 'epaule',

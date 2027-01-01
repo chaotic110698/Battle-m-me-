@@ -8,7 +8,7 @@ import { NOMBRE_TEINTES } from '../data/teintes.js';
 import { REGLES_PAR_DEFAUT } from '../data/regles.js';
 import { sauverReglages } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone } from '../ui/libelles.js';
 import { TEXTE, bouton, cartes, pluriel } from './briques.js';
 import { Feuille } from './feuille.js';
 import { ecrire, lire } from './memoire.js';
@@ -117,7 +117,7 @@ export class Tournois {
     menus.afficher('ecran commun inscription', `${menus.entete('Qui joue ?')}
       <div class="volets">${saisie.html}<section class="inscrits"><h3></h3><div class="noms"></div><div class="connus"></div>
         <p class="info manque"></p><button class="nav gros suite" type="button">Continuer</button></section></div>
-      <footer><span><kbd>✕</kbd> choisir</span>${saisie.aide}<span>Choisissez un nom de la liste pour le retirer</span></footer>`, retour, '.lettres .nav');
+      <footer><span>${icone(0)} choisir</span>${saisie.aide}<span>Choisissez un nom de la liste pour le retirer</span></footer>`, retour, '.lettres .nav');
     const { racine } = menus;
     const [noms, venus] = [racine.querySelector('.noms'), racine.querySelector('.connus')];
     this.majInscrits = () => {
@@ -231,7 +231,7 @@ export class Tournois {
     return `<header><button class="nav retour" type="button" data-retour>◀ ${court}</button><h2>${phase(this.actuel.tournoi)}</h2>
         <nav class="onglets">${Object.entries(onglets).map(([o, nom]) => `<button class="nav onglet${o === vue.onglet ? ' actif' : ''}" type="button" data-onglet="${o}">${nom}</button>`).join('')}</nav></header>
       <div class="volets"><section class="volet">${volet}</section>${corps}</div>
-      <footer><span><kbd>✕</kbd> choisir</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de page</span><span><kbd>○</kbd> ${long}</span></footer>`;
+      <footer><span>${icone(0)} choisir</span><span>${icone(4)} ${icone(5)} changer de page</span><span>${icone(1)} ${long}</span></footer>`;
   }
 
   tableau(prefere = '[data-a]') {
@@ -424,7 +424,7 @@ export class Tournois {
       },
     });
     menus.afficher('ecran commun inscription renommer', `${menus.entete('Changer de pseudo')}<div class="volets">${saisie.html}</div>
-      <footer><span><kbd>✕</kbd> choisir</span>${saisie.aide}<span><kbd>○</kbd> annuler</span></footer>`, retour, '.lettres .nav');
+      <footer><span>${icone(0)} choisir</span>${saisie.aide}<span>${icone(1)} annuler</span></footer>`, retour, '.lettres .nav');
     saisie.brancher();
   }
 

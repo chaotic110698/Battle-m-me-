@@ -14,7 +14,7 @@ const { coups, commandes } = moveset;
 const nom = (id) => coups[id].nom;
 const SPECIALES = ['traitDeGenie', 'flipbook', 'gribouillis', 'gomme', 'finalRuee', 'finalRatures', 'finalPoint'];
 
-test('△ : quatre spéciales et un Smash Final, annoncés dans la liste des coups', () => {
+test('✕ : quatre spéciales et un Smash Final, annoncés dans la liste des coups', () => {
   assert.deepEqual(capacitesDe(moveset).filter((id) => /SPECIAL|SMASH/.test(id)), ['NEUTRAL_SPECIAL', 'SIDE_SPECIAL', 'UP_SPECIAL', 'DOWN_SPECIAL', 'FINAL_SMASH']);
   const { lignes } = listeDesCoups(personnage('stickman'), reglagesParDefaut().manette).find((s) => s.titre.startsWith('Attaques spéciales'));
   for (const id of Object.values(commandes.speciale)) assert.ok(lignes.some((l) => l.nom.startsWith(nom(id))), nom(id));
@@ -24,10 +24,10 @@ test('△ : quatre spéciales et un Smash Final, annoncés dans la liste des cou
   }
 });
 
-test('△ : la flèche part loin devant lui et s’arrête dans la première cible', () => {
+test('✕ : la flèche part loin devant lui et s’arrête dans la première cible', () => {
   const tirer = (xm, images = 3) => {
     const b = banc('stickman', { adversaire: 'boxeur' }, { x: 0, xm });
-    b.jouer({ b: ['triangle'] }, images);
+    b.jouer({ b: ['croix'] }, images);
     b.jouer(null, 60);
     return b;
   };
@@ -43,10 +43,10 @@ test('△ : la flèche part loin devant lui et s’arrête dans la première cib
   assert.ok(charge.m.pourcentage > tirer(2.5).m.pourcentage * 1.8, 'et frappe bien plus fort');
 });
 
-test('△ + côté : quatre pages, quatre coups, vers la droite comme vers la gauche', () => {
+test('✕ + côté : quatre pages, quatre coups, vers la droite comme vers la gauche', () => {
   for (const sens of [1, -1]) {
     const b = banc('stickman', { adversaire: 'boxeur' }, { x: 0, xm: 1.2 * sens, sens });
-    b.appuyer('triangle', { g: [sens, 0] });
+    b.appuyer('croix', { g: [sens, 0] });
     b.jouer(null, 60);
     assert.deepEqual(b.lances, [nom('flipbook')]);
     assert.equal(b.coups().length, 4);
@@ -55,21 +55,21 @@ test('△ + côté : quatre pages, quatre coups, vers la droite comme vers la ga
   }
 });
 
-test('△ + haut : la tornade l’emporte haut, une fois par saut, puis il retombe sans défense', () => {
+test('✕ + haut : la tornade l’emporte haut, une fois par saut, puis il retombe sans défense', () => {
   const b = banc('stickman', { adversaire: 'boxeur' }, { x: 0, xm: 0.5 });
-  b.appuyer('triangle', { g: [0, 1] });
+  b.appuyer('croix', { g: [0, 1] });
   let haut = 0;
   b.jusqua(() => { haut = Math.max(haut, b.j.y); return b.j.etat === 'chuteLibre'; }, 90);
   assert.ok(haut > 4 && haut < 5.2, `monté de ${haut} m`);
   assert.ok(b.coups().length >= 5 && b.m.y > 2, 'la cible monte avec lui');
-  b.appuyer('triangle', { g: [0, 1] });
+  b.appuyer('croix', { g: [0, 1] });
   assert.equal(b.j.etat, 'chuteLibre');
 });
 
-test('△ + bas : il s’efface, traverse l’adversaire et frappe dans son dos', () => {
+test('✕ + bas : il s’efface, traverse l’adversaire et frappe dans son dos', () => {
   for (const sens of [1, -1]) {
     const b = banc('stickman', { adversaire: 'boxeur' }, { x: 0, xm: 1.3 * sens, sens });
-    b.appuyer('triangle', { g: [0, -1] });
+    b.appuyer('croix', { g: [0, -1] });
     assert.deepEqual(b.lances, [nom('gomme')]);
     const { efface, trajet, intangible } = coups.gomme;
     b.jusqua(() => b.j.action.image >= efface[0], 30);
@@ -100,7 +100,7 @@ test('△ + bas : il s’efface, traverse l’adversaire et frappe dans son dos'
 test('Smash Final : le trait doit toucher, puis les ratures, puis le point', () => {
   const b = banc('stickman', { adversaire: 'boxeur' }, { x: -1, xm: 1 });
   b.j.donnerSmashFinal();
-  b.appuyer('triangle');
+  b.appuyer('croix');
   assert.ok(b.commandesVues.includes('FINAL_SMASH'));
   b.jusqua(() => b.compte('ultime') === 1, 80);
   const dessins = new Set();
@@ -111,7 +111,7 @@ test('Smash Final : le trait doit toucher, puis les ratures, puis le point', () 
 
   const rate = banc('stickman', { adversaire: 'boxeur' }, { x: -6, xm: 7 });
   rate.j.donnerSmashFinal();
-  rate.appuyer('triangle');
+  rate.appuyer('croix');
   rate.jouer(null, 90);
   assert.equal(rate.compte('ultime'), 0);
   assert.equal(rate.m.pourcentage, 0);
@@ -162,12 +162,12 @@ test('crayon : chaque coup laisse un dessin qui le suit, puis s’efface', () =>
   }
 });
 
-test('au rebord : □ le fait remonter en balayant l’adversaire qui l’attendait', () => {
+test('au rebord : ○ le fait remonter en balayant l’adversaire qui l’attendait', () => {
   const b = banc('stickman', { adversaire: 'boxeur' });
   b.placer({ x: BORD + 0.6, y: 1.5, sens: -1, xm: BORD - 1.4 });
   b.jusqua(() => b.j.rebord, 60);
   b.jouer(null, 14);
-  b.appuyer('carre');
+  b.appuyer('rond');
   b.jouer(null, 40);
   assert.deepEqual(b.lances, [nom('retourLigne')]);
   assert.equal(b.coups().length, 1);

@@ -27,19 +27,19 @@
 // prolonge    : { max, gain, puissance } l'élan dure tant que le stick reste poussé vers l'avant, au plus `max` images ; il
 //               gagne alors jusqu'à `gain` en vitesse et `puissance` en force ; toucher quelqu'un y met fin. `glisse` : freinage (m/s²) après l'élan.
 // transport   : { image, x, y, vy } à cette image, il est d'un coup `y` m plus haut, et jusqu'à `x` m du côté du stick.
-// boucle      : { max, sortie } recommence tant que □ est tenu ou martelé (△ tenu, pour une spéciale).
-// maintien, martele : coup lancé si □ reste tenu, ou s'il est appuyé très vite plusieurs fois.
+// boucle      : { max, sortie } recommence tant que ○ est tenu ou martelé (✕ tenu, pour une spéciale).
+// maintien, martele : coup lancé si ○ reste tenu, ou s'il est appuyé très vite plusieurs fois.
 // suite       : peut dépendre de la direction { neutre, haut, bas } ; fenetreSuite : [début, fin[.
-// chargeTouche: 'speciale' si la charge se fait avec △ ; bonusCharge : puissance ajoutée au maximum.
+// chargeTouche: 'speciale' si la charge se fait avec ✕ ; bonusCharge : puissance ajoutée au maximum.
 // uneFois     : une seule fois par saut. chuteLibre : plus d'action jusqu'au sol ensuite.
 // suspend     : vitesse verticale minimale en l'air. persiste : l'atterrissage n'interrompt pas.
 // degatsBouclier, chargeBouclier : points de bouclier retirés. briseGarde : passe à travers.
 // recharge    : images avant de pouvoir refaire ce coup spécial ; `etiquette` : le nom, très court, de sa jauge à l'écran.
 // declenche, fige, enchaine, ultime : étapes d'une attaque ultime ; `titre` : son nom s'affiche quand elle commence à frapper.
 // zoneCharge  : ce que la charge ajoute à la zone d'arrivée, quand elle est complète.
-// vise        : { max, angle, portee } on garde △ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
+// vise        : { max, angle, portee } on garde ✕ jusqu'à `max` images pour orienter le coup au stick ; il part de `angle`
 //               si le stick est au repos, et frappe à `portee` m de l'épaule. Le trajet se règle alors avec `vitesse`.
-// tient       : le geste reste en place tant que △ est tenu, au plus ce nombre d'images.
+// tient       : le geste reste en place tant que ✕ est tenu, au plus ce nombre d'images.
 // trebuche    : celui qui est touché debout sur le sol tombe. pesanteur : { portee, force } ceux qui sont en l'air autour
 //               de lui tombent plus vite (m/s de plus à chaque image) pendant qu'il frappe.
 // devie       : { rayon, parImage, max } les tirs adverses, jusqu'à ce rayon, s'inclinent vers le haut en passant dans la
@@ -57,7 +57,7 @@
 //               `traverse` : il passe au travers des tirs jusqu'à ce rayon. `lumiere` : le temps ralenti ne le freine pas.
 //               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js) ;
 //               un trou noir si rien n'est dit.
-// recolte     : jauge gagnée à chaque image où △ reste tenu. aura : part à pleine puissance si la jauge est pleine.
+// recolte     : jauge gagnée à chaque image où ✕ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
 // sons        : [[image, nom], …] sons propres au coup (src/son.js).
 // efface      : [début, fin] images où le corps est gommé (visuel ; `intangible` dit s'il peut être touché).

@@ -70,13 +70,13 @@ test('une seule partie compte : jamais lame et pointe ensemble', () => {
   }
 });
 
-test('□ □ : deux tailles ; un seul appui n’en donne qu’une', () => {
+test('○ ○ : deux tailles ; un seul appui n’en donne qu’une', () => {
   const un = banc('epeiste');
-  un.appuyer('carre');
+  un.appuyer('rond');
   un.jouer(null, 50);
   assert.deepEqual(un.lances, [nom('taille1')]);
   const deux = banc('epeiste');
-  deux.appuyer('carre'); deux.jouer(null, 5); deux.appuyer('carre'); deux.jouer(null, 60);
+  deux.appuyer('rond'); deux.jouer(null, 5); deux.appuyer('rond'); deux.jouer(null, 60);
   assert.deepEqual(deux.lances, [nom('taille1'), nom('taille2')]);
   assert.equal(deux.coups().length, 2);
 });
@@ -160,7 +160,7 @@ test('perce-bouclier : il vide le bouclier selon ce qu’il en reste, et ne boug
   const contre = (points, charge) => {
     const b = banc('epeiste', {}, { x: -0.7, xm: 0.7 });
     b.m.bouclier = points;
-    b.jouer({ b: ['triangle'] }, 3 + charge, GARDE);
+    b.jouer({ b: ['croix'] }, 3 + charge, GARDE);
     const x = b.j.x;
     assert.ok(charge === 0 || Math.abs(x + 0.7) < 0.05, 'immobile pendant la charge');
     b.jouer(null, 40, GARDE);
@@ -177,7 +177,7 @@ test('perce-bouclier : il vide le bouclier selon ce qu’il en reste, et ne boug
   // Sans bouclier, il frappe normalement, plus fort une fois chargé.
   const direct = (charge) => {
     const b = banc('epeiste', {}, { x: -0.9, xm: 0.9 });
-    b.jouer({ b: ['triangle'] }, 15 + charge);
+    b.jouer({ b: ['croix'] }, 15 + charge);
     b.jouer(null, 40);
     const { degats, pointe } = coups.perce;
     return b.m.pourcentage / { poignee: degats * 0.85, lame: degats, pointe: pointe.degats }[b.coups()[0].partie];
@@ -191,10 +191,10 @@ test('perce-bouclier : il vide le bouclier selon ce qu’il en reste, et ne boug
 const VERS = { n: [0, 0], h: [0, 1], b: [0, -1] };
 function danser(suite, { delai = 6, xm = 0.7 } = {}) {
   const b = banc('epeiste', {}, { x: -0.7, xm });
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   for (const pas of suite) {
     b.jouer({ g: VERS[pas] }, delai);
-    b.appuyer('triangle', { g: VERS[pas] });
+    b.appuyer('croix', { g: VERS[pas] });
   }
   b.jouer(null, 90);
   return b;
@@ -220,38 +220,38 @@ test('danse des lames : les 27 combinaisons de directions donnent les bons pas',
 test('danse des lames : quatre pas au plus, et seulement si l’on rappuie à temps', () => {
   assert.equal(danser('nnnnn').lances.filter((n) => n.startsWith('Danse')).length >= 4, true);
   const cinq = banc('epeiste', {}, { x: -0.7, xm: 0.7 });
-  cinq.appuyer('triangle', { g: [1, 0] });
-  for (let i = 0; i < 3; i += 1) { cinq.jouer(null, 6); cinq.appuyer('triangle'); }
+  cinq.appuyer('croix', { g: [1, 0] });
+  for (let i = 0; i < 3; i += 1) { cinq.jouer(null, 6); cinq.appuyer('croix'); }
   assert.equal(coups.danse4.suite, undefined, 'le quatrième pas termine la danse');
   // Trop tard : la danse s'arrête au premier pas.
   const tard = banc('epeiste', {}, { x: -0.7, xm: 5 });
-  tard.appuyer('triangle', { g: [1, 0] });
+  tard.appuyer('croix', { g: [1, 0] });
   tard.jouer(null, 45);
   assert.deepEqual(tard.lances, [nom('danse1')]);
   assert.equal(tard.coup, null);
   const court = banc('epeiste', {}, { x: -0.7, xm: 5 });
-  court.appuyer('triangle', { g: [1, 0] });
+  court.appuyer('croix', { g: [1, 0] });
   court.jouer(null, 6);
-  court.appuyer('triangle');
+  court.appuyer('croix');
   court.jouer(null, 50);
   assert.equal(court.lances.length, 2, 'on peut s’arrêter après chaque pas');
 });
 
 test('danse des lames : elle marche aussi en l’air, et ne retient la chute qu’une fois', () => {
   const b = banc('epeiste').enLAir({ y: 11, vy: -4 });
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   b.jusqua(() => b.j.vy > 0, 20);
   b.jusqua(() => !b.j.action, 60);
   b.j.y = 11;
   b.j.vy = -8;
-  b.appuyer('triangle', { g: [1, 0] });
+  b.appuyer('croix', { g: [1, 0] });
   b.jouer(null, 6);
   assert.ok(b.j.vy < -8, 'la deuxième danse ne freine plus');
 });
 
 test('envolée tranchante : sert à remonter, le premier contact est le plus fort', () => {
   const sol = banc('epeiste', {}, { x: -2.3, xm: -1.4 });
-  sol.appuyer('triangle', { g: [0, 1] });
+  sol.appuyer('croix', { g: [0, 1] });
   assert.equal(sol.coup, nom('envolee'));
   sol.jouer(null, 40);
   proche(sol.m.pourcentage, 11);
@@ -267,11 +267,11 @@ test('envolée tranchante : sert à remonter, le premier contact est le plus for
   // Depuis le bas du terrain, on rattrape la plateforme.
   const chute = banc('epeiste', {}, { xm: 0 });
   chute.placer({ x: BORD + 1.3, y: -3.4, sens: -1, xm: 0 });
-  chute.jouer({ b: ['triangle'], g: [-0.4, 0.9] }, 3);
+  chute.jouer({ b: ['croix'], g: [-0.4, 0.9] }, 3);
   chute.jusqua(() => chute.j.rebord || chute.j.sol, 120, { g: [-1, 0] });
   // Orientée du mauvais côté, la spéciale suit quand même le stick.
   const dos = banc('epeiste', {}, { x: 0, xm: 7 });
-  dos.appuyer('triangle', { g: [-0.4, 0.9] });
+  dos.appuyer('croix', { g: [-0.4, 0.9] });
   assert.equal(dos.j.sens, -1);
 });
 
@@ -305,7 +305,7 @@ test('parade : elle renvoie le coup, plus fort, et punit si elle est ratée', ()
 test('Smash Final : la charge touche, puis un seul coup énorme et le salut', () => {
   const b = banc('epeiste', {}, { x: -3, xm: 2, pct: 30 });
   b.j.donnerSmashFinal();
-  b.appuyer('triangle');
+  b.appuyer('croix');
   assert.equal(b.coup, nom('elanCritique'));
   b.jusqua(() => b.compte('ultime') === 1, 60);
   b.jusqua(() => b.coups((e) => e.critique).length === 1, 60);
@@ -344,7 +344,7 @@ test('pas de super-armure : un coup reçu interrompt son attaque', () => {
 });
 
 test('les combattants s’affrontent dans tous les sens, sans erreur ni valeur perdue', () => {
-  const boutons = ['carre', 'triangle', 'croix', 'l1', 'r1', 'r2'];
+  const boutons = ['rond', 'croix', 'carre', 'r1', 'l1', 'r2'];
   let graine = 7;
   const hasard = () => { graine = (graine * 16807) % 2147483647; return graine / 2147483647; };
   for (const { id: a } of PERSONNAGES) {

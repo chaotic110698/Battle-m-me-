@@ -6,7 +6,11 @@ import { Manettes, manettes } from '../src/input/manettes.js';
 import { Manette } from '../src/input/manette.js';
 import { Assistant, ETAPES } from '../src/input/assistant.js';
 import { CommandesJoueur } from '../src/input/commandes.js';
-import { reglagesParDefaut } from '../src/reglages.js';
+import { chargerReglages, reglagesParDefaut } from '../src/reglages.js';
+import { STYLES, reconnaitre, stylesPour } from '../src/data/manettes.js';
+import { icone, montrerStyles, nomBouton } from '../src/ui/libelles.js';
+import { listeDesCoups } from '../src/ui/coups.js';
+import { personnage } from '../src/data/personnages.js';
 
 const pad = ({ id = 'DualSense Wireless Controller', mapping = '', index = 0, axes, boutons }) => ({
   id, mapping, index, connected: true, axes: [...axes], buttons: Array.from({ length: boutons }, () => ({ pressed: false, value: 0 })),
@@ -102,9 +106,9 @@ test('une manette fantôme en tête de liste n’empêche pas de jouer avec la v
     assert.equal(commandes.intentions().smashAppui, null, 'une gâchette au repos ne vaut pas un smash');
     manette.vider();
     vraie.axes[0] = 0;
-    vraie.buttons[1].pressed = true;
+    vraie.buttons[0].pressed = true;
     manette.lire();
-    assert.equal(commandes.intentions().saut, true, '✕ fait sauter');
+    assert.equal(commandes.intentions().saut, true, '□ fait sauter');
   });
 });
 
@@ -235,4 +239,52 @@ test('sans manette, ou si le navigateur refuse l’accès, rien ne casse', () =>
   Object.defineProperty(globalThis, 'navigator', origine);
   assert.deepEqual(m.liste, []);
   assert.ok(manettes instanceof Manettes);
+});
+
+test('boutons par défaut : la même place sur PS5, Xbox et Switch', () => {
+  const { manette } = reglagesParDefaut();
+  const noms = (style) => ['rapide', 'speciale', 'saut', 'saut2', 'saisie', 'puissante'].map((action) => STYLES[style].boutons[manette[action][0]]).join(' ');
+  assert.equal(noms('ps5'), '○ ✕ □ △ L1 R1');
+  assert.equal(noms('xbox'), 'B A X Y LB RB');
+  assert.equal(noms('switch'), 'A B Y X L R');
+  assert.equal(noms('gamecube'), 'A B Y X Z ZL', 'A frappe, B fait les spéciales, X et Y sautent, Z saisit');
+  for (const { boutons } of Object.values(STYLES)) assert.equal(new Set(boutons).size, 18, 'aucun nom manquant ou en double');
+});
+
+test('qui avait gardé les anciens boutons par défaut reçoit les nouveaux, une seule fois', () => {
+  const lire = (reglages) => chargerReglages({ getItem: () => JSON.stringify(reglages) }).manette;
+  const defaut = reglagesParDefaut();
+  const anciens = { ...defaut.manette, saut: [0], saut2: [1], rapide: [2], speciale: [3], puissante: [4], saisie: [5] };
+  assert.deepEqual(lire({ manette: anciens }), defaut.manette);
+  assert.deepEqual(lire({ manette: { ...anciens, sprint: [11] } }), { ...defaut.manette, sprint: [11] }, 'le reste ne bouge pas');
+  const choisis = { ...anciens, rapide: [3], speciale: [2] };
+  assert.deepEqual(lire({ manette: choisis }), choisis, 'des boutons choisis sont gardés');
+  assert.deepEqual(lire({ manette: anciens, dispositionManette: 2 }), anciens, 'remis exprès comme avant, ils le restent');
+});
+
+test('le style montré suit la manette branchée, sauf si on en a choisi un', () => {
+  for (const [id, style] of [
+    ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)', 'ps5'], ['Xbox 360 Controller (XInput STANDARD GAMEPAD)', 'xbox'],
+    ['045e-0b13-Xbox Wireless Controller', 'xbox'], ['Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)', 'switch'], ['Manette inconnue', 'ps5'],
+  ]) assert.equal(reconnaitre(id), style, id);
+  const auto = { styleManette: 'auto', styleVirtuelle: 'auto' };
+  assert.deepEqual(stylesPour(auto, 'Xbox 360 Controller'), { menus: 'xbox', virtuelle: 'xbox', combat: 'xbox' });
+  assert.deepEqual(stylesPour({ ...auto, styleManette: 'switch' }, 'Xbox 360 Controller').menus, 'switch');
+  const cube = { styleManette: 'xbox', styleVirtuelle: 'gamecube' };
+  assert.deepEqual(stylesPour(cube, null, true), { menus: 'xbox', virtuelle: 'gamecube', combat: 'gamecube' });
+  assert.equal(stylesPour(cube, 'DualSense', true).combat, 'xbox', 'une vraie manette en main passe avant');
+  assert.equal(stylesPour({ styleManette: 'oups', styleVirtuelle: 'oups' }).virtuelle, 'ps5', 'un réglage abîmé ne casse rien');
+});
+
+test('les écrans et la liste des coups parlent de la manette montrée', () => {
+  const { manette } = reglagesParDefaut();
+  const premiers = () => listeDesCoups(personnage('boxeur'), manette)[0].lignes[0].commande;
+  assert.equal(premiers(), '○ ○ ○');
+  assert.equal(montrerStyles({ menus: 'xbox', virtuelle: 'gamecube', combat: 'gamecube' }, null), true);
+  assert.equal(montrerStyles({ menus: 'xbox', virtuelle: 'gamecube', combat: 'gamecube' }, null), false);
+  assert.equal(nomBouton(0), 'A');
+  assert.match(icone(1), />B</);
+  assert.match(icone(1, true), />A</);
+  assert.equal(premiers(), 'A A A');
+  montrerStyles(stylesPour({}), null);
 });

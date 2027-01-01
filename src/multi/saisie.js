@@ -1,6 +1,6 @@
 // Écrire un pseudo ou un code à la manette, au doigt, à la souris ou au clavier. La grille de lettres est dans le jeu : le
 // clavier du téléphone, qui cacherait la moitié de l'écran, ne s'ouvre jamais.
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone } from '../ui/libelles.js';
 import { LONGUEUR, joli, propre } from './pseudos.js';
 
 // Ce qu'on écrit. `net` : ce qui reste d'une frappe en cours ; `beau` : le texte tel qu'on le retient ; `cases` : autant de
@@ -26,7 +26,7 @@ export class Saisie {
 
   // Pour le pied de l'écran.
   get aide() {
-    return `<span><kbd>L1</kbd> effacer</span>${this.genre.cases ? '' : `<span><kbd>R1</kbd> ${this.bouton.toLowerCase()}</span>`}`;
+    return `<span>${icone(4)} effacer</span>${this.genre.cases ? '' : `<span>${icone(5)} ${this.bouton.toLowerCase()}</span>`}`;
   }
 
   // Une fois l'écran affiché.

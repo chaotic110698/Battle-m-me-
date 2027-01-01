@@ -36,15 +36,15 @@ test('un moveset mal écrit est refusé au démarrage', () => {
 
 // Commande → coup, pour tous les personnages au jeu complet.
 const AU_SOL = [
-  ['□', 'carre', [0, 0], { boxeur: 'jab1', epeiste: 'taille1', gigachad: 'jab1', hawking: 'bras1', tesla: 'direct', einstein: 'coude' }, 'JAB'],
-  ['→ léger + □', 'carre', [0.5, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }, 'FORWARD_TILT'],
-  ['↑ léger + □', 'carre', [0, 0.5], { boxeur: 'tiltHaut', epeiste: 'hautTilt', gigachad: 'doubleBiceps', hawking: 'crunch', tesla: 'verticale', einstein: 'ascenseur' }, 'UP_TILT'],
-  ['↓ léger + □', 'carre', [0, -0.5], { boxeur: 'tiltBas', epeiste: 'basTilt', gigachad: 'grandEcart', hawking: 'decollage', tesla: 'champ', einstein: 'equivalence' }, 'DOWN_TILT'],
-  ['L1', 'l1', [0, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }],
-  ['△', 'triangle', [0, 0], { boxeur: 'ruee', epeiste: 'perce', gigachad: 'arnold', hawking: 'trouNoir', tesla: 'bobine', einstein: 'photoelectrique' }, 'NEUTRAL_SPECIAL'],
-  ['→ + △', 'triangle', [1, 0], { boxeur: 'bondi', epeiste: 'danse1', gigachad: 'poitrine', hawking: 'rafale', tesla: 'impulsions', einstein: 'relativite' }, 'SIDE_SPECIAL'],
-  ['↑ + △', 'triangle', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension', einstein: 'repli' }, 'UP_SPECIAL'],
-  ['↓ + △', 'triangle', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome', einstein: 'dilatation' }, 'DOWN_SPECIAL'],
+  ['○', 'rond', [0, 0], { boxeur: 'jab1', epeiste: 'taille1', gigachad: 'jab1', hawking: 'bras1', tesla: 'direct', einstein: 'coude' }, 'JAB'],
+  ['→ léger + ○', 'rond', [0.5, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }, 'FORWARD_TILT'],
+  ['↑ léger + ○', 'rond', [0, 0.5], { boxeur: 'tiltHaut', epeiste: 'hautTilt', gigachad: 'doubleBiceps', hawking: 'crunch', tesla: 'verticale', einstein: 'ascenseur' }, 'UP_TILT'],
+  ['↓ léger + ○', 'rond', [0, -0.5], { boxeur: 'tiltBas', epeiste: 'basTilt', gigachad: 'grandEcart', hawking: 'decollage', tesla: 'champ', einstein: 'equivalence' }, 'DOWN_TILT'],
+  ['R1', 'r1', [0, 0], { boxeur: 'tiltCote', epeiste: 'coteTilt', gigachad: 'crabe', hawking: 'allonge1', tesla: 'arc', einstein: 'courbure' }],
+  ['✕', 'croix', [0, 0], { boxeur: 'ruee', epeiste: 'perce', gigachad: 'arnold', hawking: 'trouNoir', tesla: 'bobine', einstein: 'photoelectrique' }, 'NEUTRAL_SPECIAL'],
+  ['→ + ✕', 'croix', [1, 0], { boxeur: 'bondi', epeiste: 'danse1', gigachad: 'poitrine', hawking: 'rafale', tesla: 'impulsions', einstein: 'relativite' }, 'SIDE_SPECIAL'],
+  ['↑ + ✕', 'croix', [0, 1], { boxeur: 'ascension', epeiste: 'envolee', gigachad: 'archer', hawking: 'propulsion', tesla: 'ascension', einstein: 'repli' }, 'UP_SPECIAL'],
+  ['↓ + ✕', 'croix', [0, -1], { boxeur: 'esquiveContre', epeiste: 'parade', gigachad: 'menton', hawking: 'horizon', tesla: 'dome', einstein: 'dilatation' }, 'DOWN_SPECIAL'],
 ];
 // Ces trois mécaniques sont celles de tout le monde.
 for (const { id } of PERSONNAGES) {
@@ -56,12 +56,12 @@ for (const { id } of PERSONNAGES) {
       for (let i = 0; i < 120; i += 1) { b.jouer(entrees.at(-1)[0]); haut = Math.max(haut, b.j.y); }
       return haut;
     };
-    const complet = sommet([[{ b: ['croix'] }, 20]]);
-    const petit = sommet([[{ b: ['croix'] }, 2], [null, 1]]);
-    const auto = sommet([[{ b: ['croix', 'rond'] }, 10]]);
+    const complet = sommet([[{ b: ['carre'] }, 20]]);
+    const petit = sommet([[{ b: ['carre'] }, 2], [null, 1]]);
+    const auto = sommet([[{ b: ['carre', 'triangle'] }, 10]]);
     assert.ok(petit < complet * 0.62, `${petit} contre ${complet}`);
     assert.ok(auto < complet * 0.62, 'les deux boutons ensemble : petit saut');
-    const double = sommet([[{ b: ['croix'] }, 14], [null, 2], [{ b: ['rond'] }, 14], [null, 1]]);
+    const double = sommet([[{ b: ['carre'] }, 14], [null, 2], [{ b: ['triangle'] }, 14], [null, 1]]);
     assert.ok(double > complet * 1.3);
   });
 
@@ -98,14 +98,14 @@ for (const { id } of PERSONNAGES) {
     monter.jouer({ g: [-1, 0] }, 30);
     assert.ok(monter.j.sol && monter.j.y === 0);
     const attaque = accroche();
-    attaque.appuyer('carre');
+    attaque.appuyer('rond');
     attaque.jusqua(() => attaque.coup, 30);
     assert.equal(attaque.coup, nomDe(id, personnage(id).moveset.commandes.releve));
     const roulade = accroche();
     roulade.jouer({ b: ['r2'] }, 2);
     roulade.jusqua(() => roulade.j.roulade, 30);
     const saut = accroche();
-    saut.appuyer('croix');
+    saut.appuyer('carre');
     assert.ok(!saut.j.rebord && saut.j.vy > 5);
     const lacher = accroche();
     lacher.jouer({ g: [0, -1] }, 2);
@@ -119,17 +119,17 @@ for (const id of NOUVEAUX) {
   test(`${id} : chaque commande au sol donne le bon coup`, () => {
     for (const [nom, bouton, g, attendu, commande] of AU_SOL) {
       const b = banc(id, {}, { xm: 5 });
-      b.jouer({ g }, bouton === 'carre' ? 10 : 2);
+      b.jouer({ g }, bouton === 'rond' ? 10 : 2);
       b.appuyer(bouton, { g });
       assert.deepEqual(b.lances, [nomDe(id, attendu[id])], nom);
       if (commande) assert.ok(b.commandesVues.includes(commande), `${nom} : ${b.commandesVues}`);
     }
   });
 
-  test(`${id} : attaque en course et smash, au stick droit comme avec □`, () => {
+  test(`${id} : attaque en course et smash, au stick droit comme avec ○`, () => {
     const course = banc(id, {}, { x: -6, xm: 7 });
     course.jouer({ g: [1, 0] }, 25);
-    course.appuyer('carre', { g: [1, 0] });
+    course.appuyer('rond', { g: [1, 0] });
     assert.deepEqual(course.lances, [nomDe(id, commandesDe(id).course)]);
     assert.ok(course.commandesVues.includes('DASH_ATTACK'));
 
@@ -141,8 +141,8 @@ for (const id of NOUVEAUX) {
       assert.equal(stick.j.sens, sens);
       const bouton = banc(id, {}, { xm: 5 });
       bouton.jouer({ g: d }, 2);
-      bouton.appuyer('carre', { g: d });
-      assert.equal(bouton.coup, nomDe(id, coup), 'geste rapide + □');
+      bouton.appuyer('rond', { g: d });
+      assert.equal(bouton.coup, nomDe(id, coup), 'geste rapide + ○');
     }
   });
 
@@ -153,7 +153,7 @@ for (const id of NOUVEAUX) {
         const coup = commandesDe(id).air.rapide[direction];
         const b = banc(id).enLAir({ sens });
         b.jouer({ g: [x * sens, y] }, 3); // dériver en arrière ne retourne pas le personnage
-        b.appuyer('carre', { g: [x * sens, y] });
+        b.appuyer('rond', { g: [x * sens, y] });
         assert.equal(b.lances[0], nomDe(id, coup), `${coup}, regard ${sens}`);
         assert.ok(b.commandesVues.includes(commande), commande);
         const droit = banc(id).enLAir({ sens });
@@ -170,10 +170,10 @@ for (const id of NOUVEAUX) {
     const cas = { avant: [1, 0], arriere: [-1, 0], haut: [0, 1], bas: [0, -1] };
     for (const [nom, d] of Object.entries(cas)) {
       const b = banc(id, {}, { x: -0.5, xm: 0.4 });
-      b.appuyer('r1');
+      b.appuyer('l1');
       b.jusqua(() => b.j.tient !== null, 20);
       b.jouer(null, 6);
-      b.appuyer('carre');
+      b.appuyer('rond');
       b.jouer(null, 20);
       assert.ok(Math.abs(b.m.pourcentage - moveset.coupSaisie.degats) < 1e-9);
       assert.equal(b.j.tient, 1, 'le coup en saisie ne lâche pas');
@@ -224,7 +224,7 @@ for (const id of NOUVEAUX) {
         const b = banc(id, { adversaire: id }, { x: -0.5, xm: 0.5, pct });
         b.j.lancer(coup, coup === moveset.saisie ? { saisie: true } : {});
         b.jouer(null, 30);
-        if (b.j.tient !== null) b.appuyer('carre');
+        if (b.j.tient !== null) b.appuyer('rond');
         b.jouer({ d: [0, -1] }, 60);
         for (const e of b.evenements) {
           for (const [cle, valeur] of Object.entries(e)) if (typeof valeur === 'number') assert.ok(Number.isFinite(valeur), `${coup.nom}, ${e.type}.${cle}`);
@@ -291,7 +291,7 @@ for (const id of NOUVEAUX) {
     assert.equal(couche.j.etat, 'aterre');
     assert.ok(couche.j.hauteur < 1);
     couche.jouer(null, 20);
-    couche.appuyer('carre');
+    couche.appuyer('rond');
     assert.equal(couche.coup, nomDe(id, personnage(id).moveset.commandes.releve));
     const roule = tomber();
     roule.jouer(null, 20);
@@ -341,7 +341,7 @@ test('Stick Man garde ses règles d’origine : il n’y ajoute que l’esquive,
   assert.equal(moveset.effets, undefined);
   assert.deepEqual(capacitesDe(moveset).filter((id) => !/SPECIAL|FINAL_SMASH|DODGE|LEDGE|SHORT_HOP/.test(id)), []);
   const b = banc('stickman', { adversaire: 'boxeur' });
-  b.appuyer('carre');
+  b.appuyer('rond');
   b.jouer(null, 20);
   assert.ok(b.coups().length && b.coups().every((e) => e.simple));
   assert.equal(b.compte('geste'), 0);

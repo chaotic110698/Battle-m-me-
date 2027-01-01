@@ -20,6 +20,9 @@ kbd {
   display: inline-block; min-width: 24px; padding: 1px 7px; text-align: center; font: inherit; line-height: 1.35;
   border-radius: 6px; background: rgb(255 255 255 / 0.1); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.28), 0 2px 0 rgb(0 0 0 / 0.5);
 }
+/* Un bouton de manette : sa couleur vient de src/data/manettes.js. Il reste lisible sur une ligne choisie, jaune. */
+.icone { color: var(--bouton, inherit); font-weight: 700; }
+:is(.choisi, .nav:hover) .icone { color: inherit; }
 /* Un fond uni, tant que la scène vivante n'est pas prête. */
 #jeu { position: fixed; inset: 0; background: var(--ciel); }
 #jeu canvas { display: block; opacity: 0; }
@@ -104,12 +107,12 @@ h1 span + span { background-image: linear-gradient(178deg, #fff3b8 30%, #ffc52e 
 /* La manette branchée, dessinée en direct. */
 .ma-manette { display: flex; align-items: center; justify-content: center; gap: clamp(14px, 3vw, 40px); width: min(740px, 100%); }
 .dessin-manette { flex: none; width: clamp(150px, 34vh, 300px); overflow: visible; }
-.dessin-manette :is(circle, rect) { fill: rgb(20 20 40 / 0.95); stroke: rgb(255 255 255 / 0.5); stroke-width: 1.6; }
+.dessin-manette :is(circle, ellipse, rect) { fill: rgb(20 20 40 / 0.95); stroke: rgb(255 255 255 / 0.5); stroke-width: 1.6; }
 .dessin-manette .coque { fill: rgb(214 220 245 / 0.16); stroke: rgb(255 255 255 / 0.34); stroke-width: 2; }
-.dessin-manette text { fill: #fff; font: 700 14px var(--police); text-anchor: middle; }
-.dessin-manette .actif > :is(circle, rect) { fill: var(--jaune); stroke: #fff; }
+.dessin-manette text { fill: var(--bouton, #fff); font: 700 14px var(--police); text-anchor: middle; }
+.dessin-manette .actif > :is(circle, ellipse, rect) { fill: var(--jaune); stroke: #fff; }
 .dessin-manette .actif > text { fill: var(--nuit); }
-.dessin-manette .demande > :is(circle, rect) { stroke: var(--cyan); stroke-width: 4; animation: clignote 0.8s steps(2) infinite; }
+.dessin-manette .demande > :is(circle, ellipse, rect) { stroke: var(--cyan); stroke-width: 4; animation: clignote 0.8s steps(2) infinite; }
 .dessin-manette.absente { opacity: 0.4; }
 .etat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; text-align: left; }
 .etat strong { font-size: clamp(14px, 2.3vh, 20px); }
@@ -435,10 +438,10 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .virtuelle > * {
   position: absolute; pointer-events: auto;
   display: flex; align-items: center; justify-content: center; border-radius: 50%;
-  background: rgba(12, 8, 34, 0.45); border: 2px solid rgba(255, 255, 255, 0.45); color: #fff; font: 700 22px/1 'Chakra Petch', sans-serif;
+  background: rgba(12, 8, 34, 0.45); border: 2px solid rgba(255, 255, 255, 0.45); color: var(--bouton, #fff); font: 700 22px/1 'Chakra Petch', sans-serif;
 }
 .v-bouton { width: var(--t); height: var(--t); }
-.v-bouton.appui { background: rgba(80, 230, 255, 0.65); transform: scale(0.94); }
+.virtuelle .v-bouton.appui { color: var(--nuit); background: rgba(80, 230, 255, 0.65); transform: scale(0.94); }
 .v-stick i { width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); pointer-events: none; }
 .v-stick span { position: absolute; bottom: -16px; font-size: 10px; letter-spacing: 1px; }
 /* Le pouce ne vise pas : un stick se prend aussi juste à côté, et jusqu'au bord de l'écran. Les boutons voisins restent au-dessus. */
@@ -449,12 +452,12 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .v-stick-droit { width: 92px; height: 92px; right: calc(194px + env(safe-area-inset-right)); bottom: calc(22px + env(safe-area-inset-bottom)); }
 .v-stick-droit i { width: 38px; height: 38px; }
 /* Losange des quatre boutons, centré à 96 px du bord droit. */
-.v-croix, .v-triangle { right: calc(68px + env(safe-area-inset-right)); }
-.v-croix { bottom: calc(14px + env(safe-area-inset-bottom)); }
-.v-triangle { bottom: calc(122px + env(safe-area-inset-bottom)); color: #6ff0b0; }
-.v-carre, .v-rond { bottom: calc(68px + env(safe-area-inset-bottom)); }
-.v-carre { right: calc(122px + env(safe-area-inset-right)); color: #ff9ad5; }
-.v-rond { right: calc(14px + env(safe-area-inset-right)); color: #ff8080; }
+.v-bas, .v-haut { right: calc(68px + env(safe-area-inset-right)); }
+.v-bas { bottom: calc(14px + env(safe-area-inset-bottom)); }
+.v-haut { bottom: calc(122px + env(safe-area-inset-bottom)); }
+.v-gauche, .v-droite { bottom: calc(68px + env(safe-area-inset-bottom)); }
+.v-gauche { right: calc(122px + env(safe-area-inset-right)); }
+.v-droite { right: calc(14px + env(safe-area-inset-right)); }
 .virtuelle .v-l1, .virtuelle .v-l2, .virtuelle .v-r1, .virtuelle .v-r2 { width: 66px; height: 40px; border-radius: 12px; font-size: 16px; }
 .v-l1, .v-l2 { left: calc(18px + env(safe-area-inset-left)); }
 .v-r1, .v-r2 { right: calc(14px + env(safe-area-inset-right)); }
@@ -462,6 +465,18 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .v-l1, .v-r1 { top: 102px; }
 .virtuelle .v-create { width: 40px; height: 32px; border-radius: 10px; left: calc(94px + env(safe-area-inset-left)); top: 58px; font-size: 16px; }
 .virtuelle .v-l3 { width: 46px; height: 46px; left: calc(152px + env(safe-area-inset-left)); bottom: calc(112px + env(safe-area-inset-bottom)); font-size: 16px; }
+/* Xbox et Switch : des lettres, cerclées de leur couleur. */
+.virtuelle:is([data-style='xbox'], [data-style='switch'], [data-style='gamecube']) :is(.v-bas, .v-droite, .v-gauche, .v-haut) { border-color: color-mix(in srgb, var(--bouton) 75%, transparent); }
+.virtuelle:is([data-style='switch'], [data-style='gamecube']) .v-l3 { font-size: 11px; text-align: center; }
+/* GameCube : un gros A au centre, B plus petit en bas à gauche, X à droite et Y au-dessus, en haricot. Z est à droite, sous R. */
+[data-style='gamecube'] .v-droite { width: 78px; height: 78px; right: calc(66px + env(safe-area-inset-right)); bottom: calc(56px + env(safe-area-inset-bottom)); font-size: 30px; background: rgb(0 120 100 / 0.5); }
+[data-style='gamecube'] .v-bas { width: 52px; height: 52px; right: calc(140px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); background: rgb(140 20 30 / 0.5); }
+[data-style='gamecube'] .v-haut { width: 46px; height: 76px; border-radius: 23px; right: calc(12px + env(safe-area-inset-right)); bottom: calc(66px + env(safe-area-inset-bottom)); rotate: 12deg; }
+[data-style='gamecube'] .v-gauche { width: 76px; height: 46px; border-radius: 23px; right: calc(86px + env(safe-area-inset-right)); bottom: calc(138px + env(safe-area-inset-bottom)); rotate: -12deg; }
+[data-style='gamecube'] .v-l1 { left: auto; right: calc(14px + env(safe-area-inset-right)); background: rgb(70 50 170 / 0.55); }
+[data-style='gamecube'] .v-r1 { right: auto; left: calc(18px + env(safe-area-inset-left)); }
+[data-style='gamecube'] .v-stick-droit { right: calc(204px + env(safe-area-inset-right)); border-color: #ffd23e; color: #ffd23e; }
+[data-style='gamecube'] .v-stick-droit i { background: rgb(255 210 62 / 0.75); }
 body.avec-virtuelle .aide { display: none; }
 body.avec-virtuelle .debug { right: auto; left: 50%; transform: translateX(-50%); top: 8px; font-size: 9px; min-width: 210px; padding: 5px 7px; opacity: 0.9; pointer-events: none; }
 /* Les compteurs remontent entre les deux sticks sur les écrans étroits. */

@@ -47,7 +47,7 @@ export const SAISIE = {
   parSecousse: 14, // images gagnées à chaque changement gauche/droite du joystick
 };
 export const CHARGE = { max: 90, bonus: 0.4 }; // charge complète : +40 % de dégâts et de force
-// Spéciale qu'on oriente en gardant △ : degrés par image, et élan ajouté par une charge complète.
+// Spéciale qu'on oriente en gardant ✕ : degrés par image, et élan ajouté par une charge complète.
 export const VISEE = { rotation: 14, elan: 0.3 };
 // Pris au centre d'un trou noir : il fait mal à chaque battement ; se débattre raccourcit l'attente (images gagnées à
 // chaque changement gauche/droite), et on est ensuite à l'abri d'une nouvelle capture pendant le `repit`.
@@ -94,15 +94,15 @@ export const TOUCHES = {
   },
 };
 
-// Boutons de la disposition standard de la Gamepad API (noms PS5 en commentaire).
-// Le joystick droit (axes 2 et 3) sert aux smash et aux projections.
+// Boutons de la disposition standard de la Gamepad API, désignés par leur place : noms PS5 en commentaire, les autres
+// dans src/data/manettes.js. Le joystick droit (axes 2 et 3) sert aux smash et aux projections.
 export const MANETTE = {
-  saut: [0], // Croix
-  saut2: [1], // Rond
-  rapide: [2], // Carré : attaque normale
-  speciale: [3], // Triangle : attaque spéciale
-  puissante: [4], // L1 : coups de pied
-  saisie: [5], // R1
+  rapide: [1], // Rond, à droite : attaque normale
+  speciale: [0], // Croix, en bas : attaque spéciale
+  saut: [2], // Carré, à gauche
+  saut2: [3], // Triangle, en haut
+  saisie: [4], // L1
+  puissante: [5], // R1 : coups de pied
   bouclier: [6, 7], // L2, R2
   sprint: [10], // L3 : le stick gauche, enfoncé
   reinitialiser: [8], // Create

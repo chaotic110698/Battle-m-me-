@@ -53,7 +53,7 @@ test('chaque manette ne commande que son joueur, et le clavier que le sien', () 
   const images = () => { lire(appareils); for (const { manette } of [a, b, c]) manette.lire(); };
   images();
   pads[1].axes[0] = 1;
-  tenir(1, 0);
+  tenir(1, 2);
   images();
   assert.deepEqual([a, b, c].map((x) => x.intentions().axeX), [0, 1, 0]);
   assert.deepEqual([a, b, c].map((x) => x.intentions().saut), [false, true, false]);
@@ -65,7 +65,7 @@ test('chaque manette ne commande que son joueur, et le clavier que le sien', () 
   pads[1].axes[0] = 0;
   images();
   temps += PAUSE;
-  tenir(2, 2);
+  tenir(2, 1);
   images();
   assert.equal(manettes.active.suivi.cle, cle(2));
   assert.deepEqual([a, b].map((x) => x.intentions().rapide), [false, false]);
@@ -212,7 +212,7 @@ for (const { id } of PERSONNAGES) {
 test('deux saisies à la même image se défont : chacun recule autant', () => {
   let images = 0;
   let recul = null;
-  const saisir = () => { let t = 0; return () => ({ boutons: (t += 1) > 40 && t < 44 ? [5] : [], gauche: [0, 0], droit: [0, 0] }); };
+  const saisir = () => { let t = 0; return () => ({ boutons: (t += 1) > 40 && t < 44 ? [4] : [], gauche: [0, 0], droit: [0, 0] }); };
   dueler(['boxeur', 'boxeur'], ARENES[0], saisir, 90, ({ combattants }, evenements) => {
     if ((images += 1) === 1) combattants.forEach((c, i) => c.placer({ x: i ? 0.5 : -0.5, y: 0, sens: i ? -1 : 1 }));
     if (evenements.some((e) => e.type === 'armure')) recul = combattants.map((c) => c.vx);

@@ -11,7 +11,7 @@ const BLOQUANTS = ['ATTACKING', 'HITSTUN', 'RECOVERY', 'DODGING', 'GRABBED'];
 const TOUJOURS = ['TECH', 'TECH_ROLL', 'PARRY', 'RAPID_JAB'];
 
 const NOMS_BOUTONS = {
-  saut: '✕', saut2: '○', rapide: '□', speciale: '△', puissante: 'L1', saisie: 'R1', bouclier: 'L2/R2',
+  saut: '□', saut2: '△', rapide: '○', speciale: '✕', puissante: 'R1', saisie: 'L1', bouclier: 'L2/R2',
 };
 const FLECHES = { gauche: 'LEFT', droite: 'RIGHT', haut: 'UP', bas: 'DOWN' };
 
@@ -24,7 +24,7 @@ export class MovementRecognizer {
   reinitialiser() {
     this.sautEnAttente = null; // { image }
     this.dernierSautA = -99;
-    this.coups = []; // images des derniers □
+    this.coups = []; // images des derniers ○
     this.speciale = null; // { image, sens, etape }
     this.tampon = []; // { id, entree, expire }
     this.mouvement = null;
@@ -91,10 +91,10 @@ export class MovementRecognizer {
       const oppose = this.speciale.sens > 0 ? 'gauche' : 'droite';
       if (e.image - this.speciale.image > p.fenetreBReverse * (this.speciale.etape + 1)) this.speciale = null;
       else if (this.speciale.etape === 0 && g.nouvelle === oppose) {
-        ajouter('B_REVERSE', `△, ${FLECHES[oppose]}`);
+        ajouter('B_REVERSE', `✕, ${FLECHES[oppose]}`);
         this.speciale.etape = 1;
       } else if (this.speciale.etape === 1 && g.nouvelle !== oppose && HORIZONTAL.includes(g.nouvelle)) {
-        ajouter('WAVEBOUNCE', `△, ${FLECHES[oppose]}, ${FLECHES[g.nouvelle]}`);
+        ajouter('WAVEBOUNCE', `✕, ${FLECHES[oppose]}, ${FLECHES[g.nouvelle]}`);
         this.speciale = null;
       }
     }
@@ -131,12 +131,12 @@ export class MovementRecognizer {
       const age = e.image - this.sautEnAttente.image;
       if (appuis.length && age <= p.fenetreCombinaison) {
         this.sautEnAttente = null;
-        return proposer('AUTO_SHORT_HOP', '✕ + ○');
+        return proposer('AUTO_SHORT_HOP', '□ + △');
       }
       if (e.estAppuye('rapide') && age <= p.fenetreCombinaison) {
         this.sautEnAttente = null;
         this.sautAbsorbe = true;
-        return proposer('SHORT_HOP_ATTACK', `${NOMS_BOUTONS.saut} + □`);
+        return proposer('SHORT_HOP_ATTACK', `${NOMS_BOUTONS.saut} + ○`);
       }
       // Appui bref ou maintenu : on le sait au relâchement ou après la fenêtre.
       if (!e.estTenu(...SAUT) || age >= p.appuiCourt) {
@@ -154,10 +154,10 @@ export class MovementRecognizer {
       proposer('DOUBLE_JUMP', texte(bouton));
       if (e.image - this.dernierSautA <= p.fenetreDoubleSaut) ajouter('INSTANT_DOUBLE_JUMP', 'SAUT, SAUT');
     } else if (appuis.length > 1) {
-      proposer('AUTO_SHORT_HOP', '✕ + ○');
+      proposer('AUTO_SHORT_HOP', '□ + △');
     } else if (e.estAppuye('rapide')) {
       this.sautAbsorbe = true;
-      proposer('SHORT_HOP_ATTACK', `${NOMS_BOUTONS[bouton]} + □`);
+      proposer('SHORT_HOP_ATTACK', `${NOMS_BOUTONS[bouton]} + ○`);
     } else {
       this.sautEnAttente = { image: e.image };
     }

@@ -28,6 +28,8 @@ import { Sons } from './son.js';
 import { COMPORTEMENTS } from './sim/mannequin.js';
 import { BOTS, bot } from './data/bots.js';
 import { camps } from './ui/camps.js';
+import { stylesPour } from './data/manettes.js';
+import { montrerStyles } from './ui/libelles.js';
 
 const reglages = chargerReglages();
 const clavier = new Clavier();
@@ -215,6 +217,7 @@ const jeu = {
   qualite() {
     rendu.changerQualite();
   },
+  styles: suivreStyles,
   // Un écran à plusieurs, et ce qu'il lui faut. Une page restée ouverte pendant une mise à jour ne trouve plus ses fichiers :
   // on propose de la relire.
   async multi(ecran, retour, ...reste) {
@@ -234,6 +237,13 @@ const jeu = {
     vitrine.cadre = cadre;
   },
 };
+
+// Les boutons montrés suivent la manette dont on se sert, ou celle choisie dans les réglages.
+function suivreStyles() {
+  const auDoigt = reglages.manetteVirtuelle || document.body.dataset.entree === 'tactile';
+  const styles = stylesPour(reglages, manettes.active?.id, auDoigt);
+  if (montrerStyles(styles)) virtuelle.habiller(styles.virtuelle);
+}
 
 function fermerPartie() {
   partie.demonter();
@@ -359,6 +369,7 @@ function uneImage(maintenant) {
     manettes.lire();
     partie.lire();
   } else manette.lire();
+  suivreStyles();
   navigation.maj(maintenant, duel && manettes.liste.filter((m) => m === manettes.active || duel.some(({ appareil }) => appareil === m.suivi.cle)));
   menus.vivant?.(maintenant);
   chargement.maj();

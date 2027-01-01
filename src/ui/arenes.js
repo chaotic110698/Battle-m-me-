@@ -3,7 +3,7 @@
 import { ARENES } from '../data/arena.js';
 import { adresse } from '../render/ressources.js';
 import { sauverReglages } from '../reglages.js';
-import { resumeArene } from './libelles.js';
+import { icone, resumeArene } from './libelles.js';
 
 const POSE = 260; // ms : on voit le jeton se poser, puis l'écran d'après s'ouvre
 const DOUBLE_CLIC = 350; // ms : le second clic d'un double-clic ne touche à rien sur l'écran d'après
@@ -30,7 +30,7 @@ export function choisirArene(menus, { retour, suite }) {
       <div class="icones" style="--colonnes:${Math.ceil(ARENES.length / 4)}">${ARENES.map((a, i) => `<button class="nav icone-arene" type="button" data-id="${a.id}" data-muet style="--i:${i}">
         <span class="cadre"><img src="${vue(a)}" alt="" draggable="false"></span><strong>${a.nom}</strong><span class="jetons"></span></button>`).join('')}</div>
     </div>
-    <footer><span><kbd>✕</kbd> / <kbd>Entrée</kbd> poser le jeton</span><span><kbd>○</kbd> / <kbd>Échap</kbd> retour</span><span>Survolez une arène pour la voir</span></footer>`,
+    <footer><span>${icone(0)} / <kbd>Entrée</kbd> poser le jeton</span><span>${icone(1)} / <kbd>Échap</kbd> retour</span><span>Survolez une arène pour la voir</span></footer>`,
   () => (posee ? reprendre() : retour()), `[data-id="${reglages.arene}"]`);
   navigation.porter(...JETON);
 

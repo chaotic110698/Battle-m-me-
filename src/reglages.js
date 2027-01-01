@@ -44,7 +44,10 @@ export function reglagesParDefaut() {
     manette: Object.fromEntries(ACTIONS_MANETTE.map(({ id }) => [id, [...MANETTE[id]]])),
     zoneMorte: MANETTE.zoneMorte,
     sautStick: false,
+    dispositionManette: 2, // version des boutons par défaut, voir chargerReglages
+    styleManette: 'auto', // noms et couleurs des boutons : voir data/manettes.js
     manetteVirtuelle: false,
+    styleVirtuelle: 'auto',
     debug: false,
     techniquesAvancees: true,
     seuilDash: 0.8,
@@ -64,6 +67,9 @@ export function reglagesParDefaut() {
   };
 }
 
+// Les boutons dont le rôle a changé dans la disposition par défaut, tels qu'ils étaient avant.
+const ANCIENS_BOUTONS = { saut: 0, saut2: 1, rapide: 2, speciale: 3, puissante: 4, saisie: 5 };
+
 // Ignore tout ce qui n'a pas la forme attendue (ancienne version, stockage modifié).
 function fusionner(defaut, lu) {
   if (Array.isArray(defaut)) {
@@ -80,6 +86,10 @@ export function chargerReglages(stockage = globalThis.localStorage) {
     const lu = JSON.parse(stockage.getItem(CLE));
     // Nouvelle disposition PS5 : les boutons d'une ancienne version entreraient en conflit.
     if (lu?.manette && !lu.manette.speciale) delete lu.manette;
+    // Les boutons par défaut ont changé : qui avait gardé les anciens reçoit les nouveaux, qui a choisi les siens les garde.
+    if (lu?.manette && lu.dispositionManette === undefined && Object.entries(ANCIENS_BOUTONS).every(([action, i]) => String(lu.manette[action]) === String(i))) {
+      for (const action of Object.keys(ANCIENS_BOUTONS)) lu.manette[action] = [...MANETTE[action]];
+    }
     const reglages = fusionner(reglagesParDefaut(), lu);
     // Une nouvelle commande par défaut ne doit pas voler une touche ou un bouton déjà choisi.
     for (const appareil of ['clavier', 'manette']) {

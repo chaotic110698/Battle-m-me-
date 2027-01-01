@@ -86,7 +86,7 @@ export const ANIMATIONS_TESLA = {
     tourne: [[0, 34], [232, 82]], sourire: 0.3,
   },
 
-  // □ □ □ : un poing, une petite décharge, puis les deux mains se rapprochent et repoussent.
+  // ○ ○ ○ : un poing, une petite décharge, puis les deux mains se rapprochent et repoussent.
   direct: attaque('gantD', { torsion: -22, buste: -2, epauleD: -36, coudeD: 112, epauleG: 46, coudeG: 88 },
     { torsion: 30, buste: 9, avance: 0.16, epauleD: 100, coudeD: 0, epauleG: 16, coudeG: 94, hancheG: 28, genouG: 24, hancheD: -24, genouD: 8 }, { torsion: 10, epauleD: 50, coudeD: 76 }),
   decharge: attaque('gantG', { torsion: 26, buste: 1, epauleG: -20, coudeG: 108, mainG: 1 },
@@ -94,7 +94,7 @@ export const ANIMATIONS_TESLA = {
   impulsion: attaque('gantD', { buste: -7, epauleG: 34, coudeG: 112, epauleD: 30, coudeD: 114, descente: 0.05, ...ouvertes },
     { buste: 12, avance: 0.22, epauleG: 97, coudeG: 12, epauleD: 95, coudeD: 12, ...ouvertes, paumeG: 72, paumeD: 72, ...fente }, { epauleG: 60, coudeG: 52, epauleD: 52, coudeD: 58, ...ouvertes }, { membre2: 'gantG' }),
 
-  // Côté + □ : le bras se tend, l'éclair part. Bas + □ : une main au sol. Haut + □ : les deux bras levés d'un coup.
+  // Côté + ○ : le bras se tend, l'éclair part. Bas + ○ : une main au sol. Haut + ○ : les deux bras levés d'un coup.
   arc: attaque('gantD', { torsion: -24, buste: -3, epauleD: 16, coudeD: 124, mainD: 0.6, ...dansLeDos },
     { torsion: 36, buste: 4, avance: 0.12, epauleD: 94, coudeD: 0, mainD: 1, ...dansLeDos, hancheG: 26, genouG: 20, hancheD: -24, genouD: 4 }, { torsion: 14, epauleD: 60, coudeD: 50, mainD: 0.8, ...dansLeDos }),
   champ: attaque('gantD', { ...accroupi, buste: 14, tete: -4, epauleD: 104, coudeD: 62, mainD: 1, ...dansLeDos },
@@ -127,7 +127,7 @@ export const ANIMATIONS_TESLA = {
   redresse: attaque('gantD', { ...accroupi, buste: 44, tete: -16, epauleG: 60, coudeG: 30, epauleD: 60, coudeD: 20, ...ouvertes },
     { ...accroupi, buste: 40, tete: -28, epauleG: 86, coudeG: 4, epauleD: -60, coudeD: 6, ...ouvertes, paumeG: 60, paumeD: 60 }, {}),
 
-  // Spéciales △.
+  // Spéciales ✕.
   bobine: attaque('gantD', { buste: -2, epauleG: 62, coudeG: 48, epauleD: 48, coudeD: 62, ...ouvertes },
     { torsion: 18, buste: 12, avance: 0.18, epauleG: 82, coudeG: 26, epauleD: 104, coudeD: 2, ...ouvertes, paumeD: 74, ...fente }, { epauleD: 62, coudeD: 44, mainD: 1, ...dansLeDos }, { figures: [[2, 'bobine'], [14, null]] }),
   impulsions: attaque('gantD', { torsion: 16, buste: 0, epauleD: 88, coudeD: 24, mainD: 1, ...dansLeDos }, {}, {}, {
@@ -201,7 +201,7 @@ const COUPS = {
   miseALaTerre: eclair('Mise à la terre', 'miseALaTerre', [14, 5, 22], 10, [0.16, 0.2], [0.16, -1.15], 0.3, [-72, 6, 0.064], { niveau: 'moyen', secousse: 0.24, sons: [[14, 'foudre']] }),
   redresse: coup('Décharge de relevé', 'redresse', [6, 10, 20], 7, [1.0, 0.5, 0.5], [50, 5.4, 0.045], { miroir: true, rasant: true, couleur: ARC, foudre: 'champ', sons: [[6, 'champ']] }),
 
-  // △ seul : une petite bobine apparaît devant lui. Trois paliers de charge, trois sphères ; la bobine disparaît avec le tir.
+  // ✕ seul : une petite bobine apparaît devant lui. Trois paliers de charge, trois sphères ; la bobine disparaît avec le tir.
   bobine: coup('Bobine de Tesla', 'bobine', [14, 4, 20], 0, [0, 0, 0.1], [0, 0, 0], {
     charge: true, chargeTouche: 'speciale', sansZone: true, persiste: true, couleur: ARC, foudre: 'bobine',
     tir: {
@@ -214,7 +214,7 @@ const COUPS = {
       ],
     },
   }),
-  // △ + côté : la main tendue, des impulsions se suivent tant qu'on garde △.
+  // ✕ + côté : la main tendue, des impulsions se suivent tant qu'on garde ✕.
   impulsions: coup('Transmission sans fil', 'impulsions', [8, 7, 14], 0, [0, 0, 0.1], [0, 0, 0], {
     boucle: { max: 13, sortie: 'finImpulsions' }, sansZone: true, persiste: true, couleur: ARC, foudre: 'main',
     tir: {
@@ -223,9 +223,9 @@ const COUPS = {
     },
   }),
   finImpulsions: coup('Transmission sans fil', 'finImpulsions', [1, 1, 15], 0, [0, 0, 0.1], [0, 0, 0], { sansZone: true, persiste: true }),
-  // △ + bas : le dôme avale une attaque, puis se rompt en étincelles. Il lui faut ensuite se recharger.
+  // ✕ + bas : le dôme avale une attaque, puis se rompt en étincelles. Il lui faut ensuite se recharger.
   dome: coup('Dôme électromagnétique', 'dome', [5, 26, 16], 0, [0, 0, 0.1], [0, 0, 0], { absorbe: [5, 31], absorbeUne: true, recharge: 200, etiquette: 'Dôme', sansZone: true, persiste: true, couleur: ARC, foudre: 'dome' }),
-  // △ + haut : un anneau magnétique naît sous ses semelles et le propulse, presque droit vers le haut.
+  // ✕ + haut : un anneau magnétique naît sous ses semelles et le propulse, presque droit vers le haut.
   ascension: coup('Ascension électromagnétique', 'ascension', [9, 20, 20], 1.6, [0, 1.0, 0.72], [85, 2, 0], {
     rehit: 5, dernier: { degats: 4.5, ejection: { angle: 82, base: 6.2, croissance: 0.058 }, niveau: 'moyen' }, aspire: { x: 0, y: 0.7 },
     trajet: { debut: 9, duree: 20, vx: 0.8, vy: 14, vyFin: 4 }, uneFois: true, chuteLibre: true, persiste: true, ascendant: true, couleur: ARC, foudre: 'colonne', sons: [[4, 'champ'], [9, 'ascension']],
@@ -259,7 +259,7 @@ export const MOVESET_TESLA = {
   commandes: {
     sol: {
       rapide: { neutre: 'direct', avant: 'arc', haut: 'verticale', bas: 'champ' },
-      // L1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
+      // R1 : les mêmes coups sans avoir à doser l'inclinaison du stick.
       puissante: { neutre: 'arc', haut: 'verticale', bas: 'champ' },
     },
     course: 'courtCircuit',

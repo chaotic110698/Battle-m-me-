@@ -1,5 +1,5 @@
 // Stick Man : un dessin échappé de son cahier. Ses coups de poing et de pied restent ceux du moveset de base ;
-// ses spéciales (△) tracent, effacent et raturent. Champs des coups : voir src/data/movesets/base.js.
+// ses spéciales (✕) tracent, effacent et raturent. Champs des coups : voir src/data/movesets/base.js.
 // `dessin` : ce que ses gants tracent pendant le coup (src/render/crayon.js). C'est purement visuel :
 // seules comptent la zone, le trajet et les images du coup.
 import { MOVESET_BASE, coup } from '../movesets/base.js';
@@ -86,29 +86,29 @@ const effets = true; // impacts et élans détaillés, pour ces coups seulement
 const page = (debut, degats, fin = debut + 4) => ({ images: [debut, fin], degats, ejection: { angle: 60, base: 2, croissance: 0 }, aspire: { x: 0.95, y: 0 }, etourdissement: 16, niveau: 'faible', arretImpact: 3, secousse: 0.04 });
 
 const SPECIALES = {
-  // △ seul : il trace une flèche, et elle part. △ maintenu : le trait est plus épais, plus fort et plus long.
+  // ✕ seul : il trace une flèche, et elle part. ✕ maintenu : le trait est plus épais, plus fort et plus long.
   traitDeGenie: coup('Trait de génie', 'traitDeGenie', [13, 15, 18], 8, [0.85, 1.25, 0.34], [38, 6, 0.072], {
     effets, charge: true, chargeTouche: 'speciale', bonusCharge: 1, zoneFin: { x: 4.9, y: 1.25, rayon: 0.32 }, zoneCharge: { x: 1.3, y: 0, rayon: 0.12 },
     suspend: 2.5, persiste: true, niveau: 'moyen', dessin: 'fleche', sons: [[13, 'crayon']],
   }),
-  // △ + côté : une page par coup.
+  // ✕ + côté : une page par coup.
   flipbook: coup('Flip-book', 'flipbook', [8, 24, 16], 7, [1.05, 1.1, 0.62], [42, 7.2, 0.085], {
     effets, frappes: [page(0, 2), page(6, 2), page(12, 2.5), { images: [18, 23], degats: 7, niveau: 'moyen' }],
     trajet: { debut: 8, duree: 20, vx: 9.4, vy: 0 }, uneFois: true, persiste: true, dessin: 'pages', sons: [8, 14, 20, 26].map((image) => [image, 'page']),
   }),
-  // △ + haut : le gribouillis l'emporte et prend au passage ce qu'il touche.
+  // ✕ + haut : le gribouillis l'emporte et prend au passage ce qu'il touche.
   gribouillis: coup('Gribouillis', 'gribouillis', [6, 24, 16], 1.4, [0, 1.05, 0.95], [80, 3, 0], {
     effets, rehit: 4, aspire: { x: 0, y: 0.7 }, etourdissement: 14, arretImpact: 2, secousse: 0.03, niveau: 'faible',
     dernier: { degats: 5, ejection: { angle: 80, base: 7, croissance: 0.075 }, niveau: 'moyen', arretImpact: 5, secousse: 0.12 },
     trajet: { debut: 6, duree: 22, vx: 2.4, vy: 12, vyFin: 4.5 }, uneFois: true, chuteLibre: true, persiste: true, dessin: 'tornade', sons: [[6, 'gribouille']],
   }),
-  // △ + bas : il se gomme, passe à travers l'adversaire et se redessine derrière lui.
+  // ✕ + bas : il se gomme, passe à travers l'adversaire et se redessine derrière lui.
   gomme: coup('Coup de gomme', 'gomme', [20, 4, 19], 12, [0.72, 1.2, 0.74], [44, 7.4, 0.1], {
     effets, dos: true, retournement: true, efface: [7, 16], intangible: [5, 19], trajet: { debut: 7, duree: 10, vx: 14, vy: 0, vxFin: 0 },
     uneFois: true, persiste: true, niveau: 'moyen', dessin: 'pointilles', sons: [[4, 'gomme'], [17, 'crayon']],
   }),
 
-  // □ au rebord : il remonte en balayant devant lui.
+  // ○ au rebord : il remonte en balayant devant lui.
   retourLigne: coup('Retour à la ligne', 'retourLigne', [6, 6, 20], 7, [1.0, 0.32, 0.55], [46, 5.4, 0.045], { effets, niveau: 'moyen', rasant: true, sons: [[5, 'crayon']] }),
 
   // Smash Final : s'il touche, il rature l'adversaire, puis met un point à la fin de la phrase.

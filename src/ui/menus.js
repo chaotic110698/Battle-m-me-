@@ -10,8 +10,9 @@ import { camps } from './camps.js';
 import { PORTRAIT, montrerPortrait, roster } from './combattants.js';
 import { listeDesCoups } from './coups.js';
 import { QUALITES } from '../render/rendu.js';
-import { nomTouche, nomBouton, echapper } from './libelles.js';
+import { nomTouche, icone, motBouton, stylesMontres, echapper } from './libelles.js';
 import { DessinManette } from './dessin-manette.js';
+import { STYLES, STYLES_MANETTE, STYLES_VIRTUELLE } from '../data/manettes.js';
 import { manettes } from '../input/manettes.js';
 import { Assistant, ETAPES } from '../input/assistant.js';
 
@@ -63,14 +64,14 @@ export class Menus {
   }
 
   pied() {
-    return '<footer><span><kbd>✕</kbd> / <kbd>Entrée</kbd> valider</span><span><kbd>○</kbd> / <kbd>Échap</kbd> retour</span><span>Stick, croix, flèches ou souris pour choisir</span></footer>';
+    return `<footer><span>${icone(0)} / <kbd>Entrée</kbd> valider</span><span>${icone(1)} / <kbd>Échap</kbd> retour</span><span>Stick, croix, flèches ou souris pour choisir</span></footer>`;
   }
 
   accueil() {
     this.afficher('ecran accueil', `
       <h1><span>Battle</span> <span>Même</span></h1>
       <button class="nav gros" type="button">Commencer</button>
-      <p class="clignote">Appuyez sur <kbd>✕</kbd> ou <kbd>Entrée</kbd>, ou cliquez</p>`);
+      <p class="clignote">Appuyez sur ${icone(0)} ou <kbd>Entrée</kbd>, ou cliquez</p>`);
     this.clic('.gros', () => this.menu('principal'));
   }
 
@@ -157,8 +158,8 @@ export class Menus {
       ${presents().map(({ cle }) => `<div class="teintes teintes-${cle}"><output></output>
         <div class="palette">${Array.from({ length: NOMBRE_TEINTES }, (_, n) => `<button class="nav teinte" type="button" data-camp="${cle}" data-teinte="${n}" data-muet></button>`).join('')}</div></div>`).join('')}
       ${roster()}
-      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre</span><small>Options, ou choisissez ce bouton</small></button></div>
-      <footer><span><kbd>✕</kbd> poser le jeton</span><span><kbd>○</kbd> le reprendre</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span><span>Pour changer l’adversaire, choisissez son cadre</span></footer>`,
+      <div class="place-depart"><button class="nav depart" type="button" data-depart hidden><span>Prêt à combattre</span><small>${motBouton(9)}, ou choisissez ce bouton</small></button></div>
+      <footer><span>${icone(0)} poser le jeton</span><span>${icone(1)} le reprendre</span><span>${icone(4)} ${icone(5)} changer de teinte</span><span>Pour changer l’adversaire, choisissez son cadre</span></footer>`,
     () => {
       // ○ reprend d'abord le jeton, puis quitte l'écran.
       if (tenu === 'joueur') retour();
@@ -279,18 +280,20 @@ export class Menus {
         ${this.ligneChoix('buffer', 'Mémoire des commandes', `${r.buffer} images`)}
       </div>`;
     } else {
-      const nom = onglet === 'clavier' ? nomTouche : nomBouton;
+      const nom = onglet === 'clavier' ? (code) => `<kbd>${echapper(nomTouche(code))}</kbd>` : (i) => icone(i, true);
       contenu = `${onglet === 'manette' ? `<section class="ma-manette"><div class="etat"><strong></strong><small></small>
           <button class="nav" type="button" data-a="configurer">Configurer ma manette</button>
           <button class="nav" type="button" data-a="oublier">Oublier cette configuration</button></div></section>
-        <div class="liste">${this.ligneChoix('manetteVirtuelle', 'Manette virtuelle (tactile)', r.manetteVirtuelle ? 'Activée' : 'Désactivée')}</div>` : ''}<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
+        <div class="liste">${this.ligneChoix('styleManette', 'Boutons affichés', STYLES[r.styleManette]?.nom ?? 'Automatique')}
+          ${this.ligneChoix('manetteVirtuelle', 'Manette virtuelle (tactile)', r.manetteVirtuelle ? 'Activée' : 'Désactivée')}
+          ${this.ligneChoix('styleVirtuelle', 'Disposition de la manette virtuelle', STYLES[r.styleVirtuelle]?.nom ?? 'Comme les boutons')}</div>` : ''}<p class="info">Choisissez une action, puis appuyez sur ${onglet === 'clavier' ? 'la nouvelle touche (Échap annule)' : 'le nouveau bouton (6 secondes pour annuler)'}.</p>
         <div class="liste">${(onglet === 'clavier' ? ACTIONS : ACTIONS_MANETTE).map((a) => `<button class="nav ligne attribution" type="button" data-action="${a.id}">
-          <span>${a.nom}</span><span>${r[onglet][a.id].map((v) => `<kbd>${echapper(nom(v))}</kbd>`).join(' ')}</span></button>`).join('')}
+          <span>${a.nom}</span><span>${r[onglet][a.id].map(nom).join(' ')}</span></button>`).join('')}
         ${onglet === 'manette' ? `
           ${this.ligneChoix('sautStick', 'Sauter en visant vers le haut', r.sautStick ? 'Oui' : 'Non')}
           ${this.ligneChoix('zoneMorte', 'Zone morte du stick', `${Math.round(r.zoneMorte * 100)} %`)}` : ''}
         </div>
-        ${onglet === 'manette' ? '<p class="info">Stick gauche : se déplacer et viser. Stick droit : smash et projections. Menus : ✕ valide, ○ revient, Options met en pause.</p>' : ''}`;
+        ${onglet === 'manette' ? `<p class="info">Stick gauche : se déplacer et viser. Stick droit : smash et projections. Menus : ${motBouton(0)} valide, ${motBouton(1)} revient, ${motBouton(9)} met en pause.</p>` : ''}`;
     }
     this.afficher('ecran reglage commandes', `${this.entete('Réglages')}
       <nav class="onglets">${onglets.map(([id, nom]) => `<button class="nav onglet${id === onglet ? ' actif' : ''}" type="button" data-onglet="${id}">${nom}</button>`).join('')}</nav>
@@ -302,10 +305,11 @@ export class Menus {
     this.clic('.onglet', (b) => rouvrir(undefined, b.dataset.onglet));
     this.clic('.defaut', () => {
       const d = reglagesParDefaut();
-      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'manetteVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'qualite', 'sons', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
+      const cles = { manette: ['manette', 'sautStick', 'zoneMorte', 'styleManette', 'manetteVirtuelle', 'styleVirtuelle'], clavier: ['clavier'], affichage: ['aide', 'qualite', 'sons', 'secousse', 'debug', 'techniquesAvancees', 'seuilDash', 'buffer'] }[onglet];
       for (const cle of cles) r[cle] = d[cle];
       sauverReglages(r);
       this.jeu.qualite();
+      this.jeu.styles();
       rouvrir('.defaut');
     });
     const cycle = (cle, valeurs, apres) => this.racine.querySelector(`[data-cle="${cle}"]`) && this.choix(cle, (sens) => {
@@ -315,7 +319,9 @@ export class Menus {
       apres?.();
       rouvrir(`[data-cle="${cle}"]`);
     });
-    cycle('manetteVirtuelle', [false, true]);
+    cycle('styleManette', STYLES_MANETTE, () => this.jeu.styles());
+    cycle('manetteVirtuelle', [false, true], () => this.jeu.styles());
+    cycle('styleVirtuelle', STYLES_VIRTUELLE, () => this.jeu.styles());
     cycle('aide', [true, false]);
     cycle('qualite', QUALITES.map(([id]) => id), () => this.jeu.qualite());
     cycle('sons', [0, 0.5, 1]);
@@ -343,16 +349,19 @@ export class Menus {
   // La manette détectée, dessinée en direct : on voit tout de suite si un bouton est mal compris.
   maManette(rouvrir) {
     const cadre = this.racine.querySelector('.ma-manette');
-    const dessin = new DessinManette(cadre);
+    const dessin = new DessinManette(cadre, stylesMontres().combat);
     const [nom, etat] = cadre.querySelectorAll('strong, small');
     const [configurer, oublier] = cadre.querySelectorAll('button');
     this.vivant = () => {
       const m = manettes.active;
-      dessin.maj(m);
+      dessin.habiller(stylesMontres().combat);
+      const tactile = !m && this.reglages.manetteVirtuelle;
+      dessin.maj(m, tactile);
       const textes = m
         ? [m.id.replace(/\s*\((?:standard gamepad\s*)?vendor:.*$/i, '').replace(/^[0-9a-f]{2,4}-[0-9a-f]{2,4}-/i, ''),
           m.suivi.configuree ? 'Configurée par vous' : m.suivi.brute.mapping === 'standard' ? 'Reconnue' : 'Traduite par le jeu : vérifiez que chaque bouton allume le bon']
-        : ['Aucune manette', 'Branchez-la, puis appuyez sur un de ses boutons'];
+        : tactile ? [`Manette virtuelle · ${STYLES[stylesMontres().combat].nom}`, 'Elle s’affiche pendant le combat']
+          : ['Aucune manette', 'Branchez-la, puis appuyez sur un de ses boutons'];
       if (nom.textContent !== textes[0]) nom.textContent = textes[0];
       if (etat.textContent !== textes[1]) etat.textContent = textes[1];
       configurer.hidden = !m;
@@ -377,7 +386,7 @@ export class Menus {
       <p class="demande"></p><section class="ma-manette"></section><p class="info"></p>
       <button class="nav" type="button" data-a="passer">Ma manette n’a pas ce bouton</button>`, fin, '[data-a="passer"]');
     this.navigation.ecouter(false);
-    const dessin = new DessinManette(this.racine.querySelector('.ma-manette'));
+    const dessin = new DessinManette(this.racine.querySelector('.ma-manette'), stylesMontres().menus);
     const demande = this.racine.querySelector('.demande');
     const info = this.racine.querySelector('.info');
     const assistant = new Assistant(suivi, performance.now());

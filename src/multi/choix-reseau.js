@@ -4,7 +4,7 @@ import { personnage } from '../data/personnages.js';
 import { sauverReglages } from '../reglages.js';
 import { camps } from '../ui/camps.js';
 import { PORTRAIT, roster } from '../ui/combattants.js';
-import { echapper } from '../ui/libelles.js';
+import { echapper, icone, motBouton } from '../ui/libelles.js';
 import { dessinerCamp, palette, saluer, voisine } from './estrade.js';
 
 const CAMPS = ['joueur', 'adversaire'];
@@ -43,7 +43,7 @@ export class ChoixReseau {
       ${palette(CAMPS[moi], moi)}
       ${roster()}
       <div class="place-depart"><button class="nav depart" type="button" data-depart data-muet hidden><span></span><small></small></button></div>
-      <footer><span><kbd>✕</kbd> poser le jeton</span><span><kbd>○</kbd> le reprendre</span><span><kbd>L1</kbd> <kbd>R1</kbd> changer de teinte</span></footer>`,
+      <footer><span>${icone(0)} poser le jeton</span><span>${icone(1)} le reprendre</span><span>${icone(4)} ${icone(5)} changer de teinte</span></footer>`,
     () => this.reprendre(), `[data-id="${this.preferences.personnages.joueur}"]`);
     menus.clic('.case', ({ dataset: { id } }) => this.poser(id));
     menus.clic('.teinte', ({ dataset: { teinte } }) => this.porter(Number(teinte)));
@@ -125,7 +125,7 @@ export class ChoixReseau {
     depart.hidden = !pose;
     depart.classList.toggle('attend', pret);
     depart.querySelector('span').innerHTML = pret ? `On attend ${nom}` : 'Prêt à combattre';
-    depart.querySelector('small').innerHTML = !r.joignable ? 'Connexion perdue, elle revient…' : pret ? 'Choisissez ce bouton pour changer' : joueurs[lui].pret ? `${nom} n’attend plus que vous` : 'Options, ou choisissez ce bouton';
+    depart.querySelector('small').innerHTML = !r.joignable ? 'Connexion perdue, elle revient…' : pret ? 'Choisissez ce bouton pour changer' : joueurs[lui].pret ? `${nom} n’attend plus que vous` : `${motBouton(9)}, ou choisissez ce bouton`;
     navigation.porter(pose ? null : this.presents[moi].jeton, CAMPS[moi]);
   }
 }
