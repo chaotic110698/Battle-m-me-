@@ -52,6 +52,16 @@ export const GRENOUILLES = {
   },
 };
 
+// La vague qu'elle laisse continuer seule : elle part, puis s'étale ou se brise sur quelqu'un. `y` est à mi-hauteur de la vague.
+export const VAGUES = {
+  tir(fx, { x, y, sens }) {
+    eclabousser(fx, x - sens * 0.6, y - 0.7, 1, { vers: sens > 0 ? 2.2 : 0.94, ouverture: 1.2 });
+  },
+  evaporation(fx, { x, y, touche }) {
+    eclabousser(fx, x, y - 0.7, touche ? 1.6 : 0.8);
+  },
+};
+
 // Le nuage de bourre vient de s'ouvrir.
 export const BOURRES = {
   nuage(fx, { x, y, rayon }) {
@@ -79,9 +89,18 @@ export const MARAIS = {
   },
 };
 
+// Le sillage d'une vague de vase, et l'écume à sa crête.
+function ecumer(fx, x, y, sens, image) {
+  if (image % 2 === 0) eclabousser(fx, x - sens * 0.3, y, 0.7, { vers: sens > 0 ? 2.4 : 0.74, ouverture: 0.9 });
+  fx.bouffees(x + sens * 0.8, y + 0.35, 1, { vitesse: 1.5, taille: 0.5, duree: 0.45, opacite: 0.6, couleur: EAU, monte: 0.4 });
+}
+
 // Ce qui accompagne ses gestes, image après image.
 export function suivreMarecage(fx, c, vue, images) {
   const { marecage } = vue;
+  for (const { x, y, sens, tir } of marecage.tirs()) {
+    if (tir.genre === 'vague') for (const image of images) ecumer(fx, x - sens * tir.x, y - tir.y, sens, image);
+  }
   for (const { x, y } of marecage.chocs.splice(0)) {
     eclabousser(fx, x, y, 1.1);
     duvet(fx, x, y + 0.3, 5, { vitesse: 4, taille: 0.7 });
@@ -123,8 +142,7 @@ export function suivreMarecage(fx, c, vue, images) {
   const [torse, sol] = [c.y + 1, fx.solSous(c.x, c.y)];
   for (const image of images) {
     if (frappe && coup.fend) { // la vague de vase
-      if (image % 2 === 0) eclabousser(fx, c.x - c.sens * 0.3, c.y, 0.7, { vers: c.sens > 0 ? 2.4 : 0.74, ouverture: 0.9 });
-      fx.bouffees(c.x + c.sens * 0.8, c.y + 0.35, 1, { vitesse: 1.5, taille: 0.5, duree: 0.45, opacite: 0.6, couleur: EAU, monte: 0.4 });
+      ecumer(fx, c.x, c.y, c.sens, image);
     }
     if (frappe && coup.trajet?.incline) { // la spirale de graines
       const a = n * 0.72;

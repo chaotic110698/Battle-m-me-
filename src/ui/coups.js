@@ -6,7 +6,7 @@ const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 // Ce que fait la touche si on la garde.
 const tenir = (coup) => (coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
   : coup.boucle ? ' (maintenir pour tirer sans arrêt)' : coup.tient ? ' (maintenir pour le garder ouvert)'
-    : coup.prolonge ? ' (garder la direction pour aller plus loin)' : '');
+    : coup.prolonge ? ' (garder la direction pour aller plus loin)' : coup.lache ? ' (sauter : la vague continue seule)' : '');
 
 // Un tir : selon le palier de charge, sans charge puis à pleine charge, un par un, ou au contact puis en éclatant.
 function degatsDuTir({ boucle, tir: { degats, eclatement, paliers } }) {

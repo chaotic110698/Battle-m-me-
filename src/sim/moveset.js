@@ -11,6 +11,10 @@ const CHAMPS_ZONE = ['zone.x', 'zone.y', 'zone.rayon'];
 const CHAMPS_COUP = ['degats', 'ejection.angle', 'ejection.base', 'ejection.croissance', 'arretImpact', 'secousse'];
 const CHAMPS_TIR = ['x', 'y', 'rayon', 'vitesse', 'degats']; // un nombre, ou deux : sans charge et à pleine charge
 
+const verifierTir = (id, departs) => {
+  for (const champ of CHAMPS_TIR) if (!departs.every((d) => [d[champ]].flat().every(Number.isFinite))) throw new Error(`Attaque « ${id} » : le tir a besoin d'un nombre pour « ${champ} ».`);
+};
+
 function verifier(id, attaque, champs, animations) {
   if (!attaque) throw new Error(`Attaque « ${id} » introuvable.`);
   for (const champ of champs) {
@@ -36,10 +40,13 @@ export function verifierMoveset(moveset, animations) {
     }
     if (attaque.tir) {
       const { tir, duree } = attaque;
-      const departs = tir.paliers?.map(({ des = 0 }) => tirDe(tir, des)) ?? [tir];
-      for (const champ of CHAMPS_TIR) if (!departs.every((d) => [d[champ]].flat().every(Number.isFinite))) throw new Error(`Attaque « ${id} » : le tir a besoin d'un nombre pour « ${champ} ».`);
+      verifierTir(id, tir.paliers?.map(({ des = 0 }) => tirDe(tir, des)) ?? [tir]);
       if (tir.paliers?.some(({ des = 0 }, i, tous) => des > CHARGE.max || (i && des <= (tous[i - 1].des ?? 0)))) throw new Error(`Attaque « ${id} » : les paliers de charge vont du plus court au plus long, jusqu'à ${CHARGE.max} images.`);
       if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
+    }
+    if (attaque.lache) {
+      if (!attaque.trajet) throw new Error(`Attaque « ${id} » : « lache » demande un « trajet », pendant lequel on peut sauter.`);
+      verifierTir(id, [attaque.lache]);
     }
     for (const champ of ['ralentit', 'transport', 'tapis']) {
       const { image } = attaque[champ] ?? { image: 1 };

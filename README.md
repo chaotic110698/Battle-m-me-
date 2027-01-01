@@ -272,19 +272,19 @@ Avec ✕, il dessine ses attaques :
 - **Paradoxe temporel** : une esquive réussie au dernier moment laisse sa silhouette sur place pendant une seconde. Elle ne frappe pas, elle trompe, même le bot.
 - Smash Final, *E = mc²* : il écrit l'équation dans l'air, une sphère attire tout ce qui l'entoure, puis libère son énergie.
 
-**Quenouille**, le totem velouté du marécage intergalactique. Une plante, sans visage : deux reflets jaunes s'allument dans une ombre de son épi. Mi-lourde, elle tient l'espace avec ses feuilles, ses grenouilles et son tapis ; elle se déplace mal en l'air, et n'aime pas qu'on lui colle aux racines.
+**Quenouille**, le totem velouté du marécage intergalactique. Une plante longue et fine : des racines, deux grandes feuilles qui partent de ses pieds, et deux yeux blancs en peluche sur son épi. Pas de bouche : elle ne communique que par la pensée. Mi-lourde, elle tient l'espace avec ses feuilles, ses grenouilles et son tapis ; elle se déplace mal en l'air, et n'aime pas qu'on lui colle aux racines.
 
 - ○ ○ ○ *rafale de roseaux* : deux feuilles, puis l'épi. Gardez ○ : un nuage de bourre ralentit ceux qui y restent.
 - → ○ *fouet du marais* : le bout des feuilles frappe plus fort que leur milieu, et fait trébucher.
 - ↓ ○ *balayage de tourbe* : les racines fauchent des deux côtés. ↑ ○ *bourgeon fusée* : haut, mais étroit.
 - ✕ *éclosion amphibi-spore*, maintenu : une petite grenouille au ras du sol, un crapaud qui rebondit deux fois et avale les petits tirs, puis une grenouille-canon qui éclate en nuage.
-- → ✕ *charge du marécage* : elle surfe sur une vague de vase, qui fend les petits tirs. Arrêtée, elle est à découvert.
+- → ✕ *charge du marécage* : elle surfe sur une vague de vase, qui fend les petits tirs. Sautez en chemin : la vague continue seule, aussi forte, et Quenouille est de nouveau libre. Sinon, une fois arrêtée, elle est à découvert.
 - ↓ ✕ *barrière d'importation* : deux secondes de tapis. Qui la frappe dessus est renvoyé (« Ren-ver-sant ! »), et les tirs la nourrissent ; les saisies, les brise-garde et les explosions passent. La jauge « Tapis » montre quand il est de nouveau prêt.
 - ↑ ✕ *tourbillon de duvet* : elle monte en diagonale, et le stick l'incline. Rien ne la protège.
 - **Jauge de marais** : elle monte en touchant avec les feuilles, en buvant des tirs et près du vide ; elle redescend loin du combat. À la moitié, les coups de feuilles portent 15 % plus loin et le bourgeon frappe deux fois. Pleine, la prochaine spéciale est plus grande, puis la jauge se vide.
 - Smash Final, *planète G / planète C* : « Ils sont là ! » Le ciel du marais descend, des géantes s'y dressent, les épis pleuvent, et tout éclate en spores.
 
-Tesla, Einstein et Quenouille font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance, et deux yeux jaunes clignent.
+Tesla, Einstein et Quenouille font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux.
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, ✕ seul le déclenche.
 

@@ -9,7 +9,7 @@ import { aEffets } from '../sim/moveset.js';
 import { REACTIONS as ELECTRIQUES, suivreElectricite, suivreSpheres } from './etincelles.js';
 import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
 import { COURBURES, RAYONNEMENTS, suivreLumieres, suivrePhenomenes } from './rayonnement.js';
-import { BOURRES, GRENOUILLES, MARAIS, suivreMarecage } from './spores.js';
+import { BOURRES, GRENOUILLES, MARAIS, VAGUES, suivreMarecage } from './spores.js';
 
 const BLANC = 0xffffff;
 const OR = 0xffb52e;
@@ -40,7 +40,7 @@ const SUIE = 0x3a3430;
 const CHALEUR = 0xc98a58; // fumée éclairée par une flamme
 const LIEU = new THREE.Vector3();
 // Ce que devient un tir selon sa nature ; sans elle, c'est un trou noir, qui s'évapore.
-const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, bourre: BOURRES };
+const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, vague: VAGUES, bourre: BOURRES };
 
 export class Effets {
   constructor(scene, arene, rendu) {

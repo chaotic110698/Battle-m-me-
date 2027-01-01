@@ -26,19 +26,22 @@ export function placeDuTir({ x, y, rayon, ecart = 0 }, part = 0, rang = 0) {
   return { x: selon(x, part), y: selon(y, part) + (rang % 2 ? -ecart : ecart), rayon: selon(rayon, part) };
 }
 
-export function creerTir(auteur, { coup, action, rang }, id) {
-  const tir = tirDe(coup.tir, action.charge);
+// `source` : le tir lui-même, s'il n'est pas dans `coup.tir` ; `lieu` : d'où il part, si son auteur s'en est déjà éloigné ;
+// `deja` : ceux que le coup a touchés avant de continuer seul. Voir `lache` (src/data/movesets/base.js).
+export function creerTir(auteur, { coup, action, rang, source = coup.tir, lieu = auteur, deja }, id) {
+  const tir = tirDe(source, action.charge);
   const part = action.charge / CHARGE.max;
   const place = placeDuTir(tir, part, rang);
-  const x = auteur.x + auteur.sens * place.x;
-  const y = auteur.y + place.y;
+  const x = lieu.x + lieu.sens * place.x;
+  const y = lieu.y + place.y;
   const degats = selon(tir.degats, part);
   return {
-    id, auteur: auteur.id, action, tir, part, rang, palier: palierDe(coup.tir, action.charge),
-    x, y, xPrecedent: x, yPrecedent: y, rayon: place.rayon, sens: auteur.sens,
-    vx: auteur.sens * selon(tir.vitesse, part),
+    id, auteur: auteur.id, action, tir, part, rang, palier: palierDe(source, action.charge),
+    x, y, xPrecedent: x, yPrecedent: y, rayon: place.rayon, sens: lieu.sens,
+    vx: lieu.sens * selon(tir.vitesse, part),
     vy: tir.bonds?.depart ?? 0,
     ...(tir.bonds && { bonds: tir.bonds.nombre }), // rebonds qu'il lui reste
+    ...(deja && { deja }),
     ...(tir.longueur && { parcouru: 0, x2: x, y2: y }), // un faisceau : (x2, y2) est l'autre bout
     portee: tir.portee === undefined ? Infinity : selon(tir.portee, part), // mètres qu'il peut encore parcourir
     age: 0,
@@ -63,7 +66,7 @@ function plancher(cible, arene) {
   return Math.max(-Infinity, ...sous.map((s) => s.y));
 }
 
-const visible = (c, p) => c.id !== p.auteur && !c.estKO && !(c.invincibilite > 0) && c.tenuPar === null;
+const visible = (c, p) => c.id !== p.auteur && !c.estKO && !(c.invincibilite > 0) && c.tenuPar === null && !p.deja?.includes(c.id);
 const atteignable = (c, p) => visible(c, p) && !c.intangible;
 
 // Le coup que donne un tir, vu par les règles de contact (combat.js).

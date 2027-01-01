@@ -1,14 +1,15 @@
 // Quenouille, le Totem Velouté du Marécage Intergalactique. Une plante : une tige souple, un long épi qui lui sert de massue,
-// deux feuilles-fouets et des racines. Mi-lourde, grande et fine : elle tient l'espace devant elle, tend des pièges, et
-// laisse monter son marais. Les valeurs sont propres à ce jeu. Champs des coups et des tirs : voir src/data/movesets/base.js.
+// des racines et deux feuilles-fouets qui partent de ses pieds. Deux yeux, pas de bouche : elle ne communique que par la
+// pensée. Mi-lourde, grande et fine : elle tient l'espace devant elle, tend des pièges, et laisse monter son marais.
+// Les valeurs sont propres à ce jeu. Champs des coups et des tirs : voir src/data/movesets/base.js.
 //
 // Jauge « Marais Vivant » (src/sim/marais.js) : calme, agitation, éclosion.
 // `duvet` : à partir de l'agitation, ce coup porte 15 % plus loin. `marais` : ce qu'il rapporte quand il touche (les feuilles).
 // `sature` : le coup qui le remplace à partir de l'agitation ; `eclosion` : celui qui le remplace, marais éclos.
 //
 // Son corps est dessiné par le code (src/render/quenouille.js). Dans une animation, `membre` : la feuille qui s'allonge
-// jusqu'à la zone de frappe, `epi` : l'épi s'étire jusqu'à elle, `racines` : elles tournoient au ras du sol, `bouche` : elle
-// parle, `yeux` : ses yeux s'allument. Dans une mise en scène, `marais` : ce qui l'entoure (src/render/marecage.js).
+// jusqu'à la zone de frappe, `epi` : l'épi s'étire jusqu'à elle, `racines` : elles tournoient au ras du sol, `yeux` : elle
+// les écarquille. Dans une mise en scène, `marais` : ce qui l'entoure (src/render/marecage.js).
 import { coup } from '../movesets/base.js';
 import { ANIMATIONS } from '../animations.js';
 import { ancrer, statureDe } from '../squelette.js';
@@ -41,7 +42,7 @@ const dandine = (periode, buste, ampleur, bras, bassin = 0.02) => ({
 
 export const ANIMATIONS_QUENOUILLE = {
   ...ANIMATIONS,
-  // Le vent la balance doucement. Ses yeux s'ouvrent parfois dans l'ombre de l'épi : voir Plante.maj (src/render/quenouille.js).
+  // Le vent la balance doucement. Ses yeux clignent : voir Plante.majVisage (src/render/quenouille.js).
   repos: {
     type: 'cycle', periode: 170,
     poses: [pose({ buste: 6, epauleG: 48, epauleD: -28 }), pose({ buste: -1, tete: -5, epauleG: 41, epauleD: -35 }), pose({ buste: 1, tete: -3, epauleG: 43, epauleD: -33 }), pose({ buste: 4, tete: 0, epauleG: 46, epauleD: -30 })],
@@ -85,7 +86,7 @@ export const ANIMATIONS_QUENOUILLE = {
   },
   // L'épi gonfle, gonfle… puis se vide d'un coup sec. Une plume retombe.
   victoirePlume: {
-    type: 'suite', marais: 'plume', gonfle: [18, 92, 100], bouche: [[100, 130]], yeux: [[140, 400]], sons: [[20, 'gonfle'], [96, 'bourre'], [150, 'croa']],
+    type: 'suite', marais: 'plume', gonfle: [18, 92, 100], yeux: [[140, 400]], sons: [[20, 'gonfle'], [96, 'bourre'], [150, 'croa']],
     poses: [[0, pose()], [20, pose({ buste: 8, tete: 4 })], [90, pose({ buste: -12, tete: -12, epauleG: 92, coudeG: 30, epauleD: -84, coudeD: 30 })], [102, pose({ buste: 40, tete: 36, epauleG: 24, coudeG: 20, epauleD: 4, coudeD: 20, descente: 0.08 })], [128, pose({ buste: 26, tete: 30, epauleG: 14, epauleD: -8 })], [156, pose()]],
   },
 
@@ -94,7 +95,7 @@ export const ANIMATIONS_QUENOUILLE = {
   roseauD: attaque('gantD', { torsion: 14, buste: 4, epauleD: -60, coudeD: 60, epauleG: 60 }, { torsion: -16, buste: 15, avance: 0.14, epauleD: 86, coudeD: 2, epauleG: 24 }, { epauleD: 50, coudeD: 40 }),
   coupDEpi: attaque(null, { buste: -26, tete: -26, avance: -0.06, epauleG: 30, epauleD: -60 }, { buste: 58, tete: 30, avance: 0.16, epauleG: -20, coudeG: 30, epauleD: -62, coudeD: 24, ...fente }, { buste: 22, tete: 10 }, { epi: true }),
   // Gardé : elle se secoue, et la bourre s'envole tout autour.
-  bourre: attaque(null, { buste: 30, tete: 26, epauleG: 40, coudeG: 60, epauleD: 10, coudeD: 60 }, {}, {}, { actives: [pose({ buste: 14, tete: 20, torsion: 20, epauleG: 110, epauleD: -90 }), pose({ buste: -10, tete: -18, torsion: -20, epauleG: 80, epauleD: -120 })], alterne: 3, bouche: true }),
+  bourre: attaque(null, { buste: 30, tete: 26, epauleG: 40, coudeG: 60, epauleD: 10, coudeD: 60 }, {}, {}, { actives: [pose({ buste: 14, tete: 20, torsion: 20, epauleG: 110, epauleD: -90 }), pose({ buste: -10, tete: -18, torsion: -20, epauleG: 80, epauleD: -120 })], alterne: 3 }),
 
   // Côté : l'épi penché à 45°, deux longues feuilles. Bas : les racines tournoient. Haut : la tige se détend d'un coup.
   fouet: attaque('gantD', { torsion: -26, buste: -12, tete: -8, epauleD: -96, coudeD: 24, epauleG: -60, coudeG: 30 }, { torsion: 18, buste: 42, tete: -6, avance: 0.12, epauleD: 88, coudeD: 0, epauleG: 78, coudeG: 0, ...fente }, { buste: 22, epauleD: 50, epauleG: 46 }, { membre2: 'gantG', yeux: true }),
@@ -116,21 +117,21 @@ export const ANIMATIONS_QUENOUILLE = {
   repousse: attaque('gantD', { ...tasse, buste: 30, epauleG: 20, epauleD: -20 }, { descente: 0.1, buste: 4, epauleG: 84, coudeG: 2, epauleD: -84, coudeD: 2 }, {}, { membre2: 'gantG' }),
 
   // Spéciales ✕.
-  amphibi: attaque('gantD', { buste: -10, tete: -8, epauleG: 76, coudeG: 52, epauleD: 62, coudeD: 64 }, { buste: 26, tete: 10, avance: 0.1, epauleG: 96, coudeG: 4, epauleD: 88, coudeD: 4, ...fente }, { buste: 12 }, { bouche: true, yeux: true, courte: true }),
-  barriere: attaque(null, { buste: -14, tete: -10, epauleG: 130, coudeG: 30, epauleD: 120, coudeD: 30 }, { descente: 0.14, buste: 32, tete: 14, epauleG: 44, coudeG: 6, epauleD: 30, coudeD: 6 }, { buste: 6 }, { bouche: true }),
-  renversant: attaque('gantD', { descente: 0.16, buste: 10, tete: 4, epauleG: 20, epauleD: -20 }, { buste: -8, tete: -8, epauleG: 124, coudeG: 2, epauleD: -124, coudeD: 2 }, { buste: 4 }, { membre2: 'gantG', bouche: true, yeux: true }),
-  maremoto: attaque(null, { descente: 0.1, buste: -24, tete: -12, epauleG: -30, epauleD: -60 }, { descente: 0.05, buste: 36, tete: -16, avance: 0.08, epauleG: 100, coudeG: 20, epauleD: -76, coudeD: 16, hancheG: 16, hancheD: -14 }, { buste: -14, tete: -6, epauleG: 80, epauleD: -60 }, { bouche: true, yeux: true }),
+  amphibi: attaque('gantD', { buste: -10, tete: -8, epauleG: 76, coudeG: 52, epauleD: 62, coudeD: 64 }, { buste: 26, tete: 10, avance: 0.1, epauleG: 96, coudeG: 4, epauleD: 88, coudeD: 4, ...fente }, { buste: 12 }, { yeux: true, courte: true }),
+  barriere: attaque(null, { buste: -14, tete: -10, epauleG: 130, coudeG: 30, epauleD: 120, coudeD: 30 }, { descente: 0.14, buste: 32, tete: 14, epauleG: 44, coudeG: 6, epauleD: 30, coudeD: 6 }, { buste: 6 }),
+  renversant: attaque('gantD', { descente: 0.16, buste: 10, tete: 4, epauleG: 20, epauleD: -20 }, { buste: -8, tete: -8, epauleG: 124, coudeG: 2, epauleD: -124, coudeD: 2 }, { buste: 4 }, { membre2: 'gantG', yeux: true }),
+  maremoto: attaque(null, { descente: 0.1, buste: -24, tete: -12, epauleG: -30, epauleD: -60 }, { descente: 0.05, buste: 36, tete: -16, avance: 0.08, epauleG: 100, coudeG: 20, epauleD: -76, coudeD: 16, hancheG: 16, hancheD: -14 }, { buste: -14, tete: -6, epauleG: 80, epauleD: -60 }, { yeux: true }),
   tourbillon: attaque('gantD', { ...tasse, buste: 16, epauleG: 30, epauleD: -30 }, { ...enLAir, buste: 6, tete: 4, epauleG: 112, coudeG: 10, epauleD: -112, coudeD: 10, hancheG: 3, genouG: 8, hancheD: -3, genouD: 8 }, enLAir, { membre2: 'gantG', tour: 1440 }),
 
   // Smash Final : elle appelle les autres. Ils sont là.
-  appel: attaque(null, { buste: 24, tete: 26, epauleG: 30, coudeG: 30, epauleD: -20, coudeD: 30 }, { buste: -10, tete: -14, epauleG: 152, coudeG: 12, epauleD: -152, coudeD: 12 }, {}, { bouche: true, yeux: true }),
+  appel: attaque(null, { buste: 24, tete: 26, epauleG: 30, coudeG: 30, epauleD: -20, coudeD: 30 }, { buste: -10, tete: -14, epauleG: 152, coudeG: 12, epauleD: -152, coudeD: 12 }, {}, { yeux: true }),
   impactSpores: attaque(null, { buste: -26, tete: -24, epauleG: 164, coudeG: 10, epauleD: -164, coudeD: 10 }, { descente: 0.12, buste: 30, tete: 22, epauleG: 60, coudeG: 6, epauleD: -60, coudeD: 6 }, { buste: 8 }, { yeux: true, gonfle: true }),
 
   // Saisie et projections.
   saisie: attaque('gantD', { buste: 0, epauleG: 40, coudeG: 80, epauleD: 30, coudeD: 84 }, { buste: 16, avance: 0.14, epauleG: 94, coudeG: 4, epauleD: 90, coudeD: 6, ...fente }, { epauleG: 60, epauleD: 50 }, { membre2: 'gantG', courte: true }),
   tourbe: attaque(null, { buste: -20, tete: -18, epauleG: 96, coudeG: 14, epauleD: 90, coudeD: 14 }, { buste: 52, tete: 24, avance: 0.14, epauleG: 40, epauleD: 20, ...fente }, { buste: 16 }, { epi: false }),
   volte: attaque('gantD', { buste: 4, epauleG: 90, coudeG: 14, epauleD: 90, coudeD: 14 }, { buste: 14, torsion: 20, epauleD: 102, coudeD: 2, epauleG: 92, coudeG: 4, ...fente }, {}, { tour: 180 }),
-  pollen: attaque(null, { ...tasse, buste: 10, epauleG: 60, epauleD: 50 }, { buste: -4, tete: -6, epauleG: 166, coudeG: 4, epauleD: 170, coudeD: 4 }, {}, { bouche: true }),
+  pollen: attaque(null, { ...tasse, buste: 10, epauleG: 60, epauleD: 50 }, { buste: -4, tete: -6, epauleG: 166, coudeG: 4, epauleD: 170, coudeD: 4 }),
   enracine: attaque(null, { buste: -40, tete: -34, epauleG: 110, epauleD: 100 }, { descente: 0.16, buste: 76, tete: 30, epauleG: 30, epauleD: 10 }, { buste: 24 }, { racines: true }),
 };
 
@@ -171,8 +172,10 @@ const renversant = (degats, rayon) => coup('Ren-ver-sant !', 'renversant', [5, 7
   ...corps('renversant'), intangible: [0, 12], persiste: true, ascendant: true, couleur: ROSEAU, niveau: 'fort', secousse: 0.5, sons: [[5, 'geyser']],
 });
 
-const maremoto = (duree, degats, options) => coup('Charge du Marécage', 'maremoto', [12, duree, 25], degats, [0.55, 0.72, 0.66], [27, 7.6, 0.082], {
-  ...corps('maremoto'), trajet: { debut: 12, duree, vx: 15, vy: 0, vxFin: 5 }, fend: 0.3, uneFois: true, persiste: true, rasant: true, couleur: VASE, niveau: 'fort', secousse: 0.3, sons: [[6, 'vase'], [12, 'surf']], ...options,
+// Elle peut sauter de la vague, qui continue alors sans elle, aussi forte : `portee`, le chemin qu'il lui reste.
+const maremoto = (duree, degats, portee, options) => coup('Charge du Marécage', 'maremoto', [12, duree, 25], degats, [0.55, 0.72, 0.66], [27, 7.6, 0.082], {
+  ...corps('maremoto'), trajet: { debut: 12, duree, vx: 15, vy: 0, vxFin: 5 }, fend: 0.3, uneFois: true, persiste: true, rasant: true, couleur: VASE, niveau: 'fort', secousse: 0.3, sons: [[6, 'vase'], [12, 'surf']],
+  lache: { genre: 'vague', x: 0.55, y: 0.72, rayon: 0.6, vitesse: 13, portee, degats }, ...options,
 });
 // Une spirale de graines : le stick l'incline. Rien ne la protège.
 const tourbillon = (duree, vy, dernier, options) => coup('Tourbillon de Duvet', 'tourbillon', [7, duree, 18], 1.1, [0, 1.0, 0.74], [84, 2, 0], {
@@ -222,8 +225,8 @@ const COUPS = {
   renversant: renversant(9, 1.75),
   renversantEclos: renversant(13, 2.3),
   // ✕ + côté : une vague de vase, droit devant.
-  maremoto: maremoto(15, 13, { eclosion: 'maremotoEclos' }),
-  maremotoEclos: maremoto(21, 15, { fend: 0.45 }),
+  maremoto: maremoto(15, 13, 6, { eclosion: 'maremotoEclos' }),
+  maremotoEclos: maremoto(21, 15, 9, { fend: 0.45 }),
   // ✕ + haut : elle monte en diagonale dans ses propres graines.
   tourbillon: tourbillon(24, 12.6, 3.4, { eclosion: 'tourbillonEclos' }),
   tourbillonEclos: tourbillon(30, 13, 3.6),

@@ -15,7 +15,7 @@ L'interface est en français ; personnages et coups sont propres au jeu. On joue
 |---|---|
 | `npm install` | installe les dépendances |
 | `npm run dev` | lance le jeu en développement |
-| `npm test` | 524 tests, environ 25 s, sans navigateur |
+| `npm test` | 530 tests, environ 25 s, sans navigateur |
 | `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
 
 Ouvrir `index.html` directement depuis le disque ne marche pas.
@@ -101,9 +101,11 @@ Ouvrir `index.html` directement depuis le disque ne marche pas.
 | `hawking` | Stephen Hawking | trous noirs à distance, bras robotiques de près |
 | `tesla` | Nikola Tesla | électricité, mi-distance |
 | `einstein` | Albert Einstein | le plus léger ; espace, temps et lumière |
-| `quenouille` | Quenouille | contrôle de l'espace : feuilles longues, grenouilles, tapis qui contre ; jauge à trois paliers |
+| `quenouille` | Quenouille | contrôle de l'espace : feuilles longues, grenouilles, vague dont elle peut sauter, tapis qui contre ; jauge à trois paliers |
 
 Tous ont des dégâts visibles et des portraits. Tous ont un modèle réaliste, sauf Quenouille : son corps est dessiné par le code (`procedural: true`).
+
+**Apparence de Quenouille, à respecter** : des racines aux pieds ; deux feuilles seulement, qui partent des pieds et lui servent de bras ; un corps et un épi longs et fins ; pour visage, deux yeux blancs en peluche, toujours visibles, et jamais de bouche (elle ne communique que par la pensée). Après un changement de son corps, refaire ses portraits : `node forge/jeu/portraits-plante.cjs quenouille`, le jeu lancé par `npm run dev`.
 
 ### Arènes
 
@@ -164,9 +166,11 @@ Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retiré
 
 ## 4. Bugs connus et limites
 
-Les 524 tests passent. Aucun bug d'affichage connu.
+Les 530 tests passent. Aucun bug d'affichage connu.
 
 Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses projections ont une préparation de 0 image : `portion` (`render/mouvement.js`) y calculait 0 / 0 quand l'écran tombait pile sur une image du jeu, et ce « NaN » restait dans la lumière de sa bobine. Une valeur lissée avec `damp` ne se remet jamais d'un « NaN » : ne pas lui en donner.
+
+Corrigé : **les grenouilles de Quenouille étaient doublées d'un trou noir** face à Stephen Hawking. `render/trous.js` ne dessine plus que les tirs sans `genre`.
 
 **Pas encore fait**
 
@@ -177,7 +181,7 @@ Corrigé : **Nikola Tesla devenait tout noir** jusqu'à la fin du combat. Ses pr
 - Dash, danse de dash, foxtrot, pivot, saisie en course et saisie pivot : seulement approchés par un mouvement proche.
 - Stick Man n'a ni accroupi, ni chute rapide, ni chute au sol et relevé, ni attaque en course. C'est voulu : un test le vérifie.
 - « Épéiste » est un nom provisoire.
-- **Quenouille, écarts avec sa fiche** : pas de modèle `.glb` (corps dessiné par le code, donc moins détaillé que les autres). Le jeu n'a pas de provocation : l'éclosion se dépense seulement avec la prochaine spéciale. Le Smash Final se joue sur place, sans revenir au centre de l'arène. Aucune voix : ses cris s'écrivent à l'écran. « Près de l'eau » veut dire près du vide, les arènes n'ayant pas d'eau.
+- **Quenouille, écarts avec sa fiche** : pas de modèle `.glb` (corps dessiné par le code, donc moins détaillé que les autres). Le jeu n'a pas de provocation : l'éclosion se dépense seulement avec la prochaine spéciale. Le Smash Final se joue sur place, sans revenir au centre de l'arène. Aucune voix, c'est voulu : ce qu'elle pense s'écrit à l'écran. « Près de l'eau » veut dire près du vide, les arènes n'ayant pas d'eau.
 - Quenouille n'est pas dans les témoins (`tests/temoins.js`) : `tests/quenouille.test.js` la couvre.
 
 **Jamais vérifié en vrai**
@@ -254,6 +258,7 @@ poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
 
 - **Fiche** dans `data/personnages.js` : `id`, `nom`, `devise`, `teinte`, `moveset`, `apparence`, `apparenceCible`. `apparence.style` désigne le modèle `assets/modeles/<style>.glb` ; avec `procedural: true`, il n'y a pas de modèle, et le costume du même nom est le vrai corps.
 - **Moveset** : `coups`, `commandes`, `saisie`, `coupSaisie`, `projections`, `animations` ; en option `physique` (remplace des valeurs de `PHYSIQUE`), `mecaniques`, `jauge`, `bruits`, `victoires`.
+- `lache`, dans un coup à `trajet` : un saut pendant l'élan rend la main, et l'attaque continue seule sous la forme d'un tir (Charge du Marécage, de Quenouille).
 - Étapes d'ajout : section « Ajouter un personnage » du README.
 - Changer les plateformes demande aussi de refaire le décor dans `forge/arenes.py`.
 
