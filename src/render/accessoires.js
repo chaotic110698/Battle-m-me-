@@ -110,7 +110,7 @@ export class Accessoires {
 
   placer(tenu, sens) {
     const { cote, objet: { parties }, place } = tenu;
-    const { prise, place: lieu = [0, 0, 0], tourne = [0, 0, 0] } = TENUES[tenu.nom];
+    const { prise, place: lieu = [0, 0, 0], tourne = [0, 0, 0], ouvert = 0 } = TENUES[tenu.nom];
     const { os } = this.vue.modele;
     if (prise) {
       const echelle = this.vue.taille.valeur;
@@ -123,8 +123,9 @@ export class Accessoires {
     const miroir = cote === 'G' ? 1 : -1; // le pouce est de l'autre côté
     p.set(lieu[0] * miroir, lieu[1], lieu[2]);
     tour.setFromEuler(new THREE.Euler(tourne[0] * DEG, tourne[1] * miroir * DEG, tourne[2] * miroir * DEG));
+    if (ouvert) tour.multiply(autre.setFromAxisAngle(Y, -Math.PI / 2)); // à plat : les pages tournent le dos à la paume
     place.compose(p, tour, taille.setScalar(1)).premultiply(this.paumes[cote]).premultiply(os[`main${cote}`].matrixWorld);
-    if (parties.gauche) ouvrir(parties, 0);
+    if (parties.gauche) ouvrir(parties, ouvert * DEG);
   }
 
   // Un livre entre les paumes : elles tiennent chacune un plat, et il s'ouvre quand elles s'écartent. Les pages font face à ce qu'il vise.

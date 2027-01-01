@@ -26,6 +26,7 @@ import { Modele, modelePret } from './modele.js';
 import { Phenomenes } from './phenomenes.js';
 import { Reflet } from './reflet.js';
 import { Sillage } from './sillage.js';
+import { Faune } from './faune.js';
 import { Figure } from './figure.js';
 import { Souplesse } from './souplesse.js';
 import { Etoffes } from './tissu.js';
@@ -105,12 +106,13 @@ export class CombattantVue {
     if (apparence.crayon) this.crayon = new Crayon(apparence.crayon);
     if (apparence.electrique) this.electricite = new Electricite(this, apparence.eclat);
     if (this.plante) this.marecage = new Marecage(apparence); // son corps est dessiné par le code (quenouille.js)
+    if (apparence.naturaliste) this.faune = new Faune(this, apparence); // ses animaux
     if (apparence.objets) this.accessoires = new Accessoires(this, apparence.objets);
     if (apparence.savant) {
       this.phenomenes = new Phenomenes(this, apparence.eclat);
       if (this.modele) this.reflet = new Reflet(this.modele.mailles, this.energie);
     }
-    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.reflet].flatMap((o) => o?.objets ?? [])];
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.faune, this.reflet].flatMap((o) => o?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
     this.trainees = [this.creerTrainee()];
@@ -256,6 +258,7 @@ export class CombattantVue {
     this.objet.updateMatrixWorld(true);
     this.electricite?.maj(c, attaque, alpha, Math.min(dt, 0.05));
     this.accessoires?.maj(c, h);
+    this.faune?.maj(c, attaque, this.objet.position, this.objet.visible, alpha, h);
     this.phenomenes?.maj(c, attaque, alpha, Math.min(dt, 0.05));
     this.reflet?.maj(c, Math.min(dt, 0.05));
     this.flammes?.maj(h, this.pose, this.fauteuil, this.objet.visible, this.taille.valeur);
@@ -428,7 +431,9 @@ export class CombattantVue {
 
   // Pose en volume que demande l'animation en cours : un nom de src/data/figures.js, ou rien.
   // `figure` : la même du début à la fin ; `figures` : datées, et reprises au début après `periodeFigures` images.
+  // `jusquAuBout` : elles ne se relâchent pas avant la fin du coup ; une dernière figure `null` dit quand.
   // `selonDegats` : à partir de `des` % de dégâts, d'autres poses datées, un `souffle` plus ample, un dos plus voûté (`voute`).
+  // `inscrit` : les deux poses de la main qui écrit, quand il vient d'analyser un coup.
   figureDe(c, attaque, animations) {
     const { scene } = this;
     const animation = scene ?? animations[attaque ? attaque.animation : c.etat];
@@ -437,9 +442,10 @@ export class CombattantVue {
     if (attaque && !scene) {
       ({ image } = c.action);
       const { preparation, active, recuperation } = attaque.duree;
-      if (image > preparation + active + recuperation * 0.55) return null; // elle se relâche avant la fin du geste
+      if (!animation.jusquAuBout && image > preparation + active + recuperation * 0.55) return null; // elle se relâche avant la fin du geste
     }
     if (animation.figure) return animation.figure;
+    if (c.action?.note && animation.inscrit) return animation.inscrit[(image >> 2) % 2]; // il note ce qu'il vient d'apprendre
     const { figures, periodeFigures = Infinity } = this.selonDegats(animation);
     return figures.findLast(([debut]) => debut <= image % periodeFigures)?.[1];
   }
@@ -587,13 +593,15 @@ export class CombattantVue {
   majEnergie(c, attaque) {
     const image = c.action?.image ?? 0;
     const part = (c.action?.charge ?? 0) / CHARGE.max;
+    const { preparation = 0, active = 0 } = attaque?.duree ?? {};
+    const accompli = Boolean(this.faune) && image >= preparation + active; // le vivant a fait le reste : il range ses affaires
     let niveau = 0;
     if (attaque && aEffets(c) && !this.aura && !this.tient && !this.electricite && !this.phenomenes) {
       if (attaque.charge && image < attaque.duree.preparation && (attaque.chargeTouche || part > 0)) niveau = 0.2 + 0.8 * part;
       else if (attaque.contre && image >= attaque.contre.debut && image < attaque.contre.fin) niveau = 0.15;
-      else if (attaque.concentration || attaque.ultime) niveau = 0.6;
+      else if ((attaque.concentration || attaque.ultime) && !accompli) niveau = 0.6;
     }
-    const pleine = this.phenomenes && attaque ? false : (c.jauge >= 100 && !c.auraPleine) || attaque?.niveau === 'ko'; // ses phénomènes parlent d'eux-mêmes
+    const pleine = this.phenomenes && attaque ? false : (c.jauge >= 100 && !c.auraPleine && !this.faune) || (attaque?.niveau === 'ko' && !accompli); // ses phénomènes parlent d'eux-mêmes
     const teinte = pleine ? OR : this.energie;
     const vibre = 1 + 0.12 * Math.sin(this.temps * (pleine ? 14 : 30));
     this.halo.visible = niveau > 0 || pleine;
@@ -613,7 +621,8 @@ export class CombattantVue {
 
   // Sillage derrière le poing ou le pied qui frappe, ou derrière les deux (`membre2`).
   majTrainee(c, attaque, h) {
-    const animation = attaque && animationsDe(c)[attaque.animation];
+    const geste = attaque && animationsDe(c)[attaque.animation];
+    const animation = geste?.faune && geste.faune !== 'sacoche' ? null : geste; // c'est alors un animal qui frappe, pas son bras
     this.trainees.forEach((trainee, i) => this.majSillage(trainee, i ? animation?.membre2 : animation?.membre ?? (animation?.epi && 'epi'), c, attaque, h));
   }
 
@@ -735,6 +744,7 @@ export class CombattantVue {
     this.accessoires?.detruire();
     this.phenomenes?.detruire();
     this.marecage?.detruire();
+    this.faune?.detruire();
     this.reflet?.detruire();
     this.tissus?.detruire();
     this.modele?.detruire();

@@ -414,12 +414,12 @@ DESSOUS_TESLA = {'veste': CHEMISE, 'gilet': CHEMISE, 'pantalon': PEAU, 'peau': G
 APPAREILS_TESLA = ('mains', 'acier', 'laiton', 'cuivre', 'bobinage', 'porcelaine', 'verre', 'cable')
 
 
-def tesla(C, pieces):
+def tesla(C, pieces, dechirures=DECHIRURES_TESLA, doublures=DESSOUS_TESLA, appareils=APPAREILS_TESLA):
     """Mêmes valeurs que `epeiste` ; là où l'électricité brûle (BRULURE), la troisième est le niveau de la suie."""
-    E = Enveloppe(C, [p for p in pieces if p.nom in DECHIRURES_TESLA])
+    E = Enveloppe(C, [p for p in pieces if p.nom in dechirures])
     rng = np.random.default_rng(12)
     traits = {}
-    for nom, liste in DECHIRURES_TESLA.items():
+    for nom, liste in dechirures.items():
         traits[nom] = []
         for centre, sens, demi, large, niveau, equerre in liste:
             tremble = 0.04 if nom == 'peau' else 0.12
@@ -433,7 +433,7 @@ def tesla(C, pieces):
         n = len(p)
         pres = np.min([np.linalg.norm(p - q, axis=1) for q in poignets], 0)  # distance au poignet le plus proche
         grain = fbm3(p, 60, 4, 0.6, 21)
-        if nom in APPAREILS_TESLA:
+        if nom in appareils:
             tache = fbm3(p, 34, 3, 0.6, 9, crete=True)
             au_poignet = marche(0.14, 0.05, pres)
             suie = 0.36 - 0.14 * au_poignet + grain * 0.85
@@ -442,7 +442,7 @@ def tesla(C, pieces):
                 suie = 0.20 + pres * 3.2 + grain * 0.75
                 ouvre = np.full(n, 1.0)
             return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, BRULURE), np.clip(suie, 0.2, 1)], 1)
-        dessous = DESSOUS_TESLA.get(nom)
+        dessous = doublures.get(nom)
         if dessous is None:  # yeux, dents, chaîne de montre : intacts
             return np.stack([np.ones(n), np.full(n, CUIR), np.ones(n)], 1)
         ouvre = np.full(n, 1.4)
@@ -460,6 +460,39 @@ def tesla(C, pieces):
         poussiere = 0.50 - sol - 0.16 * marche(0.20, 0.06, pres) + fbm3(p, 9, 5, 0.6, 90) * 0.75 + (0.22 if nom == 'peau' else 0)
         return np.stack([np.clip(ouvre, 0.03, 1), np.full(n, dessous), np.clip(poussiere, 0.25, 1)], 1)
     return peindre
+
+
+# ---------- Charles Darwin : un naturaliste qui rentre d'expédition. La poussière d'abord, puis des accrocs, et le cuir de la sacoche se fend ----------
+DECHIRURES_DARWIN = {
+    'veste': [
+        ((-0.31, -0.02, 1.425), (-0.5, -0.5, -0.7), 0.060, 0.018, 0.44, (0.2, 0.7, -0.5)), ((0.29, -0.02, 1.470), (0.6, 0.4, -0.7), 0.055, 0.017, 0.52, None),
+        ((-0.42, 0.01, 1.290), (-0.4, -0.6, -0.5), 0.055, 0.018, 0.38, (0.2, 0.6, -0.6)), ((0.42, 0.01, 1.290), (0.4, -0.6, -0.5), 0.055, 0.018, 0.47, (-0.2, 0.6, -0.6)),
+        ((-0.185, -0.02, 1.290), (0.1, 0.75, 0.6), 0.070, 0.020, 0.50, (0, 0.4, -0.9)), ((0.185, -0.02, 1.240), (0.1, -0.75, 0.6), 0.075, 0.021, 0.42, (0, -0.4, -0.9)),
+        ((0.09, 0.13, 1.240), (0.75, 0, -0.6), 0.085, 0.022, 0.49, (0.3, 0, 0.9)), ((-0.13, 0.13, 1.330), (0.6, 0, 0.8), 0.065, 0.019, 0.60, None),
+        ((-0.10, 0.12, 1.510), (0.8, 0, 0.4), 0.055, 0.017, 0.69, None), ((-0.145, -0.12, 1.240), (0.3, 0, -0.95), 0.055, 0.017, 0.63, None),
+        ((-0.48, -0.10, 1.235), (-0.3, 0.7, 0.4), 0.048, 0.015, 0.56, None), ((0.48, -0.10, 1.235), (0.3, 0.7, 0.4), 0.048, 0.015, 0.66, None),
+    ],
+    # Le gilet s'ouvre sur la chemise, et la chemise finit par se froisser et céder un peu.
+    'gilet': [((0.040, -0.17, 1.140), (0.7, 0, 0.7), 0.050, 0.015, 0.55, None), ((-0.045, -0.17, 1.270), (0.6, 0, -0.7), 0.045, 0.014, 0.66, None)],
+    'pantalon': [
+        ((-0.17, -0.10, 0.560), (0.9, 0, 0.3), 0.055, 0.020, 0.48, (0.1, -0.2, -0.9)), ((0.17, -0.10, 0.575), (0.9, 0, -0.3), 0.055, 0.019, 0.58, None),
+        ((-0.24, 0.02, 0.370), (0.1, -0.6, 0.7), 0.060, 0.017, 0.64, None), ((0.24, 0.02, 0.350), (0.1, 0.6, 0.7), 0.060, 0.017, 0.54, None),
+    ],
+    'cuir': [
+        ((-0.290, -0.040, 0.930), (0, 0.8, -0.5), 0.050, 0.0060, 0.40, (0, 0.2, -0.9)), ((-0.290, 0.050, 0.870), (0, 0.7, 0.6), 0.045, 0.0055, 0.52, None),
+        ((-0.290, 0.000, 0.960), (0, 1, 0.1), 0.040, 0.0045, 0.62, None), ((-0.285, -0.090, 0.870), (0, 0.4, -0.9), 0.040, 0.0055, 0.68, None),
+    ],
+    'peau': [((-0.054, -0.130, 1.772), (0.5, -0.5, -0.6), 0.016, 0.0012, 0.52, None), ((0.050, -0.135, 1.760), (-0.6, -0.5, -0.4), 0.014, 0.0012, 0.66, None)],
+}
+DESSOUS_DARWIN = {
+    'veste': CHEMISE, 'gilet': CHEMISE, 'pantalon': CHEMISE, 'peau': GRIFFURE, 'mains': GRIFFURE, 'cuir': TRICOT,
+    **dict.fromkeys(('col', 'cravate', 'chaussures', 'cuir_sombre', 'papier'), CUIR),
+}
+
+
+def darwin(C, pieces):
+    """Mêmes valeurs que `epeiste`. Aucun appareil : rien ne brûle sur lui."""
+    return tesla(C, pieces, DECHIRURES_DARWIN, DESSOUS_DARWIN, ())
 
 
 # ---------- Albert Einstein : le scientifique désordonné. Tout se froisse, puis la poussière s'en mêle ; la veste ne craque qu'à la fin ----------

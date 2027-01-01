@@ -136,6 +136,7 @@ def rendre(fichier, largeur=700, hauteur=1000, echantillons=24, transparent=Fals
     s.cycles.samples = echantillons
     s.cycles.use_denoising = True
     s.cycles.max_bounces = 5
+    s.cycles.transparent_max_bounces = 64  # une barbe épaisse superpose des dizaines de mèches
     s.render.resolution_x = largeur
     s.render.resolution_y = hauteur
     s.render.film_transparent = transparent

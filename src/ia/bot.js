@@ -75,14 +75,14 @@ const SAUT = (t) => (t === 0 ? { saut: true, sautTenu: true } : { sautTenu: t < 
 const enHaut = (vers) => ({ speciale: true, axeX: 0.35 * vers, axeY: 0.8 });
 
 // Sa parade, s'il en a une : { cle, debut, tient }. Smash Final prêt, ✕ seul ne la donne plus.
-// Elle renvoie le coup, ou l'avale ; `tient` : elle dure tant que ✕ reste appuyé.
+// Elle renvoie le coup, l'avale, ou l'amortit ; `tient` : elle dure tant que ✕ reste appuyé.
 function paradeDe({ moveset, smashFinal, recharges }) {
   const { speciale } = moveset.commandes;
-  const cle = speciale && ['bas', 'neutre'].find((k) => moveset.coups[speciale[k]].contre || moveset.coups[speciale[k]].absorbe || moveset.coups[speciale[k]].tapis);
+  const cle = speciale && ['bas', 'neutre'].find((k) => moveset.coups[speciale[k]].contre || moveset.coups[speciale[k]].absorbe || moveset.coups[speciale[k]].tapis || moveset.coups[speciale[k]].adapte);
   if (!cle || (cle === 'neutre' && smashFinal)) return null;
-  const { contre, absorbe, tapis, tient, nom } = moveset.coups[speciale[cle]];
+  const { contre, absorbe, tapis, adapte, tient, nom } = moveset.coups[speciale[cle]];
   if (recharges[nom]) return null;
-  return { cle, debut: contre?.debut ?? absorbe?.[0] ?? tapis.image, tient: Boolean(tient) };
+  return { cle, debut: contre?.debut ?? absorbe?.[0] ?? adapte?.debut ?? tapis.image, tient: Boolean(tient) };
 }
 
 // Combien d'images charger un tir contre un adversaire à `loin` mètres. Rien si c'est inutile, ou s'il est hors d'atteinte.

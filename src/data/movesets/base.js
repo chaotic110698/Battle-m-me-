@@ -45,6 +45,15 @@
 //               `eclosion` : forme que prend cette spéciale quand la jauge est pleine, et qui la vide.
 // tapis       : { image, rayon, duree, contre } déroule au sol un tapis ; tant qu'il est dessus sans attaquer, un coup reçu est
 //               rendu (`contre`, une seule fois) et les tirs nourrissent sa jauge. Saisies, brise-garde et explosions passent.
+// evolue, observe, animal, adapte : pour une jauge `genre: 'evolution'` (src/sim/evolution.js). `evolue` : un coup par palier, qui
+//               remplace celui-ci (null : lui-même) ; `observe` : points gagnés en touchant, de moins en moins s'il se répète ;
+//               `animal` : ce coup est donné par un animal, un peu plus vigoureux à chaque palier ;
+//               `adapte` { debut, fin, part, observe } : touché entre ces deux images, il n'encaisse que cette part des dégâts
+//               (une par palier), n'est pas interrompu, et retient la catégorie du coup : physique, projectile ou aérienne.
+// carapace    : { debut, fin, part } entre ces images, un coup venu de devant ne l'interrompt pas, et ne fait
+//               que cette part de ses dégâts ; de dos, rien ne change.
+// abrege      : { des, vx, vy } rappuyer sur ✕ à partir de l'image `des` met fin au `trajet` ; il garde cette vitesse, puis retombe.
+// attire      : { images, x, y, portee, force } entre ces images, tout ce qui est à portée glisse vers ce point, devant lui.
 // fend        : les tirs adverses jusqu'à ce rayon disparaissent devant lui pendant qu'il frappe.
 // recharge    : images avant de pouvoir refaire ce coup spécial ; `etiquette` : le nom, très court, de sa jauge à l'écran.
 // declenche, fige, enchaine, ultime : étapes d'une attaque ultime ; `titre` : son nom s'affiche quand elle commence à frapper, après son `cri`.
@@ -69,8 +78,10 @@
 //               `traverse` : il passe au travers des tirs jusqu'à ce rayon. `lumiere` : le temps ralenti ne le freine pas.
 //               `bonds` : { gravite, depart, elan, nombre } il retombe et rebondit sur les plateformes, `nombre` fois ;
 //               `nuage` : la zone `ralentit` qu'il laisse en éclatant.
+//               `rampe` : { gravite } il court sur le sol, et tombe au bord ; `encaisse` : combien de tirs plus petits il avale
+//               avant de s'arrêter (sans ce champ, autant qu'il en rencontre).
 //               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js),
-//               'grenouille' ou 'vague' (src/render/marecage.js) ;
+//               'grenouille' ou 'vague' (src/render/marecage.js), 'pinson', 'lezard', 'iguane', 'tortue' ou 'liane' (src/render/faune.js) ;
 //               un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où ✕ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.

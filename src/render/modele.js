@@ -9,6 +9,7 @@ import { Fauteuil } from './fauteuil.js';
 import { Fourreau } from './fourreau.js';
 import { preparerMatiere } from './matiere.js';
 import { Posture } from './posture.js';
+import { decrocher } from './sacoche.js';
 import { adresse, alleger, carteGraphique, chargerGlb, chargerTexture, lireTexture, rendre } from './ressources.js';
 import { teindre } from './teinture.js';
 
@@ -26,6 +27,7 @@ const DEGATS = {
   hawking: { monture: 'fauteuil', corps: 'tole' },
   tesla: { corps: 'etoffe' },
   einstein: { corps: 'laine' },
+  darwin: { corps: 'etoffe' },
 };
 
 const imageDe = (n) => `teinte${n}`; // sous ce nom, l'image recalculée d'une teinte
@@ -86,7 +88,7 @@ export function oublierModeles(gardes = {}) {
 }
 
 export class Modele {
-  constructor(charge, { cible = false, teinte, matiere, crayon, accent = 0 } = {}) {
+  constructor(charge, { cible = false, teinte, matiere, crayon, naturaliste, accent = 0 } = {}) {
     this.objet = clone(charge.glb.scene);
     this.energie = { value: new THREE.Color(0) };
     this.flash = { value: new THREE.Color(0) };
@@ -109,6 +111,7 @@ export class Modele {
 
     this.mailles = [];
     const os = this.articuler(this.objet, corps, poils);
+    if (naturaliste) os.sacoche = decrocher(this.mailles.find((m) => m.material === corps), os.bassin);
     this.os = os;
     if (monture) {
       const machine = clone(monture.glb.scene);

@@ -5,7 +5,9 @@
 - violon : l'instrument, debout, table vers la caméra ; et l'archet, à part.
 - tableau : un tableau noir d'école sur ses pieds ; et un bâton de craie, à part.
 - ampoule : une ampoule à incandescence ; le verre et le filament sont à part.
-usage : python objets.py <bobine|montre|livre|violon|tableau|ampoule> [apercu]"""
+- carnet : un carnet de terrain relié de cuir, qui s'ouvre comme le livre ; ses pages sont couvertes de notes et de croquis.
+- naturaliste : ce que Darwin tire de sa sacoche : une loupe, une longue-vue, une ammonite, un sifflet de laiton, une feuille, un lorgnon.
+usage : python objets.py <bobine|montre|livre|violon|tableau|ampoule|carnet|naturaliste> [apercu]"""
 import os
 import sys
 
@@ -349,6 +351,110 @@ def marquer_violon(fins):
             attribut(fins[nom][0], 'bord', np.where(dedans, d, 0.05))
 
 
+# ---------- carnet de terrain ----------
+def matieres_carnet(P):
+    """Le livre, relié de cuir fauve et rempli à la main : aucun titre, rien de doré."""
+    out = {k: v for k, v in matieres_livre(P).items() if k == 'tranche'}
+    lx, ly, lz = (lambda m: -1.0 * m.y), (lambda m: m.z), (lambda m: -1.0 * m.x)
+    for nom_, teinte in (('toile', (0.150, 0.062, 0.024)), ('dos', (0.085, 0.034, 0.015))):
+        m = Matiere(nom_)
+        x, y = lx(m), ly(m)
+        c = m.nuance(teinte, m.bruit(34, 5) * 0.9 + 0.55)
+        use = m.attr('arete') * 0.9 + m.bruit(20, 5, 0.7).seuil(0.58, 0.80) * 0.45
+        c = m.mel(c, (0.34, 0.19, 0.095), use.borner())
+        grain = m.cellules(460, bord=True).seuil(0.0, 0.10)
+        filet = ((x - 0.080).abs() - 0.068).max(y.abs() - 0.106).abs().seuil(0.0011, 0.0006) if nom_ == 'toile' else m.v(0)  # repoussé dans le cuir
+        out[nom_] = m.finir(m.mel(c, (0.045, 0.018, 0.008), filet * 0.7), m.v(0.56) - use * 0.10, 0, grain * 0.6 - filet, 0.0005)
+    m = Matiere('page')
+    x, y, z = lx(m), ly(m), lz(m)
+    c = m.nuance((0.74, 0.67, 0.53), m.bruit(26, 4) * 0.22 + 0.86)
+    c = m.mel(c, (0.46, 0.35, 0.21), m.bruit(9, 4, 0.6).seuil(0.62, 0.72) * 0.35 + x.seuil(0.016, 0.002) * 0.70)
+    # Une écriture penchée, en lignes un peu tremblées.
+    yy = y + m.bruit(1, 2, 0.5, m.vec(x * 22, y * 9)) * 0.0022
+    rang = yy / 0.0088
+    numero = rang - rang.frac()
+    boucles = ((x + yy * 0.5) * 1750).sin() * 0.5 + 0.5
+    trait = (rang.frac() - 0.5 + (boucles - 0.5) * 0.34).abs().seuil(0.13, 0.06)
+    mots = m.bruit(1, 1, 0.5, m.vec(x * 150, numero * 7.3)).seuil(0.38, 0.43)
+    dans = (x - 0.020).seuil(0, 0.0006) * (0.146 - x).seuil(0, 0.0006) * (0.100 - y.abs()).seuil(0, 0.0006)
+    s_ = z.seuil(-0.0004, 0.0004)
+    # À gauche, un arbre qui se ramifie ; à droite, un bec, trois fois.
+    t_ = lambda d, e=0.0008: d.abs().seuil(e + 0.0004, e)
+    branche = lambda x0, y0, x1, y1: (lambda ax, ay, l: t_((ax * (y1 - y0) - ay * (x1 - x0)) * (1 / l)) * ((ax * (x1 - x0) + ay * (y1 - y0)) * (1 / l ** 2) - 0.5).abs().seuil(0.505, 0.500))(x - x0, y - y0, math.hypot(x1 - x0, y1 - y0))
+    traits = [(0.083, -0.012, 0.083, 0.018), (0.083, 0.018, 0.060, 0.044), (0.083, 0.018, 0.106, 0.040), (0.060, 0.044, 0.050, 0.070), (0.060, 0.044, 0.070, 0.072), (0.106, 0.040, 0.094, 0.066), (0.106, 0.040, 0.120, 0.062)]
+    arbre = branche(*traits[0])
+    for q in traits[1:]:
+        arbre = arbre.max(branche(*q))
+    bec = m.v(0)
+    for k, large in enumerate((0.007, 0.011, 0.016)):
+        fx, fy = x - 0.052 - 0.032 * k, y - 0.030
+        bec = bec.max(t_((fx * fx + fy * fy).puis(0.5) - 0.0115)).max(t_(fy.abs() + (fx - 0.011) * (large / 0.030) - large * 0.5) * (fx - 0.019).abs().seuil(0.0105, 0.0100))
+    libre = (x - 0.040).seuil(0, 0.0006) * (0.134 - x).seuil(0, 0.0006) * (y + 0.016).seuil(0, 0.0006) * (0.076 - y).seuil(0, 0.0006)
+    croquis = arbre * s_ + bec * (m.v(1) - s_)
+    encre = (trait * mots * dans * (m.v(1) - libre)).max(croquis * libre)
+    out['page'] = m.finir(m.mel(c, (0.060, 0.038, 0.026), encre * 0.84), 0.84, 0, m.bruit(40, 3) * 0.5, 0.0004)
+    return out
+
+
+# ---------- ce que contient la sacoche d'un naturaliste ----------
+def loupe(a):
+    a.ici('laiton', 'objet').anneau(g(0, 0.078), CAM, 0.0345, 0.0385, 0.0036, 0.0012, 30 if a.fin else 18)
+    a.cylindre(g(0, 0.026), g(0, 0.041), 0.0046, 0.0040, 0.001, 9)
+    a.ici('cuir').cylindre(g(0, -0.056), g(0, 0.027), 0.0078, 0.0058, 0.0022, 10)
+
+
+def longuevue(a):
+    tube = [(0, -0.110), (0.0125, -0.110), (0.0125, -0.103), (0.0105, -0.100), (0.0105, -0.045), (0.0125, -0.044), (0.0125, -0.038)]
+    a.ici('laiton', 'objet').tour(tube + [(0.0135, -0.036), (0.0135, 0.030), (0.0155, 0.031), (0.0155, 0.038), (0.0165, 0.040)], O, HT, 18, 0.0008)
+    a.ici('cuir').tour([(0.0165, 0.040), (0.0172, 0.044), (0.0180, 0.126), (0.0172, 0.130)], O, HT, 18, 0.0008)
+    a.ici('laiton').tour([(0.0172, 0.130), (0.0205, 0.131), (0.0205, 0.148), (0.0172, 0.148), (0.0165, 0.138), (0, 0.138)], O, HT, 18, 0.0008)
+
+
+def fossile(a):
+    """Une ammonite : deux tours et demi de spirale, côtelés."""
+    t = np.linspace(0, 1, 90 if a.fin else 34)
+    an, r = t * 2.6 * 2 * np.pi, 0.0075 * np.exp(1.62 * t)
+    chemin = g(r * np.cos(an), r * np.sin(an))
+    rayons = r * 0.47 * (1 + (0.10 * np.sin(an * 11) if a.fin else 0))
+    a.ici('pierre', 'objet')
+    for s in range(0, len(t) - 1):
+        a.cylindre(chemin[s], chemin[s + 1], rayons[s], rayons[s + 1], 0, 10 if a.fin else 7, (1, 1) if s in (0, len(t) - 2) else (0, 0))
+
+
+def sifflet(a):
+    a.ici('laiton', 'objet').tour([(0, -0.030), (0.0050, -0.030), (0.0060, -0.027), (0.0060, 0.016), (0.0042, 0.020), (0.0042, 0.034), (0, 0.034)], O, HT, 12, 0.0006)
+    a.anneau(g(0, -0.034), CAM, 0.0026, 0.0042, 0.0010, 0.0004, 10)
+
+
+def feuille(a):
+    t = np.linspace(0, 1, 19 if a.fin else 9)
+    large = 0.026 * np.sin(np.pi * t ** 0.72) ** 0.9
+    contour = np.concatenate([np.stack([large, t * 0.100], 1), np.stack([-large, t * 0.100], 1)[::-1][1:-1]])
+    a.ici('feuille', 'objet').plaque(contour, 0.0008, g(0, -0.020, 0), AV, HT, 0)
+    a.tube([g(0, -0.046, 0), g(0.001, -0.032, 0), g(0, -0.018, 0)], 0.0013, 5)
+
+
+def lorgnon(a):
+    """Un lorgnon de lecture : deux cercles fins et leur pont."""
+    a.ici('laiton', 'objet')
+    for s in (1, -1):
+        a.anneau(g(0, 0, s * 0.032), AV, 0.0195, 0.0212, 0.0009, 0.0004, 24 if a.fin else 16)
+    a.tube([g(0, 0.004, -0.0115), g(0.003, 0.010, 0), g(0, 0.004, 0.0115)], 0.0010, 5)
+
+
+def matieres_naturaliste(P):
+    out = {k: v for k, v in matieres_appareils(dict(P, cuir=(0.110, 0.046, 0.018))).items() if k in ('laiton', 'cuir')}
+    m = Matiere('pierre')
+    c = m.nuance((0.30, 0.235, 0.165), m.bruit(60, 5) * 0.8 + 0.6)
+    c = m.mel(c, (0.10, 0.075, 0.055), m.bruit(150, 4).seuil(0.52, 0.70) * 0.6)
+    out['pierre'] = m.finir(m.mel(c, (0.52, 0.44, 0.33), m.attr('arete') * 0.7), 0.78, 0, m.bruit(240, 4), 0.0006)
+    m = Matiere('feuille')
+    x, y = -1.0 * m.y, m.z
+    nervure = x.abs().seuil(0.0011, 0.0005).max(((y - x.abs() * 0.9) * 420).sin().seuil(0.93, 0.99))
+    out['feuille'] = m.finir(m.mel(m.nuance((0.085, 0.170, 0.035), m.bruit(70, 4) * 0.7 + 0.65), (0.26, 0.36, 0.13), nervure * 0.8), 0.55, 0, nervure, 0.0004)
+    return out
+
+
 # ---------- tableau noir ----------
 CADRE_T = (0.98, 0.55, 1.42)  # demi-largeur, demi-hauteur et hauteur du centre de l'ardoise
 
@@ -441,6 +547,8 @@ def matieres_ampoule(P):
 # nom : (pièces, matières, côté des images, épaisseur de cuisson)
 OBJETS = {
     'livre': (dict(gauche=demi_livre(1), droite=demi_livre(-1), dos=dos_livre), matieres_livre, 768, 0.0012),
+    'carnet': (dict(gauche=demi_livre(1), droite=demi_livre(-1), dos=dos_livre), matieres_carnet, 768, 0.0012),
+    'naturaliste': (dict(loupe=loupe, longuevue=longuevue, fossile=fossile, sifflet=sifflet, feuille=feuille, lorgnon=lorgnon), matieres_naturaliste, 768, 0.0012),
     'violon': (dict(violon=violon, archet=archet), matieres_violon, 768, 0.0035),
     'tableau': (dict(tableau=tableau, craie=craie), matieres_tableau, 768, 0.004),
     'ampoule': (dict(culot=culot, verre=verre_ampoule, filament=filament), matieres_ampoule, 256, 0.0015),
@@ -477,6 +585,8 @@ if APERCU:
     vues = {'bobine': [('trois', (-0.55, -0.62, 0.42), (0, 0, 0.150), 70, 700, 900)], 
             'montre': [('face', (-0.30, 0.02, 0.05), (0, 0, 0.004), 120, 700, 800), ('trois', (-0.22, -0.20, 0.06), (0, 0, 0.004), 120, 700, 800)],
             'livre': [('face', (-1.0, -0.45, 0.30), (0, -0.075, 0), 110, 500, 600), ('dos', (-0.7, 0.8, 0.35), (0, -0.06, 0), 110, 500, 600), ('ouvert', (0, -1.1, 0.25), (0, 0, 0), 100, 700, 600)],
+            'carnet': [('face', (-1.0, -0.45, 0.30), (0, -0.075, 0), 110, 500, 600), ('ouvert', (0, -1.1, 0.25), (0, 0, 0), 100, 700, 600)],
+            'naturaliste': [('face', (-0.9, -0.5, 0.30), (0, 0, 0.02), 95, 700, 700)],
             'violon': [('face', (-2.4, 0.0, 0.30), (0, 0, 0.29), 115, 500, 900), ('trois', (-1.9, -1.4, 0.6), (0, 0, 0.29), 115, 600, 900), ('gros', (-0.9, -0.5, 0.5), (0, 0, 0.18), 100, 700, 700)],
             'tableau': [('trois', (-4.6, -2.4, 2.0), (0, 0, 0.98), 60, 900, 700)],
             'ampoule': [('trois', (-0.55, -0.30, 0.10), (0, 0, -0.005), 120, 500, 700)]}

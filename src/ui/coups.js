@@ -6,14 +6,14 @@ const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 // Ce que fait la touche si on la garde.
 const tenir = (coup) => (coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
   : coup.boucle ? ' (maintenir pour tirer sans arrêt)' : coup.tient ? ' (maintenir pour le garder ouvert)'
-    : coup.prolonge ? ' (garder la direction pour aller plus loin)' : coup.lache ? ' (sauter : la vague continue seule)' : '');
+    : coup.abrege ? ' (encore une fois pour lâcher prise)' : coup.prolonge ? ' (garder la direction pour aller plus loin)' : coup.lache ? ' (sauter : la vague continue seule)' : '');
 
 // Un tir : selon le palier de charge, sans charge puis à pleine charge, un par un, ou au contact puis en éclatant.
 function degatsDuTir({ boucle, tir: { degats, eclatement, paliers } }) {
   if (paliers) return paliers.map((p) => nombre(p.degats ?? degats)).join(', ').replace(/, ([^,]*)$/, ' ou $1');
   if (Array.isArray(degats)) return degats.map(nombre).join(' à ');
   if (boucle) return `${nombre(degats)} par tir`;
-  return eclatement ? `${nombre(degats)} + ${nombre(eclatement.degats)}` : nombre(degats);
+  return eclatement?.degats ? `${nombre(degats)} + ${nombre(eclatement.degats)}` : nombre(degats);
 }
 
 function degatsDe(coup) {
@@ -22,6 +22,7 @@ function degatsDe(coup) {
   if (coup.absorbe) return coup.absorbeUne ? `absorbe une attaque, puis ${nombre(coup.recharge / 60)} s de recharge` : 'absorbe les coups';
   if (coup.tapis) return `renvoie un coup pendant ${nombre(coup.tapis.duree / 60)} s, puis ${nombre((coup.recharge - coup.tapis.duree) / 60)} s de repos`;
   if (coup.ralentit && coup.sansZone) return `ralentit ${nombre(coup.ralentit.duree / 60)} s, puis ${nombre(coup.recharge / 60)} s de recharge`;
+  if (coup.adapte) return `encaisse ${nombre(coup.adapte.part[0] * 100)} % des dégâts et en tire une leçon`;
   if (coup.tir) return degatsDuTir(coup);
   if (coup.boucle) return `${nombre(coup.degats)} par coup`;
   if (coup.rehit) {
@@ -39,12 +40,14 @@ function degatsDe(coup) {
 export function listeDesCoups({ moveset }, manette) {
   const { coups, commandes: { sol, air, smash, course, speciale, releve }, saisie, coupSaisie, projections } = moveset;
   const [normal, second, special, prise] = ['rapide', 'puissante', 'speciale', 'saisie'].map((a) => nomBouton(manette[a][0], stylesMontres().combat));
-  const ligne = (commande, coup) => ({ commande, nom: coup.nom, degats: degatsDe(coup) });
+  // Un coup qui évolue montre les dégâts de chacune de ses formes, si elles en changent.
+  const formes = (coup) => [...new Set([degatsDe(coup), ...(coup.evolue ?? []).filter(Boolean).map((id) => degatsDe(coups[id]))])].join(' → ');
+  const ligne = (commande, coup) => ({ commande, nom: coup.nom, degats: formes(coup) });
   // Un enchaînement tient sur une ligne : noms et dégâts à la suite.
   const chaine = (bouton, id) => {
     const suite = [];
     for (let c = coups[id]; c && !suite.includes(c); c = coups[typeof c.suite === 'string' ? c.suite : c.suite?.neutre]) suite.push(c);
-    return { commande: Array(suite.length).fill(bouton).join(' '), nom: suite.map((c) => c.nom).join(', '), degats: suite.map(degatsDe).join(' + ') };
+    return { commande: Array(suite.length).fill(bouton).join(' '), nom: suite.map((c) => c.nom).join(', '), degats: suite.map(formes).join(' + ') };
   };
 
   const auSol = [chaine(normal, sol.rapide.neutre)];
@@ -87,6 +90,10 @@ export function listeDesCoups({ moveset }, manette) {
     if (speciale.ko) lignes.push(ligne(`${special}, jauge KO pleine`, coups[speciale.ko]), ligne(`${special} en l’air, jauge KO pleine`, coups[speciale.koAir]));
     if (moveset.jauge?.parts) lignes.push({ commande: `${special}, aura pleine`, nom: 'Spéciales à pleine puissance, sans charger', degats: `${moveset.jauge.parts} fois` });
     if (moveset.jauge?.genre === 'marais') lignes.push({ commande: `${special}, marais éclos`, nom: 'La même spéciale, en plus grand', degats: 'vide la jauge' });
+    if (moveset.jauge?.genre === 'evolution') {
+      const [, adaptation, selection] = moveset.jauge.noms;
+      lignes.push({ commande: 'animaux, analyse, esquive au dernier moment', nom: 'Il observe : ses animaux évoluent', degats: `paliers ${adaptation} et ${selection}` });
+    }
     if (moveset.mecaniques?.paradoxe) lignes.push({ commande: 'esquive au dernier moment', nom: 'Paradoxe temporel', degats: `son image reste ${nombre(moveset.mecaniques.paradoxe / 60)} s` });
     if (speciale.final) {
       const final = coups[speciale.final];

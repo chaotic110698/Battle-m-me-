@@ -51,6 +51,19 @@ const bulles = ({ t }, nombre, duree, gain = 0.2, retard = 0) => {
   for (let i = 0; i < nombre; i += 1) { const f = alea(180, 560); t({ de: f, a: f * alea(1.7, 2.6), duree: 0.06, gain: gain * alea(0.4, 1), attaque: 0.006, retard: retard + (duree * (i + Math.random())) / nombre }); }
 };
 
+// Le vivant : un oiseau qui gazouille, une aile qui bat, une plume qui gratte le papier, des graines qui roulent.
+const gazouiller = ({ t }, notes, { retard = 0, ecart = 0.06, gain = 0.3, glisse = 1.35 } = {}) => notes.forEach((f, i) => t({ de: f, a: f * (i % 2 ? 1 / glisse : glisse), duree: ecart * 0.9, gain: gain * alea(0.7, 1), attaque: 0.008, retard: retard + i * ecart, vibrato: [34, 40] }));
+const battre = ({ b, s }, retard = 0, { grave = 1, gain = 0.5 } = {}) => {
+  s({ de: 260 * grave, sommet: 980 * grave, a: 220 * grave, duree: 0.16 / Math.sqrt(grave), gain, q: 0.8, retard });
+  b({ filtre: 'bandpass', q: 0.7, de: 1900 * grave, a: 700 * grave, duree: 0.07, gain: gain * 0.5, attaque: 0.02, retard: retard + 0.03 });
+};
+const gratter = ({ b }, traits, { retard = 0, gain = 0.2 } = {}) => {
+  for (let i = 0; i < traits; i += 1) b({ filtre: 'bandpass', q: 2.4, de: alea(3800, 5600), a: alea(2600, 3800), duree: alea(0.035, 0.07), gain: gain * alea(0.5, 1), attaque: 0.012, retard: retard + i * 0.072 });
+};
+const grener = ({ b }, nombre, duree, gain = 0.25, retard = 0) => {
+  for (let i = 0; i < nombre; i += 1) b({ filtre: 'bandpass', q: 5, de: alea(2200, 5200), a: alea(1400, 2600), duree: 0.014, gain: gain * alea(0.3, 1), attaque: 0.001, retard: retard + duree * ((i + Math.random()) / nombre) ** 1.4 });
+};
+
 // Couches : `t` ton { type, de, a }, `b` bruit filtré { filtre, de, a, q }, `s` souffle d'un geste { de, sommet, a },
 // `m` métal { f, timbre }. Partout : duree et retard en secondes, gain, attaque ; `grain` : saturation, qui donne du poids ;
 // `tenue` : temps où le son garde sa force avant de s'éteindre ; `vibrato` d'un ton : [battements par seconde, centièmes de demi-ton].
@@ -652,6 +665,43 @@ const SONS = {
   roulade: ({ b, s }) => { b({ de: 600, a: 200, duree: 0.34, gain: 0.45, attaque: 0.05 }); s({ de: 300, sommet: 1000, a: 260, duree: 0.34, gain: 0.26, q: 0.8 }); },
   esquive: ({ s }) => { s({ de: 500, sommet: 2600, a: 700, duree: 0.24, gain: 0.42, q: 1.2 }); },
   rebord: ({ t, b }) => { b({ de: 1500, a: 280, duree: 0.09, gain: 0.6 }); t({ de: 150, a: 85, duree: 0.09, gain: 0.3 }); for (let i = 0; i < 4; i += 1) b({ filtre: 'bandpass', q: 4, de: alea(1500, 3500), a: 1200, duree: 0.03, gain: 0.25, retard: 0.05 + i * alea(0.03, 0.06) }); },
+  // ---------- les animaux de Darwin ----------
+  carnet: ({ b, t }) => { b({ filtre: 'bandpass', q: 1, de: 1500, a: 620, duree: 0.05, gain: 0.6, attaque: 0.002 }); t({ de: 190, a: 110, duree: 0.07, gain: 0.4 }); b({ filtre: 'highpass', de: 3600, a: 2600, duree: 0.06, gain: 0.16, attaque: 0.02, retard: 0.02 }); },
+  papier: ({ b }) => { for (let i = 0; i < 3; i += 1) b({ filtre: 'bandpass', q: 0.9, de: alea(2600, 4800), a: alea(1800, 2800), duree: 0.06, gain: alea(0.15, 0.32), attaque: 0.015, retard: i * 0.045 }); },
+  papiers: ({ b }) => { for (let i = 0; i < 8; i += 1) b({ filtre: 'bandpass', q: 0.9, de: alea(2400, 5600), a: alea(1500, 3000), duree: alea(0.05, 0.1), gain: alea(0.12, 0.36), attaque: 0.015, retard: i * 0.05 * alea(0.7, 1.3) }); },
+  pagesFolles: ({ b, s }) => { for (let i = 0; i < 22; i += 1) b({ filtre: 'bandpass', q: 1, de: 2400 + i * 130, a: 1700 + i * 70, duree: 0.045, gain: 0.14 + i * 0.012, attaque: 0.01, retard: 0.9 * (i / 22) ** 0.7 }); s({ de: 300, sommet: 3400, a: 1400, duree: 1, gain: 0.3, q: 0.8 }); },
+  plume: (c) => gratter(c, 7),
+  sacoche: ({ b, t, m }) => { b({ de: 900, a: 240, duree: 0.13, gain: 0.7, grain: 1.3 }); t({ de: 130, a: 70, duree: 0.12, gain: 0.5 }); m({ f: 2150, duree: 0.12, gain: 0.05, retard: 0.02 }); },
+  fossile: ({ b, t }) => { b({ filtre: 'bandpass', q: 2.2, de: 1250, a: 760, duree: 0.06, gain: 0.8, attaque: 0.001 }); t({ de: 260, a: 120, duree: 0.09, gain: 0.5, grain: 1.5 }); grener({ b }, 5, 0.14, 0.24, 0.03); },
+  laiton: ({ s, m }) => { s({ de: 500, sommet: 2300, a: 600, duree: 0.17, gain: 0.5, q: 1.1 }); m({ f: 1340, duree: 0.4, gain: 0.1, retard: 0.05 }); },
+  sifflet: ({ t, b }) => {
+    for (const ecart of [1, 1.004]) { t({ de: 2050 * ecart, a: 2460 * ecart, duree: 0.1, gain: 0.16, attaque: 0.01, vibrato: [30, 45] }); t({ de: 2460 * ecart, a: 2380 * ecart, duree: 0.19, gain: 0.18, attaque: 0.01, retard: 0.09, vibrato: [30, 55] }); }
+    b({ filtre: 'bandpass', q: 6, de: 2400, a: 2500, duree: 0.26, gain: 0.16, attaque: 0.02 });
+  },
+  pinson: (c) => gazouiller(c, [3300, 4100, 3700, 4500], { gain: 0.24 }),
+  mouette: ({ t }) => [[0, 1180, 0.2], [0.21, 1040, 0.26]].forEach(([retard, f, duree]) => { for (const ecart of [0.99, 1.01]) t({ type: 'sawtooth', de: f * 1.25 * ecart, a: f * 0.82, duree, gain: 0.17, attaque: 0.03, retard, voile: [1800, 3600, 1500], vibrato: [13, 50] }); }),
+  ailes: (c) => [0, 0.075, 0.15, 0.225].forEach((retard, i) => battre(c, retard, { grave: 2, gain: 0.34 - i * 0.05 })),
+  grandesAiles: (c) => { battre(c, 0, { grave: 0.6, gain: 0.8 }); battre(c, 0.24, { grave: 0.55, gain: 0.6 }); },
+  lezard: ({ b }) => { for (let i = 0; i < 7; i += 1) b({ filtre: 'bandpass', q: 3, de: alea(2400, 3600), a: 1500, duree: 0.018, gain: alea(0.2, 0.4), attaque: 0.002, retard: i * 0.032 }); },
+  iguane: ({ b, t }) => { b({ filtre: 'highpass', de: 4200, a: 2600, duree: 0.3, gain: 0.32, attaque: 0.05 }); for (let i = 0; i < 5; i += 1) b({ filtre: 'bandpass', q: 2, de: 1500, a: 800, duree: 0.03, gain: 0.34, retard: i * 0.055 }); t({ type: 'sawtooth', de: 120, a: 84, duree: 0.26, gain: 0.16, attaque: 0.04, voile: [500, 900, 300] }); },
+  queue: ({ s, b }) => { s({ de: 240, sommet: 3200, a: 420, duree: 0.24, gain: 0.85, q: 1 }); b({ filtre: 'highpass', de: 3400, a: 1400, duree: 0.03, gain: 0.5, retard: 0.1 }); },
+  tortue: ({ t, b }) => { t({ type: 'sawtooth', de: 74, a: 52, duree: 0.42, gain: 0.3, attaque: 0.07, voile: [300, 620, 200], vibrato: [17, 40] }); b({ de: 420, a: 90, duree: 0.22, gain: 0.7, attaque: 0.01, grain: 1.4 }); t({ de: 84, a: 42, duree: 0.26, gain: 0.6, retard: 0.16 }); },
+  graines: (c) => grener(c, 14, 0.3, 0.34),
+  liane: ({ b, t, s }) => { for (let i = 0; i < 6; i += 1) b({ filtre: 'bandpass', q: 1.6, de: alea(900, 2200), a: alea(500, 1000), duree: 0.05, gain: alea(0.3, 0.5), attaque: 0.006, retard: i * 0.04 }); t({ type: 'triangle', de: 90, a: 210, duree: 0.3, gain: 0.26, attaque: 0.05, grain: 1.5 }); s({ de: 300, sommet: 1500, a: 700, duree: 0.3, gain: 0.34, q: 1 }); },
+  volcan: ({ b, t }) => { b({ de: 700, a: 60, duree: 1.3, gain: 0.9, attaque: 0.04, grain: 2.4 }); t({ de: 58, a: 27, duree: 1.2, gain: 0.8, grain: 2.4 }); },
+  arbre: ({ t, b, s }) => {
+    [196, 294, 392, 494, 587, 784].forEach((f, i) => { t({ type: 'triangle', de: f, a: f, duree: 2, gain: 0.11, attaque: 0.1, retard: i * 0.045 }); t({ de: f * 2.002, a: f * 2, duree: 1.3, gain: 0.04, attaque: 0.12, retard: i * 0.045 }); });
+    s({ de: 240, sommet: 4200, a: 1200, duree: 1.1, gain: 0.7, q: 0.7 });
+    b({ de: 2600, a: 70, duree: 1.3, gain: 0.8, retard: 0.24, grain: 2.4 });
+  },
+  // Il a compris : il note, et un palier de plus s'ouvre.
+  analyse: (c) => { c.b({ de: 1100, a: 300, duree: 0.08, gain: 0.6 }); gratter(c, 5, { retard: 0.05, gain: 0.3 }); c.m({ f: 1760, duree: 0.4, gain: 0.06, retard: 0.3 }); },
+  adaptationPrise: ({ m, s }) => { m({ f: 1174, duree: 0.45, gain: 0.07 }); m({ f: 1760, duree: 0.5, gain: 0.06, retard: 0.06 }); s({ de: 600, sommet: 2600, a: 900, duree: 0.2, gain: 0.2, q: 1.1 }); },
+  evolution: (c) => { [392, 494, 587, 784].forEach((f, i) => c.t({ type: 'triangle', de: f, a: f, duree: 0.7, gain: 0.13, attaque: 0.02, retard: i * 0.07 })); gazouiller(c, [2900, 3600, 3200], { retard: 0.3, gain: 0.14 }); },
+  microTirPinson: (c) => { battre(c, 0, { grave: 2, gain: 0.4 }); battre(c, 0.08, { grave: 2.2, gain: 0.3 }); },
+  poufAnimal: ({ b }) => { b({ filtre: 'bandpass', q: 0.7, de: 1900, a: 620, duree: 0.16, gain: 0.4, attaque: 0.01 }); for (let i = 0; i < 3; i += 1) b({ filtre: 'bandpass', q: 1.2, de: alea(2600, 4400), a: 1800, duree: 0.05, gain: 0.16, attaque: 0.01, retard: 0.03 + i * 0.05 }); },
+  captureLiane: ({ b, t }) => { b({ filtre: 'bandpass', q: 1.4, de: 1500, a: 500, duree: 0.12, gain: 0.8 }); t({ type: 'triangle', de: 180, a: 92, duree: 0.2, gain: 0.5, grain: 1.5 }); for (let i = 0; i < 4; i += 1) b({ filtre: 'bandpass', q: 2, de: alea(1100, 2400), a: 800, duree: 0.03, gain: 0.34, retard: 0.05 + i * 0.045 }); },
+  battementLiane: ({ b }) => b({ filtre: 'bandpass', q: 1.6, de: 1300, a: 700, duree: 0.05, gain: 0.3, attaque: 0.01 }),
   // ---------- moments forts ----------
   // Trois coups de cloche de ring.
   jaugePleine: ({ b, m }) => { for (const i of [0, 1, 2]) { m({ f: 1090, timbre: CLOCHE, duree: 1.3, gain: 0.2, retard: i * 0.17 }); b({ filtre: 'bandpass', q: 2, de: 3000, a: 1500, duree: 0.02, gain: 0.4, retard: i * 0.17 }); } },
@@ -706,6 +756,8 @@ const MIXAGE = {
   froisse: [1.4, 0.06], roseau: [0.62, 0.08], epi: [0.5, 0.08], eclabousse: [1.1, 0.15], vase: [0.6, 0.15], surf: [1.3, 0.2], gonfle: [1.3, 0.12], pop: [1, 0.12],
   bourre: [0.8, 0.15], duvet: [0.95, 0.15], geyser: [1.2, 0.3], croa: [1.5, 0.2], renversant: [1.05, 0.5], boit: [1.9, 0.25], tapis: [1, 0.15], bond: [1.2, 0.12],
   nuage: [0.6, 0.3], maraisAgite: [1.7, 0.25], eclosion: [0.95, 0.45], ilsSontLa: [1.25, 0.55], microTirGrenouille: [1.9, 0.12], tirGrenouille: [1.6, 0.35], poufGrenouille: [1.15, 0.1], microTirVague: [1.3, 0.2], poufVague: [1.1, 0.2], evaporationGrenouille: [1, 0.45],
+  carnet: [2.19, 0.1], papier: [1.82, 0.1], papiers: [1.6, 0.15], pagesFolles: [1.29, 0.3], plume: [2.14, 0.1], sacoche: [1.36, 0.1], fossile: [1.8, 0.1], laiton: [1.24, 0.1], sifflet: [2.19, 0.35], pinson: [2.11, 0.2], mouette: [2.99, 0.45], ailes: [1.29, 0.12], grandesAiles: [1.05, 0.2], lezard: [2.26, 0.1], iguane: [1.55, 0.1],
+  queue: [1, 0.15], tortue: [1.17, 0.15], graines: [2.21, 0.1], liane: [1.51, 0.1], volcan: [0.78, 0.5], arbre: [1, 0.55], analyse: [2.32, 0.2], adaptationPrise: [2.19, 0.3], evolution: [5.01, 0.4], microTirPinson: [1.5, 0.1], poufAnimal: [1.51, 0.1], captureLiane: [1.66, 0.15], battementLiane: [3.39, 0.1],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -714,7 +766,8 @@ const MIXAGE = {
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
 // Quel son pour quel évènement du combat. Un tir électrique ou lumineux n'a pas les sons d'un trou noir.
-const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague' };
+const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague', pinson: 'Pinson', lezard: 'Animal', iguane: 'Animal', tortue: 'Animal', liane: 'Liane' };
+const ANIMAUX = new Set(['lezard', 'iguane', 'tortue', 'liane']); // ils sortent d'un nuage de feuilles
 export function sonDe(e) {
   const tir = (nom) => (`${nom}${PROPRES[e.genre]}` in SONS ? `${nom}${PROPRES[e.genre]}` : nom);
   switch (e.type) {
@@ -725,9 +778,10 @@ export function sonDe(e) {
     }
     case 'geste': return e.onde ? 'vague' : e.aura ? 'aura' : e.lame ? 'lame' : 'geste';
     case 'son': return e.son in SONS ? e.son : null;
-    case 'tir': return tir(e.grand ? 'tir' : 'microTir');
+    case 'tir': return ANIMAUX.has(e.genre) ? tir('pouf') : tir(e.grand ? 'tir' : 'microTir');
     case 'capture': case 'battement': return tir(e.type);
     case 'evaporation': return e.grand ? tir('evaporation') : e.touche ? null : tir('pouf'); // l'explosion d'un petit s'entend déjà au contact
+    case 'adaptation': return 'adaptationPrise';
     case 'bouclier': return e.perce ? 'perce' : 'bouclier';
     case 'atterrissage': return e.dur ? 'receptionDure' : 'reception';
     case 'ko': return 'ejection';

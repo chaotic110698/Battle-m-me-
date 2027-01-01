@@ -3,11 +3,18 @@ import { ecran } from '../ecran.js';
 import { couleurDe } from '../data/teintes.js';
 import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
+import { palierEvolution } from '../sim/evolution.js';
 import { nomTouche, icone, motBouton, echapper } from './libelles.js';
 
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
-const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais' }; // jauge propre à un personnage : son étiquette
+const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais', evolution: 'Observation' }; // jauge propre à un personnage : son étiquette
+// Ce qu'une analyse a appris (src/sim/evolution.js) : un bouclier, une flèche ou un envol, dessinés dans un carré de 16.
+const ADAPTATIONS = {
+  physique: { nom: 'physique', effet: 'le prochain coup au corps à corps fera moins mal', trace: '<path d="M8 1.5 13.5 4v4.2c0 3-2.2 5.2-5.5 6.3-3.3-1.1-5.5-3.3-5.5-6.3V4z"/>' },
+  projectile: { nom: 'projectile', effet: 'la prochaine esquive ira plus loin', trace: '<path d="M1.5 5h5V2l8 6-8 6v-3h-5z"/>' },
+  aerienne: { nom: 'aérienne', effet: 'le prochain saut montera plus haut', trace: '<path d="M8 1.5 14 8h-3.5v6.5h-5V8H2z"/>' },
+};
 const auxiliaire = ({ moveset: { coups, commandes } }) => Object.values(commandes.speciale ?? {}).map((id) => coups[id]).find((coup) => coup?.recharge); // coup à attendre avant de le refaire
 
 // Du blanc au rouge sombre, `t` de 0 à 1.
@@ -42,6 +49,7 @@ export class Hud {
             <span class="garde" title="Bouclier"><i></i><i></i><i></i></span>
             <span class="jauges">
               ${fiches[i].moveset.jauge ? jauge(fiches[i].moveset.jauge.genre, fiches[i].moveset.jauge.nom, JAUGES[fiches[i].moveset.jauge.genre]) : ''}
+              ${fiches[i].moveset.jauge?.adaptations ? '<span class="adaptation" hidden></span>' : ''}
               ${auxiliaire(fiches[i]) ? jauge('recharge', `${auxiliaire(fiches[i]).nom} : recharge`, auxiliaire(fiches[i]).etiquette) : ''}
               ${fiches[i].moveset.commandes.speciale?.final ? jauge('finale', 'Smash Final', 'Smash Final') : ''}
             </span>
@@ -54,6 +62,7 @@ export class Hud {
     this.cartes = [...racine.querySelectorAll('.carte')].map((carte) => ({
       carte, vu: {}, sante: null, fort: carte.querySelector('strong'), detail: carte.querySelector('.detail'), garde: carte.querySelector('.garde'),
       serie: carte.querySelector('.serie'), propre: carte.querySelector('.jauge:not(.jauge-finale, .jauge-recharge)'), finale: carte.querySelector('.jauge-finale'), recharge: carte.querySelector('.jauge-recharge'),
+      adaptation: carte.querySelector('.adaptation'),
     }));
     // Au-dessus de chacun, à deux : qui est qui.
     this.etiquettes = (this.aDeux ? camps : []).map(({ cle, jeton, pseudo }) => {
@@ -143,6 +152,9 @@ export class Hud {
         [...e.garde.children].forEach((pan, k) => pan.classList.toggle('perdu', k >= c.bouclier));
       }
       this.majJauge(e.propre, c.jauge, c.auraPleine);
+      const { noms } = c.moveset.jauge ?? {};
+      if (noms && change('palier', palierEvolution(c))) this.nommerPalier(e, noms, e.vu.palier);
+      if (e.adaptation && change('adaptation', c.adaptation)) this.noterAdaptation(e, c.adaptation);
       this.majJauge(e.finale, c.smashFinal ? 100 : c.jaugeFinale);
       if (e.recharge) this.majJauge(e.recharge, 100 * (1 - (c.recharges[this.auxiliaires[i].nom] ?? 0) / this.auxiliaires[i].recharge));
       this.majSerie(e, bilan?.[i]);
@@ -197,6 +209,23 @@ export class Hud {
     element.style.setProperty('--part', arrondi / 100);
     element.classList.toggle('presque', arrondi >= 70 && arrondi < 100 && !active);
     element.classList.toggle('pleine', arrondi >= 100 || active);
+  }
+
+  // Un palier d'évolution : la jauge porte son nom.
+  nommerPalier({ propre }, noms, palier) {
+    propre.dataset.palier = palier;
+    propre.querySelector('b').textContent = noms[palier];
+    if (palier) propre.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });
+  }
+
+  // Ce qu'il a retenu du dernier coup analysé ; rien une fois qu'il s'en est servi.
+  noterAdaptation({ adaptation }, categorie) {
+    adaptation.hidden = !categorie;
+    if (!categorie) return;
+    const { nom, effet, trace } = ADAPTATIONS[categorie];
+    adaptation.title = `Adaptation ${nom} : ${effet}`;
+    adaptation.innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true">${trace}</svg>`;
+    adaptation.animate([{ transform: 'scale(2.2)', filter: 'brightness(3)' }, { transform: 'none', filter: 'none' }], { duration: 260, easing: 'ease-out' });
   }
 
   // Éclair plein écran ; redémarre l'animation à chaque appel.

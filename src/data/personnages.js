@@ -7,9 +7,11 @@
 // `sac` : épaisseur, en mètres, de ce qu'il porte dans le dos : tombé à la renverse, il est couché dessus.
 // `electrique` : des arcs courent sur ses appareils, et ses coups lancent des éclairs (src/render/electricite.js).
 // `savant` : l'espace, le temps et la lumière répondent à ses gestes (src/render/phenomenes.js).
+// `naturaliste` : des animaux répondent à son sifflet (src/render/faune.js).
 // `procedural` : aucun fichier de modèle, son corps est dessiné par le code (src/render/quenouille.js) et s'abîme avec lui.
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
+import { MOVESET_DARWIN } from './personnages/darwin.js';
 import { MOVESET_EINSTEIN } from './personnages/einstein.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
@@ -92,6 +94,15 @@ export const PERSONNAGES = [
     // `couleur` : l'épi, `accent` : la tige et les feuilles, `duvet` : la bourre, sous le velours.
     apparence: { style: 'quenouille', procedural: true, couleur: 0x54331c, accent: 0x6f9a4a, duvet: 0xf0e2c2, eclat: 0xffd76a, matiere: 'tissu', lambeaux: [0x6f9a4a, 0xf0e2c2, 0x54331c, 0xf0e2c2] },
     apparenceCible: { style: 'quenouille', procedural: true, couleur: 0x3b2a33, accent: 0x9a4038, duvet: 0xd8cfd0, eclat: 0xff9a7a, cible: true, matiere: 'tissu', lambeaux: [0x9a4038, 0xd8cfd0, 0x3b2a33, 0xd8cfd0] },
+  },
+  {
+    id: 'darwin',
+    nom: 'Charles Darwin',
+    devise: 'Le Maître de l’Évolution et ses animaux',
+    teinte: '#a9854f',
+    moveset: MOVESET_DARWIN,
+    apparence: { style: 'darwin', couleur: 0xe6c4ae, accent: 0x1e1c1b, costume: 0x46341f, doublure: 0x241a11, eclat: 0xe9c46a, naturaliste: true, objets: ['carnet', 'naturaliste'], sourire: 0.15, matiere: 'tissu', lambeaux: [0x46341f, 0xe9e4d8, 0x46341f, 0xd8c69a] },
+    apparenceCible: { style: 'darwin', couleur: 0xe6c4ae, accent: 0x6c5536, costume: 0x293a2c, doublure: 0x161f18, eclat: 0xa8d68a, naturaliste: true, objets: ['carnet', 'naturaliste'], sourire: 0.15, cible: true, matiere: 'tissu', lambeaux: [0x293a2c, 0xe9e4d8, 0x293a2c, 0xd8c69a] },
   },
 ];
 
