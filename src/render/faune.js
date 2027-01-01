@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Menagerie, sort } from './animaux.js';
 import { Epoques } from './epoques.js';
+import { translucide } from './matiere.js';
 import { portion, sceneDe } from './mouvement.js';
 import { Sacoche } from './sacoche.js';
 import { Feuillage, Tiges, courbe } from './vegetal.js';
@@ -161,7 +162,7 @@ export class Faune {
     this.sol = () => 0;
 
     const vert = new THREE.MeshStandardMaterial({ color: 0x4d7a34, roughness: 0.75 });
-    const feuille = new THREE.MeshStandardMaterial({ color: 0x6fa544, roughness: 0.6, side: THREE.DoubleSide });
+    const feuille = translucide(new THREE.MeshStandardMaterial({ color: 0x6fa544, roughness: 0.6, side: THREE.DoubleSide }), { teinte: [1.25, 1.25, 0.45], force: 0.9 });
     this.liane = new Tiges(2, 40, 7, vert);
     this.feuillage = new Feuillage(FEUILLES, 5, feuille);
     const decor = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });

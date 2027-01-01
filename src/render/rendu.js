@@ -3,6 +3,7 @@
 // La finesse s'adapte à la machine pour garder un jeu fluide.
 import * as THREE from 'three';
 import { ecran } from '../ecran.js';
+import { finesse } from './matiere.js';
 
 // `pixels` : surface maximale dessinée ; `textures` : côté maximal des images (0 : taille d'origine).
 const NIVEAUX = {
@@ -77,8 +78,8 @@ vec3 tirage(vec3 c, float grain) {
 
 const FINIR = `
 uniform sampler2D carte; uniform sampler2D halo;
-uniform float forceHalo; uniform float saturation; uniform float contraste; uniform float vignette; uniform float temps; uniform float aspect;
-uniform vec3 ombres; uniform vec3 clartes; uniform vec3 choc; uniform vec4 ondes[3]; uniform vec4 lentilles[3]; uniform vec4 bulles[3]; uniform vec3 photo;
+uniform float forceHalo; uniform float retenue; uniform float saturation; uniform float contraste; uniform float vignette; uniform float temps; uniform float aspect;
+uniform vec3 ombres; uniform vec3 moyens; uniform vec3 clartes; uniform vec3 choc; uniform vec4 ondes[3]; uniform vec4 lentilles[3]; uniform vec4 bulles[3]; uniform vec3 photo;
 #include <tonemapping_pars_fragment>
 #include <colorspace_pars_fragment>
 ${TIRAGE}
@@ -117,18 +118,23 @@ void main() {
     c = vec3(0.0);
     for (int i = 0; i < 6; i++) {
       float t = float(i) / 5.0;
-      vec2 u = uv + vers * t * 0.085;
+      vec2 u = uv + vers * t * 0.042; // à peine : les corps doivent rester lisibles
       c += vec3(texture2D(carte, u + vers * 0.012).r, texture2D(carte, u).g, texture2D(carte, u - vers * 0.012).b);
     }
     c /= 6.0;
   } else c = texture2D(carte, uv).rgb;
-  c += texture2D(halo, vUv).rgb * forceHalo;
+  // Le halo est borné : il entoure les sources vives sans jamais recouvrir ce qui est à côté. À l'image d'un impact
+  // (retenue), il se fait plus petit encore : on doit voir qui frappe qui.
+  vec3 lueur = texture2D(halo, vUv).rgb * forceHalo;
+  c += lueur / (1.0 + max(lueur.r, max(lueur.g, lueur.b)) * (0.22 + 1.5 * retenue));
   vec2 bord = (vUv - 0.5) * vec2(mix(1.0, aspect, 0.35), 1.0);
   c *= 1.0 - vignette * smoothstep(0.12, 0.95, dot(bord, bord) * 2.0);
   c = ACESFilmicToneMapping(c);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, saturation);
-  c *= mix(ombres, clartes, smoothstep(0.0, 0.75, l));
+  // Les couleurs ternes s'avivent, les vives ne bougent presque pas : les teintes des joueurs restent justes dans toutes les arènes.
+  float vif = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
+  c = mix(vec3(l), c, 1.0 + (saturation - 1.0) * (1.0 - 0.75 * vif));
+  c *= mix(ombres, clartes, smoothstep(0.0, 0.75, l)) * mix(vec3(1.0), moyens, clamp(4.0 * l * (1.0 - l), 0.0, 1.0));
   c = sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0)).rgb;
   c = mix(c, c * c * (3.0 - 2.0 * c), contraste);
   float grain = fract(sin(dot(gl_FragCoord.xy + fract(temps) * 61.7, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
@@ -136,7 +142,7 @@ void main() {
   gl_FragColor = vec4(c + grain * (0.010 + 0.014 * (1.0 - l)), 1.0);
 }`;
 
-const NEUTRE = { exposition: 1, saturation: 1, contraste: 0.2, vignette: 0.3, halo: 0.5, ombres: [1, 1, 1], clartes: [1, 1, 1] };
+const NEUTRE = { exposition: 1, saturation: 1, contraste: 0.2, vignette: 0.3, halo: 0.5, ombres: [1, 1, 1], moyens: [1, 1, 1], clartes: [1, 1, 1] };
 
 // Libère ce qu'une scène a créé pour elle seule ; modèles et textures partagés restent en mémoire.
 export function liberer(scene) {
@@ -181,7 +187,7 @@ export class Rendu {
     this.agrandir = passe({ carte: { value: null }, pas: { value: new THREE.Vector2() }, force: { value: 1 } }, AGRANDIR, { blending: THREE.AdditiveBlending, transparent: true });
     this.finir = passe({
       carte: { value: null }, halo: { value: null }, toneMappingExposure: { value: 1 }, forceHalo: { value: 0 }, saturation: { value: 1 }, contraste: { value: 0 },
-      vignette: { value: 0 }, temps: { value: 0 }, aspect: { value: 1 }, ombres: { value: new THREE.Vector3(1, 1, 1) }, clartes: { value: new THREE.Vector3(1, 1, 1) },
+      vignette: { value: 0 }, temps: { value: 0 }, aspect: { value: 1 }, ombres: { value: new THREE.Vector3(1, 1, 1) }, moyens: { value: new THREE.Vector3(1, 1, 1) }, retenue: { value: 0 }, clartes: { value: new THREE.Vector3(1, 1, 1) },
       choc: { value: new THREE.Vector3() }, ondes: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
       lentilles: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) }, bulles: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
       photo: { value: new THREE.Vector3() },
@@ -216,6 +222,7 @@ export class Rendu {
   changerQualite() {
     const { qualite = 'auto' } = this.reglages;
     this.niveau = NIVEAUX[qualite === 'auto' ? this.devine : qualite] ?? NIVEAUX.moyenne;
+    finesse.vernis = !this.leger && this.niveau !== NIVEAUX.basse; // pris en compte au prochain combat
     this.echelle = 1;
     this.plafond = 1;
     this.redimensionner();
@@ -246,6 +253,8 @@ export class Rendu {
     for (const cle of ['saturation', 'contraste', 'vignette']) u[cle].value = r[cle];
     u.forceHalo.value = r.halo;
     u.ombres.value.fromArray(r.ombres);
+    u.moyens.value.fromArray(r.moyens);
+    u.retenue.value = 0;
     u.clartes.value.fromArray(r.clartes);
   }
 
@@ -255,6 +264,12 @@ export class Rendu {
     if (force < value.z) return;
     value.z = force;
     this.lieuChoc.set(x, y, 0);
+  }
+
+  // Un coup vient de porter : le halo se retient un instant. `force` : de 0 à 1.
+  retenir(force) {
+    const { retenue } = this.finir.uniforms;
+    retenue.value = Math.max(retenue.value, force);
   }
 
   // Onde de choc qui s'étend jusqu'à `rayon` mètres et déforme l'air. `force` : de 0 à 1.
@@ -344,6 +359,7 @@ export class Rendu {
     u.carte.value = cible.texture;
     u.halo.value = etages.length ? etages[0].texture : this.noir;
     u.temps.value = (u.temps.value + dt) % 100;
+    u.retenue.value *= Math.exp(-dt * 7);
     this.situer(camera, dt, [...trous, ...vues.flatMap((vue) => vue.lentilles ?? [])], [...bulles, ...vues.flatMap((vue) => vue.bulles ?? [])]);
     this.dessiner(finir, null);
     moteur.autoClear = true;

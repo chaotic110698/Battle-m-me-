@@ -199,6 +199,30 @@ class Tampon {
   }
 }
 
+// Où et quand un débris rencontre le sol, calculé une fois au départ : la carte graphique s'en sert pour le faire rebondir et se
+// poser. `solSous(x, y)` : hauteur du sol sous un point. Renvoie { t, y, rebond }, ou `null` s'il tombe dans le vide.
+const REBOND = 0.34;
+export function chuter({ x, y, vx, vy, gravite = 24, frein = 0.6, duree, taille, plat = 0.8 }, solSous) {
+  const k = Math.max(frein, 0.02);
+  const place = (t) => {
+    const f = (1 - Math.exp(-k * t)) / k;
+    return [x + vx * f, y + vy * f + (gravite / k) * (f - t)];
+  };
+  const marge = Math.max(0.01, taille * 0.3 * Math.min(1, plat));
+  let avant = y;
+  for (let t = 1 / 40; t < duree; t += 1 / 40) {
+    const [ici, haut] = place(t);
+    const sol = solSous(ici, avant) + marge;
+    if (haut < avant && haut <= sol) {
+      const instant = t - (1 / 40) * Math.min(1, (sol - haut) / (avant - haut));
+      const e = Math.exp(-k * instant);
+      return { t: instant, y: sol, rebond: Math.max(0, gravite / k - (vy + gravite / k) * e) * REBOND };
+    }
+    avant = haut;
+  }
+  return null;
+}
+
 // Éclats de pierre, lambeaux, gouttes : de vrais petits volumes éclairés, qui tournent et tombent.
 export class Debris {
   constructor(capacite, heure) {
@@ -212,13 +236,13 @@ export class Debris {
     }
     const geometrie = new THREE.InstancedBufferGeometry();
     geometrie.setAttribute('position', p);
-    this.objets = new Tampon(geometrie, capacite, ['depart', 'elan', 'tour', 'aspect', 'regle'], heure);
+    this.objets = new Tampon(geometrie, capacite, ['depart', 'elan', 'tour', 'aspect', 'regle', 'chute'], heure);
     const materiau = new THREE.MeshStandardMaterial({ flatShading: true });
     materiau.onBeforeCompile = (shader) => {
       shader.uniforms.temps = heure;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>
-          attribute vec4 depart; attribute vec4 elan; attribute vec4 tour; attribute vec4 aspect; attribute vec4 regle;
+          attribute vec4 depart; attribute vec4 elan; attribute vec4 tour; attribute vec4 aspect; attribute vec4 regle; attribute vec4 chute;
           flat varying vec4 vAspect;
           ${TRAJET}
           vec3 tourner(vec3 q, vec3 axe, float a) { return q * cos(a) + cross(axe, q) * sin(a) + axe * dot(axe, q) * (1.0 - cos(a)); }`)
@@ -228,8 +252,14 @@ export class Debris {
           float vie = t / max(elan.w, 0.001);
           vec3 v;
           float reste = vie < 0.0 || vie >= 1.0 ? 0.0 : tour.w * (1.0 - smoothstep(regle.w, 1.0, vie));
-          vec3 transformed = trajet(depart.xyz, elan.xyz, max(t, 0.0), regle.y, regle.z, -100.0, v)
-            + tourner(position * vec3(1.0, regle.x, 1.0) * reste, normalize(tour.xyz), length(tour.xyz) * min(t, elan.w));
+          // chute : quand il touche le sol, sa hauteur, et la vitesse à laquelle il rebondit. Ensuite il glisse, ralentit et se pose.
+          float vol = min(max(t, 0.0), chute.x);
+          float apres = max(t - chute.x, 0.0);
+          vec3 lieu = trajet(depart.xyz, elan.xyz, vol, regle.y, regle.z, -100.0, v);
+          float glisse = (1.0 - exp(-5.0 * apres)) / 5.0;
+          lieu.xz += v.xz * 0.5 * glisse;
+          if (apres > 0.0) lieu.y = chute.y + max(0.0, (chute.z - 0.5 * regle.y * apres) * apres);
+          vec3 transformed = lieu + tourner(position * vec3(1.0, regle.x, 1.0) * reste, normalize(tour.xyz), length(tour.xyz) * (min(vol, elan.w) + 0.6 * glisse));
           vAspect = aspect;`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nflat varying vec4 vAspect;')
@@ -241,10 +271,11 @@ export class Debris {
   }
 
   // `plat` : épaisseur (1 : caillou, 0,06 : lambeau) ; `rugosite` : 0,1 mouillé, 0,9 mat ; `efface` : part de sa vie où il commence à rapetisser.
-  poser({ x, y, z = 0, vx = 0, vy = 0, vz = 0, taille, duree, couleur, plat = 0.8, rugosite = 0.92, gravite = 24, frein = 0.6, tournoie = 26, efface = 0.7 }) {
+  // `pose` : où il rencontre le sol, { t (secondes), y, rebond (m/s) } ; sans elle, il tombe sans fin.
+  poser({ x, y, z = 0, vx = 0, vy = 0, vz = 0, taille, duree, couleur, plat = 0.8, rugosite = 0.92, gravite = 24, frein = 0.6, tournoie = 26, efface = 0.7, pose = null }) {
     const { r, g, b } = teinte(couleur);
     const a = () => (Math.random() - 0.5) * tournoie + 0.01;
-    this.objets.ajouter([x, y, z, this.objets.heure.value, vx, vy, vz, duree, a(), a(), a(), taille, r, g, b, rugosite, plat, gravite, frein, efface]);
+    this.objets.ajouter([x, y, z, this.objets.heure.value, vx, vy, vz, duree, a(), a(), a(), taille, r, g, b, rugosite, plat, gravite, frein, efface, pose?.t ?? 1e4, pose?.y ?? 0, pose?.rebond ?? 0, 0]);
   }
 
   detruire() {

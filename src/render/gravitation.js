@@ -7,6 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { FIGURES } from '../data/figures.js';
 import { sort } from './animaux.js';
 import { rocher } from './faune.js';
+import { matierePhoto, translucide } from './matiere.js';
 import { portion, sceneDe } from './mouvement.js';
 import { Systeme } from './systeme.js';
 import { Feuillage, Tiges, courbe } from './vegetal.js';
@@ -172,7 +173,7 @@ export class Gravitation {
     this.zones = () => [];
     this.sol = () => 0;
 
-    const peint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34 });
+    const peint = matierePhoto({ vertexColors: true, roughness: 0.42 }, [0.6, 0.16]); // la peau cirée d'une pomme
     const metal = new THREE.MeshStandardMaterial({ roughness: 0.24, metalness: 0.95 });
     this.metal = metal;
     this.pommes = new Lot(pomme(), peint, 22);
@@ -193,7 +194,7 @@ export class Gravitation {
     this.bouts = bouts;
     this.bois = new Tiges(BRANCHES, 9, 9, new THREE.MeshStandardMaterial({ color: 0x5b4634, roughness: 0.95 }));
     branches.forEach(({ points, de, a }, n) => this.bois.poser(n, courbe(points, 9), (u) => lerp(de, a, u ** 0.7), vec(0, 0, 1)));
-    this.feuilles = new Feuillage(FEUILLES, 4, new THREE.MeshStandardMaterial({ color: 0x5d8a38, roughness: 0.75, side: THREE.DoubleSide }));
+    this.feuilles = new Feuillage(FEUILLES, 4, translucide(new THREE.MeshStandardMaterial({ color: 0x5d8a38, roughness: 0.75, side: THREE.DoubleSide }), { teinte: [1.3, 1.25, 0.4], force: 0.9 }));
     for (let i = 0; i < FEUILLES; i += 1) {
       const b = bouts[i % bouts.length];
       const pied = vec(b.x * (0.55 + 0.6 * sort(i)), b.y + 0.55 * (sort(i, 1) - 0.42), b.z + 0.9 * (sort(i, 2) - 0.5));

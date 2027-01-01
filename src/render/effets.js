@@ -7,7 +7,7 @@ import { CHARGE, CORPS } from '../data/config.js';
 import { zonesActives } from '../sim/combat.js';
 import { aEffets } from '../sim/moveset.js';
 import { REACTIONS as ELECTRIQUES, suivreElectricite, suivreSpheres } from './etincelles.js';
-import { Debris, ECLAT, Nuee, Taches, teinte } from './nuee.js';
+import { Debris, ECLAT, Nuee, Taches, chuter, teinte } from './nuee.js';
 import { GRAVITES, LOIS, suivreGravitation } from './mecanicien.js';
 import { ANIMAUX, LECONS, suivreFaune } from './naturaliste.js';
 import { COURBURES, RAYONNEMENTS, suivreLumieres, suivrePhenomenes } from './rayonnement.js';
@@ -20,15 +20,16 @@ const TOUR = Math.PI * 2;
 const alea = (min, max) => min + Math.random() * (max - min);
 
 // Du plus faible au plus fort. Tailles en mètres, durées en secondes.
+// `retenue` : de combien le halo de l'image se resserre à cet instant (rendu.js), pour que les deux corps restent nets.
 // `lumiere` éclaire brièvement la scène ; `onde` déforme l'air ; `feu` ajoute une boule de feu.
 const IMPACTS = {
   faible: { etoile: 0.9, halo: 0.7, duree: 0.12, etincelles: 9, vitesse: 7, lumiere: 3, poussiere: 1 },
-  moyen: { etoile: 1.5, halo: 1, duree: 0.15, etincelles: 18, vitesse: 10, lumiere: 6, anneau: 1.6, poussiere: 3, onde: [0.22, 1.5] },
-  fort: { etoile: 2.2, halo: 1.15, duree: 0.17, etincelles: 38, vitesse: 14, lumiere: 13, anneau: 3, poussiere: 6, debris: 6, onde: [0.6, 3.2] },
-  ko: { etoile: 3.5, halo: 1.6, duree: 0.24, etincelles: 90, vitesse: 19, lumiere: 20, anneau: 5.4, poussiere: 12, debris: 16, feu: 2.4, onde: [1, 6.5], choc: 0.8 },
+  moyen: { etoile: 1.5, halo: 1, duree: 0.15, etincelles: 18, vitesse: 10, lumiere: 6, anneau: 1.6, poussiere: 3, onde: [0.22, 1.5], retenue: 0.35 },
+  fort: { etoile: 2.2, halo: 1.15, duree: 0.17, etincelles: 38, vitesse: 14, lumiere: 13, anneau: 3, poussiere: 6, debris: 6, onde: [0.6, 3.2], retenue: 0.7 },
+  ko: { etoile: 3.5, halo: 1.6, duree: 0.24, etincelles: 90, vitesse: 19, lumiere: 20, anneau: 5.4, poussiere: 12, debris: 16, feu: 2.4, onde: [1, 6.5], choc: 0.8, retenue: 1 },
   // Bout de l'épée : éclat fin et froid.
-  pointe: { etoile: 2.8, halo: 1.1, duree: 0.22, etincelles: 26, vitesse: 13, lumiere: 10, anneau: 2.4, poussiere: 2, onde: [0.42, 2.4], croix: true, couleur: 0x7fd6ff },
-  meteore: { etoile: 3, halo: 1.5, duree: 0.26, etincelles: 34, vitesse: 15, lumiere: 14, anneau: 2.8, poussiere: 8, debris: 8, onde: [0.7, 3.4], croix: true, couleur: 0xff5aa6, versLeBas: true },
+  pointe: { etoile: 2.8, halo: 1.1, duree: 0.22, etincelles: 26, vitesse: 13, lumiere: 10, anneau: 2.4, poussiere: 2, onde: [0.42, 2.4], croix: true, couleur: 0x7fd6ff, retenue: 0.6 },
+  meteore: { etoile: 3, halo: 1.5, duree: 0.26, etincelles: 34, vitesse: 15, lumiere: 14, anneau: 2.8, poussiere: 8, debris: 8, onde: [0.7, 3.4], croix: true, couleur: 0xff5aa6, versLeBas: true, retenue: 0.7 },
 };
 
 // Ce qui jaillit d'un corps blessé, selon ce qu'il a sous la peau (`matiere`, dans personnages.js).
@@ -41,6 +42,8 @@ const RAYONNEMENT = 0xbcdcff;
 const SUIE = 0x3a3430;
 const CHALEUR = 0xc98a58; // fumée éclairée par une flamme
 const LIEU = new THREE.Vector3();
+// Les grandes lumières d'un impact s'ouvrent derrière les corps, comme un contre-jour : leur silhouette s'y découpe.
+const DERRIERE = -0.6;
 // Ce que devient un tir selon sa nature ; sans elle, c'est un trou noir, qui s'évapore.
 const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, vague: VAGUES, bourre: BOURRES, ...ANIMAUX, ...GRAVITES };
 
@@ -125,11 +128,22 @@ export class Effets {
     for (let i = 0; i < nombre * this.part; i += 1) {
       const angle = vers + alea(-1.1, 1.1);
       const v = vitesse * alea(0.4, 1.1);
-      this.debris.poser({
+      this.lacher({
         x: x + alea(-0.3, 0.3), y: y + 0.06, z: alea(-0.6, 0.6), vx: Math.cos(angle) * v, vy: Math.abs(Math.sin(angle)) * v, vz: alea(-2, 2.5),
-        taille: alea(0.05, 0.17), duree: alea(0.7, 1.3), couleur: this.sol.debris,
+        taille: alea(0.05, 0.17), duree: alea(1.1, 2), couleur: this.sol.debris,
       });
     }
+  }
+
+  // Un morceau solide : il rebondit, glisse et se pose ; un gros soulève un peu de poussière en touchant le sol.
+  lacher(morceau) {
+    const pose = chuter(morceau, (x, y) => this.solSous(x, y));
+    this.debris.poser({ ...morceau, pose });
+    if (!pose || morceau.taille < 0.12 || (morceau.plat ?? 1) < 0.5) return;
+    this.fumee.poser({
+      x: morceau.x + morceau.vx * pose.t * 0.85, y: pose.y + 0.05, z: morceau.z, vy: 0.5, duree: 0.45, taille: 0.14, grossit: 0.7, angle: Math.random() * TOUR,
+      couleur: this.sol.poussiere, opacite: 0.45, frein: 3, retard: pose.t, image: Math.floor(Math.random() * 8),
+    });
   }
 
   // Une goutte tombe et laisse une tache là où elle touche le sol.
@@ -157,10 +171,10 @@ export class Effets {
       const elan = { x: x + alea(-0.08, 0.08), y: y + alea(-0.1, 0.1), z: 0.18, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v + 1.2, vz: alea(-0.6, 1) * v * 0.35 };
       if (matiere === 'sang') this.goutte(elan.x, elan.y, elan.z, elan.vx, elan.vy, elan.vz, alea(0.022, 0.05), SANG);
       else if (matiere === 'huile') this.debris.poser({ ...elan, taille: alea(0.016, 0.042), duree: alea(0.35, 0.8), couleur: HUILE, plat: 1.1, rugosite: 0.05, gravite: 15, frein: 1.4, tournoie: 6, efface: 0.8 });
-      else if (matiere === 'metal' && i % 4 === 3) this.debris.poser({ ...elan, taille: alea(0.03, 0.055), duree: alea(0.6, 1.1), couleur: 0x9aa0ad, rugosite: 0.3 });
+      else if (matiere === 'metal' && i % 4 === 3) this.lacher({ ...elan, taille: alea(0.03, 0.055), duree: alea(0.6, 1.1), couleur: 0x9aa0ad, rugosite: 0.3 });
       else {
         const leger = matiere === 'tissu';
-        this.debris.poser({
+        this.lacher({
           ...elan, taille: alea(0.06, leger ? 0.17 : 0.12), duree: alea(0.8, leger ? 2 : 1.3), couleur: couleurs[i % couleurs.length], plat: 0.07,
           rugosite: leger ? 0.95 : 0.6, gravite: leger ? 7 : 13, frein: leger ? 3.4 : 2.2, tournoie: leger ? 16 : 26,
         });
@@ -207,7 +221,7 @@ export class Effets {
     const { pire } = blessures;
     for (const { x, y, z } of fauteuil.detacher()) {
       for (let i = 0; i < 3; i += 1) {
-        this.debris.poser({
+        this.lacher({
           x: x + alea(-0.08, 0.08), y: y + alea(-0.12, 0.12), z, vx: c.vx * 0.4 + alea(-2.6, 2.6), vy: alea(1.6, 4.6), vz: alea(0.2, 2.2), taille: alea(0.13, 0.24), duree: alea(1, 1.6),
           couleur: couleurs[2 - (i % 2)], plat: 0.09, rugosite: 0.4, gravite: 15, frein: 0.8, tournoie: 22,
         });
@@ -382,14 +396,15 @@ export class Effets {
     const couleur = e.couleur ?? i.couleur ?? couleurAttaquant;
     const lame = Boolean(e.partie);
     const t = lumineux ? echelle * 0.62 : echelle;
-    // Un cœur blanc très vif, une étoile colorée, un voile de lumière.
+    // Un petit cœur blanc au point de contact, et derrière les corps une étoile colorée et un voile de lumière.
     const angle = Math.random() * TOUR;
-    this.eclat(ECLAT.halo, x, y, { taille: i.halo * t, grossit: 1.5, duree: i.duree * 0.9, couleur, force: 1.1, z: 0.4 });
+    this.eclat(ECLAT.halo, x, y, { taille: i.halo * t, grossit: 1.5, duree: i.duree * 0.9, couleur, force: 1.3, z: DERRIERE });
     if (i.croix || lame) this.eclat(ECLAT.croix, x, y, { angle: 0.2 + Math.random() * 0.5, taille: i.etoile * t * 1.15, grossit: i.etoile * 2, duree: i.duree, couleur, force: 7 });
-    if (!i.croix) this.eclat(e.niveau === 'faible' ? ECLAT.etoile : ECLAT.gerbe, x, y, { angle, taille: i.etoile * t * (lame ? 0.75 : 1), grossit: i.etoile * 3, duree: i.duree, couleur, force: 3.6 });
-    this.eclat(ECLAT.halo, x, y, { taille: i.etoile * 0.24 * t, duree: i.duree * 0.55, force: 6, z: 0.6 });
+    if (!i.croix) this.eclat(e.niveau === 'faible' ? ECLAT.etoile : ECLAT.gerbe, x, y, { angle, taille: i.etoile * t * (lame ? 0.75 : 1), grossit: i.etoile * 3, duree: i.duree, couleur, force: 3.6, z: DERRIERE });
+    this.eclat(ECLAT.etoile, x, y, { angle, taille: Math.min(0.8, 0.4 + i.etoile * 0.12) * t, duree: i.duree * 0.5, couleur, force: 1.8, z: 0.5 });
+    this.eclat(ECLAT.halo, x, y, { taille: Math.min(0.3, i.etoile * 0.16) * t, duree: i.duree * 0.4, force: 3, z: 0.6 });
     if (lame) this.eclat(ECLAT.halo, x, y, { angle: vers + Math.PI / 2 + alea(-0.5, 0.5), taille: i.etoile * 1.5 * t, grossit: 5, plat: 0.05, duree: i.duree * 0.8, couleur: BLANC, force: 7 });
-    if (i.anneau) this.eclat(ECLAT.anneau, x, y, { taille: i.anneau * 0.2, grossit: (i.anneau * t) / 0.22, duree: 0.24, couleur, force: 1.6, z: 0.3 });
+    if (i.anneau) this.eclat(ECLAT.anneau, x, y, { taille: i.anneau * 0.2, grossit: (i.anneau * t) / 0.22, duree: 0.24, couleur, force: 1.6, z: DERRIERE / 2 });
     // La moitié des étincelles suit la cible, l'autre gicle partout.
     const direction = i.versLeBas ? -Math.PI / 2 : vers;
     const jet = { couleur: lame ? 0xffe2b8 : couleur, vitesse: i.vitesse * (0.8 + t * 0.2), braise: !i.croix, force: 9 };
@@ -400,6 +415,7 @@ export class Effets {
     this.eclairer(x, y, couleur, i.lumiere * t, i.duree * 1.5);
     if (i.onde) this.rendu.onde(x, y, i.onde[0] * Math.min(t, 1.3), i.onde[1] * t, 0.34);
     if (i.choc) this.rendu.choc(x, y, i.choc);
+    if (i.retenue) this.rendu.retenir(i.retenue);
     const sol = this.solSous(x, y);
     if (i.debris && y - sol < 1.7) this.gravats(x, sol, i.debris * t, 6);
     if (critique) this.entaille(x, y);
@@ -624,6 +640,7 @@ export class Effets {
         this.eclairer(x, y, propre, 20, 0.6);
         this.rendu.onde(x, y, 1, 7, 0.55);
         this.rendu.choc(x, y, 0.7);
+        this.rendu.retenir(0.8);
         break;
       // L'aura qu'il accumule est aspirée depuis le sol, de plus en plus vive.
       case 'recolte': {

@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { AMBIANCES } from '../data/ambiances.js';
 import { creerAir } from './air.js';
+import { CREUX } from './matiere.js';
+import { creerParure } from './parure.js';
 import { adresse, alleger, chargerGlb, chargerPixels, chargerTexture } from './ressources.js';
 
 const OEIL = new THREE.Vector3(0, 4, 21); // d'où le panorama a été calculé : la place moyenne de la caméra
@@ -80,13 +82,15 @@ function panorama(texture, rayon, { flux = null, decoupe = false } = {}) {
   geometrie.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometrie.setIndex(index);
   const materiau = new THREE.ShaderMaterial({
-    uniforms: { carte: { value: texture }, flux: { value: flux }, temps: { value: 0 }, flou: { value: 0 }, eclat: { value: 1 } },
+    uniforms: { carte: { value: texture }, flux: { value: flux }, temps: { value: 0 }, flou: { value: 0 }, eclat: { value: 1 }, pale: { value: 0 } },
     defines: { ...(flux && { FLUX: '' }), ...(decoupe && { DECOUPE: '' }) },
     vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform sampler2D carte; uniform sampler2D flux; uniform float temps; uniform float flou; uniform float eclat;
+      uniform sampler2D carte; uniform sampler2D flux; uniform float temps; uniform float flou; uniform float eclat; uniform float pale;
       varying vec2 vUv;
       ${DECODER}
+      // Un peu moins coloré que le premier plan : les combattants gardent les teintes les plus vives.
+      vec3 reculer(vec3 c) { return mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), pale) * eclat; }
       void main() {
         #ifdef FLUX
           // Deux copies décalées qui se relaient : les nuages glissent sans jamais revenir en arrière.
@@ -96,10 +100,10 @@ function panorama(texture, rayon, { flux = null, decoupe = false } = {}) {
           float p = fract(temps / 38.0);
           float q = fract(p + 0.5);
           vec3 c = mix(texture2D(carte, vUv - pas * (p - 0.5) + onde, flou).rgb, texture2D(carte, vUv - pas * (q - 0.5) + onde, flou).rgb, abs(p - 0.5) * 2.0);
-          gl_FragColor = vec4(decoder(c) * eclat, 1.0);
+          gl_FragColor = vec4(reculer(decoder(c)), 1.0);
         #else
           vec4 c = texture2D(carte, vUv, flou);
-          gl_FragColor = vec4(decoder(c.rgb) * eclat, 1.0);
+          gl_FragColor = vec4(reculer(decoder(c.rgb)), 1.0);
           #ifdef DECOUPE
             gl_FragColor.a = c.a;
           #endif
@@ -115,13 +119,20 @@ function panorama(texture, rayon, { flux = null, decoupe = false } = {}) {
 }
 
 // Pierre, bois, neige : textures cuites, lumière indirecte précalculée à la place de l'éclairage d'ambiance.
-function matiereSocle({ couleur, normale, orm, lumiere }) {
+// Sous le sol, l'air s'épaissit peu à peu (`brume`, voir ambiances.js) ; là où l'on marche, il n'y en a pas.
+function matiereSocle({ couleur, normale, orm, lumiere }, brume) {
   const materiau = new THREE.MeshStandardMaterial({
     map: couleur, normalMap: normale, roughnessMap: orm, metalnessMap: orm, aoMap: orm, aoMapIntensity: 0.75, roughness: 1, metalness: 1, lightMap: lumiere,
   });
   materiau.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { air: { value: new THREE.Vector3(...brume.dessous) }, epais: { value: brume.bas } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vHauteur;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHauteur = (modelMatrix * vec4(transformed, 1.0)).y;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${DECODER}`)
+      .replace('#include <common>', `#include <common>\nvarying float vHauteur; uniform vec3 air; uniform float epais;\n${DECODER}`)
+      .replace('#include <aomap_fragment>', CREUX)
+      .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, air, epais * (1.0 - smoothstep(-8.5, -1.3, vHauteur)));\n#include <opaque_fragment>')
       .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps
         .replace('lightMapTexel.rgb * lightMapIntensity', 'decoder(lightMapTexel.rgb) * PI * lightMapIntensity')
         .replace('irradiance += getIBLIrradiance( geometryNormal );', ''));
@@ -139,7 +150,7 @@ function lumiere(scene, { vers, couleur, force }) {
 
 // Cadre la carte d'ombre au plus juste autour du terrain, pour des contours nets. Le terrain est tout en longueur :
 // la carte aussi, et elle s'aligne sur lui.
-function projeterOmbres(source, taille, sol) {
+function projeterOmbres(source, taille, sol, doux) {
   source.castShadow = true;
   const { camera } = source.shadow;
   const { bas, haut, fond, devant, cote } = ZONE_OMBRE;
@@ -155,7 +166,8 @@ function projeterOmbres(source, taille, sol) {
   source.shadow.mapSize.set(taille, Math.ceil((taille * (boite.max.y - boite.min.y)) / (boite.max.x - boite.min.x) / 4) * 4);
   source.shadow.bias = -0.0006;
   source.shadow.normalBias = 0.025;
-  source.shadow.radius = 2.2;
+  // Le flou se règle en mètres : il reste le même quand la carte est plus petite. Trop large, son grain se verrait.
+  source.shadow.radius = THREE.MathUtils.clamp((doux * taille) / (boite.max.x - boite.min.x), 1.2, 4.5);
 }
 
 // Tache douce sous les pieds : elle pose le personnage au sol et montre où il retombera.
@@ -213,7 +225,7 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
 
   rendu.etalonner(ambiance.image);
   const soleil = lumiere(scene, ambiance.soleil);
-  projeterOmbres(soleil, Math.min(niveau.ombre * 2, rendu.moteur.capabilities.maxTextureSize), arene.plateformes[0]);
+  projeterOmbres(soleil, Math.min(niveau.ombre * 2, rendu.moteur.capabilities.maxTextureSize), arene.plateformes[0], ambiance.soleil.doux);
   lumiere(scene, ambiance.face);
   lumiere(scene, ambiance.contre);
 
@@ -226,13 +238,14 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
     fonds.forEach((f, i) => {
       f.renderOrder = -20 + i;
       f.material.uniforms.eclat.value = ambiance.fond;
+      f.material.uniforms.pale.value = ambiance.lointain;
     });
     if (charge.ambiance) {
       charge.environnement ??= rendu.environnement(charge.ambiance);
       scene.environment = charge.environnement.texture;
       scene.environmentIntensity = ambiance.ambiance;
     }
-    const pierre = matiereSocle(charge);
+    const pierre = matiereSocle(charge, ambiance.brume);
     lueur = new THREE.MeshBasicMaterial();
     jetables.push(pierre, lueur);
     const terrain = charge.socle.scene.clone();
@@ -250,6 +263,8 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
 
   const air = creerAir(ambiance.air, arene, niveau);
   for (const objet of air.objets) scene.add(objet);
+  const parure = creerParure(ambiance, arene.plateformes[0], rendu);
+  for (const objet of parure.objets) scene.add(objet);
   const contacts = Array.from({ length: nombre }, () => garder(ombreContact()));
 
   let temps = 0;
@@ -258,6 +273,7 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
     for (const { material } of fonds) material.uniforms.temps.value = temps;
     if (lueur) lueur.color.copy(teinteLueur).multiplyScalar(1 + ambiance.lueur.bat * Math.sin(temps * 1.7));
     air.maj(dt, temps, centre);
+    parure.maj(temps);
     contacts.forEach((tache, i) => {
       const c = combattants[i];
       const sous = c && !c.estKO && arene.plateformes
@@ -287,6 +303,7 @@ export function creerDecor(scene, arene, rendu, nombre = 2) {
         j.dispose();
       }
       air.detruire();
+      parure.detruire();
     },
   };
 }

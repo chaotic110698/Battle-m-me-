@@ -1,13 +1,14 @@
 // Ce qui vit dans l'air d'une arène : poussières, neige, braises, herbe au vent et flammes.
 // Tout bouge dans les cartes graphiques : le processeur ne fait qu'avancer l'heure.
 import * as THREE from 'three';
+import { translucide } from './matiere.js';
 
 // Volume d'air autour de la caméra, qu'il suit ; ce qui en sort d'un côté revient de l'autre.
 const COIN = new THREE.Vector3(-21, -5, -7);
 const BOITE = new THREE.Vector3(42, 17, 13);
 
 // Hasard reproductible : le décor est le même à chaque partie.
-function hasard(graine) {
+export function hasard(graine) {
   let n = graine;
   return () => {
     n = (n * 16807) % 2147483647;
@@ -131,6 +132,7 @@ function herbes(plateforme, part) {
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;');
     shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
   };
+  translucide(materiau, { teinte: [1.3, 1.15, 0.5], force: 0.9, brin: true });
   const bouquets = Math.round(plateforme.largeur * 1.06);
   const nombre = Math.round(12 * plateforme.largeur * part);
   const maille = new THREE.InstancedMesh(geometrie, materiau, nombre);
