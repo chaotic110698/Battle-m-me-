@@ -1,5 +1,5 @@
 // L'appareil qui gère un tournoi en réseau. C'est le tournoi habituel (tournois.js), plus les postes où se jouent ses matchs :
-// la régie (regie.js) décide qui joue où, cet écran le montre et l'annonce. Cet appareil peut aussi servir de poste.
+// la régie (regie.js) décide qui joue où, cet écran le montre. Cet appareil peut aussi servir de poste.
 import './organisateur.css';
 import { SERVEUR } from '../data/serveur.js';
 import { bouton, panneau, pluriel } from './briques.js';
@@ -11,7 +11,6 @@ import { ICI, Regie } from './regie.js';
 import { Service } from './service.js';
 import { finie, joueursDe, nomMatch, score, termine, trouver } from './tournoi.js';
 import { Tournois } from './tournois.js';
-import { annoncer } from './voix.js';
 
 const RYTHME = 300; // ms entre deux mises à jour du tableau, au plus
 const APPUI = 700; // ms : on ne change pas l'écran sous le doigt qui appuie
@@ -57,7 +56,7 @@ export class Organisateur extends Tournois {
   // Le tournoi s'ouvre aux autres appareils, et celui-ci devient aussi un poste.
   installer() {
     const { multi, actuel } = this;
-    const regie = new Regie({ adresse: SERVEUR, actuel, surChangement: (quoi, ordres) => this.suivre(quoi, ordres) });
+    const regie = new Regie({ adresse: SERVEUR, actuel, surChangement: (quoi) => this.suivre(quoi) });
     // Entre eux, tout passe par une file, comme par le réseau : personne ne reçoit de réponse au milieu d'une phrase.
     this.poste = new Poste({
       places: () => multi.appareils.places,
@@ -127,11 +126,12 @@ export class Organisateur extends Tournois {
   }
 
   // La régie a du nouveau (`quoi` : voir regie.js).
-  suivre(quoi, ordres) {
+  suivre(quoi) {
     const { regie, actuel: { tournoi: t } } = this;
     if (!regie) return;
-    if (quoi === 'envoi') this.crier(ordres);
-    else if (regie.refus === 'remplacee') this.ceder();
+    if (quoi === 'envoi') {
+      if (this.affichee) this.jeu.son('pret');
+    } else if (regie.refus === 'remplacee') this.ceder();
     else if (quoi === 'tournoi') {
       super.garder();
       if (termine(t) !== this.fini) this.sacre = this.fini = termine(t);
@@ -141,18 +141,6 @@ export class Organisateur extends Tournois {
       this.enPoules = enPoules;
     }
     this.perime = true;
-  }
-
-  // On appelle à voix haute : ceux qui jouent sont peut-être loin de l'écran.
-  crier(ordres) {
-    const { regie, actuel: { tournoi: t, voix } } = this;
-    if (this.affichee) this.jeu.son('pret');
-    if (!voix) return;
-    annoncer(ordres.map(({ match: id, joueurs, postes }) => {
-      const [a, b] = joueurs.map((j) => this.pseudo(j));
-      const [chez, ailleurs] = postes.map((p) => regie.lieu([p]));
-      return `${nomMatch(t, trouver(t, id))}. ${ailleurs ? `${a}, ${chez}. ${b}, ${ailleurs}.` : `${a} contre ${b}, ${chez}.`}`;
-    }).join(' '), this.reglages.sons);
   }
 
   // Le tableau est-il à l'écran ? C'est le seul moment où l'on peut appeler quelqu'un sur cet appareil.

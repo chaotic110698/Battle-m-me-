@@ -3,7 +3,6 @@
 import { Appel } from './appel.js';
 import { inedites } from './recu.js';
 import { decide, score } from './tournoi.js';
-import { taire } from './voix.js';
 
 // Un match : { nom, requises, regles, arene, joueurs: [{ nom, combattant: [personnage, teinte] | null }, …],
 //              manches: [{ gagnant, kos, cle }, …] }. `requises` : manches à gagner.
@@ -65,7 +64,6 @@ export class Feuille {
   // Chacun a son appareil : on choisit les combattants, en partant du dernier de chacun.
   installer(choisis) {
     const { joueurs, regles, arene } = this.match;
-    taire();
     this.passer('choix');
     this.multi.choisir(arene, regles, () => this.retour(), joueurs.map(({ nom }, i) => ({ nom, pseudo: nom, appareil: choisis[i] })), {
       initiaux: joueurs.map((j) => j.combattant),

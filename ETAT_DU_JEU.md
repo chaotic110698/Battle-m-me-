@@ -133,7 +133,8 @@ Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assis
 
 ### Audio
 
-Impacts, pouvoirs, ambiance et écho propres à chaque arène, annonce vocale des tournois (voix de l'appareil). Aucun fichier son.
+Impacts, pouvoirs, ambiance et écho propres à chaque arène, tous synthétisés. Aucun fichier son.
+Pas de voix : l'annonce vocale des tournois (voix de l'appareil) a été retirée, sa qualité étant trop mauvaise. L'appel des joueurs se lit à l'écran.
 
 ## 4. Bugs connus et limites
 
@@ -151,7 +152,7 @@ Aucun bug reproductible connu à cette date ; les 460 tests passent.
 
 **Jamais vérifié en vrai**
 
-- Les sons et la voix à l'oreille ; une DualSense, un téléphone ou un iPhone réels.
+- Les sons à l'oreille ; une DualSense, un téléphone ou un iPhone réels.
 - Firefox et Safari.
 - La fluidité sur une vraie carte graphique.
 - Le Wi-Fi entre deux appareils physiques : il a été essayé entre navigateurs, avec le vrai serveur.
@@ -163,6 +164,7 @@ Aucun bug reproductible connu à cette date ; les 460 tests passent.
 - Sur iPhone, le QR code ouvre Safari, pas le jeu installé sur l'écran d'accueil.
 - Premier combat : environ 18 Mo à charger sur téléphone, 25 Mo sur ordinateur. iOS ferme les pages trop gourmandes, d'où le mode allégé (`rendu.leger`).
 - L'essai en ligne du tournoi (`tests/en-ligne/tournoi.mjs`) a échoué une fois, en finale, sans cause trouvée. Il a réussi à chaque lancement suivant.
+- Un test échoue de temps en temps, sans rapport avec le jeu : « un poste qui se tait… » (`tests/regie.test.js`) lit parfois le nom d'un poste avant qu'il l'ait reçu. Relancer `npm test` ; s'il échoue pendant la publication, la relancer aussi.
 
 ## 5. Conventions et règles à ne pas casser
 

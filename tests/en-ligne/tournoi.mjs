@@ -4,7 +4,7 @@
 import { Appareil, attendre, essayer, jusqua, ranger } from './appareil.mjs';
 import { verifier } from './bilan.mjs';
 
-const REGLAGES = { duel: { regles: { vies: 1 } }, tournoi: { arene: 'plate', manches: 1, voix: false } };
+const REGLAGES = { duel: { regles: { vies: 1 } }, tournoi: { arene: 'plate', manches: 1 } };
 const lire = (appareil, selecteur) => appareil.page.evaluate((s) => document.querySelector(s)?.textContent.replace(/\s+/g, ' ').trim() ?? '', selecteur);
 
 // Un match entier. Le second appareil perd : son combattant court se jeter dans le vide. Renvoie le pseudo de qui gagne.
