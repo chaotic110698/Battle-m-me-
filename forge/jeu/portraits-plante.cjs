@@ -7,9 +7,9 @@ const { chromium } = require('playwright');
 const ADRESSE = process.env.JEU ?? 'http://localhost:5173/';
 const DOSSIER = path.join(__dirname, '..', '..', 'src', 'assets', 'portraits');
 const SUITES = ['', '-cible', '-3', '-4', '-5', '-6', '-7', '-8'];
-// `cadre` : le point visé, puis la hauteur montrée, en mètres. Les deux yeux jaunes sont ouverts.
+// `cadre` : le point visé, puis la hauteur montrée, en mètres. Entière, des racines à la pointe ; puis ses deux yeux.
 const POSES = { quenouille: { scene: 'victoire', image: 128, regard: -1.1 } };
-const CADRES = { corps: { cote: 1200, cadre: [0.02, 1.24, 2.12] }, tete: { cote: 320, cadre: [0.02, 1.46, 1.02] } };
+const CADRES = { corps: { cote: 1200, cadre: [0.02, 1.17, 2.56] }, tete: { cote: 320, cadre: [0.03, 1.55, 1.2] } };
 
 (async () => {
   const id = process.argv[2] ?? 'quenouille';

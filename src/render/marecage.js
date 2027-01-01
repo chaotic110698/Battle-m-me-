@@ -108,7 +108,8 @@ export class Marecage {
     rouleau.setAttribute('color', new THREE.Float32BufferAttribute(teintes, 3));
     rouleau.computeVertexNormals();
     this.vague = new THREE.Mesh(rouleau, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide }));
-    for (const m of [this.mare, this.vague]) m.frustumCulled = false;
+    this.seules = [0, 1].map(() => new THREE.Mesh(rouleau, this.vague.material)); // celles dont elle a sauté
+    for (const m of [this.mare, this.vague, ...this.seules]) m.frustumCulled = false;
 
     this.ciel = new THREE.Mesh(new THREE.PlaneGeometry(110, 50), crepuscule());
     this.ciel.renderOrder = -2;
@@ -131,7 +132,7 @@ export class Marecage {
       Object.assign(g.userData, { x, taille });
       return g;
     });
-    this.objets = [this.grenouilles, this.roseaux, this.epis, this.mare, this.vague, this.ciel, ...this.geantes];
+    this.objets = [this.grenouilles, this.roseaux, this.epis, this.mare, this.vague, ...this.seules, this.ciel, ...this.geantes];
     for (const o of this.objets) o.visible = false;
     // Repris d'une image à l'autre.
     this.m = new THREE.Matrix4();
@@ -172,12 +173,22 @@ export class Marecage {
   }
 
   majTirs(c, alpha) {
+    const vagues = this.tirs().filter((p) => p.tir.genre === 'vague');
+    this.seules.forEach((vague, i) => { if (vagues[i]) this.rouler(vague, vagues[i], alpha); });
     for (const p of this.tirs()) {
       if (p.tir.genre !== 'grenouille' || p.captif !== null) continue;
       const [x, y] = [lerp(p.xPrecedent, p.x, alpha), lerp(p.yPrecedent, p.y, alpha)];
       const etire = clamp(1 + (Math.abs(p.vy) - 3) * 0.045, 0.78, 1.32); // tassée au sommet, étirée en vol
       this.poserGrenouille(x, y, 0.05, p.rayon * 1.18 * clamp((p.age + alpha) / 3, 0.3, 1), p.sens > 0 ? -0.4 : Math.PI + 0.4, etire, clamp(Math.atan2(p.vy, Math.abs(p.vx)) * 0.6, -0.7, 0.7));
     }
+  }
+
+  // La vague qui continue sans elle : la même, qui retombe au bout de sa course.
+  rouler(vague, p, alpha) {
+    const reste = clamp((p.portee - Math.abs(p.vx) * alpha / 60) / 1.6, 0, 1);
+    vague.visible = true;
+    vague.position.set(lerp(p.xPrecedent, p.x, alpha) - p.sens * (p.tir.x - 0.25), lerp(p.yPrecedent, p.y, alpha) - p.tir.y - 0.04, 0.05);
+    vague.scale.set(1.15 * (0.6 + 0.4 * reste) * p.sens, (0.95 + 0.06 * Math.sin(this.temps * 34)) * (0.15 + 0.85 * reste), 0.72);
   }
 
   // Un tapis se déroule, tient, puis s'enfonce ; s'il a servi, il claque.

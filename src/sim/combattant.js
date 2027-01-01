@@ -265,6 +265,7 @@ export class Combattant {
       this.memoire.smash = PHYSIQUE.memoireCommande;
       this.smashDemande = intentions.smashAppui;
     }
+    if (intentions.saut && this.attaqueEnCours?.lache) this.action.saute = true; // même avant l'élan : il sautera dès qu'il le peut
     const { martelage } = this;
     martelage.depuis += 1;
     if (intentions.rapide) {
@@ -484,6 +485,7 @@ export class Combattant {
       this.tirs.push({ coup, action, rang: action.rang });
     }
     if (action.image === coup.ralentit?.image) this.zones.push(coup.ralentit);
+    if (coup.lache && this.lacher(intentions)) return;
     this.annoncerAction(evenements);
     if (!intentions.rapideTenu) action.relache = true;
     // ○ jamais relâché : la rafale prend le relais.
@@ -512,6 +514,19 @@ export class Combattant {
     this.action = null;
     if (coup.enchaine) this.lancer(this.moveset.coups[coup.enchaine]);
     else if (coup.chuteLibre && !this.sol) this.libre = true;
+  }
+
+  // Un saut pendant l'élan : l'attaque continue seule, sous la forme d'un tir, et lui repart du côté du stick. Le saut lui-même
+  // suit, à la même image (voir piloter). Sans saut en réserve, rien ne change. Renvoie vrai s'il a lâché son attaque.
+  lacher({ axeX }) {
+    const { action, physique: { vitesseCourse } } = this;
+    const { lache, trajet } = action.coup;
+    if (!action.saute || this.sautsRestants <= 0 || action.image < trajet.debut || action.image >= trajet.debut + trajet.duree) return false;
+    this.tirs.push({ coup: action.coup, action, rang: 0, source: lache, lieu: this.lieu, deja: [...action.touches].map((cle) => parseInt(cle, 10)) });
+    this.action = null;
+    this.vx = (Math.abs(axeX) > 0.3 ? axeX : this.sens * 0.5) * vitesseCourse;
+    this.memoire.saut = PHYSIQUE.memoireCommande;
+    return true;
   }
 
   // On reste au bout de la préparation tant que la commande est maintenue : charge, visée, récolte d'aura ou geste tenu.

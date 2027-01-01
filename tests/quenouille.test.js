@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { personnage } from '../src/data/personnages.js';
 import { tenue } from '../src/data/teintes.js';
 import { palierMarais } from '../src/sim/marais.js';
+import { verifierMoveset } from '../src/sim/moveset.js';
 import { Photographe } from '../src/reseau/photo.js';
 import { listeDesCoups } from '../src/ui/coups.js';
 import { reglagesParDefaut } from '../src/reglages.js';
@@ -241,6 +242,87 @@ test('→ ✕ : la vague file droit, fend les petits tirs et pousse de 13 à 15 
   assert.ok(seule.j.x > -1.5 && seule.j.y === 0, `${seule.j.x}`);
 });
 
+// Elle charge, puis saute à cette image du coup, le stick penché vers `g`.
+function sauterDeLaVague(image, { position, options, g = [0, 0], part = 0 } = {}) {
+  const b = quenouille({ x: -4, xm: 12, ...position }, options);
+  b.j.jauge = part;
+  b.appuyer('croix', { g: [1, 0] });
+  b.jusqua(() => b.j.action.image >= image, 60);
+  b.evenements.length = 0;
+  b.appuyer('carre', { g });
+  return b;
+}
+
+test('→ ✕ puis saut : la vague continue seule, et elle redevient mobile aussitôt', () => {
+  for (const [cote, sens] of [[1, 1], [-1, -1]]) {
+    const b = sauterDeLaVague(16, { g: [cote, 0] });
+    const [vague] = b.monde.projectiles;
+    assert.equal(vague.tir.genre, 'vague');
+    assert.equal(vague.sens, 1, 'la vague garde sa direction');
+    assert.deepEqual([b.j.action, b.compte('saut')], [null, 1]);
+    assert.ok(b.j.y > 0.2 && b.j.vx * sens > 4, `${b.j.y} ${b.j.vx}`);
+    const depart = vague.x;
+    b.appuyer('rond');
+    assert.equal(b.j.action?.aerien, true, 'elle peut attaquer pendant que la vague roule');
+    b.jusqua(() => !b.monde.projectiles.length, 60);
+    assert.ok(vague.x > depart + 4, `${vague.x}`);
+  }
+});
+
+test('la vague laissée seule frappe aussi fort, une seule fois, et plus loin quand le marais est éclos', () => {
+  const touche = sauterDeLaVague(14, { position: { xm: 2 } });
+  touche.jouer(null, 60);
+  assert.deepEqual([touche.m.pourcentage, touche.coups().length], [13, 1]);
+  // Déjà heurté pendant qu'elle surfait : la vague passe sans le refrapper.
+  const deja = quenouille({ x: -1, xm: 0.6 });
+  lancer(deja, 'maremoto');
+  deja.jusqua(() => deja.coups().length, 40);
+  deja.appuyer('carre');
+  deja.jusqua(() => deja.monde.projectiles.length, 20);
+  deja.jouer(null, 60);
+  assert.deepEqual([deja.m.pourcentage, deja.coups().length], [13, 1]);
+  const portee = (part) => { const b = sauterDeLaVague(14, { part }); const [vague] = b.monde.projectiles; const x = vague.x; b.jusqua(() => !b.monde.projectiles.length, 90); return vague.x - x; };
+  assert.ok(portee(100) > portee(0) + 2);
+});
+
+test('sauter trop tôt est retenu jusqu’à la vague ; trop tard, ou sans saut en réserve, rien ne change', () => {
+  const tot = sauterDeLaVague(4);
+  assert.equal(tot.monde.projectiles.length, 0);
+  tot.jusqua(() => tot.monde.projectiles.length, 12);
+  assert.equal(tot.j.action, null);
+  const fin = coups.maremoto.trajet.debut + coups.maremoto.trajet.duree;
+  const tard = sauterDeLaVague(fin + 2);
+  assert.equal(tard.monde.projectiles.length, 0);
+  assert.equal(tard.j.attaqueEnCours, coups.maremoto);
+  const sans = quenouille({ x: -4, xm: 12 }).enLAir({ x: -4 });
+  sans.j.sautsRestants = 0;
+  lancer(sans, 'maremoto');
+  sans.jouer(null, 14);
+  sans.appuyer('carre');
+  assert.equal(sans.monde.projectiles.length, 0);
+  assert.equal(sans.j.attaqueEnCours, coups.maremoto);
+});
+
+test('une photo prise pendant que la vague roule permet d’y revenir', () => {
+  const b = sauterDeLaVague(14);
+  const photographe = new Photographe(b.monde);
+  const etat = () => JSON.stringify([b.j.x, b.j.y, b.monde.projectiles.map((p) => [p.x, p.portee])]);
+  const photo = photographe.prendre();
+  assert.equal(photographe.empreinte(photographe.lire(photographe.ecrire(photo))), photographe.empreinte(photo));
+  b.jouer(null, 15);
+  const apres = etat();
+  photographe.revenir(photo);
+  b.jouer(null, 15);
+  assert.equal(etat(), apres);
+});
+
+test('une attaque que l’on peut lâcher doit avoir un trajet et un tir complet', () => {
+  const avec = (maremoto) => () => verifierMoveset({ ...moveset, coups: { ...coups, maremoto: { ...coups.maremoto, ...maremoto } } }, moveset.animations);
+  assert.doesNotThrow(avec({}));
+  assert.throws(avec({ trajet: undefined }), /trajet/);
+  assert.throws(avec({ lache: { ...coups.maremoto.lache, rayon: undefined } }), /rayon/);
+});
+
 test('↑ ✕ : une montée en diagonale que le stick incline, sans armure', () => {
   const monter = (g) => {
     const b = quenouille({ xm: 12 });
@@ -318,5 +400,18 @@ test('elle s’affiche sainement dans tous ses gestes, à tous les stades de dé
       if (k % 12 === 0) sain(vue);
     }
   }
+  vue.detruire();
+});
+
+test('deux feuilles seulement, qui partent de ses pieds ; deux yeux blancs, toujours là, et pas de bouche', () => {
+  const vue = new CombattantVue(tenue(personnage('quenouille'), 0));
+  const b = quenouille({ xm: 6 });
+  for (let i = 0; i < 20; i += 1) { b.jouer(null, 1); vue.maj(b.j, 1, 1 / 60); }
+  const { plante } = vue;
+  assert.equal(plante.feuillage.nombre, 2);
+  for (const cote of ['G', 'D']) assert.ok(plante.bouts[`gant${cote}`].axe.y < 0.2, 'elle part du pied');
+  assert.deepEqual(plante.visage.children, plante.yeux);
+  assert.equal(plante.yeux.length, 2);
+  for (const oeil of plante.yeux) assert.ok(oeil.visible && oeil.material.color.getHex() === 0xffffff);
   vue.detruire();
 });

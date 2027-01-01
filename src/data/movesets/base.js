@@ -25,6 +25,8 @@
 // contre      : { debut, fin, riposte, facteur }. `mot` s'affiche en grand quand il réussit ; `secousse` : celle de la caméra.
 // trajet      : { debut, duree, vx, vy, vxFin, vyFin } déplacement imposé, et vitesse gardée en sortant.
 //               `incline` : ce que le stick ajoute ou retire à vx (m/s), poussé à fond.
+// lache       : un saut pendant le `trajet` rend la main au combattant, et l'attaque continue seule : un tir, avec les mêmes champs que
+//               `tir` (sans `images`). Il ne touche pas ceux que le coup a déjà touchés. Il faut avoir encore un saut.
 // pointe      : le bout d'un coup frappe autrement : ses propres `degats`, `ejection`… Avec une `zone`, c'est un deuxième cercle,
 //               essayé avant l'autre ; sans elle, c'est la pointe de l'épée (src/sim/lame.js).
 // prolonge    : { max, gain, puissance } l'élan dure tant que le stick reste poussé vers l'avant, au plus `max` images ; il
@@ -68,7 +70,7 @@
 //               `bonds` : { gravite, depart, elan, nombre } il retombe et rebondit sur les plateformes, `nombre` fois ;
 //               `nuage` : la zone `ralentit` qu'il laisse en éclatant.
 //               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js),
-//               'grenouille' (src/render/marecage.js) ;
+//               'grenouille' ou 'vague' (src/render/marecage.js) ;
 //               un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où ✕ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.

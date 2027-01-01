@@ -623,6 +623,9 @@ const SONS = {
   microTirGrenouille: (c) => { coasser(c, 230, 0, 0.5, 4); c.t({ de: 190, a: 460, duree: 0.09, gain: 0.5, attaque: 0.003 }); },
   tirGrenouille: (c) => { coasser(c, 118, 0, 0.6, 8); c.t({ de: 90, a: 260, duree: 0.16, gain: 0.7, attaque: 0.005, grain: 1.6 }); c.b({ de: 1800, a: 300, duree: 0.24, gain: 0.5 }); },
   poufGrenouille: (c) => { c.b({ filtre: 'bandpass', q: 0.8, de: 1600, a: 600, duree: 0.14, gain: 0.5 }); bulles(c, 2, 0.1, 0.2); },
+  // Elle saute de sa vague, qui part sans elle, puis s'étale.
+  microTirVague: (c) => { c.b({ filtre: 'bandpass', q: 0.7, de: 700, a: 2100, duree: 0.3, gain: 0.7, attaque: 0.03 }); c.t({ de: 80, a: 170, duree: 0.16, gain: 0.34, attaque: 0.02 }); bulles(c, 5, 0.3, 0.18, 0.06); },
+  poufVague: (c) => { c.b({ de: 1100, a: 200, duree: 0.34, gain: 0.5, attaque: 0.03 }); bulles(c, 6, 0.3, 0.2); },
   evaporationGrenouille: (c) => {
     c.b({ de: 4200, a: 160, duree: 0.7, gain: 0.85, grain: 2.4 });
     c.t({ de: 210, a: 48, duree: 0.45, gain: 0.8, grain: 2 });
@@ -702,7 +705,7 @@ const MIXAGE = {
   microTirLumiere: [3.55, 0.15], tirLumiere: [1.08, 0.35], evaporationLumiere: [1, 0.45], poufLumiere: [1.8, 0.2], tirEnergie: [0.72, 0.4], captureEnergie: [1, 0.35], battementEnergie: [1.46, 0.2], evaporationEnergie: [1.04, 0.85],
   froisse: [1.4, 0.06], roseau: [0.62, 0.08], epi: [0.5, 0.08], eclabousse: [1.1, 0.15], vase: [0.6, 0.15], surf: [1.3, 0.2], gonfle: [1.3, 0.12], pop: [1, 0.12],
   bourre: [0.8, 0.15], duvet: [0.95, 0.15], geyser: [1.2, 0.3], croa: [1.5, 0.2], renversant: [1.05, 0.5], boit: [1.9, 0.25], tapis: [1, 0.15], bond: [1.2, 0.12],
-  nuage: [0.6, 0.3], maraisAgite: [1.7, 0.25], eclosion: [0.95, 0.45], ilsSontLa: [1.25, 0.55], microTirGrenouille: [1.9, 0.12], tirGrenouille: [1.6, 0.35], poufGrenouille: [1.15, 0.1], evaporationGrenouille: [1, 0.45],
+  nuage: [0.6, 0.3], maraisAgite: [1.7, 0.25], eclosion: [0.95, 0.45], ilsSontLa: [1.25, 0.55], microTirGrenouille: [1.9, 0.12], tirGrenouille: [1.6, 0.35], poufGrenouille: [1.15, 0.1], microTirVague: [1.3, 0.2], poufVague: [1.1, 0.2], evaporationGrenouille: [1, 0.45],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -711,7 +714,7 @@ const MIXAGE = {
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
 // Quel son pour quel évènement du combat. Un tir électrique ou lumineux n'a pas les sons d'un trou noir.
-const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille' };
+const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague' };
 export function sonDe(e) {
   const tir = (nom) => (`${nom}${PROPRES[e.genre]}` in SONS ? `${nom}${PROPRES[e.genre]}` : nom);
   switch (e.type) {

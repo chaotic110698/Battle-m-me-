@@ -4,8 +4,6 @@
 // Ils ne font qu'afficher ce que décide src/sim/projectiles.js.
 import * as THREE from 'three';
 import { BRUIT } from './flammes.js';
-import { deLumiere } from './lumiere.js';
-import { deFoudre } from './spheres.js';
 
 const { clamp, damp } = THREE.MathUtils;
 // L'unité est le rayon de Schwarzschild. L'ombre en fait 2,6 ; le gaz tourne de `INTERIEUR` à `EXTERIEUR`.
@@ -182,7 +180,7 @@ export class TrousNoirs {
   maj(projectiles, alpha, h) {
     const { vivants } = this;
     for (const p of projectiles) {
-      if (deFoudre(p) || deLumiere(p)) continue; // les sphères électriques : spheres.js ; la lumière : lumiere.js
+      if (p.tir.genre) continue; // les autres tirs ont leur propre dessin : spheres.js, lumiere.js, marecage.js
       let v = vivants.get(p.id);
       if (!v) {
         v = { trou: this.libres.pop() ?? this.creer(), fin: null, retient: 0, couleur: this.eclats[p.auteur], attire: Boolean(p.tir.attire) };
