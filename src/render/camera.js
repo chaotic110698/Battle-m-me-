@@ -3,17 +3,46 @@ import * as THREE from 'three';
 
 const { clamp, lerp } = THREE.MathUtils;
 const ECART_GROS = 5; // au-delà, plus de plan rapproché
-// Plan le plus serré, en mètres : assez large pour voir venir un sprint et les plateformes du dessus.
-const CADRE = { largeur: 15.4, bas: -2.5, haut: 6.3 };
-const MARGE = { cote: 4.6, bas: 2.7, haut: 4 }; // autour des combattants
+// Plan le plus serré, en mètres : au corps à corps, un combattant prend près d'un tiers de la hauteur de l'écran, et l'on
+// voit encore la plateforme du dessus. `seul` : largeur quand il n'en reste qu'un, car l'autre va revenir.
+const CADRE = { largeur: 9.6, seul: 13, haut: 4.5 };
+const MARGE = { cote: 2.6, haut: 2.6 }; // autour des combattants, depuis leurs pieds
+const PIEDS = 0.25; // part de l'écran gardée sous les pieds du plus bas : les scores s'y trouvent
+// Le cadre s'ouvre du côté où l'on va, d'autant plus que l'on va vite : on voit où l'on court, où l'on est projeté.
+const AVANCE = { duree: 0.2, max: 3.2 }; // secondes, mètres
+// Durées de réaction, en secondes. On recule vite pour ne perdre personne ; on ne se rapproche qu'après `patience` secondes de
+// calme, et sans hâte : l'image ne « pompe » pas à chaque pas en arrière.
+const REACTION = { centre: 0.28, recul: 0.3, approche: 0.95, patience: 0.6, urgence: 0.1, gros: 0.16 };
+const DERIVE = 0.05; // la caméra pivote un peu dans le sens de l'action : les corps prennent du relief
+const REFERENCE = 14; // distance à laquelle l'amplitude d'une secousse est donnée : vue de plus près, elle ne grossit pas
 const SORTIE = 6; // un combattant éjecté est suivi jusqu'à cette distance du bord
 const VIOLENTS = { fort: 0.55, meteore: 0.7, pointe: 0.7, ko: 1 };
+
+// Une valeur tenue par un ressort sans rebond : elle part et s'arrête en douceur, au même rythme quel que soit l'écran.
+class Ressort {
+  constructor(valeur) {
+    this.valeur = valeur;
+    this.vitesse = 0;
+  }
+
+  vers(cible, duree, dt) {
+    const raideur = 2 / duree;
+    const ecart = this.valeur - cible;
+    const pas = (this.vitesse + raideur * ecart) * dt;
+    const reste = Math.exp(-raideur * dt);
+    this.vitesse = (this.vitesse - raideur * pas) * reste;
+    this.valeur = cible + (ecart + pas) * reste;
+    return this.valeur;
+  }
+}
 
 export class CameraJeu {
   constructor() {
     this.camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
     this.centre = new THREE.Vector2(0, 2);
     this.distance = 24;
+    this.retenue = { distance: 0, calme: 0 }; // le plus grand recul demandé récemment, et depuis combien de temps
+    this.ressorts = { x: new Ressort(0), y: new Ressort(2), distance: new Ressort(24), derive: new Ressort(0) };
     this.temps = 0;
     this.amplitude = 0; // secousse en cours, en mètres
     this.direction = new THREE.Vector2(1, 0);
@@ -69,14 +98,19 @@ export class CameraJeu {
   maj(combattants, { plateformes: [sol], limites }, dt, gros = null) {
     const visibles = combattants.filter((c) => !c.estKO);
     const bout = sol.largeur / 2 + SORTIE;
-    const xs = visibles.length ? visibles.map((c) => clamp(c.x, sol.x - bout, sol.x + bout)) : [this.centre.x];
+    const borner = (x) => clamp(x, sol.x - bout, sol.x + bout);
+    const avance = (v) => clamp(v * AVANCE.duree, -AVANCE.max, AVANCE.max);
+    const xs = visibles.length ? visibles.flatMap((c) => [borner(c.x), borner(c.x + avance(c.vx))]) : [this.centre.x];
     const ys = visibles.length ? visibles.map((c) => clamp(c.y, limites.bas, limites.haut)) : [0];
     let minX = Math.min(...xs) - MARGE.cote;
     let maxX = Math.max(...xs) + MARGE.cote;
-    let minY = Math.min(CADRE.bas, ...ys.map((y) => y - MARGE.bas));
-    let maxY = Math.max(CADRE.haut, ...ys.map((y) => y + MARGE.haut));
+    // Le sol reste toujours dans l'image : on sait où l'on va retomber.
+    const pieds = Math.min(sol.y, ...ys);
+    let maxY = Math.max(sol.y + CADRE.haut, ...ys.map((y) => y + MARGE.haut));
+    let minY = maxY - (maxY - pieds) / (1 - PIEDS);
+    const largeur = visibles.length > 1 ? CADRE.largeur : CADRE.seul;
     // Le cadre est plus large que nécessaire : la place en trop va du côté du terrain plutôt que du vide.
-    const reste = Math.max(CADRE.largeur, (maxY - minY) * this.camera.aspect) - (maxX - minX);
+    const reste = Math.max(largeur, (maxY - minY) * this.camera.aspect) - (maxX - minX);
     if (reste > 0) {
       const milieu = (minX + maxX) / 2 - sol.x;
       const vers = -clamp(milieu * 0.35, -reste / 2, reste / 2);
@@ -94,23 +128,29 @@ export class CameraJeu {
 
     const tangente = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const voulue = Math.max((maxY - minY) / 2 / tangente, (maxX - minX) / 2 / (tangente * this.camera.aspect));
-    // On recule vite pour ne perdre personne, on se rapproche sans hâte : l'image ne « pompe » pas.
-    const suivre = (vitesse) => 1 - Math.exp(-dt * (gros ? 9 : vitesse));
-    this.centre.x += ((minX + maxX) / 2 - this.centre.x) * suivre(5);
-    this.centre.y += ((minY + maxY) / 2 - this.centre.y) * suivre(4);
-    this.distance += (voulue - this.distance) * suivre(voulue > this.distance ? 5.5 : 2.2);
+    const { ressorts, retenue } = this;
+    // Quelqu'un sort déjà de l'image, éjecté ou de retour : on presse le mouvement.
+    const perdu = !gros && visibles.some((c, i) => Math.abs(borner(c.x) - this.centre.x) + 0.8 > this.distance * tangente * this.camera.aspect
+      || Math.abs(ys[i] + 0.9 - this.centre.y) + 1 > this.distance * tangente);
+    const duree = (normale) => (gros ? REACTION.gros : perdu ? REACTION.urgence : normale);
+    this.centre.set(ressorts.x.vers((minX + maxX) / 2, duree(REACTION.centre), dt), ressorts.y.vers((minY + maxY) / 2, duree(REACTION.centre), dt));
+    if (gros || voulue >= retenue.distance || (retenue.calme += dt) > REACTION.patience) Object.assign(retenue, { distance: voulue, calme: voulue < retenue.distance ? retenue.calme : 0 });
+    this.distance = ressorts.distance.vers(retenue.distance, duree(retenue.distance > this.distance ? REACTION.recul : REACTION.approche), dt);
+    const derive = ressorts.derive.vers(clamp(ressorts.x.vitesse / 8, -1, 1) * DERIVE, 0.5, dt);
 
     // La secousse oscille et s'éteint, sans jamais trembler au hasard.
     this.temps += dt;
     this.amplitude *= Math.exp(-dt * 9);
     this.accent *= Math.exp(-dt * 6);
-    const va = Math.sin(this.temps * 58) * this.amplitude * 0.42;
-    const travers = Math.sin(this.temps * 41 + 1) * this.amplitude * 0.2;
-    const x = lerp(this.centre.x, this.point.x, this.accent * 0.1) + this.direction.x * va - this.direction.y * travers;
-    const y = lerp(this.centre.y, this.point.y, this.accent * 0.1) + this.direction.y * va + this.direction.x * travers;
+    const amplitude = this.amplitude * Math.min(1, this.distance / REFERENCE);
+    const va = Math.sin(this.temps * 58) * amplitude * 0.42;
+    const travers = Math.sin(this.temps * 41 + 1) * amplitude * 0.2;
+    const x = lerp(this.centre.x, this.point.x, this.accent * 0.16) + this.direction.x * va - this.direction.y * travers;
+    const y = lerp(this.centre.y, this.point.y, this.accent * 0.16) + this.direction.y * va + this.direction.x * travers;
     // La caméra se rapproche aussi du niveau des personnages dans un plan serré.
     const plongee = 1.5 * Math.min(1, this.distance / 15);
-    this.camera.position.set(x, y + plongee, this.distance * (1 - this.accent * 0.055));
+    const recul = this.distance * (1 - this.accent * 0.085);
+    this.camera.position.set(x - Math.sin(derive) * recul, y + plongee, Math.cos(derive) * recul);
     this.camera.lookAt(x, y, 0);
     this.camera.rotateZ(travers * 0.02);
   }

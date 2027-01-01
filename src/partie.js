@@ -369,7 +369,7 @@ export class Partie {
       const pres = plan?.avance ? portion(image, ...plan.avance) * (1 - portion(image, ...plan.recule)) : 0;
       this.camera.celebrer(this.arene.plateformes[0], this.scenario.temps, pres, plan);
     } else this.camera.maj(this.acteurs, this.arene, dt, presents.length && (cinema || (this.gros && this.ralenti > 0)) ? presents : null);
-    this.decor.flou(THREE.MathUtils.clamp((15.2 - this.camera.distance) / 2.6, 0, 3));
+    this.decor.flou(THREE.MathUtils.clamp((12.5 - this.camera.distance) / 1.9, 0, 3));
   }
 
   // Un éclair, puis un vieux tirage que l'on garde un instant sous les yeux ; ses couleurs reviennent doucement.
