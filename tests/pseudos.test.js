@@ -34,9 +34,9 @@ test('les derniers venus sont retenus, sans doublon, et s’oublient', () => {
   assert.equal(connus().length, 24);
   oublier();
   assert.deepEqual(connus(), []);
-  localStorage.setItem('battle-meme-pseudos', '{"a":1}');
+  localStorage.setItem('lmao-pseudos', '{"a":1}');
   assert.deepEqual(connus(), []);
-  localStorage.setItem('battle-meme-pseudos', '["Léa", 3, null, "<img>"]');
+  localStorage.setItem('lmao-pseudos', '["Léa", 3, null, "<img>"]');
   assert.deepEqual(connus(), ['Léa', 'Img']);
 });
 

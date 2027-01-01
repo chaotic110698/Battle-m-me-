@@ -20,7 +20,7 @@ import {
   peutRevenir, phase, podium, prets, relire, revenir as reintegrer, score, termine, trouver, vainqueur,
 } from './tournoi.js';
 
-const CLE = 'battle-meme-tournoi';
+const CLE = 'tournoi';
 const HASARD = 'hasard';
 const ONGLETS = { poules: 'Poules', tableau: 'Tableau', joueurs: 'Joueurs' };
 

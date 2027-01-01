@@ -1,9 +1,10 @@
 // Toutes les manettes branchées, traduites, et celle dont on se sert vraiment.
 // Un ordinateur peut en annoncer plusieurs : manette virtuelle de Steam, volant, casque… La première
 // de la liste n'est donc pas forcément la bonne : on suit la dernière que l'on touche.
+import { ecrireTexte, lireTexte } from '../stockage.js';
 import { Repos, STANDARD, devinerPlan, normaliser } from './dispositions.js';
 
-const CLE = 'battle-meme-manettes';
+const CLE = 'manettes'; // voir stockage.js
 const FIDELITE = 400; // ms : une manette qui vient de servir n'est pas remplacée
 const ENSEMBLE = 60; // ms : deux manettes qui bougent en même temps n'en sont qu'une, annoncée deux fois
 const MOUVEMENT = 0.3; // changement d'un axe qui compte comme un geste
@@ -18,7 +19,7 @@ export class Manettes {
     this.liste = [];
     this.active = null;
     try {
-      const lus = JSON.parse(stockage?.getItem(CLE) ?? '{}');
+      const lus = JSON.parse((stockage && lireTexte(stockage, CLE)) ?? '{}');
       this.plans = Object.fromEntries(Object.entries(lus ?? {}).filter(([, plan]) => valide(plan)));
     } catch {
       // Contenu abîmé ou stockage interdit : on repart des dispositions connues.
@@ -94,7 +95,7 @@ export class Manettes {
     if (plan) this.plans[id] = plan;
     else delete this.plans[id];
     try {
-      this.stockage?.setItem(CLE, JSON.stringify(this.plans));
+      if (this.stockage) ecrireTexte(this.stockage, CLE, JSON.stringify(this.plans));
     } catch {
       // Stockage indisponible : la configuration dure le temps de la page.
     }

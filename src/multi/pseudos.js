@@ -2,7 +2,7 @@
 import { ecrire, lire } from './memoire.js';
 
 export const LONGUEUR = 12;
-const CLE = 'battle-meme-pseudos';
+const CLE = 'pseudos';
 const RETENUS = 24;
 const PERMIS = /[\p{L}\p{N} '’._!-]/u;
 

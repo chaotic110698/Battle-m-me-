@@ -63,7 +63,7 @@ test('les réglages sont sauvegardés et un contenu abîmé est ignoré', () => 
   r.clavier.saut = ['KeyI'];
   sauverReglages(r, stockage);
   assert.deepEqual(chargerReglages(stockage).clavier.saut, ['KeyI']);
-  stock.set('battle-meme-reglages', '{"clavier":{"saut":"oups"},"secousse":"x"}');
+  stock.set('lmao-reglages', '{"clavier":{"saut":"oups"},"secousse":"x"}');
   assert.deepEqual(chargerReglages(stockage), reglagesParDefaut());
 });
 

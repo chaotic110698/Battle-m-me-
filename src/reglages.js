@@ -3,8 +3,9 @@ import { TOUCHES, MANETTE } from './data/config.js';
 import { REGLES_PAR_DEFAUT } from './data/regles.js';
 import { NIVEAU_PAR_DEFAUT } from './data/bots.js';
 import { TEINTES } from './data/teintes.js';
+import { ecrireTexte, lireTexte } from './stockage.js';
 
-const CLE = 'battle-meme-reglages';
+const CLE = 'reglages'; // voir stockage.js
 
 export const ACTIONS = [
   { id: 'gauche', nom: 'Aller à gauche' },
@@ -83,7 +84,7 @@ function fusionner(defaut, lu) {
 
 export function chargerReglages(stockage = globalThis.localStorage) {
   try {
-    const lu = JSON.parse(stockage.getItem(CLE));
+    const lu = JSON.parse(lireTexte(stockage, CLE));
     // Nouvelle disposition PS5 : les boutons d'une ancienne version entreraient en conflit.
     if (lu?.manette && !lu.manette.speciale) delete lu.manette;
     // Les boutons par défaut ont changé : qui avait gardé les anciens reçoit les nouveaux, qui a choisi les siens les garde.
@@ -112,7 +113,7 @@ export function chargerReglages(stockage = globalThis.localStorage) {
 
 export function sauverReglages(reglages, stockage = globalThis.localStorage) {
   try {
-    stockage.setItem(CLE, JSON.stringify(reglages));
+    ecrireTexte(stockage, CLE, JSON.stringify(reglages));
   } catch {
     // Stockage indisponible (navigation privée) : les réglages durent le temps de la page.
   }

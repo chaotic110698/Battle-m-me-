@@ -5,6 +5,7 @@ import { ACTIONS, ACTIONS_MANETTE, TOUCHES_RESERVEES, BOUTONS_RESERVES, attribue
 import { personnage } from '../data/personnages.js';
 import { NOMBRE_TEINTES, TEINTES, couleurDe } from '../data/teintes.js';
 import { portrait } from '../render/portraits.js';
+import { adresse } from '../render/ressources.js';
 import { choisirArene } from './arenes.js';
 import { camps } from './camps.js';
 import { PORTRAIT, montrerPortrait, roster } from './combattants.js';
@@ -18,6 +19,7 @@ import { Assistant, ETAPES } from '../input/assistant.js';
 
 const DELAI_DEPART = 350; // ms : un double-clic sur un personnage ne lance pas le combat
 const DELAI_RESULTATS = 700; // ms : un coup donné trop tard ne relance pas le combat
+const DOUBLE_APPUI = 300; // ms : le second d’un double appui ne touche à rien sur l’écran d’après
 const TEXTE = '\uFE0E'; // force le dessin en texte d'un symbole, au lieu d'un émoji
 const hexa = (couleur) => `#${couleur.toString(16).padStart(6, '0')}`;
 
@@ -67,12 +69,21 @@ export class Menus {
     return `<footer><span>${icone(0)} / <kbd>Entrée</kbd> valider</span><span>${icone(1)} / <kbd>Échap</kbd> retour</span><span>Stick, croix, flèches ou souris pour choisir</span></footer>`;
   }
 
+  // L'écran titre, avant les menus. Son bouton couvre tout l'écran : on touche ou on clique n'importe où. Pour les touches et
+  // les boutons de manette, voir navigation.js. L'invite suit l'appareil dont on se sert (style.css).
   accueil() {
     this.afficher('ecran accueil', `
-      <h1><span>Battle</span> <span>Même</span></h1>
-      <button class="nav gros" type="button">Commencer</button>
-      <p class="clignote">Appuyez sur ${icone(0)} ou <kbd>Entrée</kbd>, ou cliquez</p>`);
-    this.clic('.gros', () => this.menu('principal'));
+      <h1><img class="logo" src="${adresse('logo.svg')}" alt="LMAO" draggable="false"><span class="cache"> : </span><span class="devise">Legendary Meme Arena Odyssey</span></h1>
+      <button class="nav demarrer" type="button"><span class="clignote">
+        <span class="au-clavier">Appuyez sur une touche ou un bouton, ou cliquez</span>
+        <span class="a-la-manette">Appuyez sur ${icone(0)} ou un autre bouton</span>
+        <span class="au-doigt">Touchez l’écran</span></span></button>`);
+    // Ni l'appui qui a mené ici, ni le second d'un double appui ne doivent compter pour l'écran suivant.
+    this.navigation.ignorerAppuis(DOUBLE_APPUI);
+    this.clic('.demarrer', () => {
+      this.menu('principal');
+      this.navigation.ignorerClics(DOUBLE_APPUI);
+    });
   }
 
   menu(id, prefere) {

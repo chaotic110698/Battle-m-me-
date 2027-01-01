@@ -36,7 +36,7 @@ export class Appareil {
     await page.addInitScript(([possible, choisis]) => {
       // Sans carte graphique, tout est lent : le décor animé des menus figerait la page des secondes entières.
       Object.defineProperty(navigator, 'connection', { value: { saveData: true } });
-      if (!localStorage.length) localStorage.setItem('battle-meme-reglages', JSON.stringify({ qualite: 'basse', ...choisis }));
+      if (!localStorage.length) localStorage.setItem('lmao-reglages', JSON.stringify({ qualite: 'basse', ...choisis }));
       if (!possible) window.RTCPeerConnection = undefined;
       else {
         window.liaisons = [];
@@ -80,7 +80,7 @@ export class Appareil {
 
   // Du premier écran à une carte de « Multijoueur ».
   async vers(nom) {
-    await this.toucher('.gros', 'Menu principal');
+    await this.toucher('.demarrer', 'Menu principal');
     await this.carte('Multijoueur');
     await this.carte(nom);
   }

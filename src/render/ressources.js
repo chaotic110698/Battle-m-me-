@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 
-const FICHIERS = import.meta.glob('../assets/**/*.{glb,webp,jpg,hdr}', { eager: true, query: '?url', import: 'default' });
+const FICHIERS = import.meta.glob('../assets/**/*.{glb,webp,jpg,hdr,svg}', { eager: true, query: '?url', import: 'default' });
 export const adresse = (nom) => FICHIERS[`../assets/${nom}`];
 
 const lecteur = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);

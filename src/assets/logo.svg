@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -725 2625 784" width="2625" height="784">
+<title>LMAO</title>
+<defs>
+<linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset=".12" stop-color="#fff3b8"/><stop offset=".5" stop-color="#ffc52e"/><stop offset=".53" stop-color="#ff9a1f"/><stop offset="1" stop-color="#ff5a1c"/></linearGradient>
+<path id="l" d="M145 -700H281L178 -115H527L507 0H22ZM668 -700H786L915 -248H917L1204 -700H1338L1215 0H1084L1159 -426H1157L939 -98H855L753 -426H751L676 0H545ZM1626 -700H1750L1883 0H1745L1717 -155H1471L1385 0H1247ZM1704 -267 1659 -533H1657L1519 -267ZM1927 -124 2010 -593 2135 -700H2495L2597 -577L2513 -103L2391 0H2029ZM2328 -116 2388 -167 2453 -533 2411 -584H2196L2136 -533L2070 -167L2112 -116Z"/>
+</defs>
+<g fill="#7a1c12" stroke="#7a1c12" stroke-width="26" stroke-linejoin="round"><use href="#l"/><use href="#l" y="17"/><use href="#l" y="34"/></g>
+<use href="#l" fill="url(#or)"/>
+</svg>
