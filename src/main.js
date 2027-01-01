@@ -37,10 +37,20 @@ const sons = new Sons(reglages);
 
 const cadre = document.querySelector('#jeu');
 suivreEcran(cadre);
-const rendu = new Rendu(cadre, reglages);
+const chargement = new Chargement(document.querySelector('#chargement'));
+const rendu = demarrerRendu();
 brancher(rendu.moteur);
 const vitrine = new Vitrine(rendu);
-const chargement = new Chargement(document.querySelector('#chargement'));
+
+// Sans WebGL, pas de jeu : autant le dire.
+function demarrerRendu() {
+  try {
+    return new Rendu(cadre, reglages);
+  } catch (erreur) {
+    chargement.echouer('Ce navigateur ne peut pas afficher la 3D (WebGL)');
+    throw erreur;
+  }
+}
 
 const hud = document.querySelector('#hud');
 let partie = null;
@@ -75,7 +85,7 @@ async function charger(arene, equipe) {
   if (rendu.leger && celleCi === demande) alleger();
 }
 
-// Tant qu'aucune scène n'est prête, une image fixe reste derrière les menus.
+// Tant qu'aucune scène n'est prête, un fond uni reste derrière les menus.
 const montrerScene = (oui) => document.body.classList.toggle('scene', oui);
 
 // Anime le fond des menus ; les fichiers du prochain combat se chargent du même coup.
@@ -86,8 +96,12 @@ async function animerMenus() {
   // Le préféré du joueur, son adversaire, puis les autres ; un téléphone n'en montre que trois.
   const troupe = [...new Set([...favoris, ...PERSONNAGES.map((p) => p.id)])].slice(0, rendu.leger ? 3 : undefined);
   const premieres = (ids) => ids.map((id) => [id, 0]);
-  await charger(arene, premieres(rendu.leger ? troupe : favoris));
-  if (!rendu.leger) await charger(arene, premieres(troupe));
+  if (!rendu.leger) {
+    if (chargement.ouverture) chargement.etape(0.5);
+    await charger(arene, premieres(favoris));
+    if (chargement.ouverture) chargement.etape(0.9);
+  }
+  await charger(arene, premieres(troupe));
   if (partie || chargement.actif || repos) return;
   await vitrine.ouvrir(arene, troupe.map(personnage));
   if (!vitrine.active) return;
@@ -103,14 +117,19 @@ function chargerCombat() {
   return charger(arene, camps(choix, regles, reglages.bot).map(({ cle, teinte }) => [choix[cle], teinte]));
 }
 
+// Le passage vers ce combat ; une affiche ne s'y montre que s'il se fait attendre.
+function annoncerCombat() {
+  const { arene, regles, choix } = dernier;
+  return chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)], camps(choix, regles, reglages.bot));
+}
+
 const jeu = {
   async lancer(arene, regles, choix) {
     if (chargement.actif) return;
-    const revanche = Boolean(partie);
-    vitrine.fermer();
     dernier = { arene, regles, choix };
-    if (revanche) await chargement.voiler();
-    else chargement.ouvrir(arene, [personnage(choix.joueur), personnage(choix.adversaire)], camps(choix, regles, reglages.bot));
+    if (!partie) navigation.ouvrir(null); // le menu s'efface : il n'écoute plus
+    await annoncerCombat();
+    vitrine.fermer();
     if (partie) fermerPartie();
     menus.fermer();
     await chargerCombat();
@@ -251,7 +270,7 @@ async function remonter() {
     animerMenus();
     return;
   }
-  await chargement.voiler();
+  await annoncerCombat();
   await chargerCombat();
   if (partie) { // en réseau, l'autre a pu y mettre fin entre-temps
     partie.demonter();
@@ -293,8 +312,6 @@ window.addEventListener('keydown', (e) => {
 });
 interdireZoom(() => Boolean(partie && !enPause && !partie.terminee));
 rendu.surveiller(couper, remonter);
-menus.accueil();
-setTimeout(animerMenus, 300);
 
 // Le QR code d'une partie en Wi-Fi ouvre cette page avec son code : …/#wifi=K7PX. Renvoie vrai si l'on y va.
 function suivreInvitation() {
@@ -304,18 +321,31 @@ function suivreInvitation() {
   jeu.multi('rejoindre', () => menus.menu('multi'), code);
   return true;
 }
-window.addEventListener('hashchange', suivreInvitation);
+window.addEventListener('hashchange', () => { if (!chargement.ouverture) suivreInvitation(); });
 
 // Cette page servait à un tournoi en réseau quand elle s'est fermée (src/multi/memoire.js) : elle y retourne.
-function retrouverTache() {
+function aUneTache() {
   try {
-    if (!SERVEUR || !sessionStorage.getItem('battle-meme-tache')) return;
+    return Boolean(SERVEUR && sessionStorage.getItem('battle-meme-tache'));
   } catch {
-    return; // ce navigateur ne retient rien
+    return false; // ce navigateur ne retient rien
   }
-  jeu.multi('reprendre', () => menus.menu('multi'));
 }
-if (!suivreInvitation()) retrouverTache();
+
+// L'écran d'ouverture reste jusqu'à ce que la scène de l'accueil soit prête. Il ne retient personne pour rien : attendu dans
+// une partie à plusieurs, on y va tout de suite ; sur un réseau trop lent, le menu s'ouvre et le reste se charge derrière.
+const PATIENCE = 15000; // ms
+async function ouvrirJeu() {
+  const signaler = (erreur) => console.error(erreur);
+  if (/^#wifi=/.test(window.location.hash) || aUneTache()) {
+    setTimeout(() => animerMenus().catch(signaler), 300); // d'ici là, un appareil de tournoi aura dit qu'il se repose
+  } else await Promise.race([animerMenus().catch(signaler), new Promise((fin) => { setTimeout(fin, PATIENCE); })]);
+  if (!chargement.ouverture) return; // un combat a déjà pris la place
+  menus.accueil();
+  chargement.fermer();
+  if (!suivreInvitation() && aUneTache()) jeu.multi('reprendre', () => menus.menu('multi'));
+}
+ouvrirJeu();
 
 let precedent = performance.now();
 let incidents = 0;

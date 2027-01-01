@@ -131,7 +131,6 @@ const taches = {
     }
   },
   async photos() {
-    if (existsSync(source('accueil.png'))) await webp(sharp(source('accueil.png')).resize(1600, 900), 'ecran/accueil.webp', { quality: 80 });
     for (const nom of ARENES) if (existsSync(source(`vignette-${nom}.png`))) await webp(sharp(source(`vignette-${nom}.png`)).resize(1280, 720), `arenes/${nom}-vignette.webp`, { quality: 78 });
   },
 };

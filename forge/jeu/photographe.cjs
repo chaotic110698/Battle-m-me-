@@ -1,6 +1,5 @@
 // Pilote le jeu dans Chromium pour préparer des images. Le jeu doit tourner (`npm run dev`), et Playwright être installé.
-// usage : node photographe.cjs accueil | <arene> | poses <perso> … | teintes <perso> …
-//   accueil   sortie/accueil.png : la scène d'accueil, sans l'interface
+// usage : node photographe.cjs <arene> | poses <perso> … | teintes <perso> …
 //   <arene>   sortie/vignette-<arene>.png : l'arène vide (trois, plate ou duo)
 //   poses     sortie/pose-<perso>[-cible].json : la géométrie du combattant dans sa pose de studio, pour portraits.py
 //   teintes   sortie/pose-<perso>-<3 à 8>.json : la même, dans ses six autres teintes ; et sortie/teinte-<modèle>-<3 à 8>.png, leurs images
@@ -69,14 +68,6 @@ const photo = async (page, nom) => {
   await page.screenshot({ path: path.join(SORTIE, nom), timeout: 300000 });
   console.log(nom);
 };
-
-async function accueil() {
-  const page = await ouvrir(1920, 1080);
-  await page.waitForFunction(() => document.body.classList.contains('scene'));
-  await cacher(page);
-  await photo(page, 'accueil.png');
-  await page.context().browser().close();
-}
 
 async function vignette(arene) {
   const page = await ouvrir(1600, 900);
@@ -245,13 +236,12 @@ async function relire(page, perso, teinte) {
 (async () => {
   const [quoi, ...persos] = process.argv.slice(2);
   fs.mkdirSync(SORTIE, { recursive: true });
-  if (quoi === 'accueil') await accueil();
-  else if (VUES[quoi]) await vignette(quoi);
+  if (VUES[quoi]) await vignette(quoi);
   else if (quoi === 'poses') for (const p of persos.length ? persos : Object.keys(POSES)) await poses(p, [0, 1]);
   else if (quoi === 'teintes') {
     for (const p of persos.length ? persos : Object.keys(POSES)) {
       await poses(p, [2, 3, 4]);
       await poses(p, [5, 6, 7]);
     }
-  } else throw new Error('usage : photographe.cjs accueil | trois | plate | duo | poses [perso …] | teintes [perso …]');
+  } else throw new Error('usage : photographe.cjs trois | plate | duo | poses [perso …] | teintes [perso …]');
 })().catch((e) => { console.error(e.message); process.exit(1); });
