@@ -1,0 +1,257 @@
+# État du jeu — mémoire de référence
+
+À lire au début de chaque nouvelle session. Établi d'après le code du commit `3c48f29` (1er janvier 2027).
+Pour le détail : [`README.md`](README.md) (jouer, coups, organisation), [`docs/COMMANDES.md`](docs/COMMANDES.md) (les 70 commandes), [`forge/README.md`](forge/README.md) (modèles 3D), [`serveur/README.md`](serveur/README.md) (Wi-Fi).
+
+## 1. Résumé du jeu
+
+**Battle Même** : jeu de combat d'arène en 2,5D, façon Smash Bros, dans le navigateur. Les personnages sont en 3D (Three.js), mais tout se joue sur un plan, de profil. Les coups font monter un pourcentage ; plus il est haut, plus on est éjecté loin. On perd une vie en sortant du cadre.
+L'interface est en français ; personnages et coups sont propres au jeu. On joue seul contre un bot, à deux, en tournoi ou en Wi-Fi.
+
+- **Jouer en ligne** : https://chaotic110698.github.io/Battle-m-me-/
+- **Chez soi** (Node.js 20.19+ ou 22.12+) :
+
+| Commande | Effet |
+|---|---|
+| `npm install` | installe les dépendances |
+| `npm run dev` | lance le jeu en développement |
+| `npm test` | 460 tests, environ 25 s, sans navigateur |
+| `npm run build` puis `npm run preview` | fabrique et affiche la version publiée |
+
+Ouvrir `index.html` directement depuis le disque ne marche pas.
+**Publication** : chaque push sur `claude/keen-dirac-xisi7m` (branche par défaut) ou `main` lance les tests, puis publie le jeu. Si un test échoue, rien n'est publié.
+
+## 2. Structure des fichiers
+
+### Racine de `src/`
+
+| Fichier | Rôle |
+|---|---|
+| `main.js` | point d'entrée : boucle d'affichage, menus, chargement, objet `jeu` (lancer, pause, quitter) |
+| `partie.js` | un combat : pas fixe de 1/60 s, scène 3D, sons, HUD |
+| `reglages.js` | préférences, gardées dans le navigateur (clé `battle-meme-reglages`) |
+| `son.js` | tous les sons, synthétisés avec WebAudio |
+| `ecran.js` | taille de l'écran ; empêche le zoom sur téléphone |
+| `style.css` | apparence des menus et du HUD |
+
+### `src/data/` — données seulement
+
+| Fichier | Rôle |
+|---|---|
+| `config.js` | physique, bouclier, roulade, saisie, charge, touches et boutons par défaut |
+| `arena.js`, `ambiances.js` | arènes : plateformes et limites ; lumières, air et sons |
+| `regles.js`, `modes.js` | règles d'un combat ; arborescence des menus |
+| `personnages.js` | liste des combattants : nom, moveset, apparence |
+| `movesets/base.js` | coups de base, **et documentation de tous les champs d'un coup** |
+| `personnages/*.js` | moveset, physique, mécaniques et animations de chaque personnage |
+| `animations.js`, `figures.js`, `squelette.js` | poses ; poses tournées vers la caméra ; dimensions des os |
+| `teintes.js`, `etoffes.js`, `fauteuil.js`, `ecriture.js` | couleurs ; capes et rubans ; fauteuil de Hawking ; formules d'Einstein |
+| `bots.js`, `serveur.js` | cinq niveaux de bot ; adresse du serveur Wi-Fi |
+
+### `src/sim/` — les règles du jeu, sans Three.js
+
+| Fichier | Rôle |
+|---|---|
+| `monde.js` | l'arène et ses combattants ; `avancer(intentions)` calcule une image et renvoie les évènements |
+| `combattant.js` | états, déplacements, dégâts, éjection, bouclier, jauges |
+| `combat.js`, `lame.js` | contact des coups, saisies, projections ; zones de l'épée |
+| `physique.js` | gravité et collisions avec les plateformes |
+| `projectiles.js`, `temps.js` | tirs ; zones où le temps ralentit |
+| `moveset.js` | lit et vérifie les données des coups |
+| `intentions.js`, `mannequin.js` | ce qu'un joueur « veut faire » à une image ; mannequin d'entraînement |
+| `calcul.js` | sinus, racines… identiques sur tous les navigateurs, pour le réseau |
+
+### Autres dossiers
+
+| Dossier | Rôle |
+|---|---|
+| `src/input/` | clavier, manettes, manette virtuelle, traduits en intentions (`commandes.js`) |
+| `src/commandes/` | reconnaissance des 70 commandes : gestes, contexte, priorités, mémoire |
+| `src/ia/` | le bot : ce qu'il voit, prévoit et décide |
+| `src/render/` | affichage. Principaux : `rendu.js` (image finale, qualité), `camera.js`, `arene.js`, `combattant.js`, `modele.js`, `mouvement.js`, `souplesse.js`, `blessures.js`, `effets.js`, `ressources.js` (fichiers lourds et mémoire) |
+| `src/ui/` | `menus.js`, `navigation.js` (curseur), `hud.js`, `coups.js` (liste des coups), `debug.js` |
+| `src/multi/` | écrans à plusieurs, chargés seulement à leur ouverture : deux joueurs, tournois, Wi-Fi, postes |
+| `src/reseau/` | liaison entre appareils (`salon.js`, `ligne.js`, `lien.js`) et combat synchronisé (`session.js`, `photo.js`) |
+| `src/assets/` | modèles, textures, décors, portraits (environ 35 Mo) |
+| `serveur/` | serveur Cloudflare qui met les appareils en relation |
+| `forge/` | scripts Blender/Python qui fabriquent `src/assets/` ; inutiles pour jouer |
+| `tests/` | tests automatiques ; `temoins.*` protège le solo, `en-ligne/` essaie le vrai serveur |
+| `.github/workflows/` | `pages.yml` publie le jeu, `wifi.yml` essaie le Wi-Fi |
+
+## 3. Ce qui fonctionne déjà
+
+### Mécaniques
+
+- Course, sprint, double saut, petit saut, roulade, esquives, accrochage au rebord, descente des plateformes.
+- Coups au sol et aériens, smash chargeables (+40 % au maximum), spéciales △ dans quatre directions, Smash Final.
+- Bouclier : 3 coups, puis brisé pendant 3 s. Saisie : traverse le bouclier, coups, quatre projections ; on s'en dégage en secouant le stick.
+- Selon les personnages : super-armure, contre, absorption, tirs, temps ralenti, jauges.
+- Modes de victoire : vies, chrono, points de vie. Gravité, vitesse et dégâts de départ réglables.
+
+### Personnages : sept, avec huit teintes chacun
+
+| `id` | Nom | Style |
+|---|---|---|
+| `stickman` | Stick Man | polyvalent, dessine ses attaques ; déplacements plus simples que les autres |
+| `boxeur` | Boxeur | très rapide au sol, faible en l'air ; jauge KO |
+| `epeiste` | Épéiste | longue portée ; la pointe de l'épée frappe plus fort |
+| `gigachad` | Giga Chad | le plus lourd ; frappe en posant ; jauge d'aura |
+| `hawking` | Stephen Hawking | trous noirs à distance, bras robotiques de près |
+| `tesla` | Nikola Tesla | électricité, mi-distance |
+| `einstein` | Albert Einstein | le plus léger ; espace, temps et lumière |
+
+Tous ont un modèle réaliste, des dégâts visibles et des portraits.
+
+### Arènes
+
+Trois, toutes de 34 m de long : `trois` (Champ des ruines, 7 plateformes), `duo` (Double pont, 6), `plate` (Terrain nu, aucune).
+
+### Contrôles
+
+Clavier, manette et manette virtuelle tactile. Commandes personnalisables, assistant pour les manettes mal reconnues.
+
+| Action | Manette PS5 | Clavier AZERTY |
+|---|---|---|
+| Se déplacer, viser | stick gauche | Z Q S D |
+| Saut | ✕ ou ○ | Espace ou N |
+| Normale / spéciale / pied ou coup appuyé | □ / △ / L1 | J / U / K |
+| Bouclier / saisie / sprint | L2 ou R2 / R1 / L3 | L / I / E |
+| Smash, projections | stick droit | flèches |
+| Pause | Options | Échap |
+
+### Menus et modes
+
+- **Seul** : Mêlée, Mêlée spéciale, Mort subite, Entraînement ; bot à cinq niveaux.
+- **À plusieurs** : deux joueurs sur un écran ; tournoi de 3 à 16 joueurs sur un appareil ou en réseau ; Wi-Fi par code ou QR code.
+- Choix des combattants, pause, liste des coups, résultats, réglages (manette, clavier, qualité graphique, sons).
+
+### Physique et collisions
+
+- Gravité, plateforme principale solide, plateformes traversables par en dessous.
+- Un combattant est une capsule verticale de 1,8 m sur 0,35 m de rayon (1,45 m de haut pour Hawking). Les coups sont des cercles, des segments ou une lame.
+- Les combattants **se traversent** : aucun code ne les repousse l'un l'autre.
+
+### Audio
+
+Impacts, pouvoirs, ambiance et écho propres à chaque arène, annonce vocale des tournois (voix de l'appareil). Aucun fichier son.
+
+## 4. Bugs connus et limites
+
+Aucun bug reproductible connu à cette date ; les 460 tests passent.
+
+**Pas encore fait**
+
+- Menus affichés « Bientôt » : Aventure, Collection, Escouade, Dernier choix, Mode classique, Multi-mêlée, Concours de frappe.
+- Pas de musique.
+- Combats à deux au maximum.
+- Commandes reconnues mais sans effet, pour tous : ramper, parade parfaite (`PARRY`), influence de trajectoire, spéciale inversée, rebond de spéciale.
+- Dash, danse de dash, foxtrot, pivot, saisie en course et saisie pivot : seulement approchés par un mouvement proche.
+- Stick Man n'a ni accroupi, ni chute rapide, ni chute au sol et relevé, ni attaque en course. C'est voulu : un test le vérifie.
+- « Épéiste » est un nom provisoire.
+
+**Jamais vérifié en vrai**
+
+- Les sons et la voix à l'oreille ; une DualSense, un téléphone ou un iPhone réels.
+- Firefox et Safari.
+- La fluidité sur une vraie carte graphique.
+- Le Wi-Fi entre deux appareils physiques : il a été essayé entre navigateurs, avec le vrai serveur.
+
+**Fragile ou contraignant**
+
+- Le Wi-Fi demande Internet, même sur un réseau commun, et la même version du jeu partout. Après une mise à jour, une ancienne page peut rester en mémoire quelques minutes : la recharger.
+- Le serveur est sur l'offre gratuite de Cloudflare : 100 parties à la fois, 16 invités par partie.
+- Sur iPhone, le QR code ouvre Safari, pas le jeu installé sur l'écran d'accueil.
+- Premier combat : environ 18 Mo à charger sur téléphone, 25 Mo sur ordinateur. iOS ferme les pages trop gourmandes, d'où le mode allégé (`rendu.leger`).
+- L'essai en ligne du tournoi (`tests/en-ligne/tournoi.mjs`) a échoué une fois, en finale, sans cause trouvée. Il a réussi à chaque lancement suivant.
+
+## 5. Conventions et règles à ne pas casser
+
+### Règle n° 1 : ne jamais casser le solo
+
+- `tests/temoins.test.js` rejoue 98 combats solo à l'identique. S'il échoue sans que la jouabilité ait été changée exprès, **c'est une régression** : corriger le code, pas les témoins.
+- Si le changement est voulu : `node tests/temoins.js --enregistrer`, puis relire la liste des combats touchés.
+- Le solo ne dépend pas de `src/multi/`, qui se charge à part. Garder cette séparation.
+
+### Technique
+
+- **Versions** : Three.js 0.188.0, Vite 8.4.6, `uqr` pour les QR codes. JavaScript en modules ES, sans TypeScript ni framework.
+- **Langue** : code, commentaires, interface et documentation en français.
+- `base: './'` dans `vite.config.js` est nécessaire à GitHub Pages.
+
+### Coordonnées et unités
+
+- Mètres, mètres par seconde ; durées en **images** (60 = 1 s) ; angles des coups et des poses en degrés.
+- `x` vers la droite, `y` vers le haut, `z` vers la caméra (décor et affichage seulement). Le combat se joue à `z = 0`.
+- La position d'un combattant est **à ses pieds**. `sens` vaut 1 (regarde à droite) ou -1.
+- Zone d'un coup : `x` est vers l'avant du combattant, `y` au-dessus de ses pieds.
+- Limites des arènes : x de -27 à 27, y de -9 à 13. Au-delà : K.O.
+
+### Temps
+
+- La simulation avance **toujours par pas de 1/60 s**. `Partie.maj(dt)` accumule le temps réel, joue autant d'images que nécessaire, puis l'affichage interpole entre les deux dernières positions.
+- `dt` est limité à 0,1 s dans `main.js`. Ne jamais l'utiliser dans `src/sim/` : on y compte en images.
+- Vitesse du jeu et ralentis agissent sur l'accumulateur, pas sur le pas.
+
+### Simulation et affichage
+
+- `src/sim/` n'importe jamais Three.js. `src/render/` lit l'état des combattants et **ne le modifie jamais**.
+- La simulation est **déterministe** : pas de `Math.random()`, `Date` ni accès à l'écran dans `src/sim/`. Le Wi-Fi et les témoins en dépendent. Le bot a son propre hasard, à graine.
+- Dans `src/sim/`, prendre `sin`, `cos`, `atan2`, `asin` et `hypot` dans `calcul.js`, pas dans `Math`.
+- Clavier, manette, bot et réseau produisent tous les mêmes « intentions ». Une nouvelle source de commandes fait de même.
+
+### Format d'un coup (`src/data/movesets/base.js`)
+
+```js
+//          nom                animation      [prépa, active, récup]  dégâts
+poing1: coup('Direct du droit', 'directDroit', [3, 3, 12],             3,
+//  zone [x, y, rayon]    éjection [angle, base, croissance]   options
+    [1.15, 1.3, 0.48],    [60, 2.5, 0.005],                    { suite: 'poing2', elan: 3 }),
+```
+
+- Force d'éjection = `base + croissance × pourcentage de la cible après le coup`.
+- Les champs facultatifs sont décrits en tête du fichier. Tout nouveau champ doit y être documenté.
+- `verifierMoveset` refuse une donnée absente ou incohérente : ne pas contourner cette vérification.
+
+### Format d'un personnage
+
+- **Fiche** dans `data/personnages.js` : `id`, `nom`, `devise`, `teinte`, `moveset`, `apparence`, `apparenceCible`. `apparence.style` désigne le modèle `assets/modeles/<style>.glb`.
+- **Moveset** : `coups`, `commandes`, `saisie`, `coupSaisie`, `projections`, `animations` ; en option `physique` (remplace des valeurs de `PHYSIQUE`), `mecaniques`, `jauge`, `bruits`, `victoires`.
+- Étapes d'ajout : section « Ajouter un personnage » du README.
+- Changer les plateformes demande aussi de refaire le décor dans `forge/arenes.py`.
+
+### Écran et téléphone
+
+- Jamais `window.innerWidth` ni `innerHeight` : utiliser `src/ecran.js`.
+- Pas de champ `<input>` : pseudos et codes passent par la grille de lettres du jeu (`multi/saisie.js`).
+- Charger les fichiers lourds par `render/ressources.js`, qui gère la mémoire.
+
+### Réseau
+
+- Vérifier tout ce qui vient d'un autre appareil dans `multi/recu.js`.
+- Dans un tournoi en réseau, seule la régie écrit les résultats. Chaque manche a une clé (`cle`) pour ne compter qu'une fois.
+- Publier le jeu ne met pas à jour le serveur : après un changement dans `serveur/`, suivre `serveur/README.md`.
+
+### Contenu
+
+- Personnages et coups originaux, sans copier ceux d'un jeu existant.
+- Hawking, Tesla et Einstein sont des hommages respectueux. Hawking n'est jamais blessé : seul son fauteuil s'abîme.
+
+### Avant chaque push
+
+1. `npm test` et `npm run build` passent.
+2. Le changement a été essayé dans le navigateur.
+3. Ce fichier est mis à jour si l'état du jeu a changé.
+
+## 6. Prochaines étapes suggérées
+
+Petites tâches indépendantes, une par conversation :
+
+1. **Essai réel** : jouer avec une DualSense et sur un téléphone, écouter les sons, noter ce qui gêne.
+2. **Firefox et Safari** : lancer un combat dans chacun et corriger les écarts.
+3. **Wi-Fi réel** : un combat entre deux appareils, puis un petit tournoi.
+4. **Nom de l'Épéiste** : choisir le nom définitif.
+5. **Musique** : un thème synthétisé par arène dans `son.js`, avec son propre volume.
+6. **Concours de frappe** : mode court, avec le mannequin et une mesure de distance.
+7. **Mode classique** : une suite de combats contre le bot, de plus en plus difficiles.
+8. **Influence de trajectoire** : dévier un peu son éjection au stick. Change la jouabilité : témoins à réenregistrer.
+9. **Parade parfaite** : brancher `PARRY`, déjà reconnue. Même remarque.
