@@ -79,4 +79,5 @@ test('le curseur va au voisin le plus proche et boucle', () => {
   assert.equal(voisin(grille, 0, 'droite'), 1);
   assert.equal(voisin(grille, 0, 'bas'), 2);
   assert.equal(voisin(grille, 1, 'droite'), 0);
+  assert.equal(voisin(grille, 1, 'droite', false), null, 'sans boucler, rien au-delà du bord');
 });

@@ -1,10 +1,11 @@
 // Choix des combattants en Wi-Fi : chacun pose son jeton sur son propre écran, et voit l'autre choisir. La main est celle du
 // solo (ui/navigation.js) : une seule personne se sert de cet écran.
-import { PERSONNAGES, personnage } from '../data/personnages.js';
+import { personnage } from '../data/personnages.js';
 import { sauverReglages } from '../reglages.js';
 import { camps } from '../ui/camps.js';
+import { PORTRAIT, roster } from '../ui/combattants.js';
 import { echapper } from '../ui/libelles.js';
-import { dessinerCamp, palette, roster, saluer, voisine } from './estrade.js';
+import { dessinerCamp, palette, saluer, voisine } from './estrade.js';
 
 const CAMPS = ['joueur', 'adversaire'];
 const DELAI_DEPART = 350; // ms : un double appui sur un personnage ne dit pas qu'on est prêt
@@ -36,9 +37,8 @@ export class ChoixReseau {
 
   ouvrir() {
     const { menus, navigation, rencontre: { moi } } = this;
-    menus.racine.style.setProperty('--n', PERSONNAGES.length);
     menus.afficher('ecran personnages libre en-reseau', `${menus.entete('Choix du combattant')}
-      <div class="camps">${this.presents.map(({ cle, jeton }, i) => `<div class="camp camp-${cle}${i === moi ? ' mien' : ''}"><img alt="" draggable="false">
+      <div class="camps">${this.presents.map(({ cle, jeton }, i) => `<div class="camp camp-${cle}${i === moi ? ' mien' : ''}">${PORTRAIT}
         <div class="fiche"><span><em class="jeton jeton-${cle}">${jeton}</em> <b></b></span><strong></strong><small></small><em class="etat"></em></div></div>`).join('')}</div>
       ${palette(CAMPS[moi], moi)}
       ${roster()}
@@ -125,7 +125,7 @@ export class ChoixReseau {
     depart.hidden = !pose;
     depart.classList.toggle('attend', pret);
     depart.querySelector('span').innerHTML = pret ? `On attend ${nom}` : 'Prêt à combattre';
-    depart.querySelector('small').innerHTML = !r.joignable ? 'Connexion perdue, elle revient…' : pret ? 'Choisissez ce bandeau pour changer' : joueurs[lui].pret ? `${nom} n’attend plus que vous` : 'Options, ou choisissez ce bandeau';
+    depart.querySelector('small').innerHTML = !r.joignable ? 'Connexion perdue, elle revient…' : pret ? 'Choisissez ce bouton pour changer' : joueurs[lui].pret ? `${nom} n’attend plus que vous` : 'Options, ou choisissez ce bouton';
     navigation.porter(pose ? null : this.presents[moi].jeton, CAMPS[moi]);
   }
 }

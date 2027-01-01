@@ -62,6 +62,8 @@ Le bot joue avec vos commandes et vos règles, sans dégâts ni vitesse en plus 
 Aux niveaux élevés il se protège beaucoup : la saisie (R1) est la meilleure réponse.
 
 **Choix de l'arène** : une main porte votre jeton. Survolez une icône, à droite, pour voir l'arène en grand à gauche ; posez-y le jeton (✕), et vous passez aux combattants.
+
+**Choix des combattants** : les icônes remplissent le haut de l'écran, les cartes du Joueur 1 et de son adversaire le bas. Posez votre jeton (✕) sur un personnage ; pour changer l'adversaire, choisissez sa carte, puis posez le sien.
 Au doigt, glissez d'une icône à l'autre pour les voir : lever le doigt pose le jeton.
 
 **Choix du combattant** : la même main se déplace au stick, à la souris, au doigt ou au clavier.

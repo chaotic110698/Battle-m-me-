@@ -4,17 +4,18 @@
 .a-deux .camp { cursor: default; }
 .a-deux .camp.libre { cursor: pointer; }
 .a-deux .camp.libre img { opacity: 0; }
-.invite { display: none; position: absolute; top: 34%; left: 38%; translate: -50% -50%; flex-direction: column; align-items: center; gap: 1.2vh; width: 72%; text-align: center; text-shadow: 0 2px 14px #000; }
-.camp-adversaire .invite { left: 62%; }
+.a-deux .camp.libre .fiche { display: none; } /* l'invitation dit déjà qui manque */
+.invite { display: none; position: absolute; inset: 0; padding-inline: var(--g) var(--pente); flex-direction: column; align-items: center; justify-content: center; gap: 0.9vh; text-align: center; text-shadow: 0 2px 14px #000; }
+.camp-adversaire .invite { padding-inline: var(--pente) var(--d); }
 .libre .invite { display: flex; }
-.invite b { font: italic 700 clamp(22px, 6.6vh, 74px) / 1 var(--police); text-transform: uppercase; letter-spacing: -0.04em; animation: clignote 1.1s steps(2) infinite; }
+.invite b { font: italic 700 clamp(18px, min(5.4vh, 3.4vw), 60px) / 1 var(--police); text-transform: uppercase; letter-spacing: -0.04em; animation: clignote 1.1s steps(2) infinite; }
 .invite small { font-size: clamp(12px, 2.2vh, 20px); font-weight: 700; }
-.prendre { margin-top: 0.6vh; padding: clamp(7px, 1.4vh, 14px) 26px; font-weight: 700; font-size: clamp(12px, 2.1vh, 18px); }
+.prendre { padding: clamp(5px, 1.1vh, 12px) 26px; font-weight: 700; font-size: clamp(12px, 2.1vh, 18px); }
 .avec { padding: 3px 12px; font-weight: 700; font-size: clamp(10px, 1.7vh, 15px); white-space: nowrap; }
 .avec:empty { visibility: hidden; }
-.fiche .avec { align-self: flex-start; margin-bottom: 0.6vh; }
+.fiche .avec { align-self: flex-start; order: 1; margin-left: 4px; }
 .a-deux .fiche small { display: none; } /* la devise laisse la place au nom de l'appareil */
-.camp-adversaire .fiche .avec { align-self: flex-end; }
+.camp-adversaire .fiche .avec { align-self: flex-end; margin: 0 4px 0 0; }
 .main-duel { position: fixed; top: 0; left: 0; z-index: 6; pointer-events: none; animation: none !important; }
 .main-duel svg { display: block; margin: -3px 0 0 -14px; filter: drop-shadow(3px 5px 5px rgb(0 0 0 / 0.55)); }
 .main-joueur svg path:first-child { fill: #fff3c4; }
@@ -56,7 +57,8 @@ body:has(#menus.commun.nul) #hud { visibility: hidden; } /* personne ne pose : l
   .etiquette { font-size: 7px; padding: 3px 5px 2px; }
   .absence { grid-column: 1 / -1; }
   .commun.resultats { padding-block: 0; }
-  .fiche .avec { padding: 2px 8px; }
+  .fiche .avec { position: absolute; top: 4px; left: calc(var(--g) + 4px); margin: 0; padding: 2px 8px; }
+  .camp-adversaire .fiche .avec { left: auto; right: calc(var(--d) + 4px); }
   .main-duel svg { width: 36px; height: 44px; margin: -2px 0 0 -10px; }
   .main-duel .jeton { left: 3px; top: -28px; }
   .main-duel.vide .jeton { translate: 2px 52px; }

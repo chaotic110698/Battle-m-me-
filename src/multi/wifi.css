@@ -46,6 +46,8 @@
 .etiquette.moi { outline: 2px solid #fff; outline-offset: 2px; opacity: 1; }
 
 @media (max-height: 520px) {
+  .en-reseau .etat { position: absolute; top: 6px; left: calc(var(--g) + 6px); } /* sous le nom, il toucherait les teintes */
+  .en-reseau .camp-adversaire .etat { left: auto; right: calc(var(--d) + 6px); }
   .salle .volets { gap: 18px; }
   .carre { width: min(56vh, 27vw); }
   .preparer .info { font-size: 12.5px; }
