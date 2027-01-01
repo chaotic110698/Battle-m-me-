@@ -505,6 +505,11 @@ export const FIGURES = {
     tourne: 30, bassin: [-0.02, 0.02, 0], tronc: [8, 0, 0], tete: [9, 0, 0], jambes: APPUIS, tient: { carnetOuvert: 'A' },
     bras: deuxBras({ poing: [0.28, -0.14, -0.1], coude: [-0.25, -0.75, 0.9], pouce: [0.1, 0.9, 0.2], main: [0.8, 0.35, -0.4], epaule: [6, 2], doigts: 'ouverte' }),
   },
+  // Il le referme, d'une main sur l'autre.
+  carnetClos: {
+    tourne: 34, bassin: [-0.02, 0.02, 0], tronc: [6, 0, 0], tete: [12, 0, 0], jambes: APPUIS, tient: { carnet: 'B' },
+    bras: deuxBras({ poing: [0.27, -0.16, -0.16], coude: [-0.25, -0.75, 0.9], pouce: [0.1, 0.9, 0.2], main: [0.8, 0.3, -0.5], epaule: [6, 2], doigts: 'ouverte' }),
+  },
   carnetOuvert: {
     tourne: 24, bassin: [0.06, 0.04, 0], tronc: [12, 0, 0], tete: [-4, 0, 0], jambes: APPUIS, tient: { carnetOuvert: 'A' },
     bras: deuxBras({ poing: [0.47, -0.08, -0.04], coude: [-0.2, -0.75, 0.9], pouce: [0.1, 0.95, 0.2], main: [0.95, 0.2, -0.1], epaule: [12, 4], doigts: 'ouverte' }),
@@ -535,7 +540,7 @@ export const FIGURES = {
   },
   // Un lorgnon, le temps d'une dernière ligne.
   lorgnon: {
-    tourne: 54, tronc: [7, 0, 0], tete: [10, 0, 2], jambes: PROF, tient: { lorgnon: 'A' },
+    tourne: 54, tronc: [7, 0, 0], tete: [10, 0, 2], jambes: PROF, tient: { lorgnon: 'A', carnet: 'B' },
     bras: { A: { poing: [0.17, 0.12, -0.06], coude: [0.2, -0.75, 0.8], pouce: [-0.75, 0.3, -0.4], main: [-0.1, 0.9, -0.45], epaule: [6, 8], doigts: 'pince' }, B: SACOCHE },
   },
   // Assis sur un rocher : il écrit ; un pinson se pose sur sa main, et s'envole ; il referme son carnet.

@@ -161,7 +161,7 @@ export const ANIMATIONS_DARWIN = {
 
   // Smash Final : le livre s'ouvre ; à la fin, il le referme, ajuste son lorgnon, et le range.
   origine: attaque(null, { epauleG: 62, coudeG: 90, epauleD: 58, coudeD: 94 }, { buste: 12, tete: -6, epauleG: 86, coudeG: 24, epauleD: 84, coudeD: 26, ...ouvertes, ...fente }, {}, { figures: [[0, 'carnetFerme'], [10, 'livreGrand']] }),
-  arbre: attaque(null, { buste: 6, epauleG: 86, coudeG: 24, epauleD: 84, coudeD: 26, ...ouvertes }, { buste: -4, tete: -12, epauleG: 130, coudeG: 14, epauleD: 124, coudeD: 16, ...ouvertes, ...fente }, {}, { figures: [[0, 'livreGrand'], [34, 'carnetFerme'], [56, 'lorgnon'], [80, 'rangeSac'], [96, null]] }),
+  arbre: attaque(null, { buste: 6, epauleG: 86, coudeG: 24, epauleD: 84, coudeD: 26, ...ouvertes }, { buste: -4, tete: -12, epauleG: 130, coudeG: 14, epauleD: 124, coudeD: 16, ...ouvertes, ...fente }, {}, { figures: [[0, 'livreGrand'], [30, 'carnetFerme'], [38, 'carnetClos'], [50, 'lorgnon'], [76, 'rangeSac'], [93, null]], jusquAuBout: true }),
 
   // Saisie et projections.
   saisie: attaque('gantD', { buste: 4, epauleG: 40, coudeG: 90, epauleD: 30, coudeD: 96, ...ouvertes }, { buste: 17, avance: 0.18, epauleG: 94, coudeG: 8, epauleD: 91, coudeD: 10, ...ouvertes, ...fente }, { epauleG: 58, coudeG: 52, epauleD: 48, coudeD: 62 }, { membre2: 'gantG' }),
