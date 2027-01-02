@@ -24,7 +24,7 @@ const RACINES = 8;
 const TOUFFES = 150;
 const SPORES = 46;
 const STADES = [40, 80, 120]; // % de dégâts où son allure change
-const SOUFFRANTS = new Set(['touche', 'etourdi', 'tenu', 'captif', 'culbute', 'aterre']);
+const SOUFFRANTS = new Set(['touche', 'etourdi', 'enfoui', 'tenu', 'captif', 'culbute', 'aterre']);
 
 // L'épi est un velours : il accroche la lumière sur son pourtour. Là où il s'use, la bourre claire affleure, puis son cœur.
 function velours({ couleur, duvet }) {

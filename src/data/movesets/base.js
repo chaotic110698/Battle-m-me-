@@ -51,6 +51,15 @@
 //               `animal` : ce coup est donné par un animal, un peu plus vigoureux à chaque palier ;
 //               `adapte` { debut, fin, part, observe } : touché entre ces deux images, il n'encaisse que cette part des dégâts
 //               (une par palier), n'est pas interrompu, et retient la catégorie du coup : physique, projectile ou aérienne.
+// recolte, detente, eveille, poussee, depense, epuise : pour une jauge `genre: 'reveil'` (src/sim/reveil.js). `detente` : ✕ relâché après la
+//               `recolte`, un coup par palier (quatre) ; `eveille` : un coup par palier, qui remplace celui-ci (null : lui-même) ;
+//               `poussee` : par quoi chaque palier multiplie le recul ; `depense` : part de la jauge que coûte le coup ;
+//               `epuise` : il la ramène à 0,1, et laisse une courte fatigue.
+// soin, miette: `soin` { image, points } : santé rendue à cette image, si rien ne l'a interrompu ; sinon, `miette` : ce qui en tombe,
+//               avec les mêmes champs que `tir` (sans `images`).
+// enterre     : { images, parPourcent } une cible debout sur un vrai sol s'y enfonce au lieu d'être projetée, d'autant plus longtemps
+//               qu'elle est blessée ; elle se débat pour en sortir, et le coup suivant l'en arrache.
+// sansRebord  : images, depuis le début du coup, pendant lesquelles il ne s'accroche à aucun rebord.
 // accelere    : { elan, puissance } le stick poussé vers l'avant au moment de frapper, il avance à cette vitesse et frappe plus fort.
 // reaction    : m/s dont celui qui frappe est repoussé quand il touche, bouclier compris.
 // carapace    : { debut, fin, part } entre ces images, un coup venu de devant ne l'interrompt pas, et ne fait
@@ -93,9 +102,12 @@
 //               `mine` : { armement, portee, delai, attire, gravite, frein } il glisse au sol et s'arrête ; passé `armement` images,
 //               un adversaire à moins de `portee` m la réveille : elle attire pendant `delai` images, puis éclate (`eclatement`).
 //               `duree` : le temps qu'elle attend, au plus.
+//               `ramasse` : { duree, soin, portee, delai, inerte } arrivé au bout de ses `bonds`, il reste par terre `duree` images ; passé
+//               `delai`, le premier qui vient à moins de `portee` m le prend et se soigne. `inerte` : même en vol, il ne blesse pas.
 //               `genre` : 'foudre' pour une sphère électrique (src/render/spheres.js), 'lumiere' (src/render/lumiere.js),
 //               'grenouille' ou 'vague' (src/render/marecage.js), 'pinson', 'lezard', 'iguane', 'tortue' ou 'liane' (src/render/faune.js),
-//               'pomme', 'fruit', 'pendule', 'rayon' ou 'mine' (src/render/gravitation.js) ;
+//               'pomme', 'fruit', 'pendule', 'rayon' ou 'mine' (src/render/gravitation.js),
+//               'pantoufle', 'brioche' ou 'miette' (src/render/chambre.js) ;
 //               un trou noir si rien n'est dit.
 // recolte     : jauge gagnée à chaque image où ✕ reste tenu. aura : part à pleine puissance si la jauge est pleine.
 // effets      : ce coup a ses effets détaillés, même si le reste du moveset garde les impacts simples.
@@ -107,7 +119,7 @@
 //               préparation), ralenti (images), cinema (plan rapproché), critique (grande balafre),
 //               stand (double d'aura, avec son `echelle`), onde (vague d'aura), dessin (tracé au crayon, src/render/crayon.js),
 //               foudre (éclairs, src/render/foudre.js), phenomene (lois de la physique, src/render/phenomenes.js),
-//               marecage ('pluie' ou 'choc', src/render/marecage.js).
+//               marecage ('pluie' ou 'choc', src/render/marecage.js), nuit, oie, plumes, traverse (src/render/chambre.js).
 
 export const coup = (nom, animation, [preparation, active, recuperation], degats, [x, y, rayon], [angle, base, croissance], options = {}) => ({
   nom,

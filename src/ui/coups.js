@@ -4,7 +4,7 @@ import { nomBouton, stylesMontres } from './libelles.js';
 const nombre = (n) => String(Math.round(n * 10) / 10).replace('.', ',');
 
 // Ce que fait la touche si on la garde.
-const tenir = (coup) => (coup.chargeEn ? ' (maintenir un instant pour l’armer)' : coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
+const tenir = (coup) => (coup.chargeEn ? ' (maintenir un instant pour l’armer)' : coup.detente ? ' (maintenir : il dort, et la jauge monte ; relâcher : il se réveille)' : coup.recolte ? ' (maintenir : l’aura monte)' : coup.vise ? ' (maintenir pour viser au joystick)' : coup.charge ? ' (maintenir pour charger)'
   : coup.boucle ? ' (maintenir pour tirer sans arrêt)' : coup.tient ? ' (maintenir pour le garder ouvert)'
     : coup.abrege ? ' (encore une fois pour lâcher prise)' : coup.prolonge ? ' (garder la direction pour aller plus loin)' : coup.lache ? ' (sauter : la vague continue seule)' : '');
 
@@ -18,7 +18,9 @@ function degatsDuTir({ boucle, tir: { degats, eclatement, paliers, salve } }) {
 }
 
 function degatsDe(coup) {
+  if (coup.detente) return 'selon la jauge : voir plus bas';
   if (coup.recolte) return 'remplit la jauge';
+  if (coup.soin) return `rend ${nombre(coup.soin.points)}, puis ${nombre(coup.recharge / 60)} s de recharge`;
   if (coup.contre) return 'contre';
   if (coup.absorbe) return coup.absorbeUne ? `absorbe une attaque, puis ${nombre(coup.recharge / 60)} s de recharge` : 'absorbe les coups';
   if (coup.tapis) return `renvoie un coup pendant ${nombre(coup.tapis.duree / 60)} s, puis ${nombre((coup.recharge - coup.tapis.duree) / 60)} s de repos`;
@@ -42,7 +44,7 @@ export function listeDesCoups({ moveset }, manette) {
   const { coups, commandes: { sol, air, smash, course, speciale, releve }, saisie, coupSaisie, projections } = moveset;
   const [normal, second, special, prise] = ['rapide', 'puissante', 'speciale', 'saisie'].map((a) => nomBouton(manette[a][0], stylesMontres().combat));
   // Un coup qui évolue montre les dégâts de chacune de ses formes, si elles en changent.
-  const formes = (coup) => [...new Set([degatsDe(coup), ...(coup.evolue ?? []).filter(Boolean).map((id) => degatsDe(coups[id]))])].join(' → ');
+  const formes = (coup) => [...new Set([degatsDe(coup), ...(coup.evolue ?? coup.eveille ?? []).filter(Boolean).map((id) => degatsDe(coups[id]))])].join(' → ');
   const ligne = (commande, coup) => ({ commande, nom: coup.nom, degats: formes(coup) });
   // Un enchaînement tient sur une ligne : noms et dégâts à la suite.
   const chaine = (bouton, id) => {
@@ -94,6 +96,12 @@ export function listeDesCoups({ moveset }, manette) {
     if (moveset.jauge?.genre === 'evolution') {
       const [, adaptation, selection] = moveset.jauge.noms;
       lignes.push({ commande: 'animaux, analyse, esquive au dernier moment', nom: 'Il observe : ses animaux évoluent', degats: `paliers ${adaptation} et ${selection}` });
+    }
+    if (moveset.jauge?.genre === 'reveil') {
+      const { noms, paliers, vigueur } = moveset.jauge;
+      const { detente } = coups[speciale.neutre];
+      lignes.push({ commande: `${special} relâché`, nom: detente.map((id, i) => `${coups[id].nom} (${noms[i].toLowerCase()})`).join(', '), degats: detente.map((id) => nombre(coups[id].degats)).join(', ').replace(/, (\S+)$/, ' ou $1') });
+      lignes.push({ commande: 'toucher, esquiver au dernier moment, dormir', nom: `La jauge monte : ${noms.slice(1).join(', ').toLowerCase()}`, degats: `à ${paliers.join(', ')} %, force × ${vigueur.slice(1).map((v) => String(v).replace('.', ',')).join(', ')}` });
     }
     if (moveset.jauge?.genre === 'elan') {
       const [, moyen, maximal] = moveset.jauge.recul;

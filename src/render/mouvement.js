@@ -115,7 +115,9 @@ export function poseDe(combattant) {
   if (combattant.etat !== 'attaque' || !combattant.action) {
     const plonge = combattant.etat === 'chute' && combattant.chuteRapide;
     const foudroye = combattant.captif?.genre === 'foudre' && animations.electrise;
-    const animation = (plonge && animations.chuteRapide) || foudroye || animations[combattant.etat] || animations.repos;
+    // Planté dans le sol jusqu'à la taille, il en voit trente-six chandelles ; la vue l'enfonce (combattant.js).
+    const etat = combattant.etat === 'enfoui' ? 'etourdi' : combattant.etat;
+    const animation = (plonge && animations.chuteRapide) || foudroye || animations[etat] || animations.repos;
     return animation.type === 'cycle' ? poseCycle(animation, combattant.imageEtat) : interpoler(animation.pose, {}, 0);
   }
 

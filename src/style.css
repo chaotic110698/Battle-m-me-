@@ -415,6 +415,14 @@ body:not([data-entree='manette'], [data-entree='clavier']) #curseur span { displ
 .jauge-evolution.pleine { overflow: hidden; }
 .jauge-evolution::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 33%, rgb(8 8 18 / 0.8) 33% 35%, transparent 35% 66%, rgb(8 8 18 / 0.8) 66% 68%, transparent 68%); }
 .jauge-evolution b { z-index: 1; }
+/* Le réveil d'Échalas : un pourcentage, qui commence à 0,1. Deux traits : échauffé, sérieux. */
+.jauge-reveil { --lueur: #ffe27a; width: 92px; }
+.jauge-reveil i { background: linear-gradient(90deg, #2d3f78, #7f9fe0); }
+.jauge-reveil[data-palier='1'] i { background: linear-gradient(90deg, #7a4a1c, #f0a44a); }
+.jauge-reveil[data-palier='2'] i { background: linear-gradient(90deg, #a8302a, #ff7a4a); }
+.jauge-reveil.las { opacity: 0.55; }
+.jauge-reveil::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 9%, rgb(8 8 18 / 0.8) 9% 11%, transparent 11% 49%, rgb(8 8 18 / 0.8) 49% 51%, transparent 51%); }
+.jauge-reveil b { z-index: 1; }
 /* L'élan de Newton : un cercle, du côté extérieur du portrait. Il se referme à mesure que l'élan monte ; deux crans marquent ses paliers. */
 .jauge-elan, .carte-droite .jauge-elan { --lueur: #ffd76a; --encre: #8fa4c4; position: absolute; left: -62px; bottom: 20px; width: 48px; height: 48px; overflow: visible; transform: none; border-radius: 50%; background: radial-gradient(circle, rgb(8 8 18 / 0.78) 58%, transparent 60%); }
 .carte-droite .jauge-elan { left: auto; right: -62px; }

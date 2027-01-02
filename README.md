@@ -3,7 +3,7 @@
 ![LMAO](src/assets/logo.svg)
 
 Prototype d'un jeu de combat 2,5D « façon plateforme » jouable dans le navigateur, avec [Three.js](https://threejs.org/).
-Dix combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille, Charles Darwin et Isaac Newton. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
+Onze combattants : Stick Man, le Boxeur, l'Épéiste, le Giga Chad, Stephen Hawking, Nikola Tesla, Albert Einstein, Quenouille, Charles Darwin, Isaac Newton et Échalas. Faites monter le pourcentage de l'adversaire pour l'éjecter hors de l'arène.
 On joue seul contre un bot, à cinq niveaux de difficulté, à deux sur le même écran, ou en Wi-Fi, chacun sur le sien. Les tournois vont jusqu'à 16 joueurs, sur un ou plusieurs appareils.
 
 **Jouer en ligne : <https://chaotic110698.github.io/lmao-odyssey/>**
@@ -312,7 +312,21 @@ Avec ✕, il dessine ses attaques :
 - **Quantité de mouvement** : un cercle, à côté de son portrait. Il se remplit quand il court, roule ou esquive en bougeant, se vide à l'arrêt, et perd une part à chaque coup reçu. À moitié, ses coups classiques repoussent un peu plus loin ; au maximum, le prochain qui projette emporte tout le bonus, et le cercle se vide. Ses tirs, ses spéciales et sa mine n'en profitent pas.
 - Smash Final, *la gravitation universelle* : sa pomme tombe, le ciel s'ouvre, le système solaire se met à tourner autour d'elle avec ses adversaires, puis tout s'effondre au même point et repart.
 
-Tesla, Einstein, Quenouille, Darwin et Newton font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux ; Darwin note la visite d'un papillon, ou examine une feuille à la loupe ; Newton jongle avec sa pomme, ou lance un petit pendule.
+**Échalas**, le dormeur à 0,1 %. Un grand échalas somnambule : pyjama rayé, bonnet de nuit, moustache blanche, pantoufles-oiseaux, et des bras qui s'allongent comme du caoutchouc. Il se bat en dormant et retient presque toute sa force. Léger et fragile au début, il devient redoutable si on le laisse se réveiller. Son oie, Édredon, ne le quitte pas. Difficulté intermédiaire.
+
+- ○ ○ ○ *claques de dormeur* : deux claques, puis les deux bras.
+- → ○ *la manche qui traîne* : longue portée, et le bout claque plus fort. ↑ ○ *le grand étirement* : contre ceux qui arrivent d'en haut.
+- ↓ ○ *la pantoufle perdue* : elle file au ras du sol et fait trébucher. Il faut sauter.
+- Smash → *coup de traversin* : il envoie plus loin à chaque palier de la jauge. Smash ↑ *l'oie qui veille* : Édredon donne un coup de bec. Smash ↓ *la chute du lit* : qui est debout à côté s'enfonce un instant dans le plancher, et s'en dégage en secouant le stick.
+- En l'air, ↓ ○ *les pieds froids* : à partir d'« Échauffé », ils précipitent vers le bas.
+- ✕ *encore cinq minutes*, maintenu : il dort et la jauge monte, mais le premier coup venu le cueille. Relâché, il se réveille selon ce qu'il a dormi : un bâillement, un sursaut, un vrai coup, ou, à 100 %, une comète qui traverse tout et vide la jauge.
+- → ✕ *la brioche de minuit* : lancée en cloche. Tombée par terre, n'importe qui peut la ramasser pour se soigner. Une seule à la fois.
+- ↓ ✕ *la fringale de minuit* : un grand bol, long à boire, qui rend 10 %. Interrompu, il n'en reste qu'une miette, à qui la prend.
+- ↑ ✕ *le saut du lit* : très haut, presque droit. Il ne s'accroche au rebord qu'après être bien retombé.
+- **Jauge de Réveil**, de 0,1 à 100 % (Retenu, Échauffé à 10, Sérieux à 50, Réveillé à 100) : elle monte en touchant et en esquivant au dernier moment, baisse dans l'inaction, et s'effondre avec une vie perdue. Elle rend ses coups plus forts et ses pas plus vifs. À 100 %, le Grand Réveil dure huit secondes ; puis retour à 0,1 %, avec un moment de fatigue.
+- Smash Final, *100 %* : « Debout ! » Un doigt levé, une rafale de poings, et tout part. Il se rendort aussitôt, à 0,1 %.
+
+Tesla, Einstein, Quenouille, Darwin, Newton et Échalas font leur entrée avant chaque combat et ont trois façons de fêter une victoire. Laissés tranquilles, Tesla joue avec une étincelle ou consulte sa montre, qui donne l'heure ; Einstein a une idée, ou regarde la sienne tourner à l'envers ; Quenouille se balance et cligne des yeux ; Darwin note la visite d'un papillon, ou examine une feuille à la loupe ; Newton jongle avec sa pomme, ou lance un petit pendule ; Échalas pique du nez et se rattrape, ou se gratte sans se réveiller.
 
 **Smash Final** : une jauge se remplit pendant les combats (option « Jauge de Smash Final »). Pleine, ✕ seul le déclenche.
 
@@ -367,7 +381,7 @@ Durées en images (60 = 1 s). Force d'éjection = `base + croissance × pourcent
    Cape, écharpe et rubans se décrivent dans `src/data/etoffes.js`.
 4. Un corps de secours dans `src/render/costumes.js`, montré si le modèle ne se charge pas.
 
-Sans modèle 3D, un personnage peut être entièrement dessiné par le code, comme `quenouille` (`src/render/quenouille.js`) : sa fiche porte alors `procedural: true`, et ses portraits viennent de `forge/jeu/portraits-plante.cjs`.
+Sans modèle 3D, un personnage peut être entièrement dessiné par le code, comme `quenouille` (`src/render/quenouille.js`) ou `echalas` (`src/render/echalas.js`, façon dessin animé, cerné de noir par `src/render/cerne.js`) : sa fiche porte alors `procedural: true`, et ses portraits viennent de `forge/jeu/portraits-plante.cjs`.
 
 ## Organisation
 
@@ -411,6 +425,7 @@ forge/       outils qui fabriquent les fichiers de src/assets/ (inutiles pour jo
 | Marais : jauge et tapis ; corps de Quenouille, grenouilles, spores | `sim/marais.js` ; `render/quenouille.js`, `render/vegetal.js`, `render/marecage.js`, `render/spores.js` |
 | Évolution : jauge, analyse et adaptations ; animaux, plante et scènes de Darwin, sa sacoche, son Smash Final, ses particules | `sim/evolution.js` ; `render/animaux.js`, `render/faune.js`, `render/sacoche.js`, `render/epoques.js`, `render/naturaliste.js` |
 | Mécanique : élan, champs de gravité et mines ; pommes, pendule, prisme et scènes de Newton, son Smash Final, ses particules | `sim/elan.js`, `sim/gravite.js`, `sim/projectiles.js` ; `render/gravitation.js`, `render/systeme.js`, `render/mecanicien.js` |
+| Réveil : jauge, paliers, sieste, repas, adversaire enfoui ; corps d'Échalas, son trait noir, son oie et ses scènes, ses particules | `sim/reveil.js` ; `render/echalas.js`, `render/cerne.js`, `render/chambre.js`, `render/plumes.js` |
 | Formules tracées à la main | `data/ecriture.js` (les signes et les formules), `render/ecriture.js` |
 | Objets tenus en main (montre, livre, craie, violon, carnet, loupe, canne, pomme, prisme…) | `render/accessoires.js`, `render/objets.js`, `render/feuilles.js` |
 | Arènes, lumière, image finale | `data/ambiances.js`, `render/arene.js`, `render/air.js`, `render/rendu.js` |

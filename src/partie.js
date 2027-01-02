@@ -143,12 +143,13 @@ export class Partie {
       this.lumieres = new Lumieres(eclats);
       scene.add(...this.lumieres.objets);
     }
-    this.vues.forEach(({ electricite, phenomenes, marecage, faune, gravitation }, i) => {
+    this.vues.forEach(({ electricite, phenomenes, marecage, chambre, faune, gravitation }, i) => {
       if (electricite) electricite.sol = sol;
       const zones = () => this.monde.zones.filter((z) => z.auteur === i);
       if (phenomenes) Object.assign(phenomenes, { sol, zones });
       const tirs = () => (this.scenario ? [] : this.monde.projectiles.filter((p) => p.auteur === i));
       if (marecage) Object.assign(marecage, { sol, nuages: zones, tirs });
+      if (chambre) Object.assign(chambre, { tirs });
       if (faune) Object.assign(faune, { sol, tirs });
       if (gravitation) Object.assign(gravitation, { sol, zones, tirs });
     });
@@ -296,8 +297,8 @@ export class Partie {
     const { type, id, niveau, secousse = 0, ralenti = 0 } = evenement;
     if (evenement.couche) return; // le choc s'entend quand le corps touche vraiment le sol (voir maj)
     this.effets.reagir(evenement, this.vues, this.monde.combattants);
-    const { matiere, modele, plante } = this.vues[id] ?? {};
-    const arrache = type === 'coup' && niveau !== 'faible' && (modele?.blessures?.pire ?? plante?.usure) > 0.18;
+    const { matiere, modele, dessine } = this.vues[id] ?? {};
+    const arrache = type === 'coup' && niveau !== 'faible' && (modele?.blessures?.pire ?? dessine?.usure) > 0.18;
     this.sonner(id, evenement, arrache ? matiere : null);
     if (type === 'coup') this.vues[id].encaisser(evenement);
     if (type === 'armureActive') this.vues[id].flash(4);

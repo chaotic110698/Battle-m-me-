@@ -40,7 +40,7 @@ Remplacez `python` par `travail/python/bin/python`. Les scripts écrivent dans `
 | Les portraits | `node jeu/photographe.cjs poses boxeur`, `python portraits.py boxeur corps`, `python portraits.py boxeur tete`, les deux mêmes avec `boxeur-cible`, puis `node jeu/emballer.mjs portraits` |
 | Les parties d'un personnage que le jeu sait reteindre (peau, tissu, gants…) | `python boxeur.py zones`, puis `node jeu/emballer.mjs zones` |
 | Les portraits de ses six autres teintes | `node jeu/photographe.cjs teintes boxeur`, `python portraits.py boxeur-3 corps`, `python portraits.py boxeur-3 tete`, de même jusqu'à `boxeur-8`, puis `node jeu/emballer.mjs portraits` |
-| Les portraits d'un personnage dessiné par le code (Quenouille), dans ses huit teintes | `node jeu/portraits-plante.cjs quenouille` ; rien à emballer |
+| Les portraits d'un personnage dessiné par le code (Quenouille, Échalas), dans ses huit teintes | `node jeu/portraits-plante.cjs quenouille` (ou `echalas`) ; rien à emballer |
 | Le logo | `pip install fonttools brotli`, `npm install` à la racine du dépôt, puis `python logo.py` ; rien à emballer |
 | Vignettes des arènes | `node jeu/photographe.cjs trois` (ou `plate`, `duo`), puis `node jeu/emballer.mjs photos` |
 

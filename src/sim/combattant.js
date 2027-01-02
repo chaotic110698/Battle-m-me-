@@ -5,6 +5,7 @@ import { aEffets, dureeTotale, frappesDe, palierDe, phaseAttaque, postureDe, sui
 import { deroulerTapis, palierMarais } from './marais.js';
 import { formeDe, observer, userAdaptation } from './evolution.js';
 import { perdreElan } from './elan.js';
+import { allureReveil, eveillerAction, formeEveillee, grandReveil, palierReveil, plancherJauge, reveiller, soigner } from './reveil.js';
 import { deplacer } from './physique.js';
 import { REGLES_ENTRAINEMENT } from '../data/regles.js';
 
@@ -20,6 +21,7 @@ const TAPIS = { duree: 90, attente: 18, reception: 12, glisse: 0.5, frein: 22 };
 const CULBUTE = 11; // éjection (m/s) à partir de laquelle on culbute : toucher le sol ainsi met à terre
 const PERTE_JAUGE = 15; // dégâts encaissés qui font retomber une jauge KO pleine
 const MARTELAGE = { ecart: 8, appuis: 3 }; // ○ répété : images maximum entre deux appuis, et nombre d'appuis
+const ENFOUI = { parSecousse: 5, jaillit: 8.5, hauteur: 0.8 }; // enterré : images gagnées à chaque secousse, vitesse en sortant, ce qui dépasse du sol
 const RESTE_ABSORBE = 12; // images qu'il reste à un bouclier qui n'absorbe qu'une attaque, une fois touché : la fin de cette attaque
 
 // Part de la distance parcourue à chaque image : départ vif, élan conservé, puis léger freinage.
@@ -68,7 +70,7 @@ export class Combattant {
     this.pourcentage = this.regles.degatsDepart;
     this.pvRestants = this.regles.pv;
     this.dernierAttaquant = null;
-    this.jauge = 0; // jauge propre au personnage (KO, aura, marais, évolution ou élan), de 0 à 100
+    this.jauge = plancherJauge(this); // jauge propre au personnage (KO, aura, marais, évolution, élan ou réveil), de 0 à 100
     this.auraPleine = false; // atteinte une fois, l'aura renforce les spéciales jusqu'à ce qu'elle soit vide
     this.degatsJaugePleine = 0;
     this.signaux = []; // évènements à annoncer (jauge pleine…)
@@ -118,6 +120,10 @@ export class Combattant {
     this.etudes = {}; // ce qu'il vient d'observer → combien de fois : l'intérêt s'émousse
     this.sortis = []; // genres de ses tirs `unique` encore dans l'arène (projectiles.js) ; la liste est refaite à chaque image
     this.arret = 0; // images passées immobile : son élan finit par retomber (elan.js)
+    this.eveille = 0; // images de Grand Réveil qui restent, puis de fatigue (reveil.js)
+    this.fatigue = 0;
+    this.assoupi = 0; // images sans rien donner ni esquiver : sa jauge de réveil finit par redescendre
+    this.enfoui = 0; // planté dans le sol jusqu'à la taille, pendant encore tant d'images (`enterre`)
     this.enGarde = false;
     this.etourdi = 0; // bouclier brisé
     this.tient = null; // identifiant de la victime saisie
@@ -155,6 +161,7 @@ export class Combattant {
   get hauteur() {
     const { hauteur = CORPS.hauteur } = this.physique;
     if (this.aTerre) return 0.7;
+    if (this.enfoui) return ENFOUI.hauteur;
     if (this.accroupi) return 1.15;
     const { stature, part } = this.posture ?? {};
     return stature ? hauteur + (stature - hauteur) * part : hauteur;
@@ -229,6 +236,7 @@ export class Combattant {
     if (this.captif) return arret + this.captif.reste;
     if (this.etourdissement > 0) return arret + this.etourdissement;
     if (this.etourdi > 0) return arret + this.etourdi;
+    if (this.enfoui > 0) return arret + this.enfoui;
     if (this.aTerre > 0) return Math.max(0, this.aTerre - (TAPIS.duree - TAPIS.attente));
     if (this.roulade) return DUREE_ROULADE - this.roulade.image;
     if (this.esquive) return ESQUIVE[this.esquive.air ? 'air' : 'sol'].duree - this.esquive.image;
@@ -354,6 +362,8 @@ export class Combattant {
       this.etourdissement -= 1;
       const frein = this.sol ? PHYSIQUE.frictionSol * 0.5 : COMBAT.freinAirEjection;
       this.vx = rapprocher(this.vx, 0, frein * DT);
+    } else if (this.enfoui > 0) {
+      this.seDeterrer(intentions, evenements);
     } else if (this.etourdi > 0) {
       this.etourdi -= 1;
       this.vx = rapprocher(this.vx, 0, PHYSIQUE.frictionSol * DT);
@@ -427,6 +437,33 @@ export class Combattant {
     this.agitation = 8;
   }
 
+  // Planté dans le sol, il gigote : chaque secousse l'en rapproche, et il finit par jaillir.
+  seDeterrer(intentions, evenements) {
+    this.seDebattre(intentions);
+    this.enfoui = Math.max(0, this.enfoui - 1 - this.secousses * ENFOUI.parSecousse);
+    this.secousses = 0;
+    this.vx = 0;
+    if (this.enfoui > 0) return;
+    this.sol = null;
+    this.vy = ENFOUI.jaillit;
+    evenements.push({ type: 'deterre', id: this.id, x: this.x, y: this.y });
+  }
+
+  // Un coup vient de l'enfoncer dans ce sol : il n'est pas projeté, mais il ne peut plus bouger.
+  enterrer(sol, images) {
+    this.sol = sol;
+    this.y = sol.y;
+    this.vx = 0;
+    this.vy = 0;
+    this.enfoui = images;
+    this.etourdissement = 0;
+    this.culbute = false;
+    this.projete = false;
+    this.cote = 0;
+    this.secousses = 0;
+    this.etat = 'enfoui';
+  }
+
   frapperEnSaisie() {
     if (this.coupSaisie > 0) {
       this.coupSaisie -= 1;
@@ -464,8 +501,9 @@ export class Combattant {
   }
 
   lancer(voulu, options = {}) {
-    const coup = voulu.sature && palierMarais(this) ? this.moveset.coups[voulu.sature] : formeDe(this, voulu); // gorgée de spores, ou plus évolué
+    const coup = formeEveillee(this, voulu) ?? (voulu.sature && palierMarais(this) ? this.moveset.coups[voulu.sature] : formeDe(this, voulu)); // plus éveillé, gorgée de spores, ou plus évolué
     this.action = { coup, image: 0, touches: new Set(), charge: 0, tenue: 0, tour: 0, prolonge: 0, suite: false, aerien: !this.sol && !coup.persiste, ...options };
+    eveillerAction(this, this.action);
     if (coup.vise) this.action.angle = coup.vise.angle;
     if (coup.trajet?.orbite) this.action.orbite = this.sens; // le sens dans lequel il tourne, même s'il vise ailleurs
     if (coup.aura && this.auraPleine) this.depenserAura();
@@ -473,6 +511,7 @@ export class Combattant {
     for (const cle of ['rapide', 'puissante', 'speciale', 'saisie', 'smash']) this.memoire[cle] = 0;
     if (coup.uneFois && !this.sol) this.utilises.add(coup.nom);
     if (coup.recharge) this.recharges[coup.nom] = coup.recharge;
+    if (coup.sansRebord) this.sansRebord = coup.sansRebord;
     this.descenteEnAttente = 0;
   }
 
@@ -482,6 +521,11 @@ export class Combattant {
     const { preparation, active } = coup.duree;
     if (coup.vise && action.image < preparation) this.viser(intentions);
     if (action.image === preparation - 1 && this.tenirPose(intentions, evenements)) return;
+    // ✕ relâché pendant sa sieste : il se réveille en sursaut, aussi fort que le dit sa jauge.
+    if (coup.detente && action.image === preparation - 1) {
+      this.lancer(this.moveset.coups[coup.detente[palierReveil(this)]], { bouton: 'speciale', puissance: 0.85 + (0.3 * this.jauge) / 100 });
+      return;
+    }
     if (coup.prolonge && action.image === preparation + active - 1 && this.prolongerElan(intentions)) return;
     action.image += 1;
     if (action.image === preparation) {
@@ -505,6 +549,7 @@ export class Combattant {
       this.tirs.push({ coup, action, rang: action.rang });
     }
     if (action.image === coup.ralentit?.image) this.zones.push(coup.ralentit);
+    if (action.image === coup.soin?.image) soigner(this, coup.soin.points, evenements, 'repas');
     if (coup.lache && this.lacher(intentions)) return;
     if (coup.abrege && this.abreger(intentions)) return;
     this.annoncerAction(evenements);
@@ -576,9 +621,13 @@ export class Combattant {
     if (!tenue) return false;
     if (coup.recolte) {
       if (this.jauge >= 100) return false;
-      this.jauge = Math.min(100, this.jauge + coup.recolte);
+      this.jauge = Math.min(100, this.jauge + (this.fatigue > 0 ? 0 : coup.recolte)); // trop las, il ne se repose même pas
       if (action.tenue % 16 === 0) evenements.push({ type: 'recolte', id: this.id, x: this.x, y: this.y, force: this.jauge / 5 });
       if (this.jauge >= 100) this.remplirJauge();
+      if (this.jauge >= 100 && coup.detente) {
+        this.action = null; // reposé pour de bon : il se lève de lui-même
+        return true;
+      }
     } else if (coup.vise) {
       if (action.tenue >= coup.vise.max) return false;
       action.charge = Math.min(CHARGE.max, action.charge + CHARGE.max / coup.vise.max);
@@ -735,7 +784,10 @@ export class Combattant {
     const geste = this.esquive ?? this.roulade;
     if (!(paradoxe || bienVue) || !geste || geste.parfaite) return;
     geste.parfaite = true;
-    if (bienVue) observer(this, 'esquive', bienVue);
+    if (bienVue) {
+      observer(this, 'esquive', bienVue);
+      reveiller(this, bienVue);
+    }
     if (!paradoxe) return;
     this.reflet = { ...geste.depart, reste: paradoxe, duree: paradoxe };
     evenements.push({ type: 'paradoxe', id: this.id, x: this.reflet.x, y: this.reflet.y, sens: this.reflet.sens });
@@ -867,6 +919,7 @@ export class Combattant {
       if (this.jaugeFinale >= 100) this.donnerSmashFinal();
     }
     if (subi) perdreElan(this, degats);
+    else reveiller(this, degats * (this.moveset.jauge?.coup ?? 0));
     if (this.moveset.jauge?.genre !== 'ko') return; // l'aura ne monte qu'en posant (`recolte`), le marais par `nourrir`
     if (this.jauge >= 100) {
       // Trop encaisser en la gardant pleine la fait retomber.
@@ -880,6 +933,10 @@ export class Combattant {
 
   remplirJauge() {
     if (!this.moveset.jauge) return;
+    if (this.moveset.jauge.genre === 'reveil') {
+      grandReveil(this);
+      return;
+    }
     this.jauge = 100;
     this.degatsJaugePleine = 0;
     this.auraPleine = this.moveset.jauge.genre === 'aura';
@@ -1078,7 +1135,7 @@ export class Combattant {
       this.vx = rapprocher(this.vx, 0, physique.frictionSol * DT);
     } else {
       if (this.moveset.effets) this.signalerFreinage(axe, evenements);
-      const vitesse = this.seRetourner(axe) ? 0 : this.sprint ? physique.vitesseSprint : physique.vitesseCourse;
+      const vitesse = this.seRetourner(axe) ? 0 : (this.sprint ? physique.vitesseSprint : physique.vitesseCourse) * allureReveil(this);
       if (this.sprint && this.sol && !this.sprintLance) {
         this.sprintLance = true;
         evenements.push({ type: 'sprint', x: this.x, y: this.y, sens: this.sprint, lignes: Boolean(this.moveset.effets) });
@@ -1187,6 +1244,8 @@ export class Combattant {
     // Super-armure : les dégâts comptent, mais rien n'interrompt.
     if (this.enArmure || this.derriereCarapace(sensAttaquant)) return 0;
     const debout = Boolean(this.sol);
+    this.laisserMiette();
+    this.enfoui = 0;
     this.liberer();
     this.rebord = null;
     this.aTerre = 0;
@@ -1216,6 +1275,13 @@ export class Combattant {
     this.etat = 'touche';
     this.imageEtat = 0;
     return force;
+  }
+
+  // Interrompu avant d'avoir avalé son repas : il en reste une miette, pour le premier qui passe.
+  laisserMiette() {
+    const { action } = this;
+    const { miette, soin } = action?.coup ?? {};
+    if (miette && action.image < soin.image) this.tirs.push({ coup: action.coup, action, rang: 0, source: miette, lieu: this.lieu });
   }
 
   // Retenu par un tir pendant ce nombre d'images. `ferme` : se débattre n'y change rien ; `genre` : par la foudre, ou par
@@ -1248,6 +1314,8 @@ export class Combattant {
   // Immobilisé par une attaque ultime.
   figer(images) {
     this.liberer();
+    this.laisserMiette();
+    this.enfoui = 0;
     this.action = null;
     this.roulade = null;
     this.esquive = null;
@@ -1279,6 +1347,7 @@ export class Combattant {
     victime.accroupi = false;
     victime.enGarde = false;
     victime.etourdi = 0;
+    victime.enfoui = 0;
     victime.etourdissement = 0;
     victime.vx = 0;
     victime.vy = 0;
@@ -1307,6 +1376,7 @@ export class Combattant {
     this.etourdissement = 0;
     this.arretImpact = 0;
     this.etourdi = 0;
+    this.enfoui = 0;
     this.enGarde = false;
     this.roulade = null;
     this.esquive = null;
@@ -1318,7 +1388,7 @@ export class Combattant {
   reapparaitre(evenements) {
     const { jauge } = this;
     this.remettreSante();
-    this.jauge = jauge * (this.moveset.jauge?.garde ?? 0); // ce qu'il a observé ne s'oublie pas tout à fait
+    this.jauge = Math.max(this.jauge, jauge * (this.moveset.jauge?.garde ?? 0)); // ce qu'il a observé ne s'oublie pas tout à fait
     this.bouclier = BOUCLIER.coups;
     this.placer(this.emplacement.reapparition);
     this.invincibilite = COMBAT.imagesInvincibilite;
@@ -1328,6 +1398,7 @@ export class Combattant {
   mettreAJourEtat() {
     let etat;
     if (this.etourdissement > 0) etat = 'touche';
+    else if (this.enfoui > 0) etat = 'enfoui';
     else if (this.etourdi > 0) etat = 'etourdi';
     else if (this.tient !== null) etat = 'porte';
     else if (this.rebord) etat = 'rebord';

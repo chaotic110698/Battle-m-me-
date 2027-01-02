@@ -26,6 +26,19 @@ function verifierTirParticulier(id, { salve, images, champ, mine, chute, unique,
   if (mine && !(nombres(mine, 'armement', 'portee', 'delai', 'gravite', 'frein') && nombres(mine.attire, 'portee', 'force') && duree > mine.armement)) throw new Error(`Attaque « ${id} » : « mine » a besoin de « armement », « portee », « delai », « gravite », « frein », « attire », et d'une « duree » plus longue que l'armement.`);
 }
 
+// Ce que demandent la jauge de réveil, les repas et ce qui se ramasse (reveil.js).
+function verifierReveil(id, attaque, { coups, jauge }) {
+  for (const champ of ['eveille', 'poussee', 'detente', 'depense', 'epuise']) if (attaque[champ] && jauge?.genre !== 'reveil') throw new Error(`Attaque « ${id} » : « ${champ} » demande une jauge de réveil.`);
+  for (const champ of ['eveille', 'poussee', 'detente']) if (attaque[champ] && attaque[champ].length !== 4) throw new Error(`Attaque « ${id} » : « ${champ} » donne une valeur par palier, soit quatre.`);
+  if (attaque.detente && !(attaque.recolte && attaque.detente.every((suivant) => coups[suivant]))) throw new Error(`Attaque « ${id} » : « detente » demande une « recolte », et quatre coups qui existent.`);
+  if (attaque.soin && !(nombres(attaque.soin, 'image', 'points') && attaque.soin.image >= 1 && attaque.soin.image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : « soin » a besoin de « points », et d'une « image » pendant le geste.`);
+  if (attaque.miette && !(attaque.soin && attaque.miette.ramasse)) throw new Error(`Attaque « ${id} » : une « miette » est ce qui reste d'un « soin », et se « ramasse ».`);
+  if (attaque.enterre && !nombres(attaque.enterre, 'images', 'parPourcent')) throw new Error(`Attaque « ${id} » : « enterre » a besoin de « images » et « parPourcent ».`);
+  for (const { ramasse, bonds } of [attaque.tir, attaque.miette].filter(Boolean)) {
+    if (ramasse && !(nombres(ramasse, 'duree', 'soin', 'portee', 'delai') && bonds)) throw new Error(`Attaque « ${id} » : ce qui se « ramasse » a besoin de « duree », « soin », « portee » et « delai », et de « bonds » pour tomber par terre.`);
+  }
+}
+
 function verifier(id, attaque, champs, animations) {
   if (!attaque) throw new Error(`Attaque « ${id} » introuvable.`);
   for (const champ of champs) {
@@ -56,6 +69,8 @@ export function verifierMoveset(moveset, animations) {
       if (tir.paliers?.some(({ des = 0 }, i, tous) => des > CHARGE.max || (i && des <= (tous[i - 1].des ?? 0)))) throw new Error(`Attaque « ${id} » : les paliers de charge vont du plus court au plus long, jusqu'à ${CHARGE.max} images.`);
       if (!tir.images?.every((image) => image >= (attaque.charge ? duree.preparation : 1) && image < dureeTotale(attaque))) throw new Error(`Attaque « ${id} » : le tir part en dehors du geste, ou pendant la charge.`);
     }
+    if (attaque.miette) verifierTir(id, [attaque.miette]);
+    verifierReveil(id, attaque, moveset);
     if (attaque.lache) {
       if (!attaque.trajet) throw new Error(`Attaque « ${id} » : « lache » demande un « trajet », pendant lequel on peut sauter.`);
       verifierTir(id, [attaque.lache]);
@@ -76,7 +91,7 @@ export function verifierMoveset(moveset, animations) {
     // Une charge se tient à la fin de la préparation : l'élan ne doit pas commencer avant.
     if (attaque.charge && attaque.trajet?.debut < attaque.duree.preparation) throw new Error(`Attaque « ${id} » : l'élan commence pendant la charge.`);
     const suites = typeof attaque.suite === 'object' ? ['neutre', 'haut', 'bas'].map((d) => attaque.suite[d]) : [attaque.suite];
-    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte, attaque.tapis?.contre.riposte, attaque.eclosion, attaque.sature, ...(attaque.evolue ?? [])];
+    const suivants = [...suites, attaque.maintien, attaque.martele, attaque.enchaine, attaque.declenche, attaque.boucle?.sortie, attaque.contre?.riposte, attaque.tapis?.contre.riposte, attaque.eclosion, attaque.sature, ...(attaque.evolue ?? []), ...(attaque.eveille ?? [])];
     for (const suivant of suivants) {
       if (suivant && !coups[suivant]) throw new Error(`Attaque « ${id} » : suite « ${suivant} » introuvable.`);
     }
@@ -89,6 +104,11 @@ export function verifierMoveset(moveset, animations) {
   if (jauge?.genre === 'elan') {
     const [un, deux] = jauge.paliers ?? [];
     if (!(un > 0 && un < deux && deux <= 100) || jauge.noms?.length !== 3 || jauge.recul?.length !== 3 || !nombres(jauge, 'monte', 'baisse', 'perte')) throw new Error('Jauge d’élan : il faut deux « paliers », trois « noms », trois « recul », et de combien elle « monte », « baisse » et perd (« perte »).');
+  }
+  if (jauge?.genre === 'reveil') {
+    const { paliers = [], noms, vigueur, allure } = jauge;
+    const montent = paliers.length === 3 && jauge.depart > 0 && paliers.every((seuil, i) => seuil > (paliers[i - 1] ?? jauge.depart)) && paliers[2] === 100;
+    if (!montent || noms?.length !== 4 || vigueur?.length !== 4 || allure?.length !== 2 || !nombres(jauge, 'las', 'coup', 'patience', 'baisse', 'pleine', 'fatigue')) throw new Error('Jauge de réveil : il faut un « depart », trois « paliers » jusqu’à 100, quatre « noms » et « vigueur », deux « allure », et « las », « coup », « patience », « baisse », « pleine », « fatigue ».');
   }
   const references = [commandes.sol, commandes.air].flatMap((t) => Object.values(t).flatMap(Object.values))
     .concat(Object.values(commandes.smash), Object.values(commandes.speciale ?? {}), [commandes.course, commandes.releve].filter(Boolean));

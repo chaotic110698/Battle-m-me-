@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { OS } from '../data/squelette.js';
 import { EPEE } from '../sim/lame.js';
+import { echalas } from './echalas.js';
 import { quenouille } from './quenouille.js';
 import { Etoffe } from './ruban.js';
 
@@ -25,7 +26,8 @@ function materiauContour() {
   return materiau;
 }
 
-function outillage() {
+// De quoi tailler des formes à trois teintes, cernées de noir. Sert aussi à ce qui accompagne un personnage dessiné (chambre.js).
+export function outillage() {
   const gradientMap = degradeToon();
   const contour = materiauContour();
   const toon = (color) => new THREE.MeshToonMaterial({ color, gradientMap });
@@ -579,7 +581,7 @@ function newton(s, o, { couleur, costume, accent }) {
   s.etoffes = [];
 }
 
-const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein, quenouille, darwin, newton };
+const COSTUMES = { stickman, boxeur, epeiste, gigachad, hawking, tesla, einstein, quenouille, darwin, newton, echalas };
 
 // Le squelette seul, sans aucune forme : il guide un modèle réaliste (voir posture.js).
 export function construireSquelette(racine, { style }) {

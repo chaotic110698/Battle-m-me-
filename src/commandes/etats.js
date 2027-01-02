@@ -18,7 +18,7 @@ function etatDe(c, entrees) {
   const p = entrees.parametres;
   if (c.tenuPar !== null || c.captif) return 'GRABBED';
   if (c.etourdissement > 0) return 'HITSTUN';
-  if (c.etourdi > 0 || c.estKO) return 'RECOVERY';
+  if (c.etourdi > 0 || c.enfoui > 0 || c.estKO) return 'RECOVERY';
   if (c.roulade) return 'DODGING';
   if (c.tient !== null) return 'GRABBING';
   if (c.rebord) return 'LEDGE_HANG';

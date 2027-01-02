@@ -4,13 +4,14 @@
 // Celui qui a une `duree` reste sur place, attire tout ce qui l'entoure, puis éclate ; celui qui `explose` éclate dès qu'il
 // touche ; celui qui a des `bonds` retombe et repart de plateforme en plateforme ; celui qui `rampe` court sur le sol ;
 // une `chute` tombe tout droit, au travers des plateformes que l'on traverse ; une `mine` glisse, se pose, s'arme, et attend
-// qu'on passe près d'elle. Un espace courbé (`devie`) fait dévier les petits, une zone de temps ralenti (temps.js) les freine.
+// qu'on passe près d'elle ; ce qui se `ramasse` reste où il tombe, et soigne qui marche dessus. Un espace courbé (`devie`) fait dévier les petits, une zone de temps ralenti (temps.js) les freine.
 // Aucune dépendance au rendu, qui ne fait que lire `monde.projectiles` (src/render/trous.js, spheres.js, lumiere.js).
 import { CAPTIVITE, CHARGE, CORPS, IMAGES_PAR_SECONDE } from '../data/config.js';
 import { asin, cos, hypot, sin } from './calcul.js';
 import { frapper, touche, zonesActives } from './combat.js';
 import { atteignable, attirer, visible } from './gravite.js';
 import { frappeEnCours, palierDe, tirDe } from './moveset.js';
+import { seRamasse } from './reveil.js';
 import { tempsEn } from './temps.js';
 
 const DT = 1 / IMAGES_PAR_SECONDE;
@@ -47,6 +48,7 @@ export function creerTir(auteur, { coup, action, rang, source = coup.tir, lieu =
     vy: tir.angle ? sin(tir.angle * RAD) * vitesse : (tir.bonds ?? tir.chute)?.depart ?? 0,
     ...(tir.bonds && { bonds: tir.bonds.nombre }), // rebonds qu'il lui reste
     ...(tir.mine && { posee: false, armee: false, declenchee: 0 }),
+    ...(tir.ramasse && { pose: 0 }), // images depuis qu'il est par terre
     ...(tir.encaisse && { encaisse: tir.encaisse }), // petits tirs qu'il peut encore avaler
     ...(deja && { deja }),
     ...(tir.longueur && { parcouru: 0, x2: x, y2: y }), // un faisceau : (x2, y2) est l'autre bout
@@ -196,6 +198,18 @@ function vivreMine(p, { combattants, arene }, dt, evenements) {
   }
 }
 
+// Tombé par terre, il ne frappe plus : il y reste un moment, jusqu'à ce qu'on le ramasse.
+function trainer(p, combattants, evenements) {
+  p.pose += 1;
+  p.vx = 0;
+  p.vy = 0;
+  if (seRamasse(p, combattants, evenements)) p.fini = true;
+  else if (p.pose >= p.tir.ramasse.duree) evaporer(p, evenements);
+}
+
+// Par terre, ou trop léger pour blesser : rien ne le heurte.
+const inoffensif = (p) => p.pose > 0 || Boolean(p.tir.ramasse?.inerte);
+
 // La plus petite distance entre deux tirs pendant cette image : les plus rapides ne se croisent pas sans se voir.
 function ecartMinimal(a, b) {
   const [x, y] = [a.xPrecedent - b.xPrecedent, a.yPrecedent - b.yPrecedent];
@@ -218,7 +232,7 @@ function encaisser(p, evenements) {
 function seRencontrer(projectiles, evenements) {
   for (const [i, a] of projectiles.entries()) {
     for (const b of projectiles.slice(i + 1)) {
-      if (a.tir.mine || b.tir.mine) continue; // posée par terre, elle laisse passer
+      if (a.tir.mine || b.tir.mine || inoffensif(a) || inoffensif(b)) continue; // posés par terre, ils laissent passer
       if (a.fini || b.fini || a.auteur === b.auteur || a.captif !== null || b.captif !== null || seTraversent(a, b)) continue;
       if (ecartMinimal(a, b) > a.rayon + b.rayon) continue;
       const ecart = a.rayon - b.rayon;
@@ -285,6 +299,10 @@ export function avancerProjectiles(monde, evenements) {
       vivreMine(p, monde, DT * tempsEn(zones, p.x, p.y, p.auteur), evenements);
       continue;
     }
+    if (p.pose > 0) {
+      trainer(p, combattants, evenements);
+      continue;
+    }
     if (p.reste <= 0) {
       eclater(p, combattants, evenements);
       continue;
@@ -305,6 +323,10 @@ export function avancerProjectiles(monde, evenements) {
     }
     if (p.tir.rampe) ramper(p, arene);
     const arrete = p.tir.bonds && !bondir(p, arene, evenements);
+    if (arrete && p.tir.ramasse) {
+      p.pose = 1;
+      continue;
+    }
     if (p.portee <= 0 || arrete || dansUnSolide(p, arene)) {
       if (p.tir.explose) eclater(p, combattants, evenements);
       else evaporer(p, evenements);
@@ -326,7 +348,7 @@ export function avancerProjectiles(monde, evenements) {
     }
   }
   seRencontrer(projectiles, evenements);
-  for (const p of projectiles) if (!p.fini && p.captif === null && !p.tir.mine) toucher(p, combattants, evenements);
+  for (const p of projectiles) if (!p.fini && p.captif === null && !p.tir.mine && !inoffensif(p)) toucher(p, combattants, evenements);
   const { gauche, droite, haut } = arene.limites;
   monde.projectiles = projectiles.filter((p) => !p.fini && p.x > gauche - 2 && p.x < droite + 2 && p.y < haut + 4);
   // Ceux dont il ne peut y avoir qu'un : leur auteur sait s'il est encore dehors.

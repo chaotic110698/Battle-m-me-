@@ -4,6 +4,7 @@ import { resoudreCoups } from './combat.js';
 import { vivreMarais } from './marais.js';
 import { vivreEvolution } from './evolution.js';
 import { vivreElan } from './elan.js';
+import { vivreReveil } from './reveil.js';
 import { vivreChamps } from './gravite.js';
 import { avancerProjectiles } from './projectiles.js';
 import { avancerZones, ralentir } from './temps.js';
@@ -39,6 +40,7 @@ export class Monde {
     vivreMarais(this);
     vivreEvolution(this);
     vivreElan(this);
+    vivreReveil(this);
     for (const c of this.combattants) {
       for (const type of c.signaux.splice(0)) evenements.push({ type, id: c.id, x: c.x, y: c.y + 1 });
     }

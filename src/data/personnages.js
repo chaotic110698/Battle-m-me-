@@ -9,10 +9,12 @@
 // `savant` : l'espace, le temps et la lumière répondent à ses gestes (src/render/phenomenes.js).
 // `naturaliste` : des animaux répondent à son sifflet (src/render/faune.js).
 // `physicien` : les choses tombent, tournent et attirent à son commandement (src/render/gravitation.js).
-// `procedural` : aucun fichier de modèle, son corps est dessiné par le code (src/render/quenouille.js) et s'abîme avec lui.
+// `procedural` : aucun fichier de modèle, son corps est dessiné par le code (src/render/quenouille.js, echalas.js) et s'abîme avec lui.
+// `dormeur` : une oie, un traversin et sa jauge de réveil l'accompagnent (src/render/chambre.js).
 // `matiere` : ce qui jaillit quand il est blessé (metal, sang, tissu ou huile) ; `lambeaux` : couleurs des morceaux arrachés.
 import { MOVESET_BOXEUR } from './personnages/boxeur.js';
 import { MOVESET_DARWIN } from './personnages/darwin.js';
+import { MOVESET_ECHALAS } from './personnages/echalas.js';
 import { MOVESET_EINSTEIN } from './personnages/einstein.js';
 import { MOVESET_EPEISTE } from './personnages/epeiste.js';
 import { MOVESET_GIGACHAD } from './personnages/gigachad.js';
@@ -114,6 +116,16 @@ export const PERSONNAGES = [
     moveset: MOVESET_NEWTON,
     apparence: { style: 'newton', couleur: 0xe9cbb8, accent: 0x513927, costume: 0x2b211c, doublure: 0x4a1f22, eclat: 0xa9c2ff, physicien: true, objets: ['canne', 'pomme', 'prisme', 'carnet'], sourire: 0.1, matiere: 'tissu', lambeaux: [0x2b211c, 0xf0ebdf, 0x2b211c, 0x513927] },
     apparenceCible: { style: 'newton', couleur: 0xe9cbb8, accent: 0x253044, costume: 0x49342a, doublure: 0x1d2a3a, eclat: 0xffc98a, physicien: true, objets: ['canne', 'pomme', 'prisme', 'carnet'], sourire: 0.1, cible: true, matiere: 'tissu', lambeaux: [0x49342a, 0xf0ebdf, 0x49342a, 0x253044] },
+  },
+  {
+    id: 'echalas',
+    nom: 'Échalas',
+    devise: 'Le Dormeur à 0,1 %',
+    teinte: '#f0705c',
+    moveset: MOVESET_ECHALAS,
+    // couleur : sa peau ; costume, accent : le pyjama et ses rayures ; bonnet : le bonnet et les pantoufles.
+    apparence: { style: 'echalas', procedural: true, dormeur: true, couleur: 0xf2c6a4, costume: 0xfbeccb, accent: 0xe5574a, bonnet: 0x2d4490, eclat: 0xffe27a, matiere: 'tissu', lambeaux: [0xfbeccb, 0xe5574a, 0xfbeccb, 0x2d4490] },
+    apparenceCible: { style: 'echalas', procedural: true, dormeur: true, couleur: 0xf2c6a4, costume: 0xdfe3ec, accent: 0x6d7390, bonnet: 0xc23a48, eclat: 0xffb08a, cible: true, matiere: 'tissu', lambeaux: [0xdfe3ec, 0x6d7390, 0xdfe3ec, 0xc23a48] },
   },
 ];
 

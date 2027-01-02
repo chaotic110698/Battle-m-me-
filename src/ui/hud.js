@@ -5,11 +5,12 @@ import { ACTIONS } from '../reglages.js';
 import { portrait } from '../render/portraits.js';
 import { palierElan } from '../sim/elan.js';
 import { palierEvolution } from '../sim/evolution.js';
+import { palierReveil } from '../sim/reveil.js';
 import { nomTouche, icone, motBouton, echapper } from './libelles.js';
 
 const VIES_MAX = 6; // au-delà, un nombre remplace les pastilles
 const SOUFFLE = 700; // ms : un enchaînement terminé reste lisible
-const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais', evolution: 'Observation', elan: 'Faible' }; // jauge propre à un personnage : son étiquette
+const JAUGES = { ko: 'K.O.', aura: 'Aura', marais: 'Marais', evolution: 'Observation', elan: 'Faible', reveil: '0,1 %' }; // jauge propre à un personnage : son étiquette
 // Ce qu'une analyse a appris (src/sim/evolution.js) : un bouclier, une flèche ou un envol, dessinés dans un carré de 16.
 const ADAPTATIONS = {
   physique: { nom: 'physique', effet: 'le prochain coup au corps à corps fera moins mal', trace: '<path d="M8 1.5 13.5 4v4.2c0 3-2.2 5.2-5.5 6.3-3.3-1.1-5.5-3.3-5.5-6.3V4z"/>' },
@@ -157,7 +158,8 @@ export class Hud {
       }
       this.majJauge(e.propre, c.jauge, c.auraPleine);
       const { noms } = c.moveset.jauge ?? {};
-      if (noms && change('palier', palierEvolution(c) || palierElan(c))) this.nommerPalier(e, noms, e.vu.palier);
+      if (noms && change('palier', palierEvolution(c) || palierElan(c) || palierReveil(c))) this.nommerPalier(e, noms, e.vu.palier);
+      if (c.moveset.jauge?.genre === 'reveil') this.majReveil(e, c, change);
       if (e.adaptation && change('adaptation', c.adaptation)) this.noterAdaptation(e, c.adaptation);
       this.majJauge(e.finale, c.smashFinal ? 100 : c.jaugeFinale);
       if (e.recharge) this.majJauge(e.recharge, 100 * (1 - (c.recharges[this.auxiliaires[i].nom] ?? 0) / this.auxiliaires[i].recharge));
@@ -220,6 +222,15 @@ export class Hud {
     propre.dataset.palier = palier;
     propre.querySelector('b').textContent = noms[palier];
     if (palier) propre.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });
+  }
+
+  // La jauge de réveil donne aussi son pourcentage, jusqu'au dernier dixième.
+  majReveil({ propre }, c, change) {
+    const valeur = c.jauge < 1 ? '0,1' : Math.floor(c.jauge);
+    if (change('reveil', valeur) | change('las', c.fatigue > 0)) {
+      propre.querySelector('b').textContent = `${c.fatigue > 0 ? 'Fatigué' : c.moveset.jauge.noms[palierReveil(c)]} ${valeur} %`;
+      propre.classList.toggle('las', c.fatigue > 0);
+    }
   }
 
   // Ce qu'il a retenu du dernier coup analysé ; rien une fois qu'il s'en est servi.
