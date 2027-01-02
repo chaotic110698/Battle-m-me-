@@ -1,10 +1,11 @@
-// Tout ce qui sort de la chambre d'Échalas : Édredon, son oie ; son traversin, sa brioche, son bol de lait, ses pantoufles ; la bulle
+// Tout ce qui accompagne les nuits d'Échalas : Édredon, son oie ; son traversin, sa brioche, son bol de lait, sa basket ; la bulle
 // de sa sieste ; l'étoile de son Grand Réveil, et le « 100 % » de son Smash Final. Rien ici ne décide : tout suit la simulation
 // (projectiles, jauge, coup en cours) ou la mise en scène. Ses plumes et ses miettes sont dans plumes.js, son corps dans echalas.js.
 // Mêmes traits et mêmes aplats que lui. Dans une animation, `nuit` nomme ce qui l'accompagne, `brandit` ce qu'il a en main.
 import * as THREE from 'three';
-import { Boudin, ecriteau, rayures, souder } from './cerne.js';
+import { Boudin, EPAIS, ecriteau, rayures, souder } from './cerne.js';
 import { outillage } from './costumes.js';
+import { basket } from './echalas.js';
 import { portion, sceneDe } from './mouvement.js';
 import { courbe } from './vegetal.js';
 
@@ -15,6 +16,7 @@ const sort = (i, k = 0) => { const s = Math.sin(i * 73.3 + k * 191.9) * 31415.92
 const TIRS = ['pantoufle', 'brioche', 'miette'];
 const PAR_TIR = 3; // combien de chaque on voit à la fois
 const POINGS = 16;
+const OIE = 0.8; // dans ses scènes : elle lui arrive à la taille
 const BIAIS = 0.35; // l'oie aussi se tient de trois quarts
 const rebond = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2); // dépasse, puis se cale
 
@@ -57,13 +59,14 @@ export class Chambre {
     this.tirs = () => [];
     const o = this.o = outillage();
     const m = this.m = {
-      plume: o.toon(0xffffff), gris: o.toon(0xd5dcef), bec: o.toon(0xffa62b), noir: o.toon(0x1a1030), blanc: o.toon(0xffffff), toile: rayures(o.toon, 0xffffff, apparence.accent, 7),
-      mie: o.toon(0xe79a3f), dore: o.toon(0xffd083), sucre: o.toon(0xfff6e0), faience: o.toon(0x8fd6ea), lait: o.toon(0xfffdf4), bonnet: o.toon(apparence.bonnet), peau: o.toon(apparence.couleur),
+      plume: o.toon(0xffffff), gris: o.toon(0xd5dcef), bec: o.toon(0xffa62b), noir: o.toon(0x17131a), blanc: o.toon(0xfff8ea), toile: rayures(o.toon, 0xffffff, apparence.accent, 7),
+      mie: o.toon(0xe79a3f), dore: o.toon(0xffd083), sucre: o.toon(0xfff6e0), faience: o.toon(0x8fd6ea), lait: o.toon(0xfffdf4), cuir: o.toon(0x2e2833), accent: o.toon(apparence.accent), peau: o.toon(apparence.couleur),
     };
-    const lot = (dessiner) => {
+    // `taille` : ce que mesurera à l'écran un mètre de ce dessin ; son trait garde ainsi l'épaisseur des autres.
+    const lot = (dessiner, taille = 1) => {
       const g = new THREE.Group();
       dessiner(g);
-      souder(g);
+      souder(g, EPAIS / taille);
       return g;
     };
     const { forme, bille, tube } = o;
@@ -74,18 +77,12 @@ export class Chambre {
       for (let i = 0; i < 9; i += 1) bille(0.09, m.sucre, g, Math.cos(i * 2.4) * (0.35 + 0.3 * sort(i)), 0.68 - 0.16 * sort(i), Math.sin(i * 2.4) * (0.35 + 0.3 * sort(i)));
     };
     const pantoufle = (g) => {
-      const semelle = forme(new THREE.CapsuleGeometry(0.46, 0.9, 6, 16), m.bonnet, g);
-      semelle.rotation.z = Math.PI / 2;
-      semelle.scale.y = 1;
-      bille(0.44, m.bonnet, g, 0.48, 0.24, 0);
-      bille(0.27, m.bec, g, 1, 0.14, 0).scale.set(1.15, 0.42, 1.05);
-      for (const z of [-1, 1]) {
-        bille(0.15, m.blanc, g, 0.72, 0.5, z * 0.22);
-        bille(0.075, m.noir, g, 0.84, 0.52, z * 0.24);
-      }
+      const pied = new THREE.Group();
+      basket(o, m, pied);
+      for (const piece of [...pied.children]) { piece.position.x -= 0.06; piece.position.multiplyScalar(8); piece.scale.multiplyScalar(8); g.add(piece); }
     };
     const dessins = { brioche, pantoufle, miette: (g) => { bille(0.8, m.dore, g, 0, 0, 0).scale.set(1.2, 0.8, 1); bille(0.45, m.mie, g, 0.6, 0.3, 0.2); } };
-    this.vols = Object.fromEntries(TIRS.map((genre) => [genre, Array.from({ length: PAR_TIR }, () => lot(dessins[genre]))]));
+    this.vols = Object.fromEntries(TIRS.map((genre) => [genre, Array.from({ length: PAR_TIR }, () => lot(dessins[genre], 0.2))]));
 
     // Ce qu'il a en main.
     this.mains = {
@@ -131,8 +128,8 @@ export class Chambre {
         const sourcil = forme(new THREE.CapsuleGeometry(0.012, 0.07, 4, 8), m.noir, this.tete, 0.09, 0.118, z * 0.08, false);
         sourcil.rotation.z = -1.15;
       }
-      // Un petit nœud, pour aller avec le pyjama.
-      for (const z of [-1, 1]) forme(new THREE.ConeGeometry(0.05, 0.1, 8), m.bonnet, this.tete, 0.02, -0.15, z * 0.055).rotation.x = -z * Math.PI / 2;
+      // Un petit nœud, assorti à la lampe de son protégé.
+      for (const z of [-1, 1]) forme(new THREE.ConeGeometry(0.05, 0.1, 8), m.accent, this.tete, 0.02, -0.15, z * 0.055).rotation.x = -z * Math.PI / 2;
       for (const [nom, signe] of [['haut', 1], ['bas', -1]]) {
         const g2 = this[`bec${nom}`] = groupe(this.tete, 0.11, -0.012, 0);
         const bec = forme(new THREE.SphereGeometry(0.075, 14, 8), m.bec, g2, 0.075, signe * 0.014, 0);
@@ -146,7 +143,7 @@ export class Chambre {
     const plat = (couleur, opacity = 1) => new THREE.MeshBasicMaterial({ color: couleur, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
     this.bulle = new THREE.Group();
     const peau = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16), plat(0xbfe8ff, 0.5));
-    const trait = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.05, 40), plat(0x1a1030));
+    const trait = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.05, 40), plat(0x17131a));
     const reflet = new THREE.Mesh(new THREE.CircleGeometry(0.2, 18), plat(0xffffff, 0.95));
     reflet.position.set(-0.38, 0.42, 0.92);
     reflet.scale.set(1, 0.6, 1);
@@ -156,7 +153,7 @@ export class Chambre {
     // L'étoile du Grand Réveil, et son bord noir : deux aplats derrière lui.
     const forme14 = etoile(13, 0.56);
     this.astre = new THREE.Mesh(forme14, plat(this.eclat, 0.85));
-    this.bord = new THREE.Mesh(forme14, plat(0x1a1030, 0.85));
+    this.bord = new THREE.Mesh(forme14, plat(0x17131a, 0.85));
     [this.bord.renderOrder, this.astre.renderOrder] = [-1, 0];
     this.cent = ecriteau('100 %', 0xffc62e, { large: 3.2 });
     this.dixieme = ecriteau('0,1 %', 0xbfe0ff, { large: 2.8 });
@@ -166,7 +163,7 @@ export class Chambre {
     const poing = groupe(new THREE.Group());
     bille(0.3, m.peau, poing, 0, 0, 0).scale.set(1, 1, 0.9);
     for (let i = 0; i < 4; i += 1) bille(0.11, m.peau, poing, 0.24, 0.17 - i * 0.115, 0.02).scale.set(1, 0.8, 1.9);
-    forme(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 16).rotateZ(Math.PI / 2), m.toile, poing, -0.3, 0, 0);
+    forme(new THREE.CylinderGeometry(0.2, 0.26, 0.16, 16).rotateZ(Math.PI / 2), m.accent, poing, -0.3, 0, 0);
     souder(poing);
     this.poings = poing.children.map(({ geometry, material }) => {
       const serie = new THREE.InstancedMesh(geometry, material, POINGS);
@@ -189,14 +186,14 @@ export class Chambre {
       this.majSommeil(c, attaque, scene, image);
       if (attaque?.oie) this.majMorsure(c, attaque, image, lieu);
       if (scene) this.jouer(scene, image, lieu);
-      if (c.eveille > 0 || attaque?.traverse) this.briller(lieu, 1.5, 1);
+      if (c.eveille > 0 || attaque?.traverse) this.briller(lieu, 1.25, 1);
     }
     this.majFinal(c, attaque, image, lieu);
   }
 
   majTirs(alpha) {
     const places = Object.fromEntries(TIRS.map((genre) => [genre, 0]));
-    let partie = false; // sa pantoufle droite : au pied, ou en vol
+    let partie = false; // sa basket droite : au pied, ou en vol
     for (const p of this.tirs()) {
       const { genre, ramasse } = p.tir;
       const objet = this.vols[genre]?.[places[genre]];
@@ -235,10 +232,10 @@ export class Chambre {
     objet.rotation.set(0, 0, (this.vue.objet.position.x < objet.position.x ? 1 : -1) * boit * (0.75 + 0.06 * Math.sin(this.temps * 16)));
   }
 
-  // Sa bulle grossit tant qu'il dort, de plus en plus près d'éclater ; des Z s'en échappent. Debout, il en garde une petite.
+  // Sa bulle grossit tant qu'il dort, de plus en plus près d'éclater ; des Z s'en échappent. Quand il pique du nez, debout, elle est petite.
   majSommeil(c, attaque, scene, image) {
     const sieste = attaque?.recolte ? portion(image, 6, 14) : 0;
-    const assoupi = !sieste && !scene && !attaque && c.etat === 'repos' && !(c.eveille > 0);
+    const assoupi = !sieste && !scene && !attaque && c.etat === 'repos' && this.vue.dormeur.humeur === 'dort';
     if (!sieste && !assoupi) return;
     const nez = this.vue.dormeur.nez.getWorldPosition(V());
     const souffle = 0.5 + 0.5 * Math.sin(this.temps * (sieste ? 5 : 2.2));
@@ -249,7 +246,7 @@ export class Chambre {
     this.zzz.forEach((z, i) => {
       const t = (this.temps * (sieste ? 0.75 : 0.38) + i / 3) % 1;
       z.visible = true;
-      z.position.set(nez.x + c.sens * (0.3 + 0.5 * t) + 0.08 * Math.sin(t * 9 + i), nez.y + 0.35 + t * 1.1, 0.3);
+      z.position.set(nez.x + c.sens * (0.3 + 0.5 * t) + 0.08 * Math.sin(t * 9 + i), nez.y + 0.3 + t * 0.9, 0.3);
       z.scale.setScalar((sieste ? 0.34 : 0.2) * (0.4 + 0.9 * t) * (sieste || 1));
       z.rotation.z = -0.2 * c.sens + 0.25 * Math.sin(t * 7 + i);
       z.material.opacity = Math.sin(t * Math.PI) * (z.material.map ? 1 : 0);
@@ -297,7 +294,7 @@ export class Chambre {
     const grand = taille * (1 + 0.1 * sort(cran)) * force;
     for (const [aplat, k, z] of [[this.bord, 1.07, -0.74], [this.astre, 1, -0.7]]) {
       aplat.visible = grand > 0.02;
-      aplat.position.set(x, y + 1.12, z);
+      aplat.position.set(x, y + 1.02, z);
       aplat.scale.set(grand * k, grand * 1.12 * k, 1);
       aplat.rotation.z = Math.floor(sort(cran, 1) * 13) * (TOUR / 26);
     }
@@ -318,17 +315,17 @@ export class Chambre {
       // Elle l'attend, il lui tombe dessus.
       const ecrase = portion(t, 44, 48) * (1 - portion(t, 62, 70));
       const part = portion(t, 88, 104);
-      this.poserOie(x + 0.55 + part * 0.2, y, -1, { taille: 1 - part, tasse: (1 - 0.55 * ecrase) * respire, bec: ecrase, ailes: 0.9 * ecrase + 0.6 * portion(t, 62, 70) * (1 - portion(t, 84, 90)), tete: V(0.34, 0.95 - 0.1 * ecrase, 0) });
+      this.poserOie(x + 0.55 + part * 0.2, y, -1, { taille: OIE * (1 - part), tasse: (1 - 0.55 * ecrase) * respire, bec: ecrase, ailes: 0.9 * ecrase + 0.6 * portion(t, 62, 70) * (1 - portion(t, 84, 90)), tete: V(0.34, 0.95 - 0.1 * ecrase, 0) });
       return;
     }
     const cote = nuit === 'festin' ? 1 : -1;
     const lape = nuit === 'festin' ? 0.5 + 0.5 * Math.sin(this.temps * 7) : 0;
-    this.poserOie(x + cote * 0.95, y, -cote, { taille: rebond(clamp(t / 16, 0, 1)), tasse: respire, bec: lape * 0.7 * portion(t, 120, 134), ailes: nuit === 'eclair' ? 0.7 * portion(t, 34, 40) * (1 - portion(t, 104, 116)) : 0, tete: V(0.34, 0.95 + 0.05 * lape, 0) });
-    if (nuit === 'affiche') this.ecrire(this.dixieme, x + 0.1, y + 3.3, 0.1, 0.62 * rebond(clamp((t - 26) / 14, 0, 1)), 1, 0.05 * Math.sin(this.temps * 2));
+    this.poserOie(x + cote * 0.95, y, -cote, { taille: OIE * rebond(clamp(t / 16, 0, 1)), tasse: respire, bec: lape * 0.7 * portion(t, 120, 134), ailes: nuit === 'eclair' ? 0.7 * portion(t, 34, 40) * (1 - portion(t, 104, 116)) : 0, tete: V(0.34, 0.95 + 0.05 * lape, 0) });
+    if (nuit === 'affiche') this.ecrire(this.dixieme, x + 0.1, y + 2.55, 0.1, 0.62 * rebond(clamp((t - 26) / 14, 0, 1)), 1, 0.05 * Math.sin(this.temps * 2));
     if (nuit === 'eclair') {
       const force = portion(t, 34, 40) * (1 - portion(t, 104, 122));
-      this.briller({ x, y }, 1.8 * force, 1);
-      if (t > 124) this.ecrire(this.dixieme, x, y + 3, 0.1, 0.5 * rebond(clamp((t - 124) / 14, 0, 1)));
+      this.briller({ x, y }, 1.5 * force, 1);
+      if (t > 124) this.ecrire(this.dixieme, x, y + 2.5, 0.1, 0.5 * rebond(clamp((t - 124) / 14, 0, 1)));
     }
   }
 
@@ -348,7 +345,7 @@ export class Chambre {
     // Dans son dos, devant les plateformes et les poings : il se lit partout dans l'arène, même sous les bandes de cinéma.
     if (acte === 'cent') this.ecrire(this.cent, x - c.sens * 1.15 + tremble, y + 2.3, 1.9, 0.62 * rebond(clamp((image - 26) / 12, 0, 1)), 1, -0.06);
     else if (ciel > 0) this.ecrire(this.cent, x - c.sens * 1.15 + tremble, y + 2.3, 1.9, 0.62 + 0.3 * portion(image, 0, fin) - 0.2 * portion(image, fin, fin + 30), ciel, -0.06);
-    if (acte === 'centFin' && image > fin + 26) this.ecrire(this.dixieme, x, y + 3, 0.2, 0.5 * rebond(clamp((image - fin - 26) / 12, 0, 1)), 1 - portion(image, fin + recuperation - 8, fin + recuperation));
+    if (acte === 'centFin' && image > fin + 26) this.ecrire(this.dixieme, x, y + 2.5, 0.2, 0.5 * rebond(clamp((image - fin - 26) / 12, 0, 1)), 1 - portion(image, fin + recuperation - 8, fin + recuperation));
     if (ciel > 0) this.briller({ x, y }, acte === 'cent' ? 1.9 : 2.4, ciel);
     if (acte === 'cent' && image >= preparation) this.majRafale(c, image - preparation, x, y);
   }

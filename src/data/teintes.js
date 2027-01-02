@@ -17,7 +17,7 @@ export const ORIGINES = {
   einstein: [0x624935, 0xaaa397, 0x3b2e23], // veste ; pull ; pantalon
   darwin: [0x46341f, 0x1e1c1b, 0x2c2926], // redingote ; gilet et cravate ; pantalon
   newton: [0x2b211c, 0x513927, 0x1f1d1d], // manteau ; gilet ; culotte
-  echalas: [0xfbeccb, 0xe5574a, 0x2d4490], // pyjama ; rayures ; bonnet et pantoufles (dessiné par le code, lui aussi)
+  echalas: [0x76834c, 0x5e4430, 0xeda92c], // t-shirt ; pantalon ; lampe, liserés et chaussettes (dessiné par le code, lui aussi)
   quenouille: [0x54331c, 0x6f9a4a, 0xf0e2c2], // épi ; tige et feuilles ; bourre (dessinée par le code : rien à reteindre)
 };
 
@@ -33,7 +33,7 @@ const SUITES = {
   gigachad: ([slip, lisere, couleur]) => ({ slip, accent: lisere, couleur, pastille: [slip, lisere] }),
   hawking: ([costume, , accent], [peinture, voyant]) => ({ costume, accent, lambeaux: [peinture, 0x24282f, 0xb9bdbd, peinture], pastille: [peinture, voyant] }),
   tesla: ([costume, gilet, cravate]) => ({ costume, accent: cravate, doublure: nuance(costume, 0.72), lambeaux: [costume, 0xe9e4d8, costume, gilet], pastille: [costume, gilet] }),
-  echalas: ([costume, accent, bonnet]) => ({ costume, accent, bonnet, lambeaux: [costume, accent, costume, bonnet], pastille: [accent, bonnet] }),
+  echalas: ([costume, pantalon, accent]) => ({ costume, pantalon, accent, lambeaux: [costume, pantalon, costume, accent], pastille: [costume, pantalon] }),
   quenouille: ([couleur, accent, duvet]) => ({ couleur, accent, duvet, lambeaux: [accent, duvet, couleur, duvet], pastille: [couleur, accent] }),
   darwin: ([costume, gilet]) => ({ costume, accent: gilet, doublure: nuance(costume, 0.5), lambeaux: [costume, 0xe9e4d8, costume, 0xd8c69a], pastille: [costume, gilet] }),
   newton: ([costume, gilet]) => ({ costume, accent: gilet, doublure: nuance(gilet, 0.7), lambeaux: [costume, 0xf0ebdf, costume, gilet], pastille: [costume, gilet] }),
@@ -112,14 +112,14 @@ const LISTES = {
     { nom: 'Écume', zones: [0xc4c2b8, 0x2f4a5c, 0x70706c], fond: '#d2d8dc', eclat: 0xdff2ff },
   ],
   echalas: [
-    { nom: 'Traversin', pastille: [0xe5574a, 0x2d4490] },
-    { nom: 'Dortoir', pastille: [0x6d7390, 0xc23a48] },
-    { nom: 'Pleine lune', zones: [0x2a3468, 0xf2e6a8, 0x8f7bd8], fond: '#8f9cff', eclat: 0xfff2a8 },
-    { nom: 'Lait chaud', zones: [0xfffaf0, 0xc49a6c, 0x6b4630], fond: '#e2c29a', eclat: 0xffe9c8 },
-    { nom: 'Verveine', zones: [0xeaf5d2, 0x6aa84a, 0xe8a82c], fond: '#8ccc62', eclat: 0xe2ff9a },
-    { nom: 'Polochon', zones: [0xffe3ec, 0xe879a8, 0x2f9c98], fond: '#ff92c0', eclat: 0xffc8e2 },
-    { nom: 'Insomnie', zones: [0x33363f, 0x11131a, 0xe8f04a], fond: '#a9b0c4', eclat: 0xf2ff6a },
-    { nom: 'Grasse matinée', zones: [0xfff0b8, 0xf29a1f, 0x7a2f9a], fond: '#ffb648', eclat: 0xffe08a },
+    { nom: 'Ronde de nuit', pastille: [0x76834c, 0x5e4430] },
+    { nom: 'Rouille', pastille: [0xb4503a, 0x4a5064] },
+    { nom: 'Pleine lune', zones: [0x3f56a8, 0x23263c, 0xf2e6a8], fond: '#8f9cff', eclat: 0xfff2a8 },
+    { nom: 'Lait chaud', zones: [0xf3e6cc, 0xa5713f, 0xd9603b], fond: '#e2c29a', eclat: 0xffe9c8 },
+    { nom: 'Lagune', zones: [0x2a9d98, 0x54443a, 0xffd166], fond: '#45c4bd', eclat: 0xb0fff2 },
+    { nom: 'Polochon', zones: [0xea86ac, 0x5b3a62, 0x86e0d0], fond: '#ff92c0', eclat: 0xffc8e2 },
+    { nom: 'Insomnie', zones: [0x3b3f4b, 0x1a1b22, 0xe8f04a], fond: '#a9b0c4', eclat: 0xf2ff6a },
+    { nom: 'Grasse matinée', zones: [0xf3ae35, 0x6a3a80, 0xfff3d0], fond: '#ffb648', eclat: 0xffe08a },
   ],
   newton: [
     { nom: 'Cambridge', pastille: [0x2b211c, 0x8e5a4a] },

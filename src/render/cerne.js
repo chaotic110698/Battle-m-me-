@@ -4,17 +4,18 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Tiges } from './vegetal.js';
 
-const TRAIT = 0x1a1030;
-const EPAIS = 0.024; // m, le trait d'un boudin
-const RECUL = 0.035; // m
+const TRAIT = 0x17131a;
+export const EPAIS = 0.0145; // m, à 14 m de l'œil
+const RECUL = 0.022; // m
 
 // Le trait : la forme retournée et gonflée, repoussée un peu plus loin de l'œil. Il cerne la silhouette et ce qui s'en détache
 // vraiment, sans transpercer les pièces voisines. `gonfle` : son épaisseur, en mètres ; 0 si la géométrie est déjà gonflée.
+// De près il s'affine, de loin il s'épaissit un peu : à l'écran, il reste un trait, et jamais le bord d'un autocollant.
 function trait(gonfle, recul = RECUL) {
   const materiau = new THREE.MeshBasicMaterial({ color: TRAIT, side: THREE.BackSide });
   materiau.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed += normalize(normal) * ${gonfle.toFixed(4)};`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n  transformed += normalize(normal) * ${gonfle.toFixed(4)} * clamp(length((modelViewMatrix * vec4(position, 1.0)).xyz) / 14.0, 0.6, 1.4);`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n  gl_Position = projectionMatrix * vec4(mvPosition.xyz + normalize(mvPosition.xyz) * ${recul.toFixed(4)}, 1.0);`);
   };
   materiau.customProgramCacheKey = () => `trait-${gonfle}-${recul}`;
@@ -24,8 +25,8 @@ function trait(gonfle, recul = RECUL) {
 // Réunit les formes d'un même groupe : une maille par matière, et un seul trait. Cent pièces deviennent une trentaine de dessins,
 // et le trait garde la même épaisseur partout, même sur une pièce étirée. Ce qui bouge doit donc avoir son propre groupe.
 // Un groupe `net` (userData) garde un trait plus fin, mais entier : c'est celui des yeux et du nez, posés à même le visage.
-export function souder(racine, epais = 0.026) {
-  const [contour, fin] = [trait(epais), trait(epais * 0.5, 0)];
+export function souder(racine, epais = EPAIS) {
+  const [contour, fin] = [trait(epais), trait(epais * 0.7, 0)];
   const groupes = [];
   racine.traverse((g) => { if (!g.isMesh) groupes.push(g); });
   for (const g of groupes) {
@@ -82,7 +83,7 @@ export function rayures(toon, claire, foncee, nombre) {
 }
 
 // Un mot en grosses lettres cernées, sur un panneau d'un mètre de haut. Sans page (tests), le panneau reste vide.
-export function ecriteau(mot, couleur, { dehors = '#1a1030', large = 2.6 } = {}) {
+export function ecriteau(mot, couleur, { dehors = '#17131a', large = 2.6 } = {}) {
   const materiau = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
   const toile = globalThis.document?.createElement('canvas');
   const ctx = toile?.getContext?.('2d');

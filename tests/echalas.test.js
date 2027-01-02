@@ -40,7 +40,7 @@ test('○ ○ ○ : trois claques de dormeur qui s’enchaînent, la dernière p
   assert.ok(coups.claque3.degats > coups.claque2.degats);
 });
 
-test('→ ○ : la manche touche de loin, et plus fort du bout', () => {
+test('→ ○ : le bras touche de loin, et plus fort du bout', () => {
   const degats = (ecart) => {
     const b = echalas({ xm: -4 + ecart });
     lancer(b, 'manche');
@@ -48,10 +48,10 @@ test('→ ○ : la manche touche de loin, et plus fort du bout', () => {
     return b.m.pourcentage;
   };
   assert.ok(degats(1.3) > 0);
-  assert.ok(degats(2.5) > degats(1.3), 'le bout de la manche claque');
+  assert.ok(degats(2.5) > degats(1.3), 'le bout du bras claque');
 });
 
-test('↓ ○ : la pantoufle file au ras du sol ; sauter suffit à l’éviter', () => {
+test('↓ ○ : la basket file au ras du sol ; sauter suffit à l’éviter', () => {
   const essai = (ym) => {
     const b = echalas({ xm: -1.4, ym });
     lancer(b, 'pantoufle');
@@ -382,7 +382,7 @@ test('son oie, ses tirs, ses scènes et son Smash Final se dessinent sans erreur
       const points = o.isInstancedMesh ? o.instanceMatrix.array : o.frustumCulled ? [] : o.geometry?.attributes.position.array ?? [];
       assert.ok([...Array.from(points), ...o.position.toArray(), ...o.scale.toArray(), o.rotation.x, o.rotation.y, o.rotation.z].every(Number.isFinite), ou);
     }
-    for (const { maille } of [vue.dormeur.queue.plein, vue.dormeur.queue.trait]) assert.ok(Array.from(maille.geometry.attributes.position.array).every(Number.isFinite), `bonnet, ${ou}`);
+    for (const { maille } of [vue.dormeur.elastique.plein, vue.dormeur.elastique.trait]) assert.ok(Array.from(maille.geometry.attributes.position.array).every(Number.isFinite), `élastique, ${ou}`);
     return vus.length + Object.values(vue.chambre.mains).filter((o) => o.visible).length;
   };
   for (const [id, images] of [['traversin', 50], ['veilleuse', 50], ['pantoufle', 50], ['sieste', 40], ['comete', 40], ['brioche', 120], ['fringale', 60], ['centPourCent', 220]]) {
@@ -405,6 +405,63 @@ test('son oie, ses tirs, ses scènes et son Smash Final se dessinent sans erreur
       montres = Math.max(montres, verifier(`${scene}, image ${image}`));
     }
     assert.ok(montres > 0, scene);
+  }
+  vue.detruire();
+});
+
+// ---------- ce qu'on voit, et ce qui touche ----------
+// Le point le plus bas et le plus haut de son corps, trait compris, comptés depuis le sol.
+const etendue = (vue) => {
+  vue.objet.updateMatrixWorld(true);
+  const [point, bornes] = [vue.objet.position.clone(), [Infinity, -Infinity]];
+  vue.dormeur.s.pivot.traverse((m) => {
+    for (let p = m; p; p = p.parent) if (!p.visible) return;
+    const points = m.isMesh ? m.geometry.attributes.position : { count: 0 };
+    for (let i = 0; i < points.count; i += 1) {
+      const { y } = point.fromBufferAttribute(points, i).applyMatrix4(m.matrixWorld);
+      bornes[0] = Math.min(bornes[0], y);
+      bornes[1] = Math.max(bornes[1], y);
+    }
+  });
+  return bornes;
+};
+
+test('il est à l’échelle des autres : sa tête arrive en haut de sa zone vulnérable, et ses pieds touchent le sol', () => {
+  const b = echalas({ x: 0, xm: 6 });
+  const vue = new CombattantVue(tenue(personnage('echalas')));
+  for (const sens of [1, -1]) {
+    b.placer({ x: 0, xm: 6 * sens, sens });
+    for (let image = 0; image < 1050; image += 1) {
+      b.j.imageEtat = image;
+      vue.maj(b.j, 1, 1 / 60);
+      if (image < 60 || image % 30) continue;
+      const [bas, haut] = etendue(vue);
+      assert.ok(bas > -0.08 && bas < 0.02, `pieds à ${bas} m, image ${image}`);
+      assert.ok(haut < b.j.hauteur + 0.08, `${haut} m pour une zone de ${b.j.hauteur} m, image ${image}`);
+      if (image < 240) assert.ok(haut > b.j.hauteur - 0.2, `${haut} m, trop petit pour sa zone`);
+    }
+  }
+  vue.detruire();
+});
+
+test('sa main, ou sa lampe, arrive bien dans la zone qui frappe', () => {
+  const b = echalas({ x: 0, xm: 9 });
+  const vue = new CombattantVue(tenue(personnage('echalas')));
+  for (const id of ['claque1', 'claque2', 'claque3', 'manche', 'etirement', 'somnambule', 'pompon', 'bonnet', 'baillement', 'sursaut', 'brutal']) {
+    const { duree: { preparation }, zone, pointe, animation } = coups[id];
+    for (const sens of [1, -1]) {
+      b.placer({ x: 0, xm: 9 * sens, sens });
+      for (let i = 0; i < 30; i += 1) vue.maj(b.j, 1, 1 / 60);
+      lancer(b, id);
+      b.jusqua(() => { vue.maj(b.j, 1, 1 / 60); return b.j.action?.image >= preparation; }, 40);
+      const { lampe, etire } = moveset.animations[animation];
+      const objet = lampe ? vue.dormeur.lancee : vue.extremites[`gant${etire[0]}`];
+      assert.ok(objet.visible);
+      const { x, y } = objet.getWorldPosition(vue.objet.position.clone());
+      const but = pointe?.zone ?? zone;
+      const ecart = Math.hypot((x - b.j.x) * sens - but.x, y - b.j.y - but.y);
+      assert.ok(ecart < but.rayon, `${id} : à ${ecart.toFixed(2)} m du centre d’une zone de ${but.rayon} m`);
+    }
   }
   vue.detruire();
 });

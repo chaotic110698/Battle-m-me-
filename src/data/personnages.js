@@ -120,12 +120,12 @@ export const PERSONNAGES = [
   {
     id: 'echalas',
     nom: 'Échalas',
-    devise: 'Le Dormeur à 0,1 %',
-    teinte: '#f0705c',
+    devise: 'Le Froussard à 0,1 %',
+    teinte: '#b3bd6a',
     moveset: MOVESET_ECHALAS,
-    // couleur : sa peau ; costume, accent : le pyjama et ses rayures ; bonnet : le bonnet et les pantoufles.
-    apparence: { style: 'echalas', procedural: true, dormeur: true, couleur: 0xf2c6a4, costume: 0xfbeccb, accent: 0xe5574a, bonnet: 0x2d4490, eclat: 0xffe27a, matiere: 'tissu', lambeaux: [0xfbeccb, 0xe5574a, 0xfbeccb, 0x2d4490] },
-    apparenceCible: { style: 'echalas', procedural: true, dormeur: true, couleur: 0xf2c6a4, costume: 0xdfe3ec, accent: 0x6d7390, bonnet: 0xc23a48, eclat: 0xffb08a, cible: true, matiere: 'tissu', lambeaux: [0xdfe3ec, 0x6d7390, 0xdfe3ec, 0xc23a48] },
+    // couleur : sa peau ; costume : le t-shirt ; accent : la lampe frontale, les liserés et les chaussettes.
+    apparence: { style: 'echalas', procedural: true, dormeur: true, couleur: 0xf0c09a, costume: 0x76834c, pantalon: 0x5e4430, accent: 0xeda92c, eclat: 0xffe27a, matiere: 'tissu', lambeaux: [0x76834c, 0x5e4430, 0x76834c, 0xeda92c] },
+    apparenceCible: { style: 'echalas', procedural: true, dormeur: true, couleur: 0xf0c09a, costume: 0xb4503a, pantalon: 0x4a5064, accent: 0xe8dcc0, eclat: 0xffb08a, cible: true, matiere: 'tissu', lambeaux: [0xb4503a, 0x4a5064, 0xb4503a, 0xe8dcc0] },
   },
 ];
 

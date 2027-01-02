@@ -8,10 +8,10 @@ const ADRESSE = process.env.JEU ?? 'http://localhost:5173/';
 const DOSSIER = path.join(__dirname, '..', '..', 'src', 'assets', 'portraits');
 const SUITES = ['', '-cible', '-3', '-4', '-5', '-6', '-7', '-8'];
 // `cadre` : le point visé, puis la hauteur montrée, en mètres. En entier ; puis le visage.
-const POSES = { quenouille: { scene: 'victoire', image: 128, regard: -1.1 }, echalas: { coup: 'sieste', image: 3, regard: -0.75 } };
+const POSES = { quenouille: { scene: 'victoire', image: 128, regard: -1.1 }, echalas: { image: 60, regard: -0.75 } };
 const CADRES = {
   quenouille: { corps: { cote: 1200, cadre: [0.02, 1.17, 2.56] }, tete: { cote: 320, cadre: [0.03, 1.55, 1.2] } },
-  echalas: { corps: { cote: 1200, cadre: [0.1, 1.34, 2.94] }, tete: { cote: 320, cadre: [0.42, 1.94, 1.62] } },
+  echalas: { corps: { cote: 1200, cadre: [0.08, 0.99, 2.12] }, tete: { cote: 320, cadre: [0.16, 1.63, 0.92] } },
 };
 
 (async () => {
