@@ -742,6 +742,28 @@ const SONS = {
   poufMine: (c) => peser(c, { f: 130, duree: 0.25, gain: 0.5 }),
   tirRayon: ({ s }) => s({ de: 2400, sommet: 6200, a: 3800, duree: 0.14, gain: 0.3, q: 1.6 }),
   poufRayon: ({ b }) => b({ filtre: 'highpass', de: 6000, a: 5000, duree: 0.03, gain: 0.1, attaque: 0.005 }),
+  // ---------- la chambre d'Échalas : des étoffes, des ressorts, et une oie ----------
+  couette: ({ s, b }) => { s({ de: 180, sommet: 900, a: 200, duree: 0.24, gain: 0.8, q: 0.7 }); b({ de: 700, a: 200, duree: 0.12, gain: 0.35, attaque: 0.03 }); },
+  traversin: ({ b, t }) => { b({ de: 900, a: 90, duree: 0.24, gain: 1, attaque: 0.002 }); t({ de: 130, a: 50, duree: 0.2, gain: 0.8 }); b({ filtre: 'highpass', de: 3800, a: 2600, duree: 0.3, gain: 0.12, attaque: 0.05 }); },
+  pompon: ({ s, t }) => { s({ de: 420, sommet: 2300, a: 500, duree: 0.18, gain: 0.7, q: 1.1 }); t({ type: 'triangle', de: 300, a: 620, duree: 0.1, gain: 0.25, retard: 0.07 }); },
+  // Deux plaintes nasales, la seconde plus basse.
+  cacarde: ({ t }) => { for (const [f, retard] of [[520, 0], [430, 0.15]]) for (const [rapport, gain] of [[1, 0.4], [2.02, 0.2]]) t({ type: 'sawtooth', de: f * rapport, a: f * rapport * 0.78, duree: 0.13, gain, attaque: 0.008, retard, voile: [1100, 2200, 800], vibrato: [34, 90] }); },
+  couic: ({ t }) => { t({ type: 'triangle', de: 620, a: 1350, duree: 0.07, gain: 0.35 }); t({ type: 'triangle', de: 1250, a: 560, duree: 0.09, gain: 0.3, retard: 0.07 }); },
+  baille: ({ t, b }) => { t({ type: 'sawtooth', de: 190, a: 330, duree: 0.24, gain: 0.3, attaque: 0.08, voile: [300, 1000, 900] }); t({ type: 'sawtooth', de: 330, a: 120, duree: 0.5, gain: 0.34, attaque: 0.04, retard: 0.2, voile: [900, 700, 260] }); b({ filtre: 'bandpass', q: 0.8, de: 700, a: 1400, duree: 0.5, gain: 0.16, attaque: 0.16 }); },
+  // L'air entre en ronflant, et ressort en sifflant.
+  ronfle: ({ t, b }) => { t({ type: 'sawtooth', de: 62, a: 88, duree: 0.4, gain: 0.5, attaque: 0.1, voile: [240, 620, 300], vibrato: [26, 60] }); b({ filtre: 'bandpass', q: 7, de: 1500, a: 900, duree: 0.34, gain: 0.3, attaque: 0.1, retard: 0.46 }); },
+  reveilMatin: ({ m, b }) => { for (let i = 0; i < 7; i += 1) m({ f: i % 2 ? 2350 : 1980, timbre: CLOCHE, duree: 0.12, gain: 0.09, retard: i * 0.042 }); b({ filtre: 'bandpass', q: 3, de: 4200, a: 3600, duree: 0.28, gain: 0.12, attaque: 0.01 }); },
+  ressort: ({ t }) => { t({ type: 'triangle', de: 130, a: 760, duree: 0.34, gain: 0.55, attaque: 0.01, vibrato: [21, 190] }); t({ de: 90, a: 210, duree: 0.14, gain: 0.5 }); },
+  plancher: ({ b, t }) => { b({ filtre: 'bandpass', q: 1.4, de: 1500, a: 420, duree: 0.08, gain: 1, attaque: 0.001 }); t({ de: 120, a: 44, duree: 0.34, gain: 0.95, grain: 2 }); for (let i = 0; i < 4; i += 1) b({ filtre: 'bandpass', q: 2.4, de: alea(900, 2200), a: 600, duree: 0.03, gain: 0.4, retard: 0.06 + i * 0.045 }); },
+  comete: ({ s, t, b }) => { s({ de: 260, sommet: 4600, a: 500, duree: 0.5, gain: 0.9, q: 0.9 }); t({ de: 180, a: 34, duree: 0.7, gain: 0.8, grain: 2.4 }); b({ de: 4200, a: 110, duree: 0.6, gain: 0.5, attaque: 0.01, grain: 2 }); },
+  reveilMonte: ({ t }) => { [392, 523].forEach((f, i) => t({ type: 'triangle', de: f, a: f * 1.02, duree: 0.3, gain: 0.26, attaque: 0.01, retard: i * 0.07 })); },
+  grandReveil: ({ m, t, s }) => { for (let i = 0; i < 8; i += 1) m({ f: i % 2 ? 2350 : 1980, timbre: CLOCHE, duree: 0.16, gain: 0.07, retard: i * 0.04 }); [330, 494, 659, 988].forEach((f, i) => t({ type: 'triangle', de: f, a: f, duree: 0.9, gain: 0.16, attaque: 0.02, retard: 0.1 + i * 0.05 })); s({ de: 240, sommet: 3600, a: 1300, duree: 0.5, gain: 0.4, q: 1 }); },
+  soin: (c) => { c.t({ type: 'triangle', de: 330, a: 494, duree: 0.24, gain: 0.3, attaque: 0.03 }); tinter(c, [988, 1319], { ecart: 0.08, duree: 0.6, gain: 0.06, retard: 0.08 }); },
+  ramasse: ({ b }) => { for (let i = 0; i < 3; i += 1) b({ filtre: 'bandpass', q: 1.6, de: alea(1400, 2600), a: 700, duree: 0.045, gain: 0.5, attaque: 0.002, retard: i * 0.085 }); },
+  deterre: ({ b, t }) => { t({ de: 90, a: 260, duree: 0.13, gain: 0.7 }); b({ de: 1500, a: 260, duree: 0.24, gain: 0.7, attaque: 0.01, grain: 1.6 }); },
+  tirBrioche: ({ s }) => s({ de: 300, sommet: 1300, a: 380, duree: 0.18, gain: 0.5, q: 0.9 }),
+  bondBrioche: ({ b, t }) => { t({ de: 190, a: 90, duree: 0.08, gain: 0.5 }); b({ de: 700, a: 220, duree: 0.06, gain: 0.35, attaque: 0.004 }); },
+  poufBrioche: ({ b }) => b({ filtre: 'bandpass', q: 0.7, de: 1500, a: 520, duree: 0.12, gain: 0.5, attaque: 0.008 }),
   // ---------- moments forts ----------
   // Trois coups de cloche de ring.
   jaugePleine: ({ b, m }) => { for (const i of [0, 1, 2]) { m({ f: 1090, timbre: CLOCHE, duree: 1.3, gain: 0.2, retard: i * 0.17 }); b({ filtre: 'bandpass', q: 2, de: 3000, a: 1500, duree: 0.02, gain: 0.4, retard: i * 0.17 }); } },
@@ -801,6 +823,8 @@ const MIXAGE = {
   canne: [0.93, 0.08], canneLourde: [0.79, 0.12], canneSol: [2.32, 0.12], pommeau: [0.93, 0.12], pendule: [5.69, 0.12], choc: [1.55, 0.2], feuillage: [1.17, 0.08], pommeSol: [2.43, 0.12], pommeMain: [3.8, 0.08], prisme: [2.19, 0.35], rayons: [1.33, 0.35],
   gravite: [0.71, 0.25], ondeGravite: [0.74, 0.45], effondrement: [0.87, 0.7], fronde: [1.11, 0.12], mine: [1.51, 0.12], mineArmee: [1.32, 0.12], mineDeclenchee: [1.02, 0.12], champ: [0.86, 0.3], elanMoyen: [0.93, 0.12], elanMaximal: [0.81, 0.3], bondPomme: [3.09, 0.12],
   tirPomme: [1.1, 0.12], poufPomme: [2.79, 0.12], tirPendule: [1.23, 0.12], poufPendule: [4.17, 0.12], tirMine: [1.32, 0.12], poufMine: [1.02, 0.12], tirRayon: [1.6, 0.12], poufRayon: [5.07, 0.12], lance: [0.71, 0.12],
+  couette: [0.95, 0.08], traversin: [0.9, 0.14], pompon: [0.95, 0.1], cacarde: [0.95, 0.2], couic: [1.6, 0.12], baille: [1.1, 0.2], ronfle: [0.9, 0.12], reveilMatin: [1.5, 0.25], ressort: [0.9, 0.15], plancher: [0.75, 0.25], comete: [0.8, 0.45],
+  reveilMonte: [1.4, 0.2], grandReveil: [1.1, 0.4], soin: [1.4, 0.2], ramasse: [1.5, 0.08], deterre: [0.95, 0.15], tirBrioche: [0.95, 0.1], bondBrioche: [1.7, 0.1], poufBrioche: [1.7, 0.1],
   concentration: [0.6, 0.2], pas: [2.1, 0.06], saut: [0.64, 0.08], doubleSaut: [0.58, 0.1], reception: [1.53, 0.1], receptionDure: [0.9, 0.25],
   sprint: [0.41, 0.08], degaine: [0.66, 0.1], rengaine: [0.78, 0.06], freinage: [0.84, 0.08], roulade: [0.55, 0.08], esquive: [0.52, 0.1], rebord: [2.3, 0.15], jaugePleine: [1.23, 0.35],
   smashFinal: [1.35, 0.6], ultime: [0.89, 0.7], ejection: [1.04, 0.9], reapparition: [0.83, 0.6], compte: [0.84, 0.4], depart: [0.97, 0.55],
@@ -809,8 +833,8 @@ const MIXAGE = {
 const MENUS = new Set(['curseur', 'retour', 'valide', 'pret']);
 
 // Quel son pour quel évènement du combat. Un tir électrique ou lumineux n'a pas les sons d'un trou noir.
-const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague', pinson: 'Pinson', lezard: 'Animal', iguane: 'Animal', tortue: 'Animal', liane: 'Liane', pomme: 'Pomme', fruit: 'Pomme', pendule: 'Pendule', mine: 'Mine', rayon: 'Rayon' };
-const FAMILIERS = new Set(['Pomme', 'Pendule', 'Mine', 'Rayon']); // gros ou petits, chargés ou non, ils font le même bruit
+const PROPRES = { foudre: 'Foudre', lumiere: 'Lumiere', energie: 'Energie', grenouille: 'Grenouille', vague: 'Vague', pinson: 'Pinson', lezard: 'Animal', iguane: 'Animal', tortue: 'Animal', liane: 'Liane', pomme: 'Pomme', fruit: 'Pomme', pendule: 'Pendule', mine: 'Mine', rayon: 'Rayon', brioche: 'Brioche', miette: 'Brioche', pantoufle: 'Brioche' };
+const FAMILIERS = new Set(['Pomme', 'Pendule', 'Mine', 'Rayon', 'Brioche']); // gros ou petits, chargés ou non, ils font le même bruit
 const ANIMAUX = new Set(['lezard', 'iguane', 'tortue', 'liane']); // ils sortent d'un nuage de feuilles
 export function sonDe(e) {
   const tir = (nom) => (`${nom}${PROPRES[e.genre]}` in SONS ? `${nom}${PROPRES[e.genre]}` : nom);

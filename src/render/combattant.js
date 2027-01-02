@@ -14,6 +14,7 @@ import { aEffets, dosTourne, zoneDe } from '../sim/moveset.js';
 import { placeDuTir } from '../sim/projectiles.js';
 import { Accessoires } from './accessoires.js';
 import { Aura } from './aura.js';
+import { Chambre } from './chambre.js';
 import { Crayon } from './crayon.js';
 import { Assise, Fauteuil } from './fauteuil.js';
 import { Flammes } from './flammes.js';
@@ -51,7 +52,8 @@ const RACINES = { gantG: 'epauleG', gantD: 'epauleD', botteG: 'hancheG', botteD:
 const DUREE_TRACE = 0.2;
 const POINTS_TRACE = 48;
 const REPERES = ['tete', 'torse', 'bassin', 'avantG', 'avantD', 'mainG', 'mainD', 'tibiaG', 'tibiaD', 'piedG', 'piedD'];
-const SOUFFRANTS = new Set(['touche', 'etourdi', 'tenu', 'captif', 'culbute', 'aterre']);
+const ENFONCE = 0.98; // m, pour qui est planté dans le sol
+const SOUFFRANTS = new Set(['touche', 'etourdi', 'enfoui', 'tenu', 'captif', 'culbute', 'aterre']);
 const NIVEAUX_BOUCLIER = [0xff3a4a, 0xffb52e, 0x2fb8ff].map((c) => new THREE.Color(c));
 
 // Où il tient le trou noir qui absorbe les coups, si le coup ne le dit pas.
@@ -87,6 +89,7 @@ export class CombattantVue {
     this.etirement = new Ressort(1);
     this.taille = new Ressort(1);
     this.capture = new Ressort(0);
+    this.enfonce = new Ressort(0);
     this.temps = 0;
     this.phaseSouffle = 0;
     this.voute = 0;
@@ -107,6 +110,7 @@ export class CombattantVue {
     if (apparence.crayon) this.crayon = new Crayon(apparence.crayon);
     if (apparence.electrique) this.electricite = new Electricite(this, apparence.eclat);
     if (this.plante) this.marecage = new Marecage(apparence); // son corps est dessiné par le code (quenouille.js)
+    if (this.dormeur) this.chambre = new Chambre(this, apparence); // lui aussi (echalas.js) ; son oie et ce qui traîne autour de lui
     if (apparence.naturaliste) this.faune = new Faune(this, apparence); // ses animaux
     if (apparence.physicien) this.gravitation = new Gravitation(this, apparence); // ce qui tombe et tourne autour de lui
     if (apparence.objets) this.accessoires = new Accessoires(this, apparence.objets);
@@ -114,7 +118,7 @@ export class CombattantVue {
       this.phenomenes = new Phenomenes(this, apparence.eclat);
       if (this.modele) this.reflet = new Reflet(this.modele.mailles, this.energie);
     }
-    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.faune, this.gravitation, this.reflet].flatMap((o) => o?.objets ?? [])];
+    this.objets = [this.objet, ...(this.modele?.fantomes ?? []).map((f) => f.objet), ...[this.tissus, this.aura, this.crayon, this.electricite, this.accessoires, this.phenomenes, this.marecage, this.chambre, this.faune, this.gravitation, this.reflet].flatMap((o) => o?.objets ?? [])];
     for (const etoffe of this.etoffes) this.objet.add(etoffe.maille);
 
     this.trainees = [this.creerTrainee()];
@@ -141,7 +145,7 @@ export class CombattantVue {
     this.imagePosee = null; // dernière image d'attaque dessinée
     this.corps = new Souplesse({ arme: Boolean(this.poignet), sac: apparence.sac });
     this.figure = new Figure(); // pose en volume, tournée vers la caméra
-    if (this.plante) this.trainees.push(this.creerTrainee()); // elle fouette des deux feuilles à la fois
+    if (this.dessine) this.trainees.push(this.creerTrainee()); // ils frappent souvent des deux bras, ou des deux feuilles, à la fois
     if (apparence.fauteuil) this.installer(apparence);
   }
 
@@ -166,6 +170,11 @@ export class CombattantVue {
     const ruban = creerTrainee(POINTS_TRACE);
     this.objet.add(ruban.maille);
     return { ruban, points: [], enVolume: false, lacet: 0 };
+  }
+
+  // Son corps, s'il est dessiné par le code et s'abîme avec lui (`procedural`).
+  get dessine() {
+    return this.plante ?? this.dormeur;
   }
 
   get heurt() {
@@ -232,6 +241,7 @@ export class CombattantVue {
       c.yPrecedent + (c.y - c.yPrecedent) * alpha,
       c.profondeur ?? 0,
     );
+    this.objet.position.y -= Math.max(0, this.enfonce.suivre(c.etat === 'enfoui' ? ENFONCE : 0, 30, Math.min(dt, 0.05), 0.8)); // planté dans le sol
     this.pasAvant = this.pas;
     this.pas = 0;
     const attaque = c.etat === 'attaque' ? c.attaqueEnCours : null;
@@ -257,6 +267,8 @@ export class CombattantVue {
     this.majEnergie(c, attaque);
     this.plante?.maj(this, c, attaque, h);
     this.marecage?.maj(c, attaque, this.objet.position, this.objet.visible, alpha, h);
+    this.dormeur?.maj(this, c, attaque, h);
+    this.chambre?.maj(c, attaque, this.objet.position, this.objet.visible, alpha, h);
     this.objet.updateMatrixWorld(true);
     this.electricite?.maj(c, attaque, alpha, Math.min(dt, 0.05));
     this.accessoires?.maj(c, h);
@@ -454,7 +466,7 @@ export class CombattantVue {
   }
 
   selonDegats(animation) {
-    const degats = this.modele?.blessures?.total ?? this.plante?.degats ?? 0;
+    const degats = this.modele?.blessures?.total ?? this.dessine?.degats ?? 0;
     return animation?.selonDegats?.findLast(({ des }) => degats >= des) ?? animation ?? {};
   }
 
@@ -747,6 +759,7 @@ export class CombattantVue {
     this.accessoires?.detruire();
     this.phenomenes?.detruire();
     this.marecage?.detruire();
+    this.chambre?.detruire();
     this.faune?.detruire();
     this.gravitation?.detruire();
     this.reflet?.detruire();

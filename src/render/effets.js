@@ -11,6 +11,7 @@ import { Debris, ECLAT, Nuee, Taches, chuter, teinte } from './nuee.js';
 import { GRAVITES, LOIS, suivreGravitation } from './mecanicien.js';
 import { ANIMAUX, LECONS, suivreFaune } from './naturaliste.js';
 import { COURBURES, RAYONNEMENTS, suivreLumieres, suivrePhenomenes } from './rayonnement.js';
+import { ETOFFES, REVEILS, suivreChambre } from './plumes.js';
 import { BOURRES, GRENOUILLES, MARAIS, VAGUES, suivreMarecage } from './spores.js';
 
 const BLANC = 0xffffff;
@@ -45,7 +46,7 @@ const LIEU = new THREE.Vector3();
 // Les grandes lumières d'un impact s'ouvrent derrière les corps, comme un contre-jour : leur silhouette s'y découpe.
 const DERRIERE = -0.6;
 // Ce que devient un tir selon sa nature ; sans elle, c'est un trou noir, qui s'évapore.
-const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, vague: VAGUES, bourre: BOURRES, ...ANIMAUX, ...GRAVITES };
+const NATURES = { foudre: ELECTRIQUES, lumiere: RAYONNEMENTS, energie: RAYONNEMENTS, grenouille: GRENOUILLES, vague: VAGUES, bourre: BOURRES, ...ANIMAUX, ...GRAVITES, ...ETOFFES };
 
 export class Effets {
   constructor(scene, arene, rendu) {
@@ -184,7 +185,7 @@ export class Effets {
 
   // Coup reçu : la matière du corps vole, d'autant plus qu'il est déjà abîmé.
   blesser({ x, y, sens, niveau, angle: vers = sens > 0 ? 0.6 : Math.PI - 0.6 }, vue) {
-    const pire = vue?.modele?.blessures?.pire ?? vue?.plante?.usure ?? 0;
+    const pire = vue?.modele?.blessures?.pire ?? vue?.dessine?.usure ?? 0;
     const nombre = (JAILLIT[niveau] ?? JAILLIT.moyen) * (0.3 + pire);
     if (!vue?.matiere) return;
     this.jaillir(vue, x, y, nombre, vers, 4 + nombre * 0.25);
@@ -479,7 +480,7 @@ export class Effets {
     const eclatDe = (i) => vues[i]?.eclat ?? OR;
     const propre = eclatDe(id);
     const { dernierAttaquant } = combattants[id] ?? {};
-    const propres = COURBURES[type] ?? MARAIS[type] ?? LECONS[type] ?? LOIS[type]; // ce que fait un pouvoir propre à un personnage
+    const propres = COURBURES[type] ?? MARAIS[type] ?? LECONS[type] ?? LOIS[type] ?? REVEILS[type]; // ce que fait un pouvoir propre à un personnage
     if (propres) {
       propres(this, evenement, { couleur: propre });
       return;
@@ -755,6 +756,7 @@ export class Effets {
       if (vues[i]?.electricite) suivreElectricite(this, c, vues[i], images);
       if (vues[i]?.phenomenes) suivrePhenomenes(this, c, vues[i]);
       if (vues[i]?.marecage) suivreMarecage(this, c, vues[i], images);
+      if (vues[i]?.chambre) suivreChambre(this, c, vues[i], images);
       if (vues[i]?.faune) suivreFaune(this, c, vues[i], images);
       if (vues[i]?.gravitation) suivreGravitation(this, c, vues[i], images);
       this.suivreEjection(c, images);

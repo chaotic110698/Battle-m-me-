@@ -49,7 +49,7 @@ test('les deux premières teintes sont les tenues d’avant ; les six autres n�
       for (const [cle, valeur] of Object.entries(fiche.apparence)) {
         const nouvelle = habit[cle];
         assert.equal(typeof nouvelle, typeof valeur, `${fiche.id} : ${cle}`);
-        if (['style', 'objets', 'matiere', 'sac', 'sourire', 'electrique', 'savant', 'fauteuil', 'procedural', 'naturaliste', 'physicien'].includes(cle)) assert.deepEqual(nouvelle, valeur, `${fiche.id} : ${cle}`);
+        if (['style', 'objets', 'matiere', 'sac', 'sourire', 'electrique', 'savant', 'fauteuil', 'procedural', 'naturaliste', 'physicien', 'dormeur'].includes(cle)) assert.deepEqual(nouvelle, valeur, `${fiche.id} : ${cle}`);
         if (cle === 'lambeaux') assert.equal(nouvelle.length, valeur.length, `${fiche.id} : un morceau d’étoffe par zone abîmée`);
       }
     }

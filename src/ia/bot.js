@@ -67,6 +67,8 @@ function contact(geste, cote, moi, mien, vu) {
 
 // ---------- retour sur le terrain ----------
 const specialeDe = (c, cle) => c.moveset.commandes.speciale && c.moveset.coups[c.moveset.commandes.speciale[cle]];
+// Celle qui remplit sa jauge tant qu'il la tient, s'il en a une.
+const recolteDe = (c) => ['bas', 'neutre'].find((cle) => specialeDe(c, cle)?.recolte && !(cle === 'neutre' && c.smashFinal));
 const specialePrete = (c, cle) => {
   const coup = specialeDe(c, cle);
   return Boolean(coup) && !c.libre && !c.utilises.has(coup.nom);
@@ -159,6 +161,7 @@ export class Bot {
     this.elan = 0;
     this.gouffre = null; // un trou noir qui aspire tout, et ce qu'il a décidé d'y faire
     this.horloge = 0; // pas de nouvelle envie de ralentir le temps avant cette image
+    this.repas = 0; // ni de manger
     this.leurre = null; // l'image que l'adversaire a laissée derrière lui, et s'il s'y laisse prendre
     this.visee = VISEES[0]; // angle visé par les spéciales qui s'orientent
     this.erreur = { valeur: 0, fin: 0 };
@@ -195,7 +198,7 @@ export class Bot {
       return i;
     }
     const vu = this.regarder(moi, autre, monde);
-    if (moi.tenuPar !== null || moi.captif) this.seDebattre(i);
+    if (moi.tenuPar !== null || moi.captif || moi.enfoui > 0) this.seDebattre(i);
     else if (moi.tient !== null) this.projeter(i, moi, autre, monde);
     else if (moi.rebord) this.quitterRebord(i, moi, vu);
     else if (moi.aTerre > 0) this.seRelever(i, moi, vu);
@@ -467,12 +470,13 @@ export class Bot {
       this.poursuite = 0;
       if (dehors) this.revenir(i, moi, monde);
       else if (Math.abs(moi.x - sol.x) > 4) this.courir(i, moi, Math.sign(sol.x - moi.x));
-      else if (this.peutAccumuler(moi)) this.accumuler(i, 200);
+      else if (this.peutAccumuler(moi)) this.accumuler(i, 200, moi);
       return;
     }
     if (!dehors && this.fuirLeGouffre(i, moi, monde)) return;
     if (this.seDefendre(i, moi, vu, monde, dehors)) return;
     if (this.ralentirLeTemps(i, moi, vu)) return;
+    if (this.seSoigner(i, moi, vu)) return;
     if (this.attaquer(i, moi, autre, vu, monde, dehors)) return;
     if (dehors && !(this.plan?.genre === 'chasser' && this.image < this.plan.fin && moi.y > sol.y - 1)) this.revenir(i, moi, monde);
     else this.seDeplacer(i, moi, vu, monde);
@@ -703,13 +707,26 @@ export class Bot {
     return true;
   }
 
-  // ---------- aura ----------
-  peutAccumuler(moi) {
-    return Boolean(moi.sol && specialeDe(moi, 'bas')?.recolte && !moi.auraPleine);
+  // ---------- santé ----------
+  // Blessé, et l'adversaire loin ou à terre : il prend le temps de manger. Il y pense une fois par seconde.
+  seSoigner(i, moi, vu) {
+    const coup = specialeDe(moi, 'bas');
+    if (!coup?.soin || !moi.sol || moi.recharges[coup.nom] || moi.pourcentage < 30 || this.image < this.repas) return false;
+    if (!vu.estKO && Math.abs(vu.x - moi.x) < (coup.soin.image - vu.occupe) * 0.17) return false;
+    this.repas = this.image + 60;
+    if (!this.chance(0.25 + 0.4 * this.niveau.defense)) return false;
+    Object.assign(i, { speciale: true, axeY: -0.8 });
+    this.plan = null;
+    return true;
   }
 
-  accumuler(i, duree) {
-    Object.assign(i, { speciale: true, axeY: -0.8 });
+  // ---------- aura ----------
+  peutAccumuler(moi) {
+    return Boolean(moi.sol && !moi.auraPleine && recolteDe(moi) && !(moi.eveille > 0) && !(moi.fatigue > 0));
+  }
+
+  accumuler(i, duree, moi) {
+    Object.assign(i, { speciale: true, axeY: recolteDe(moi) === 'bas' ? -0.8 : 0 });
     this.charge = { fin: this.image + duree, champs: { specialeTenu: true } };
     Object.assign(i, this.charge.champs);
     this.plan = null;
@@ -881,7 +898,7 @@ const PLANS = {
   },
   // Assez loin pour prendre la pose et laisser monter son aura.
   poser(bot, i, moi, vu, monde, plan) {
-    if (bot.peutAccumuler(moi) && Math.abs(vu.a(6).x - moi.x) > DANGER + 0.6) bot.accumuler(i, plan.fin - bot.image);
+    if (bot.peutAccumuler(moi) && Math.abs(vu.a(6).x - moi.x) > DANGER + 0.6) bot.accumuler(i, plan.fin - bot.image, moi);
     else plan.fin = bot.image;
   },
   reculer(bot, i, moi, vu, monde, plan) {

@@ -6,6 +6,7 @@ import { zonesLame, distanceAuCorps } from './lame.js';
 import { reponseDuTapis, userTapis } from './marais.js';
 import { analyser, apprendre, coupAmorti, vigueur } from './evolution.js';
 import { elanDe } from './elan.js';
+import { pousseeReveil, vigueurReveil } from './reveil.js';
 
 const RECUL_SAISIE = 4; // m/s : chacun s'écarte quand une prise se défait
 
@@ -113,7 +114,7 @@ function contrer({ attaquant, cible, attaque, puissance, tir }, contre, position
 // `contact.tir` : le tir qui touche (projectiles.js), s'il ne s'agit pas d'un geste ; son auteur est loin, rien ne l'arrête.
 export function frapper(contact, combattants, evenements) {
   const { attaquant, cible, zone, attaque, sens, action, tir } = contact;
-  const puissance = contact.puissance * vigueur(attaquant, attaque);
+  const puissance = contact.puissance * vigueur(attaquant, attaque) * vigueurReveil(attaquant, attaque, action);
   const position = { id: cible.id, ...pointImpact(zone, cible), sens };
   const degats = attaque.degats * puissance;
 
@@ -201,13 +202,17 @@ export function frapper(contact, combattants, evenements) {
 
   const elan = elanDe(attaquant, attaque, action, tir);
   const { ejection } = attaque;
-  const lancee = elan.recul === 1 ? attaque : { ...attaque, ejection: { ...ejection, base: ejection.base * elan.recul, croissance: ejection.croissance * elan.recul } };
+  const recul = elan.recul * pousseeReveil(attaque, action);
+  const lancee = recul === 1 ? attaque : { ...attaque, ejection: { ...ejection, base: ejection.base * recul, croissance: ejection.croissance * recul } };
+  // Un coup qui enterre demande un vrai sol, et quelqu'un debout dessus, pas déjà enfoncé.
+  const terrier = attaque.enterre && !cible.enfoui && cible.sol?.type === 'solide' ? cible.sol : null;
   const force = cible.subirCoup(coupAmorti(cible, lancee, tir, direction), direction, attaquant.id, puissance);
   apprendre(attaquant, attaque, action);
   if (!force) {
     evenements.push({ type: 'armure', ...position, secousse: 0.05 });
     return 'armure';
   }
+  if (terrier) cible.enterrer(terrier, Math.round(attaque.enterre.images + attaque.enterre.parPourcent * cible.pourcentage));
   if (attaque.aspire) {
     // Coup intermédiaire : la cible reste à portée de la suite, ou suit la zone qui la porte.
     const { x, y, porte } = attaque.aspire;
@@ -227,6 +232,7 @@ export function frapper(contact, combattants, evenements) {
     foudre: attaque.foudre, // un éclair relie celui qui frappe à sa cible
     phenomene: attaque.phenomene, // quelques symboles s'échappent de l'impact
     ...(elan.plein && { elan: true }), // tout l'élan accumulé est passé dans ce coup
+    ...(terrier && { enterre: true }),
     secousse: attaque.secousse * puissance,
     ralenti: attaque.ralenti ?? 0,
   });

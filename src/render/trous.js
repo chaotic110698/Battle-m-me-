@@ -180,7 +180,7 @@ export class TrousNoirs {
   maj(projectiles, alpha, h) {
     const { vivants } = this;
     for (const p of projectiles) {
-      if (p.tir.genre) continue; // les autres tirs ont leur propre dessin : spheres.js, lumiere.js, marecage.js, faune.js, gravitation.js
+      if (p.tir.genre) continue; // les autres tirs ont leur propre dessin : spheres.js, lumiere.js, marecage.js, faune.js, gravitation.js, chambre.js
       let v = vivants.get(p.id);
       if (!v) {
         v = { trou: this.libres.pop() ?? this.creer(), fin: null, retient: 0, couleur: this.eclats[p.auteur], attire: Boolean(p.tir.attire) };

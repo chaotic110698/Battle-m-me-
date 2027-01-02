@@ -18,7 +18,7 @@ const doux = (v, de = 0, a = 1) => { const t = borner((v - de) / (a - de), 0, 1)
 const TONUS = { buste: 7, torsion: 6, tete: 8, epauleG: 4.2, epauleD: 5, coudeG: 7, coudeD: 6, hancheG: 6, hancheD: 5, genouG: 7.5, genouD: 6.4, poignet: 7, bassin: 14, avance: 12 };
 const LIMITES = { buste: [-38, 80], tete: [-46, 44], torsion: [-42, 42], epauleG: [-90, 190], epauleD: [-90, 190], coudeG: [4, 142], coudeD: [4, 142], hancheG: [-40, 108], hancheD: [-40, 104], genouG: [4, 138], genouD: [4, 138], poignet: [-100, 100] };
 // À quel point chaque état s'abandonne à son poids. Une attaque ou une roulade reste exacte.
-const MOLLESSE = { touche: 1, culbute: 0.92, aterre: 1, tenu: 0.45, captif: 0.5, etourdi: 0.3, chuteLibre: 0.4, chute: 0.2, saut: 0.12, sprint: 0.08, course: 0.08, marche: 0.08, repos: 0.1 };
+const MOLLESSE = { touche: 1, culbute: 0.92, aterre: 1, tenu: 0.45, captif: 0.5, etourdi: 0.3, enfoui: 0.3, chuteLibre: 0.4, chute: 0.2, saut: 0.12, sprint: 0.08, course: 0.08, marche: 0.08, repos: 0.1 };
 
 const TRAINEE = 0.11; // résistance de l'air
 const BASCULE_FORTE = 12; // m/s : au-delà, le corps tourne sur lui-même au lieu de se redresser

@@ -64,13 +64,14 @@ function mesurer(moveset, coup, lieu, pleine) {
     geste.degats += attaque.degats * nombre + (eclatement?.degats ?? 0);
     geste.tir = attaque;
     const zone = (avance, rayon) => [{ x: tir.x - x + avance, y: tir.y - y, rayon, sens: 0, attaque: eclatement ? { ...attaque, ...eclatement } : attaque, numero: 0 }];
-    const { mine, salve } = tir.tir;
-    // Une mine n'agit qu'une fois armée, là où elle s'est arrêtée ; un tir qui tombe, ou d'une salve en éventail, suit sa pente.
+    const { mine, salve, bonds, ramasse } = tir.tir;
+    // Une mine n'agit qu'une fois armée, là où elle s'est arrêtée ; un tir qui tombe, ou d'une salve en éventail, suit sa pente ;
+    // celui qui se ramasse part en cloche, et ne fait plus de mal une fois par terre. Les autres filent à peu près droit.
     if (mine) {
       const arret = (Math.abs(tir.vx) * tir.vx) / (2 * mine.frein);
       for (let t = mine.armement; t < mine.armement + 60; t += 12) geste.images.push({ k: depuis + t, depuis, zones: [{ ...zone(arret, mine.portee)[0], y: tir.rayon }] });
-    } else if (salve) {
-      const gravite = tir.tir.chute?.gravite ?? 0;
+    } else if (salve || ramasse) {
+      const gravite = (tir.tir.chute ?? bonds)?.gravite ?? 0;
       for (let t = 0; t < 90; t += 1) {
         const s = t / 60;
         const [dx, dy] = [tir.vx * s, tir.vy * s - (gravite * s * s) / 2];
